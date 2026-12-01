@@ -25,6 +25,11 @@ Usul: klien pilot membayar di muka (mis. 3 bulan langganan) untuk mendanai:
 3. Domain .com bila perlu citra lebih profesional (Rp0,21 jt/th)
 4. Perangkat uji sendiri (Rp0,95 jt); AWS Jakarta hanya saat pemicu klien besar (01-devops)
 
-## Perlu dicek saat mendaftar (P)
-Cloudflare Tunnel tanpa kartu · NS `.biz.id` bisa dipindah ke Cloudflare · OAuth Google untuk rclone tanpa billing.
+## Jawaban 3 pertanyaan terbuka 01c
+| Pertanyaan | Jawaban | Cara / jebakan |
+|---|---|---|
+| Tunnel tanpa kartu? | **Ya**, lewat jalur CLI | `cloudflared tunnel login` → `tunnel create` → `tunnel route dns` → `config.yml`. Jangan onboarding Zero Trust di dashboard (itu yang meminta data pembayaran). Quick tunnel `trycloudflare.com` **tidak mendukung SSE**, jadi tidak bisa untuk KDS |
+| NS `.biz.id` ke Cloudflare? | **Ya** | `biz.id` ada di Public Suffix List (diverifikasi, baris 1407), jadi `nama.biz.id` diterima Cloudflare sebagai zona free. Ganti NS di panel registrar. Syarat PANDI: KTP |
+| rclone Google Drive tanpa billing? | **Ya** | Pakai client ID bawaan rclone, tanpa membuat project Google Cloud. Jika memakai OAuth client sendiri, set consent screen ke *In production*: mode *Testing* membuat token kedaluwarsa tiap 7 hari dan backup diam-diam berhenti. Jangan pakai service account (tidak punya kuota Drive). Pasang alert backup gagal |
+
 Kafe pilot harus diberi tahu: server di mesin pribadi, tanpa SLA.
