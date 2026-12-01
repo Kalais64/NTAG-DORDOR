@@ -62,7 +62,7 @@ Modul CRUD sederhana (core-iam, core-catalog) boleh tanpa `domain/`. Modul berlo
 ## 4. Multi-tenancy
 | Level | Contoh tabel | Kolom kunci | Ditegakkan oleh |
 |---|---|---|---|
-| Platform | `platform.tenant`, `platform.outlet_module` | — | role `migrator` / fungsi `SECURITY DEFINER` teraudit |
+| Platform | `platform.tenant`, `platform.outlet_module`, `platform.account`, `user_tenant_membership`, `pairing_code` | — | role `migrator` / fungsi `SECURITY DEFINER` teraudit |
 | Tenant (= Brand) | menu, resep, pelanggan, user | `tenant_id` | **RLS** (batas keamanan) |
 | Outlet | order, shift, stok, meja, tiket KDS | `tenant_id`, `outlet_id` | RLS untuk tenant + **otorisasi app (CASL)** untuk outlet |
 | Override | `catalog.outlet_price` | `tenant_id`, `outlet_id` | sama dengan Outlet |
