@@ -4,14 +4,14 @@ _2026-12-01 · orchestrator · keputusan pemilik: **tidak ada dana di muka maupu
 ## Pos biaya → versi Rp0
 | Pos | Di 04/05 | Mode Rp0 | Konsekuensi |
 |---|---|---|---|
-| Infra | Oracle free + domain | Oracle Always Free; API di `api.<IP>.sslip.io` (Caddy + Let's Encrypt), frontend di `*.pages.dev` | Tanpa WAF/Tunnel & email berdomain. **Oracle tetap butuh kartu kredit untuk verifikasi** (tidak ditagih) |
-| Domain | Rp0,21 jt | Tunda | URL kurang profesional saat demo |
+| Infra | Oracle free + domain | **Tanpa kartu kredit** (Oracle gugur): PC/mini PC founder + Docker Compose + Cloudflare Tunnel, frontend di Cloudflare Pages, backup USB + Google Drive. Detail: `01c-devops-tanpa-kartu.md` | Tanpa SLA: listrik/internet rumah jadi titik gagal; POS tetap jalan offline. Listrik ±Rp15rb/bln (P) |
+| Domain | Rp0,21 jt | `.biz.id` Rp9.900 th-1 (perpanjang ±Rp60rb), dibayar transfer lokal | Dibutuhkan untuk Tunnel bernama |
 | Kit uji | Rp0,95 jt | HP Android founder + printer/drawer milik kafe pilot | Spike printer menunggu kafe pilot; kompatibilitas belum teruji sebelum itu |
 | Legal | ±Rp2,1 jt | NIB perorangan, NPWP, PSE (gratis). **Merek ditunda**; cek nama di PDKI (gratis) | Risiko nama didaftarkan pihak lain |
 | Pemasaran | Rp3,6 jt | Organik: kunjungan langsung, WA, demo di kafe | Akuisisi lebih lambat |
 | Payment | Rp0 | BYO-keys (KYC oleh kafe) | — |
 | Cadangan / dana siaga | Rp2,6 jt / ±Rp45 jt | **Tidak ada** | Lihat aturan jadwal di bawah |
-| **Total kas keluar** | Rp9,5 jt | **Rp0** | |
+| **Total kas keluar** | Rp9,5 jt | **±Rp10rb + listrik** | Sisa anggaran Rp500rb khusus akuisisi klien pertama |
 
 ## Aturan pengganti dana siaga
 - Tidak ada rekrut dev. Jika gerbang minggu 8 gagal → **pangkas scope** (pakai daftar MVP di 02-pm §Usulan scope) dan mundurkan jadwal, bukan menambah orang.
@@ -20,10 +20,11 @@ _2026-12-01 · orchestrator · keputusan pemilik: **tidak ada dana di muka maupu
 
 ## Urutan belanja saat klien pertama membayar
 Usul: klien pilot membayar di muka (mis. 3 bulan langganan) untuk mendanai:
-1. Domain .com + Cloudflare (Rp0,21 jt/th)
+1. VPS lokal Biznet Gio NEO Lite (Rp80–109rb/bln, data di Indonesia, bayar transfer (P)) — pindahkan server dari PC founder
 2. Pendaftaran merek kelas 42, tarif UMK (Rp0,5 jt)
-3. Backup offsite kedua di luar Oracle (Rp0 – kecil)
-4. Perangkat uji sendiri (Rp0,95 jt), lalu infra berbayar sesuai pemicu di 01b
+3. Domain .com bila perlu citra lebih profesional (Rp0,21 jt/th)
+4. Perangkat uji sendiri (Rp0,95 jt); AWS Jakarta hanya saat pemicu klien besar (01-devops)
 
-## Blocker
-- **Kartu kredit internasional** untuk verifikasi Oracle. Tanpa itu, satu-satunya jalur Rp0 adalah server di komputer sendiri + Cloudflare quick tunnel: cukup untuk demo, **tidak layak untuk pilot** dengan data kafe nyata.
+## Perlu dicek saat mendaftar (P)
+Cloudflare Tunnel tanpa kartu · NS `.biz.id` bisa dipindah ke Cloudflare · OAuth Google untuk rclone tanpa billing.
+Kafe pilot harus diberi tahu: server di mesin pribadi, tanpa SLA.
