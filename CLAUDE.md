@@ -92,6 +92,8 @@ sketsa kontrak API/event, dampak data (tabel, tenant/outlet scope), pembagian tu
 - Endpoint modul opsional dilindungi `@RequiresModule('MOD_X')`; aktivasi modul per outlet menghormati
   Module Dependency Matrix; handler event melewati outlet yang modulnya nonaktif.
 - Uang: tipe `Rupiah` (`bigint`, rupiah utuh); pajak/SC dibulatkan **per nota**. Kuantitas: `numeric(14,4)`.
+  Biaya per unit: `UnitCost` `numeric(18,4)`, hasil qty×biaya dibulatkan ke Rupiah.
+- Arah dependensi: core tidak memanggil modul opsional dan tidak ada event mod→mod (lihat ARCHITECTURE §2).
   Tidak pernah `float`. Pajak/SC sepenuhnya dikonfigurasi per outlet (`outlet_tax_settings`), tidak di-hardcode.
 - Payment lewat interface `PaymentProvider`; kredensial BYO-keys per outlet dienkripsi, tidak pernah ke klien.
 - Outbox ditulis dalam transaksi yang sama; handler idempoten (`UNIQUE(event_id, handler)`).

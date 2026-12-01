@@ -41,6 +41,8 @@ flowchart TB
   ACC[mod-accounting] --> POS & INV
 ```
 - **Arah dependensi hanya `mod-* → core-*`** (dan sesuai matrix dokumen). Core **tidak pernah** memanggil modul opsional; core memancarkan event, modul opsional berlangganan.
+- **Inversi bila core butuh data opsional:** modul opsional yang memanggil facade core (mis. mod-crm → `CorePos.applyDiscount(source, source_id)`; mod-kds → `CorePos.markLinesReady/Served`), atau core mendefinisikan *port* yang diimplementasi modul opsional dan didaftarkan saat aktif.
+- **Tidak ada event mod → mod.** Status lintas modul diangkat lewat core: mod-kds menandai siap via facade core-pos, core-pos memancarkan `OrderReady`/`OrderServed`, lalu table-qr/delivery mendengar event core. Saat KDS nonaktif, kasir menandai siap secara manual.
 - **Sinkron (query):** panggil *facade* publik modul lain (`modules/<x>/index.ts`), mis. POS → `Catalog.priceFor(outlet, item)`.
 - **Asinkron (efek samping):** domain event lewat outbox. Contoh: `OrderPaid` → tiket KDS, potong stok, poin CRM, jurnal.
 - **Data:** setiap modul punya **Postgres schema sendiri** (`pos.*`, `catalog.*`, …). Tidak boleh join ke tabel modul lain; pengecualian: `core-report` membaca lewat **view `reporting.*`** yang dimiliki modul sumber.
@@ -66,7 +68,10 @@ Modul CRUD sederhana (core-iam, core-catalog) boleh tanpa `domain/`. Modul berlo
 | Override | `catalog.outlet_price` | `tenant_id`, `outlet_id` | sama dengan Outlet |
 
 - RLS = dinding antar brand (tidak bisa ditembus bug query). Akses antar outlet dalam satu brand = aturan RBAC di aplikasi, karena owner/area manager memang boleh lintas outlet.
-- Aktivasi modul **per outlet**: `platform.outlet_module(outlet_id, module, enabled, config jsonb)`; mematikan modul induk ditolak bila turunannya aktif.
+- Aktivasi modul **per outlet**: `platform.outlet_module(outlet_id, module, enabled, config jsonb)`; mematikan modul induk ditolak bila turunannya aktif. `config` hanya untuk setelan tingkat modul; entitas yang dirujuk data lain (mis. `kds.station`) menjadi tabel milik modulnya.
+- **Identitas:** akun login **global** (email unik di platform) + keanggotaan tenant (`user_tenant_membership`). Token hanya memuat tenant yang keanggotaannya terverifikasi; tenant tidak pernah diambil dari input pengguna. Satu owner bisa mengelola beberapa brand dengan satu akun.
+- **Pairing perangkat:** kode sekali pakai berumur pendek dibuat dari backoffice, di-resolve server lewat fungsi `SECURITY DEFINER` dengan rate limit. `tenant.code` sendiri tidak memberi akses. Konteks QR pelanggan berasal dari token meja yang ditandatangani server.
+- **Transaksi tidak bisa dihapus:** role `app` tanpa GRANT DELETE pada order*, payment, refund*, shift, ledger, audit; koreksi lewat void/jurnal balik.
 
 ## 5. Alur request
 ```
@@ -99,9 +104,15 @@ sequenceDiagram
 - **SSE** per outlet: `GET /outlets/:id/stream?since=<event_id>`. Kursor = id `outbox_event` (UUIDv7, urut waktu), jadi catch-up setelah putus koneksi tinggal membaca outbox. Heartbeat 25 dtk.
 - **POS offline** (hanya `apps/staff` route `/pos`):
   1. Snapshot katalog + konfigurasi outlet berversi disimpan di IndexedDB.
-  2. Order + bayar tunai ditulis ke antrean lokal dengan UUIDv7; nomor struk `OUTLET-DEVICE-seq`.
+  2. Order + bayar tunai ditulis ke antrean lokal dengan UUIDv7; nomor struk `OUTLET-DEVICE-seq`. Server menyimpan
+     `device.last_receipt_seq` dan mengirimnya saat login; bila storage terhapus dan nomor bentrok, server menambah
+     sufiks + flag `receipt_no_conflict` (tidak menolak order).
   3. Sinkron: `POST /pos/orders` dengan `Idempotency-Key`; server **tidak pernah menolak** order yang sudah dibayar, selisih harga/stok minus diberi flag.
-  4. Saat offline dilarang: QRIS/non-tunai, void/refund, tutup shift.
+  4. **Buka shift offline** boleh hanya bila status terakhir dari server = tidak ada shift terbuka; tumpang tindih
+     diterima dengan flag `shift_overlap`; kas awal ditandai `opened_offline`. `business_day` tidak pernah dibuat
+     klien: server meng-upsert dari `opened_at` + jam tutup hari.
+  5. **PIN offline** hanya untuk staf yang login online di perangkat itu ≤24 jam terakhir (verifier PIN lokal + lockout).
+  6. Saat offline dilarang: QRIS/non-tunai, void/refund, tutup shift.
 
 ## 7b. Perangkat, cetak, KDS, payment, pajak
 - **`core-device`** (modul inti, bukan di dokumen awal): registri perangkat outlet (POS, layar KDS, Print Station),
@@ -109,14 +120,17 @@ sequenceDiagram
   Cetak = `print_job` yang ditulis dalam transaksi + event outbox. Klien mengambil job lewat SSE dan mencetak dengan
   `PrinterAdapter` di `apps/staff`: `WebBluetooth` / `WebUSB` (Android Chrome), `AirPrint` (`window.print`, iPad),
   dan nanti `NativeBridge` (app iOS). iPad tanpa printer AirPrint menyerahkan job ke Print Station Android.
-- **`mod-kds`**: output per stasiun di `outlet_module.config` → `screen` | `ticket` | `both`. Mode `ticket`
-  membuat `print_job` lewat facade `core-device`; mode `screen` memakai antrean SSE.
+- **`mod-kds`**: stasiun adalah entitas `kds.station` dengan `output_mode` = `screen` | `ticket` | `both`. Mode
+  `ticket` membuat `print_job` lewat facade `core-device`; mode `screen` memakai antrean SSE.
 - **Payment** di `core-pos`: interface `PaymentProvider` (`createCharge`, `verifyWebhook`, `getStatus`).
   Implementasi: `ManualProvider` (tunai, QRIS statis, EDC kafe — dikonfirmasi kasir), `MidtransProvider`;
   `XenditProvider` menyusul. Kredensial per outlet (BYO-keys) dienkripsi di DB, tidak pernah dikirim ke klien.
 - **Pajak/SC** di `core-pos/domain`: dihitung dari `outlet_tax_settings`
-  (`price_includes_tax`, `tax_bp`, `sc_bp`, `tax_on_service_charge`, `cash_rounding`), dibulatkan per nota.
-  Perubahan setting tercatat di audit log dan hanya berlaku untuk order baru.
+  (`price_includes_tax`, `tax_bp`, `sc_bp`, `sc_base` = after_discount|before_discount, `tax_on_service_charge`,
+  `cash_rounding_mode`, `cash_rounding_unit`), dibulatkan per nota. Diskon selalu mengurangi DPP PB1; PB1 atas SC
+  proporsional terhadap bagian yang kena PB1. Perubahan setting tercatat di audit log dan hanya berlaku untuk order baru.
+- **Tipe angka:** uang = `Rupiah` bigint; biaya per unit = `UnitCost` numeric(18,4) (mis. Rp18/ml), hasil qty×biaya
+  dibulatkan ke Rupiah; kuantitas = numeric(14,4).
 - **iPad offline**: PWA wajib terpasang di Home Screen + `navigator.storage.persist()`; tanpa itu antrean
   offline bisa dihapus Safari.
 
