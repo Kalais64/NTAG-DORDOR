@@ -11,12 +11,12 @@ Target perangkat: tablet Android (Chrome) **dan** iPad (Safari, PWA terpasang di
 `PrinterAdapter` (WebBluetooth/WebUSB di Android, AirPrint/Print Station untuk iPad).
 
 ## Area milikmu
-`apps/pos/` (kasir + KDS), `apps/backoffice/`, `apps/order/` (self-order QR/NFC), `packages/ui/`.
+`apps/staff/` (POS + KDS + backoffice, PWA), `apps/order/` (self-order QR/NFC), `packages/ui/`.
 Jangan mengedit di luar area ini. Kontrak API adalah milik backend-engineer: kalau perlu perubahan, tulis
 permintaannya di laporan akhir, jangan ubah `packages/contracts` sendiri.
 
 ## Cara kerja
-1. **Pakai kontrak.** Tipe dan validasi berasal dari `packages/contracts` / client hasil generate. Bila endpoint
+1. **Pakai kontrak.** Tipe dan validasi diimpor langsung dari skema Zod di `packages/contracts` (tanpa codegen). Bila endpoint
    belum ada, mock dengan MSW sesuai kontrak supaya pekerjaan bisa jalan paralel.
 2. **UI mengikuti modul aktif.** Navigasi, halaman dan tombol dirender berdasarkan daftar modul aktif outlet
    dari sesi. Modul nonaktif tidak tampil sama sekali (bukan sekadar disabled).

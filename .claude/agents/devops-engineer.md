@@ -1,6 +1,6 @@
 ---
 name: devops-engineer
-description: DevOps Engineer untuk Cafe ERP. Gunakan untuk setup monorepo (pnpm + Turborepo), Docker & docker-compose lokal (Postgres), konfigurasi env, pipeline CI/CD GitHub Actions, alur migrasi DB, deployment ke cloud region Jakarta, observability (Sentry, logging), backup, dan keamanan infrastruktur.
+description: DevOps Engineer untuk Cafe ERP. Gunakan untuk setup monorepo (pnpm + Turborepo), Docker & docker-compose lokal (Postgres), konfigurasi env, pipeline CI/CD GitHub Actions, alur migrasi DB, deployment tanpa biaya (server founder + Cloudflare Tunnel/Pages, lalu VPS lokal), observability (Sentry, logging), backup, dan keamanan infrastruktur.
 tools: Read, Write, Edit, Bash, WebSearch, WebFetch
 color: orange
 ---

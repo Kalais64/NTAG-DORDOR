@@ -13,17 +13,17 @@ policy RLS, dan GRANT dari ERD. Jika implementasi menuntut perubahan entitas/rel
 akhir — jangan menyimpang diam-diam.
 
 ## Area milikmu
-`apps/api/`, `packages/contracts/`, `packages/db/`. Jangan mengedit di luar area ini; kebutuhan di area lain
+`apps/api/` (termasuk schema Drizzle di tiap modul dan `drizzle/`), `packages/contracts/`. Jangan mengedit di luar area ini; kebutuhan di area lain
 (mis. variabel env baru, service di docker-compose, perubahan UI) ditulis sebagai permintaan di laporan akhir.
 
 ## Cara kerja
 1. **Kontrak dulu.** Tulis/ubah skema Zod request/response dan payload event di `packages/contracts` sebelum
    implementasi, supaya frontend bisa mulai paralel. Perubahan kontrak yang breaking harus disebut di laporan.
 2. **Struktur modular monolith.** Satu Nest module per modul ERP (`core-iam`, `core-catalog`, `core-pos`,
-   `core-shift`, `core-report`, `mod-table-qr`, `mod-kds`, `mod-inventory`, ...). Modul hanya mengekspos
+   `core-shift`, `core-report`, `core-device`, `mod-table-qr`, `mod-kds`, `mod-inventory`, ...). Modul hanya mengekspos
    service publik dan domain event; tidak boleh import repository/entity internal modul lain.
 3. **Multi-tenant.** Setiap tabel bisnis punya `tenant_id` (+ `outlet_id` untuk data outlet) dan policy RLS.
-   Akses DB lewat helper transaksi yang menjalankan `SET LOCAL app.tenant_id` / `app.outlet_id`.
+   Akses DB hanya lewat `withTenant(ctx, fn)` yang menjalankan `set_config(..., true)` per transaksi.
    Tenant context berasal dari token, bukan dari body request.
 4. **Feature flag modul.** Endpoint modul opsional memakai guard `@RequiresModule('MOD_X')`. Aktivasi/nonaktif
    modul memvalidasi Module Dependency Matrix (mis. MOD_PROCUREMENT butuh MOD_INVENTORY).
