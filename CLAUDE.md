@@ -46,16 +46,19 @@ referensi UX dan seed data. Jangan dikembangkan lebih lanjut; kode baru masuk ke
 | `apps/api/` (`platform/`, `modules/`, `drizzle/`), `packages/contracts/` | backend-engineer |
 | `apps/staff/` (POS + KDS + backoffice, PWA), `apps/order/` (QR self-order), `packages/ui/` | frontend-engineer |
 | `infra/`, `docker-compose*.yml`, `Dockerfile`, `.github/`, `turbo.json`, root `package.json`, `pnpm-workspace.yaml`, `.env.example` | devops-engineer |
-| `docs/` (requirements, BP flow, user stories, backlog, ADR, anggaran) | project-manager |
-| review & quality gate (tidak mengedit kode) | supervisor |
+| `docs/processes/`, `docs/requirements/`, `docs/data/` (ERD), `docs/stories/` | business-analyst |
+| `docs/BACKLOG.md`, `docs/plan/`, `docs/adr/`, `docs/KEPUTUSAN.md` | project-manager |
+| review & quality gate dokumen dan kode (tidak mengedit) | supervisor |
 
 Agen hanya mengubah file di area miliknya. Perubahan di area lain diajukan sebagai permintaan di laporan akhir.
 Hasil kerja agen ditulis ringkas (±40–60 baris, tabel) di `docs/` agar mudah diaudit.
 
 ## Alur kerja tim
 
-1. **project-manager** memecah fitur jadi story di `docs/stories/<ID>.md` dan memperbarui `docs/BACKLOG.md`.
-2. **backend-engineer** menulis kontrak Zod di `packages/contracts` lebih dulu (contract-first), lalu implementasi.
+0. **business-analyst** memetakan proses (BP), merancang ERD logis, dan menulis requirement + story;
+   **supervisor** mereview sebelum dipakai.
+1. **project-manager** memprioritaskan story ke `docs/BACKLOG.md` dan sprint, lalu membagi tugas per peran.
+2. **backend-engineer** menurunkan skema fisik dari ERD, menulis kontrak Zod lebih dulu (contract-first), lalu implementasi.
 3. **frontend-engineer** mulai paralel memakai kontrak tersebut (mock dengan MSW bila API belum siap).
 4. **devops-engineer** menyiapkan lingkungan lokal, CI, migrasi DB, dan deploy secara paralel.
 5. **supervisor** meninjau hasil terhadap acceptance criteria dan aturan wajib sebelum story dinyatakan selesai.

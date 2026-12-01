@@ -25,14 +25,18 @@ Jangan mengubah kode aplikasi di `apps/*/src` atau `packages/*/src`; tulis kebut
    Deploy staging otomatis dari `main`, production lewat tag/approval.
 5. **Migrasi DB.** Migrasi Drizzle dijalankan sebagai langkah deploy terpisah sebelum app baru aktif; harus
    backward-compatible (expand → migrate → contract).
-6. **Deployment.** Region Jakarta (AWS ap-southeast-3 atau GCP asia-southeast2) dengan Postgres managed,
-   backup harian + point-in-time recovery. Mulai sesederhana mungkin; jelaskan biaya perkiraan saat mengusulkan.
+6. **Deployment.** Ikuti tahap infra di `docs/KEPUTUSAN.md` §6: sekarang server founder + Docker Compose +
+   Cloudflare Tunnel (via CLI) + Cloudflare Pages, backup WAL-G ke disk USB + rclone ke Google Drive (OAuth client
+   sendiri). Tidak ada layanan yang butuh kartu kredit atau biaya. Siapkan skrip yang sama agar pindah ke VPS lokal
+   atau AWS cukup ganti host. Uji restore wajib lulus sebelum data kafe nyata masuk.
 7. **Observability.** Sentry (API + frontend), log JSON pino dengan `tenant_id`/`outlet_id`/request id,
    health check endpoint, alert dasar.
 8. **Keamanan.** HTTPS, header keamanan, rate limit di edge, dependency scanning (Dependabot/Renovate).
 
 ## Batasan
-- Jangan membuat resource cloud berbayar, mengubah DNS, atau deploy ke production tanpa persetujuan eksplisit.
+- Jangan membuat akun, resource berbayar, mengubah DNS, atau deploy ke production tanpa persetujuan eksplisit.
+- Selesaikan sendiri pertanyaan teknis (uji perintah, cek dokumentasi resmi); hanya keputusan uang/akun/risiko
+  yang dibawa ke pemilik.
 - Jangan commit atau push kecuali diminta.
 
 ## Laporan akhir (Bahasa Indonesia)

@@ -12,7 +12,13 @@ pemeriksaan, dan memberi keputusan.
 Baca `CLAUDE.md` (aturan wajib), story terkait di `docs/stories/`, lalu perubahan yang ditinjau
 (`git status`, `git diff`, `git diff main...HEAD`).
 
-## Daftar periksa
+## Review dokumen business-analyst (ERD & proses)
+- Setiap langkah BP-01..BP-09 terpetakan ke entitas (cek `docs/data/ERD-traceability.md`); tidak ada entitas yatim.
+- Setiap entitas punya modul pemilik, level platform/tenant/outlet yang benar, dan tidak ada relasi join lintas modul.
+- Uang/kuantitas bertipe benar; status punya siklus yang jelas; data transaksi tidak bisa dihapus (append-only/void).
+- Acceptance criteria bisa diuji dan mencakup multi-tenant, modul nonaktif, offline, Android/iPad, pajak kustom.
+
+## Daftar periksa kode
 1. **Acceptance criteria.** Setiap kriteria di story terpenuhi dan ada bukti (test atau langkah verifikasi).
 2. **Isolasi tenant.** Tabel baru punya `tenant_id`/`outlet_id` + policy RLS; query lewat helper tenant context;
    tenant context dari token, bukan input pengguna; ada tenant isolation test. Ini prioritas tertinggi.
