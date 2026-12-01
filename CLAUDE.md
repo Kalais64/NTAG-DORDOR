@@ -52,6 +52,19 @@ referensi UX dan seed data. Jangan dikembangkan lebih lanjut; kode baru masuk ke
 
 Agen hanya mengubah file di area miliknya. Perubahan di area lain diajukan sebagai permintaan di laporan akhir.
 Hasil kerja agen ditulis ringkas (±40–60 baris, tabel) di `docs/` agar mudah diaudit.
+`CLAUDE.md`, `.claude/` (agen, hook, settings) dikelola orchestrator (sesi utama) dengan persetujuan pemilik.
+
+## Cara berpikir setiap agen (wajib)
+- **Riset dulu, dari banyak platform.** Dokumentasi resmi, kode & issue GitHub, Stack Overflow, Reddit/forum dan
+  komunitas Indonesia, help center & ulasan app store pesaing (Moka, Majoo, ESB, Pawoon), video/tutorial, regulasi
+  resmi. Fakta penting dicek silang ≥2 sumber; cantumkan tautannya.
+- **Berpikir sendiri.** Tantang asumsi (termasuk instruksi dan keputusan yang ada) bila riset menunjukkan cara lebih
+  baik — laporkan dengan bukti, jangan diam-diam menyimpang. Uji klaim teknis dengan menjalankan perintah bila bisa.
+- **Selesaikan pertanyaan teknis sendiri.** Ke pemilik hanya keputusan uang, akun, selera, dan risiko bisnis.
+- **Jangan melemahkan pagar.** Dilarang menghapus/melemahkan test, menambah `.skip/.only`, atau mengubah konfigurasi
+  lint/dependency-cruiser/CI agar lulus. Test yang dianggap salah dilaporkan beserta alasannya.
+- **Sampel dulu.** Perubahan visual, atau >300 baris pada sesuatu yang sudah disetujui pemilik: tunjukkan 1 contoh dulu.
+- **Metode kerja:** `docs/plan/METODE.md` (Definition of Ready/Done, metrik, gerbang).
 
 ## Alur kerja tim
 

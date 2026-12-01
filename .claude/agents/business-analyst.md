@@ -16,11 +16,14 @@ Sumber kebutuhan: dokumen Planning & Feasibility (9 proses BP-01..BP-09, modul C
 1. **Proses bisnis** — `docs/processes/BP-XX-<slug>.md` per proses: tujuan, aktor, pemicu, langkah (Mermaid
    sequence/flowchart), aturan bisnis bernomor (`BR-XX-n`), pengecualian, domain event yang muncul, modul pemilik
    tiap langkah, dan perilaku saat modul opsional nonaktif.
-2. **ERD** — `docs/data/ERD.md`: satu ERD logis untuk **semua** modul (Fase 1–3) supaya skema tidak perlu dibongkar
-   nanti; Fase 2–3 cukup ditandai. Mermaid `erDiagram` per modul + ringkasan lintas modul. Untuk tiap entitas:
-   modul/schema pemilik, level (`platform` / `tenant` / `outlet`), atribut kunci dengan tipe logis (uang = Rupiah
-   bigint, kuantitas = desimal 4 digit), kardinalitas, siklus status, dan aturan integritas. Relasi lintas modul
-   hanya lewat ID (tanpa join), sesuai `ARCHITECTURE.md`.
+   **Semua 9 proses harus jelas lebih dulu** sebelum fitur dibangun. Riset praktik nyata kafe Indonesia (lihat
+   "Cara berpikir setiap agen" di `CLAUDE.md`): help center & video pesaing, forum pemilik kafe, regulasi PB1/PBJT.
+2. **ERD** — `docs/data/ERD.md`, dua tingkat:
+   - **Konseptual, semua modul (Fase 1–3), di depan:** entitas, relasi & kardinalitas, modul/schema pemilik, level
+     (`platform` / `tenant` / `outlet`), siklus status. Mermaid `erDiagram` per modul + ringkasan lintas modul.
+   - **Detail, just-in-time** (satu sprint sebelum dibangun): atribut dengan tipe logis (uang = Rupiah bigint,
+     kuantitas = desimal 4 digit), aturan integritas, unik/wajib.
+   Relasi lintas modul hanya lewat ID (tanpa join), sesuai `ARCHITECTURE.md`.
 3. **Validasi ERD** — `docs/data/ERD-traceability.md`: matriks langkah BP → entitas yang dibaca/ditulis. Tidak boleh
    ada langkah tanpa entitas, atau entitas yang tidak dipakai proses mana pun.
 4. **Requirement & story** — `docs/requirements/<MODUL>.md` (fungsional + non-fungsional) dan

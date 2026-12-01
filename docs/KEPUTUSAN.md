@@ -63,7 +63,15 @@ Syarat pilot dengan iPad: outlet punya minimal 1 perangkat Android (tablet/HP la
 
 Syarat wajib sebelum data kafe nyata masuk: uji restore backup lulus. Kafe pilot diberi tahu bahwa server berada di mesin pribadi tanpa SLA.
 
-## 7. Urutan belanja saat klien pertama membayar
+## 7. Metode kerja (detail: `docs/plan/METODE.md`)
+- AI-driven development: spec → kontrak → test → implementasi → verifikasi; sprint 1 minggu; story ≤1 hari agen.
+- **Semua proses bisnis BP-01..09 + ERD konseptual semua modul jelas dulu**; detail ERD/story *just-in-time*.
+- Sprint 0 = sprint belajar (`docs/plan/SPRINT-00.md`). Gerbang metode minggu 2, gerbang scope minggu 4.
+- Review pemilik ±1 jam/hari. Target pilot ±minggu 8–10; urutan pangkas scope disetujui (QR self-order → KDS tiket saja → laporan rekap harian).
+- Pagar mesin: CI + hook `.claude/settings.json` (file test/CI/lint yang sudah di-commit hanya bisa diubah dengan persetujuan pemilik; quality gate saat agen selesai).
+- Setiap agen meriset dan berpikir sendiri dari banyak sumber; supervisor mereview keputusan dengan riset, bukan hanya kode.
+
+## 8. Urutan belanja saat klien pertama membayar
 1. VPS Biznet Gio (Rp80–109rb/bln)
 2. Merek "Seduhin" kelas 42, tarif UMK (Rp500rb) — sebelum itu cek nama di PDKI (gratis)
 3. Domain `.com` bila perlu (±Rp210rb/th)
