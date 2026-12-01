@@ -90,6 +90,13 @@
     toastTimer = setTimeout(() => el.posToast.classList.remove('is-visible'), 2500);
   }
 
+  // Display-only: product names arrive in caps from menu data; show them in title case
+  function displayName(name) {
+    const n = String(name || '');
+    if (n !== n.toUpperCase()) return n;
+    return n.toLowerCase().replace(/(^|[\s-])(\S)/g, (m, sep, ch) => sep + ch.toUpperCase());
+  }
+
   function escapeHtml(str) {
     return String(str)
       .replace(/&/g, '&amp;')
@@ -100,10 +107,10 @@
 
   function timeAgo(iso) {
     const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
-    if (diffSec < 60) return `${diffSec}s ago`;
+    if (diffSec < 60) return `${diffSec} dtk`;
     const mins = Math.floor(diffSec / 60);
-    if (mins < 60) return `${mins}m ago`;
-    return `${Math.floor(mins / 60)}h ago`;
+    if (mins < 60) return `${mins} mnt`;
+    return `${Math.floor(mins / 60)} jam`;
   }
 
   function buildQrSvg(seed) {
@@ -139,8 +146,8 @@
     const online = POS.isBackendOnline();
     el.posConnDot.classList.toggle('is-fallback', !online);
     el.posConnText.textContent = online
-      ? 'LIVE FULL-STACK SSE • MULTI-DEVICE SYNC'
-      : 'BROWSER SYNC • STATIC MODE';
+      ? 'Terhubung ke server, semua perangkat sinkron'
+      : 'Mode lokal, sinkron antar tab browser';
   }
 
   function syncPosThemeUI() {
@@ -148,7 +155,7 @@
     document.documentElement.dataset.theme = theme;
     const isLight = theme === 'light';
     el.posThemeIcon.innerHTML = isLight ? SUN_SVG : MOON_SVG;
-    el.posThemeLabel.textContent = isLight ? 'Fresh White' : 'Dark Glass';
+    el.posThemeLabel.textContent = isLight ? 'Terang' : 'Gelap';
   }
 
   function switchPosTab(tab) {
@@ -204,7 +211,7 @@
       if (list.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'lane-empty';
-        empty.textContent = 'No tickets in this stage';
+        empty.textContent = 'Kosong';
         lanes[status].appendChild(empty);
         return;
       }
@@ -214,13 +221,13 @@
         const card = document.createElement('article');
         card.className = 'ticket-card';
 
-        let modeText = 'SELF PICK-UP';
-        if (order.orderMode === 'dine-in') modeText = `DINE-IN • TABLE ${escapeHtml(order.tableNumber || '07')}`;
-        else if (order.orderMode === 'pickup') modeText = `PICK UP • ${escapeHtml(order.pickupTime || 'Now')}`;
-        else if (order.orderMode === 'delivery') modeText = 'DELIVERY';
+        let modeText = 'Ambil sendiri';
+        if (order.orderMode === 'dine-in') modeText = `Meja ${escapeHtml(order.tableNumber || '07')}`;
+        else if (order.orderMode === 'pickup') modeText = `Ambil · ${escapeHtml(order.pickupTime || 'Now')}`;
+        else if (order.orderMode === 'delivery') modeText = 'Antar';
 
-        const mergedBadge = order.mergedCount > 1 ? `<span class="t-pill t-merged">MERGED &times;${order.mergedCount}</span>` : '';
-        const sourceBadge = order.source === 'POS_COUNTER' ? `<span class="t-pill t-counter">COUNTER POS</span>` : '';
+        const mergedBadge = order.mergedCount > 1 ? `<span class="t-pill t-merged">Gabungan &times;${order.mergedCount}</span>` : '';
+        const sourceBadge = order.source === 'POS_COUNTER' ? `<span class="t-pill t-counter">Kasir</span>` : '';
 
         const itemsHtml = (order.items || [])
           .map((it) => {
@@ -237,12 +244,12 @@
               Array.isArray(it.addons) && it.addons.length
                 ? `<div class="ticket-item-addons">+ ${escapeHtml(it.addons.map((a) => a.label || a).join(', '))}</div>`
                 : '';
-            const noteHtml = it.note ? `<div class="ticket-item-note">Note: ${escapeHtml(it.note)}</div>` : '';
+            const noteHtml = it.note ? `<div class="ticket-item-note">Catatan: ${escapeHtml(it.note)}</div>` : '';
             return `
               <div class="ticket-item-row">
                 <div class="ticket-thumb"><img src="${escapeHtml(it.image)}" alt="${escapeHtml(it.name)}" /></div>
                 <div class="ticket-item-body">
-                  <div class="ticket-item-name">${it.qty}&times; ${escapeHtml(it.name)}</div>
+                  <div class="ticket-item-name">${it.qty}&times; ${escapeHtml(displayName(it.name))}</div>
                   <div class="ticket-item-mods">${escapeHtml(mods || it.volume || '')}</div>
                   ${addonsHtml}
                   ${noteHtml}
@@ -257,8 +264,8 @@
           : '';
 
         const advanceBtnHtml = meta.nextStatus
-          ? `<button type="button" class="btn-advance ${meta.nextStatus === 'complete' ? 'is-ready-btn' : ''}" data-advance="${escapeHtml(order.orderId)}" data-next="${meta.nextStatus}">${meta.posAction} &rarr;</button>`
-          : `<span class="t-pill t-paid">SERVED ✓</span>`;
+          ? `<button type="button" class="btn-advance ${meta.nextStatus === 'complete' ? 'is-ready-btn' : ''}" data-advance="${escapeHtml(order.orderId)}" data-next="${meta.nextStatus}">${meta.posAction}</button>`
+          : `<span class="t-pill t-paid">Tersaji</span>`;
 
         card.innerHTML = `
           <div class="ticket-top">
@@ -266,7 +273,7 @@
               <div class="ticket-id">#${escapeHtml(order.orderId)}</div>
               <div class="ticket-badges">
                 <span class="t-pill t-mode">${modeText}</span>
-                <span class="t-pill t-paid">PAID • ${escapeHtml(order.payment ? order.payment.method : 'QRIS')}</span>
+                <span class="t-pill t-paid">Lunas · ${escapeHtml(order.payment ? order.payment.method : 'QRIS')}</span>
                 ${mergedBadge}
                 ${sourceBadge}
               </div>
@@ -274,8 +281,8 @@
             <span class="ticket-time">${timeAgo(order.updatedAt || order.createdAt)}</span>
           </div>
           <div class="ticket-customer">
-            Guest: <strong>${escapeHtml(order.customer ? order.customer.name : 'Guest')}</strong> • ${escapeHtml(order.outletName || 'Senopati Flagship')}
-            ${order.deliveryAddress ? `<div class="ticket-address">Deliver to: ${escapeHtml(order.deliveryAddress)}</div>` : ''}
+            Tamu: <strong>${escapeHtml(order.customer ? order.customer.name : 'Guest')}</strong> • ${escapeHtml(order.outletName || 'Senopati Flagship')}
+            ${order.deliveryAddress ? `<div class="ticket-address">Antar ke: ${escapeHtml(order.deliveryAddress)}</div>` : ''}
           </div>
           <div class="ticket-items">${itemsHtml}</div>
           ${ratingHtml}
@@ -295,7 +302,7 @@
             const next = advBtn.dataset.next;
             try {
               await POS.updateOrderStatus(order.orderId, next, 'POS_BARISTA');
-              showToast(`#${order.orderId} -> ${POS.STATUS_META[next].shortLabel} (live synced!)`);
+              showToast(`#${order.orderId}: ${POS.STATUS_META[next].shortLabel}`);
               renderAll();
             } catch (err) {
               showToast(err.message);
@@ -337,7 +344,7 @@
       btn.className = 'cashier-item-btn';
       btn.disabled = !available;
       btn.innerHTML = `
-        ${!available ? '<span class="soldout-tag">SOLD OUT</span>' : ''}
+        ${!available ? '<span class="soldout-tag">Habis</span>' : ''}
         <img src="${item.image}" alt="${escapeHtml(item.shortName)}" />
         <strong>${escapeHtml(item.shortName)}</strong>
         <span>${DATA.formatRp(price)}</span>
@@ -379,7 +386,7 @@
     let total = 0;
 
     if (state.registerCart.length === 0) {
-      el.registerItems.innerHTML = `<div class="lane-empty">Tap items on the left to ring up a walk-in guest</div>`;
+      el.registerItems.innerHTML = `<div class="lane-empty">Pilih menu di kiri untuk mulai pesanan</div>`;
     } else {
       state.registerCart.forEach((r, idx) => {
         total += r.unitPrice * r.qty;
@@ -427,12 +434,12 @@
           <strong>${escapeHtml(item.shortName)}</strong>
           <small>${escapeHtml(item.categoryLabel)} • ${DATA.formatRp(DATA.getBasePrice(item))}</small>
         </div>
-        <button type="button" class="stock-toggle-btn">${available ? 'In Stock' : 'Sold Out (86)'}</button>
+        <button type="button" class="stock-toggle-btn">${available ? 'Tersedia' : 'Habis'}</button>
       `;
       card.querySelector('.stock-toggle-btn').addEventListener('click', async () => {
         try {
           await POS.setItemStock(item.id, !available);
-          showToast(`${item.shortName} marked ${!available ? 'In Stock' : 'Sold Out (86)'} across all phones!`);
+          showToast(`${item.shortName} ${!available ? 'tersedia lagi' : 'ditandai habis'} di semua perangkat`);
           renderAll();
         } catch (err) {
           showToast(err.message);
@@ -462,7 +469,7 @@
             `;
           })
           .join('')
-      : `<div class="lane-empty">No completed sales yet</div>`;
+      : `<div class="lane-empty">Belum ada penjualan</div>`;
 
     // Top items
     const maxQty = stats.topItems.length ? stats.topItems[0].qty : 1;
@@ -478,7 +485,7 @@
             `;
           })
           .join('')
-      : `<div class="lane-empty">No items ordered yet</div>`;
+      : `<div class="lane-empty">Belum ada pesanan</div>`;
 
     const mobileUrl = `${POS.getLanUrl()}/?table=07&outlet=senopati`;
     el.lanQrLink.textContent = mobileUrl;
@@ -548,7 +555,7 @@
         pricing: { subtotal, deliveryFee: 0, voucherCode: null, discount: 0, total: subtotal, pointsEarned: Math.round(subtotal / 1000) },
         payment: { method: ['QRIS', 'GoPay', 'BCA VA'][Math.floor(Math.random() * 3)], provider: 'Simulated Web Gateway', reference: 'PAY-' + Math.floor(10000000 + Math.random() * 89999999) },
       });
-      showToast(`New web order #${order.orderId} received!`);
+      showToast(`Pesanan web #${order.orderId} masuk`);
       renderAll();
     } catch (err) {
       showToast(err.message);
@@ -578,7 +585,7 @@
     const next = POS.getTheme() === 'light' ? 'dark' : 'light';
     POS.setTheme(next);
     syncPosThemeUI();
-    showToast(next === 'light' ? 'Theme: Fresh White & Matcha Green' : 'Theme: Dark Liquid Glass');
+    showToast(next === 'light' ? 'Tema terang' : 'Tema gelap');
   });
 
   el.simOrderBtn.addEventListener('click', simulateWebOrder);
@@ -611,7 +618,7 @@
       renderRegisterCart();
       switchPosTab('kanban');
       renderAll();
-      showToast(`Walk-in order #${order.orderId} charged via ${payMethod}!`);
+      showToast(`Pesanan #${order.orderId} dibayar dengan ${payMethod}`);
     } catch (err) {
       showToast(err.message);
     }
@@ -623,14 +630,14 @@
         await POS.setItemStock(item.id, true);
       }
     }
-    showToast(`All ${DATA.MENU_ITEMS.length} menu items marked In Stock!`);
+    showToast(`${DATA.MENU_ITEMS.length} menu ditandai tersedia`);
     renderAll();
   });
 
   el.copyLanLinkBtn.addEventListener('click', () => {
     const txt = el.lanQrLink.textContent;
     if (navigator.clipboard) navigator.clipboard.writeText(txt);
-    showToast('Mobile QR link copied!');
+    showToast('Link QR disalin');
   });
 
   el.closeJsonModal.addEventListener('click', closeJson);
@@ -639,16 +646,16 @@
   });
   el.copyJsonBtn.addEventListener('click', () => {
     if (navigator.clipboard && activeJsonText) {
-      navigator.clipboard.writeText(activeJsonText).then(() => showToast('POS JSON copied'));
+      navigator.clipboard.writeText(activeJsonText).then(() => showToast('JSON disalin'));
     }
   });
 
   POS.subscribe((evt) => {
     if (evt.type === 'THEME_CHANGED' || evt.type === 'STORAGE_SYNC') syncPosThemeUI();
     renderAll();
-    if (evt.type === 'ORDER_CREATED') showToast(`Incoming order #${evt.order.orderId}!`);
-    else if (evt.type === 'ORDER_MERGED') showToast(`Add-on merged into #${evt.order.orderId}!`);
-    else if (evt.type === 'ORDER_RATED') showToast(`New ${evt.rating.stars}★ rating on #${evt.orderId}!`);
+    if (evt.type === 'ORDER_CREATED') showToast(`Pesanan masuk #${evt.order.orderId}`);
+    else if (evt.type === 'ORDER_MERGED') showToast(`Tambahan digabung ke #${evt.order.orderId}`);
+    else if (evt.type === 'ORDER_RATED') showToast(`Rating ${evt.rating.stars}★ untuk #${evt.orderId}`);
   });
 
   syncPosThemeUI();
