@@ -318,13 +318,6 @@
     toastTimer = setTimeout(() => el.glassToast.classList.remove('is-visible'), 2500);
   }
 
-  // Display-only: product names arrive in caps from menu data; show them in title case
-  function displayName(name) {
-    const n = String(name || '');
-    if (n !== n.toUpperCase()) return n;
-    return n.toLowerCase().replace(/(^|[\s-])(\S)/g, (m, sep, ch) => sep + ch.toUpperCase());
-  }
-
   function escapeHtml(str) {
     return String(str)
       .replace(/&/g, '&amp;')
@@ -355,7 +348,7 @@
       const icon = btn.querySelector('.theme-pill-icon');
       const label = btn.querySelector('.theme-pill-label');
       if (icon) icon.innerHTML = isLight ? SUN_SVG : MOON_SVG;
-      if (label) label.textContent = isLight ? 'Terang' : 'Gelap';
+      if (label) label.textContent = isLight ? 'Fresh' : 'Dark';
     });
 
     el.themeSetBtns.forEach((btn) => {
@@ -366,8 +359,8 @@
 
     if (el.meThemeDesc) {
       el.meThemeDesc.textContent = isLight
-        ? 'Terang, kertas hangat'
-        : 'Gelap, untuk malam';
+        ? 'Fresh White & Matcha Green Glass'
+        : 'Obsidian Dark Liquid Glass';
     }
   }
 
@@ -549,7 +542,7 @@
   function openItemDetail(itemId, editItem) {
     const item = DATA.getItemById(itemId);
     if (!POS.isItemAvailable(item.id) && !editItem) {
-      showToast(`${item.shortName} sedang habis`);
+      showToast(`${item.shortName} is currently Sold Out`);
       return;
     }
 
@@ -667,8 +660,8 @@
 
     const online = POS.isBackendOnline();
     el.homeSyncLabel.textContent = online
-      ? 'Terhubung ke POS outlet'
-      : 'Sinkron lokal dengan POS';
+      ? 'KOTA Coffee • Live Multi-Device POS Connected'
+      : 'KOTA Coffee • Live Browser POS Sync';
 
     const activeOrder = POS.getActiveOrder();
     const hasRunning = activeOrder && activeOrder.status !== 'complete' && activeOrder.status !== 'cancelled';
@@ -680,11 +673,11 @@
       el.homeActiveOrderTitle.textContent = `#${activeOrder.orderId} • ${meta.heading}`;
       const loc =
         activeOrder.orderMode === 'dine-in'
-          ? `Meja ${activeOrder.tableNumber || '07'}`
+          ? `Table ${activeOrder.tableNumber || '07'}`
           : activeOrder.orderMode === 'delivery'
           ? 'Delivery'
-          : `Ambil sendiri (${activeOrder.pickupTime || 'Now'})`;
-      el.homeActiveOrderSub.textContent = `${meta.eta} · ${loc} · Ketuk untuk lacak`;
+          : `Pick Up (${activeOrder.pickupTime || 'Now'})`;
+      el.homeActiveOrderSub.textContent = `${meta.eta} • ${loc} • Tap to track`;
     } else {
       el.homeActiveOrderBanner.hidden = true;
     }
@@ -697,7 +690,7 @@
 
   function quickAddToBag(item, btnEl) {
     if (!POS.isItemAvailable(item.id)) {
-      showToast(`${item.shortName} sedang habis`);
+      showToast(`${item.shortName} is Sold Out`);
       return;
     }
     const sizeKey = DATA.getDefaultSizeKey(item);
@@ -742,14 +735,14 @@
 
     syncGlobalBadges(true);
     if (state.currentView === 'bag') renderBag();
-    showToast(`${item.shortName} masuk keranjang · ${DATA.formatRp(sizeObj.price)}`);
+    showToast(`Added ${item.shortName} • ${DATA.formatRp(sizeObj.price)}`);
   }
 
   function saveDetailToBag() {
     const d = state.detail;
     const item = DATA.getItemById(d.itemId);
     if (!POS.isItemAvailable(item.id)) {
-      showToast(`${item.shortName} baru ditandai habis di POS`);
+      showToast(`${item.shortName} was just marked Sold Out at POS`);
       return;
     }
 
@@ -793,7 +786,7 @@
       const idx = state.cart.findIndex((c) => c.key === d.editingCartKey);
       if (idx !== -1) state.cart[idx] = entry;
       else state.cart.push(entry);
-      showToast(`${item.shortName} di keranjang diperbarui`);
+      showToast(`Updated ${item.shortName} in My Bag`);
       closeDetailSheet();
       syncGlobalBadges(true);
       switchView('bag');
@@ -807,7 +800,7 @@
     // Dismiss bottom sheet cleanly back to Menu & surface Floating Mini-Cart Bar!
     closeDetailSheet();
     syncGlobalBadges(true);
-    showToast(`${d.qty}× ${item.shortName} masuk keranjang`);
+    showToast(`${d.qty}× ${item.shortName} added to Bag • Tap View Bag anytime`);
   }
 
   /* ========================================================================
@@ -830,7 +823,7 @@
     el.pickupSlotBtn.hidden = state.orderMode !== 'pickup';
     el.deliveryAddressBar.hidden = state.orderMode !== 'delivery';
 
-    el.tableNumberLabel.textContent = `Meja ${state.tableNumber}`;
+    el.tableNumberLabel.textContent = `Table ${state.tableNumber}`;
     const slot = DATA.PICKUP_SLOTS[state.pickupSlotIndex] || DATA.PICKUP_SLOTS[0];
     el.pickupSlotLabel.textContent = slot.label;
 
@@ -917,7 +910,7 @@
         card.className = `special-card ${available ? '' : 'is-soldout'}`;
         card.innerHTML = `
           <div class="special-card-media" style="--card-top:${item.theme.cardTop};--card-bot:${item.theme.cardBot}">
-            <span class="special-ribbon ${item.isNew ? '' : 'is-promo'}">${available ? (item.isNew ? 'Baru' : 'Promo') : 'Habis'}</span>
+            <span class="special-ribbon ${item.isNew ? '' : 'is-promo'}">${available ? (item.isNew ? 'NEW' : 'PROMO') : 'SOLD OUT'}</span>
             <img src="${item.image}" alt="${escapeHtml(item.shortName)}" draggable="false" />
           </div>
           <div class="special-card-body">
@@ -977,7 +970,7 @@
     el.eventPriceTag.textContent = ev.priceTag;
     el.eventStory.textContent = ev.story;
     el.eventClaimVoucherBtn.textContent =
-      state.appliedVoucher === ev.voucherCode ? `Voucher ${ev.voucherCode} aktif` : `Klaim voucher ${ev.voucherCode}`;
+      state.appliedVoucher === ev.voucherCode ? `Voucher ${ev.voucherCode} Aktif ✓` : `Klaim Voucher ${ev.voucherCode}`;
     el.eventClaimVoucherBtn.dataset.voucher = ev.voucherCode;
 
     el.eventHeroLineup.innerHTML = (ev.heroImages || [])
@@ -998,7 +991,7 @@
       card.innerHTML = `
         <div class="notched-frame-wrap">
           <div class="notched-glass-surface" style="--card-top:${item.theme.cardTop};--card-bot:${item.theme.cardBot}">
-            <span class="card-badge-chip">${available ? escapeHtml(item.badge) : 'Habis'}</span>
+            <span class="card-badge-chip">${available ? escapeHtml(item.badge) : 'SOLD OUT'}</span>
             <img src="${item.image}" alt="${escapeHtml(item.shortName)}" class="card-item-img" draggable="false" />
             <button type="button" class="notched-add-btn" ${available ? '' : 'disabled'} aria-label="Quick add ${escapeHtml(item.shortName)}">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
@@ -1099,11 +1092,11 @@
 
     const catObj = DATA.CATEGORIES.find((c) => c.id === state.activeCategory);
     el.menuGridHeading.textContent = q
-      ? 'Hasil pencarian'
+      ? 'SEARCH RESULTS'
       : state.activeCategory === 'all'
-      ? 'Semua menu'
-      : catObj.label;
-    el.menuGridCount.textContent = `${filtered.length} menu`;
+      ? 'ALL BOTANICAL MENU'
+      : catObj.label.toUpperCase();
+    el.menuGridCount.textContent = `${filtered.length} ${filtered.length === 1 ? 'item' : 'items'}`;
 
     el.menuGrid.innerHTML = '';
     if (filtered.length === 0) {
@@ -1123,7 +1116,7 @@
       card.innerHTML = `
         <div class="notched-frame-wrap">
           <div class="notched-glass-surface" style="--card-top:${item.theme.cardTop};--card-bot:${item.theme.cardBot}">
-            <span class="card-badge-chip">${available ? escapeHtml(item.badge) : 'Habis'}</span>
+            <span class="card-badge-chip">${available ? escapeHtml(item.badge) : 'SOLD OUT'}</span>
             <img src="${item.image}" alt="${escapeHtml(item.shortName)}" class="card-item-img" draggable="false" />
             <button type="button" class="notched-add-btn" ${available ? '' : 'disabled'} aria-label="Quick add ${escapeHtml(item.shortName)}">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
@@ -1166,7 +1159,7 @@
     applyAdaptiveTheme(item);
 
     el.detailCategoryPill.textContent = item.categoryLabel;
-    el.detailTitle.textContent = displayName(item.name);
+    el.detailTitle.textContent = item.name;
     el.detailVolume.textContent = sizeObj.volume;
     el.detailUnitPrice.textContent = DATA.formatRp(unitPrice);
     el.detailDescText.textContent = d.descExpanded ? item.fullDesc : item.shortDesc;
@@ -1312,19 +1305,19 @@
         <div class="voucher-title">${escapeHtml(v.title)}</div>
         <div class="voucher-desc">${escapeHtml(v.desc)}</div>
       </div>
-      <button type="button" class="voucher-apply-btn">${isApplied ? 'Dipakai' : 'Pakai'}</button>
+      <button type="button" class="voucher-apply-btn">${isApplied ? 'Applied ✓' : 'Use'}</button>
     `;
 
     card.querySelector('.voucher-apply-btn').addEventListener('click', () => {
       if (isApplied) {
         state.appliedVoucher = null;
-        showToast(`Voucher ${v.code} dilepas`);
+        showToast(`Removed voucher ${v.code}`);
       } else {
         state.appliedVoucher = v.code;
         const { subtotal } = getCartMetrics();
         const check = DATA.calculateVoucherDiscount(v.code, state.cart, subtotal, POS.getMember());
-        if (state.cart.length > 0 && !check.valid) showToast(`${v.code} disimpan (${check.reason})`);
-        else showToast(`Voucher ${v.code} dipakai`);
+        if (state.cart.length > 0 && !check.valid) showToast(`Saved ${v.code} (${check.reason})`);
+        else showToast(`Voucher ${v.code} applied!`);
       }
       renderPromoView();
       renderBag();
@@ -1366,7 +1359,7 @@
         <div class="voucher-left">
           <div class="voucher-code-row">
             <span class="voucher-code-badge">${r.cost} PTS</span>
-            <span class="voucher-tag">Hadiah poin</span>
+            <span class="voucher-tag">REWARD</span>
           </div>
           <div class="voucher-title">${escapeHtml(r.title)}</div>
           <div class="voucher-desc">${escapeHtml(r.desc)}</div>
@@ -1382,7 +1375,7 @@
           syncGlobalBadges();
           renderPromoView();
           renderMeView();
-          showToast(`Poin ditukar, voucher ${uniqueCode} dipakai`);
+          showToast(`Redeemed! Voucher ${uniqueCode} unlocked & applied!`);
         } catch (err) {
           showToast(err.message);
         }
@@ -1399,11 +1392,11 @@
       btn.innerHTML = `
         <img src="${item.image}" alt="${escapeHtml(item.shortName)}" />
         <div class="merch-row-info">
-          <strong>${escapeHtml(displayName(item.name))}</strong>
+          <strong>${escapeHtml(item.name)}</strong>
           <small>${escapeHtml(item.tags.slice(0, 2).map((t) => t.label).join(' • '))}</small>
           <span class="merch-row-price">${DATA.formatRp(DATA.getBasePrice(item))}</span>
         </div>
-        <span style="color:var(--text-muted);">&rarr;</span>
+        <span style="color:var(--lime-neon);font-weight:700;">&rarr;</span>
       `;
       btn.addEventListener('click', () => openItemDetail(item.id));
       el.promoMerchList.appendChild(btn);
@@ -1426,13 +1419,13 @@
     el.bagHeaderCount.textContent = `(${metrics.count})`;
     if (el.bagStripCount) el.bagStripCount.textContent = `${metrics.count} ${metrics.count === 1 ? 'item' : 'items'}`;
     if (state.orderMode === 'dine-in') {
-      if (el.bagModeKicker) el.bagModeKicker.textContent = 'Makan di tempat';
-      el.bagModeSummary.textContent = `Meja ${state.tableNumber}`;
+      if (el.bagModeKicker) el.bagModeKicker.textContent = 'Makan di Tempat (Dine-In)';
+      el.bagModeSummary.textContent = `Meja ${state.tableNumber} • Langsung ke Barista`;
     } else if (state.orderMode === 'pickup') {
-      if (el.bagModeKicker) el.bagModeKicker.textContent = 'Ambil sendiri';
-      el.bagModeSummary.textContent = `Ambil di kasir · ${DATA.PICKUP_SLOTS[state.pickupSlotIndex].label}`;
+      if (el.bagModeKicker) el.bagModeKicker.textContent = 'Ambil Sendiri (Pick Up)';
+      el.bagModeSummary.textContent = `Self Pick-Up • ${DATA.PICKUP_SLOTS[state.pickupSlotIndex].label}`;
     } else {
-      if (el.bagModeKicker) el.bagModeKicker.textContent = 'Antar ke alamat';
+      if (el.bagModeKicker) el.bagModeKicker.textContent = 'Antar ke Alamat (Delivery)';
       el.bagModeSummary.textContent = state.deliveryAddress || 'Masukkan alamat pengiriman';
     }
     el.bagOutletSummary.textContent = `${outlet.name} • ${outlet.area}`;
@@ -1484,7 +1477,7 @@
         card.className = 'bag-item-card';
         card.innerHTML = `
           <div class="bag-item-info">
-            <div class="bag-item-name">${escapeHtml(displayName(item.name))}</div>
+            <div class="bag-item-name">${escapeHtml(item.name)}</div>
             <div class="bag-item-mods">${escapeHtml(mods)}</div>
             ${addonsLine}
             ${item.note ? `<div class="bag-item-note">"${escapeHtml(item.note)}"</div>` : ''}
@@ -1544,14 +1537,14 @@
 
     // Voucher Trigger UI
     if (state.appliedVoucher && metrics.voucherRes.valid) {
-      el.bagVoucherTitle.textContent = `${state.appliedVoucher} dipakai`;
-      el.bagVoucherSub.textContent = `Hemat ${DATA.formatRp(metrics.discount)} di pesanan ini`;
+      el.bagVoucherTitle.textContent = `${state.appliedVoucher} Applied!`;
+      el.bagVoucherSub.textContent = `Saving ${DATA.formatRp(metrics.discount)} on this order`;
     } else if (state.appliedVoucher && !metrics.voucherRes.valid) {
       el.bagVoucherTitle.textContent = `${state.appliedVoucher} (Not eligible yet)`;
       el.bagVoucherSub.textContent = metrics.voucherRes.reason || 'Tap to pick another voucher';
     } else {
-      el.bagVoucherTitle.textContent = 'Punya voucher?';
-      el.bagVoucherSub.textContent = 'Pilih MATCHA20, FIRSTBREW atau hadiah poin';
+      el.bagVoucherTitle.textContent = 'Have a voucher?';
+      el.bagVoucherSub.textContent = 'Tap to pick MATCHA20, FIRSTBREW, or redeemed rewards';
     }
 
     el.bagSubtotal.textContent = DATA.formatRp(metrics.subtotal);
@@ -1668,21 +1661,21 @@
       const ss = String(p.qrisSeconds % 60).padStart(2, '0');
       el.payGatewayPanel.innerHTML = `
         <div class="qris-box">
-          <span class="qris-header-pill">QRIS</span>
+          <span class="qris-header-pill">QRIS • NATIONAL STANDARD</span>
           <div class="qris-svg-frame">${buildQrisSvg(`KOTACOFFEE-${finalAmount}-${metrics.count}`)}</div>
-          <div style="font-size:12px;color:var(--text-secondary);">Merchant: <strong>KOTA Coffee</strong></div>
+          <div style="font-size:12px;color:var(--text-secondary);">Merchant: <strong>KOTA COFFEE &amp; BOTANICAL BAR</strong></div>
           <div class="qris-timer">Expires in <strong id="qrisCountdownVal">${mm}:${ss}</strong></div>
         </div>
       `;
-      el.confirmPaymentLabel.textContent = `Bayar dengan QRIS · ${DATA.formatRp(finalAmount)}`;
+      el.confirmPaymentLabel.textContent = `Pay with QRIS • ${DATA.formatRp(finalAmount)}`;
     } else if (p.methodId === 'gopay') {
       const providers = DATA.PAYMENT_METHODS.find((x) => x.id === 'gopay').providers;
       el.payGatewayPanel.innerHTML = `
-        <div style="font-size:13px;font-weight:500;">Pilih e-wallet</div>
+        <div style="font-size:12.5px;font-weight:700;">Select E-Wallet / Handpay</div>
         <div class="provider-pills">
           ${providers.map((name) => `<button type="button" class="provider-pill ${p.subProvider === name ? 'is-active' : ''}" data-ew="${escapeHtml(name)}">${escapeHtml(name)}</button>`).join('')}
         </div>
-        <p style="font-size:12px;color:var(--text-muted);margin-top:12px;">Dikonfirmasi otomatis, tanpa biaya gateway</p>
+        <p style="font-size:11.5px;color:var(--text-muted);margin-top:10px;">Instant approval • Zero gateway fee.</p>
       `;
       el.payGatewayPanel.querySelectorAll('[data-ew]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -1690,13 +1683,13 @@
           renderPaymentModal();
         });
       });
-      el.confirmPaymentLabel.textContent = `Bayar dengan ${p.subProvider} · ${DATA.formatRp(finalAmount)}`;
+      el.confirmPaymentLabel.textContent = `Pay with ${p.subProvider} • ${DATA.formatRp(finalAmount)}`;
     } else if (p.methodId === 'va') {
       const banks = DATA.PAYMENT_METHODS.find((x) => x.id === 'va').providers;
       const prefix = p.vaBank === 'BCA VA' ? '8801' : p.vaBank === 'Mandiri VA' ? '8902' : '8810';
       const vaNum = `${prefix} 0812 8824 0042`;
       el.payGatewayPanel.innerHTML = `
-        <div style="font-size:13px;font-weight:500;">Pilih bank virtual account</div>
+        <div style="font-size:12.5px;font-weight:700;">Select Bank Virtual Account</div>
         <div class="provider-pills">
           ${banks.map((b) => `<button type="button" class="provider-pill ${p.vaBank === b ? 'is-active' : ''}" data-va="${escapeHtml(b)}">${escapeHtml(b)}</button>`).join('')}
         </div>
@@ -1715,18 +1708,18 @@
       if (copyBtn) {
         copyBtn.addEventListener('click', () => {
           if (navigator.clipboard) navigator.clipboard.writeText(vaNum.replace(/\s+/g, ''));
-          showToast(`Nomor ${p.vaBank} disalin`);
+          showToast(`${p.vaBank} number copied`);
         });
       }
-      el.confirmPaymentLabel.textContent = `Konfirmasi ${p.vaBank} · ${DATA.formatRp(finalAmount)}`;
+      el.confirmPaymentLabel.textContent = `Confirm ${p.vaBank} • ${DATA.formatRp(finalAmount)}`;
     } else {
       const canUsePts = member.points >= 200;
       const insufficient = member.ggPayBalance < finalAmount;
       el.payGatewayPanel.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <div>
-            <div style="font-size:11px;color:var(--text-muted);">Saldo KOTA Pay</div>
-            <strong style="font-size:18px;color:var(--text-primary);">${DATA.formatRp(member.ggPayBalance)}</strong>
+            <div style="font-size:11px;color:var(--text-muted);font-family:var(--font-display);">GG PAY WALLET</div>
+            <strong style="font-size:18px;font-family:var(--font-display);color:var(--lime-neon);">${DATA.formatRp(member.ggPayBalance)}</strong>
           </div>
           <span class="pay-method-badge" style="font-size:10.5px;">2&times; POINTS</span>
         </div>
@@ -1737,7 +1730,7 @@
           </span>
           <input type="checkbox" id="redeemPtsSwitch" class="glass-switch" ${p.redeemPoints && canUsePts ? 'checked' : ''} ${!canUsePts ? 'disabled' : ''} />
         </label>
-        ${insufficient ? `<p style="margin-top:8px;font-size:12px;color:#e5484d;">Saldo KOTA Pay tidak cukup. Isi saldo di tab Akun atau pilih QRIS</p>` : ''}
+        ${insufficient ? `<p style="margin-top:8px;font-size:11.5px;color:#e04866;">Insufficient GG Pay balance — top up on Me tab or choose QRIS.</p>` : ''}
       `;
       const sw = document.getElementById('redeemPtsSwitch');
       if (sw) {
@@ -1747,8 +1740,8 @@
         });
       }
       el.confirmPaymentLabel.textContent = insufficient
-        ? 'Saldo KOTA Pay tidak cukup'
-        : `Bayar dengan KOTA Pay · ${DATA.formatRp(finalAmount)}`;
+        ? 'Insufficient GG Balance'
+        : `Pay with GG Pay • ${DATA.formatRp(finalAmount)}`;
       el.confirmPaymentBtn.disabled = insufficient;
       return;
     }
@@ -1780,7 +1773,7 @@
       providerLabel = `${p.vaBank} Auto-Verify`;
     } else if (p.methodId === 'ggpay') {
       if (member.ggPayBalance < finalTotal) {
-        showToast('Saldo KOTA Pay tidak cukup');
+        showToast('Insufficient GG Pay balance');
         return;
       }
       methodLabel = 'GG Pay';
@@ -1859,9 +1852,9 @@
       syncGlobalBadges();
       renderOrdersView();
       switchView('orders');
-      showToast(`Dibayar via ${methodLabel}. Pesanan #${resultingOrder.orderId} terkirim ke POS (+${pointsEarned} pts)`);
+      showToast(`Paid via ${methodLabel}! Sent #${resultingOrder.orderId} to Live POS (+${pointsEarned} pts)`);
     } catch (err) {
-      showToast(err.message || 'Pembayaran gagal');
+      showToast(err.message || 'Payment failed');
     }
   }
 
@@ -1917,7 +1910,7 @@
       card.innerHTML = `
         <div class="notched-frame-wrap">
           <div class="notched-glass-surface" style="--card-top:${item.theme.cardTop};--card-bot:${item.theme.cardBot}">
-            ${!available ? '<span class="card-badge-chip">Habis</span>' : ''}
+            ${!available ? '<span class="card-badge-chip">SOLD OUT</span>' : ''}
             <img src="${item.image}" alt="${escapeHtml(item.shortName)}" class="card-item-img" draggable="false" />
             <button type="button" class="notched-add-btn" ${available ? '' : 'disabled'} aria-label="Add ${escapeHtml(item.shortName)}">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
@@ -1953,7 +1946,7 @@
           <small>${escapeHtml(itemSummary)} • ${DATA.formatRp(order.pricing.total)}</small>
         </div>
         <div class="history-actions">
-          ${needsRating ? `<button type="button" class="history-btn is-primary" data-rate="${escapeHtml(order.orderId)}">Beri rating</button>` : ''}
+          ${needsRating ? `<button type="button" class="history-btn is-primary" data-rate="${escapeHtml(order.orderId)}">Rate ★</button>` : ''}
           <button type="button" class="history-btn" data-receipt="${escapeHtml(order.orderId)}">Receipt</button>
           <button type="button" class="history-btn ${needsRating ? '' : 'is-primary'}" data-reorder="${escapeHtml(order.orderId)}">Reorder</button>
         </div>
@@ -1989,7 +1982,7 @@
 
   function openReceiptModal(order) {
     if (!order) return;
-    el.receiptModalTitle.textContent = `Struk #${order.orderId}`;
+    el.receiptModalTitle.textContent = `Receipt #${order.orderId}`;
     const modeStr =
       order.orderMode === 'dine-in'
         ? `Dine-In (Table ${order.tableNumber || '07'})`
@@ -2000,12 +1993,12 @@
 
     el.receiptVisualView.innerHTML = `
       <div class="receipt-meta-grid">
-        <div><span>No. pesanan</span><strong>#${escapeHtml(order.orderId)}</strong></div>
-        <div><span>Status</span><strong>${escapeHtml(meta.shortLabel)}</strong></div>
-        <div><span>Outlet</span><strong>${escapeHtml(order.outletName || 'Senopati Flagship')}</strong></div>
-        <div><span>Layanan</span><strong>${escapeHtml(modeStr)}</strong></div>
-        <div><span>Pembayaran</span><strong>${escapeHtml(order.payment.method)}, lunas</strong></div>
-        <div><span>Poin didapat</span><strong>+${order.pricing.pointsEarned} pts</strong></div>
+        <div><span>ORDER ID</span><strong>#${escapeHtml(order.orderId)}</strong></div>
+        <div><span>STATUS</span><strong style="color:var(--lime-neon);">${escapeHtml(meta.shortLabel.toUpperCase())}</strong></div>
+        <div><span>OUTLET</span><strong>${escapeHtml(order.outletName || 'Senopati Flagship')}</strong></div>
+        <div><span>FULFILLMENT</span><strong>${escapeHtml(modeStr)}</strong></div>
+        <div><span>PAYMENT</span><strong>${escapeHtml(order.payment.method)} (PAID)</strong></div>
+        <div><span>POINTS EARNED</span><strong style="color:var(--cyan-logo);">+${order.pricing.pointsEarned} pts</strong></div>
       </div>
       ${(order.items || [])
         .map((it) => {
@@ -2021,20 +2014,20 @@
           return `
             <div class="receipt-line">
               <div>
-                <strong>${it.qty}&times; ${escapeHtml(displayName(it.name))}</strong>
+                <strong>${it.qty}&times; ${escapeHtml(it.name)}</strong>
                 <small>${escapeHtml(mods)}</small>
               </div>
               <strong style="font-family:var(--font-display);">${DATA.formatRp(it.lineTotal)}</strong>
             </div>`;
         })
         .join('')}
-      <div style="border-top:1px dashed color-mix(in srgb, var(--text-primary) 24%, transparent);padding-top:12px;display:flex;flex-direction:column;gap:4px;">
+      <div style="border-top:1px solid rgba(120,160,140,0.2);padding-top:10px;display:flex;flex-direction:column;gap:5px;">
         <div class="receipt-line"><span>Subtotal</span><span>${DATA.formatRp(order.pricing.subtotal)}</span></div>
-        ${order.pricing.deliveryFee > 0 ? `<div class="receipt-line"><span>Ongkir</span><span>${DATA.formatRp(order.pricing.deliveryFee)}</span></div>` : ''}
-        ${order.pricing.discount > 0 ? `<div class="receipt-line"><span>Diskon (${escapeHtml(order.pricing.voucherCode || 'Pts')})</span><span>-${DATA.formatRp(order.pricing.discount)}</span></div>` : ''}
-        <div class="receipt-line" style="font-size:15px;font-weight:500;margin-top:4px;">
-          <span>Total dibayar</span>
-          <span style="color:var(--accent);">${DATA.formatRp(order.pricing.total)}</span>
+        ${order.pricing.deliveryFee > 0 ? `<div class="receipt-line"><span>Delivery Fee</span><span>${DATA.formatRp(order.pricing.deliveryFee)}</span></div>` : ''}
+        ${order.pricing.discount > 0 ? `<div class="receipt-line" style="color:var(--lime-neon);"><span>Discount (${escapeHtml(order.pricing.voucherCode || 'Pts')})</span><span>-${DATA.formatRp(order.pricing.discount)}</span></div>` : ''}
+        <div class="receipt-line" style="font-size:15px;font-weight:700;margin-top:3px;">
+          <span>Total Paid</span>
+          <span style="font-family:var(--font-display);color:var(--lime-neon);">${DATA.formatRp(order.pricing.total)}</span>
         </div>
       </div>
     `;
@@ -2056,12 +2049,12 @@
 
   function renderMeView() {
     const m = POS.getMember();
-    el.meMemberName.textContent = m.name;
+    el.meMemberName.textContent = m.name.toUpperCase();
     el.meMemberId.textContent = m.memberId;
-    el.meTierBadge.textContent = `${m.tier} member`;
+    el.meTierBadge.textContent = m.tier.toUpperCase();
     el.mePointsBig.textContent = String(m.points);
     const remain = Math.max(0, m.nextTierPoints - m.points);
-    el.meNextTierText.textContent = remain > 0 ? `${remain} pts lagi ke ${m.nextTier}` : `Tier ${m.tier} tercapai`;
+    el.meNextTierText.textContent = remain > 0 ? `${remain} pts to ${m.nextTier}` : `${m.tier} Unlocked!`;
     const pct = Math.min(100, Math.round((m.points / m.nextTierPoints) * 100));
     el.meTierProgressFill.style.width = `${pct}%`;
     el.meWalletBalance.textContent = DATA.formatRp(m.ggPayBalance);
@@ -2071,7 +2064,7 @@
     el.meFavoritesRow.innerHTML = '';
 
     if (favItems.length === 0) {
-      el.meFavoritesRow.innerHTML = `<div style="font-size:13px;color:var(--text-muted);padding:12px;">Simpan menu dari halaman produk untuk melihatnya di sini</div>`;
+      el.meFavoritesRow.innerHTML = `<div style="font-size:12.5px;color:var(--text-muted);padding:12px;">Tap ♡ on any menu item to save it here.</div>`;
     } else {
       favItems.forEach((item) => {
         const card = document.createElement('button');
@@ -2145,7 +2138,7 @@
         renderOutletAndModeUI();
         renderBag();
         closeModal('outlet');
-        showToast(`Outlet diganti ke ${o.name}`);
+        showToast(`Switched outlet to ${o.name}`);
       });
       el.outletList.appendChild(btn);
     });
@@ -2165,7 +2158,7 @@
         renderOutletAndModeUI();
         renderBag();
         closeModal('table');
-        showToast(`Meja ${code} dipilih`);
+        showToast(`Table ${code} selected`);
       });
       el.tableGrid.appendChild(btn);
     }
@@ -2184,7 +2177,7 @@
       const on = document.body.classList.toggle('mobile-preview-mode');
       el.mobilePreviewToggle.classList.toggle('is-active', on);
       el.mobilePreviewToggle.setAttribute('aria-pressed', String(on));
-      showToast(on ? 'Pratinjau bingkai ponsel' : 'Tata letak web penuh');
+      showToast(on ? 'Phone Frame Preview active' : 'Full Responsive Web Layout active');
     });
 
     // Theme toggles
@@ -2193,7 +2186,7 @@
         const next = POS.getTheme() === 'light' ? 'dark' : 'light';
         POS.setTheme(next);
         syncThemeUI();
-        showToast(next === 'light' ? 'Tema terang' : 'Tema gelap');
+        showToast(next === 'light' ? 'Switched to Fresh White & Matcha' : 'Switched to Dark Liquid Glass');
       });
     });
 
@@ -2232,7 +2225,7 @@
       state.pickupSlotIndex = (state.pickupSlotIndex + 1) % DATA.PICKUP_SLOTS.length;
       renderOutletAndModeUI();
       renderBag();
-      showToast(`Waktu ambil: ${DATA.PICKUP_SLOTS[state.pickupSlotIndex].label}`);
+      showToast(`Pick-Up Time: ${DATA.PICKUP_SLOTS[state.pickupSlotIndex].label}`);
     });
 
     el.deliveryAddressInput.addEventListener('input', () => {
@@ -2258,14 +2251,14 @@
       const code = (el.promoCodeInput.value || '').trim().toUpperCase();
       const found = DATA.getAllVouchers(POS.getMember()).find((v) => v.code === code);
       if (!found) {
-        showToast(`Kode "${code}" tidak berlaku. Coba MATCHA20 atau FIRSTBREW`);
+        showToast(`Invalid code "${code}". Try MATCHA20 or FIRSTBREW`);
         return;
       }
       state.appliedVoucher = found.code;
       el.promoCodeInput.value = '';
       renderPromoView();
       renderBag();
-      showToast(`Voucher ${found.code} dipakai`);
+      showToast(`Voucher ${found.code} applied!`);
     });
 
     // Bag
@@ -2320,7 +2313,7 @@
         syncGlobalBadges();
         renderOrdersView();
         renderMeView();
-        showToast(`Pesanan #${active.orderId} dibatalkan`);
+        showToast(`Order #${active.orderId} cancelled & synced to POS`);
       } catch (err) {
         showToast(err.message);
       }
@@ -2340,7 +2333,7 @@
         await POS.submitRating(active.orderId, state.ratingDraftStars, el.ratingCommentInput.value);
         el.ratingCommentInput.value = '';
         renderOrdersView();
-        showToast(`Rating ${state.ratingDraftStars}★ terkirim ke barista`);
+        showToast(`Thank you! ${state.ratingDraftStars}★ sent to Barista POS`);
       } catch (err) {
         showToast(err.message);
       }
@@ -2353,7 +2346,7 @@
       try {
         await POS.updateMember({ topUpAmount: 100000 });
         renderMeView();
-        showToast('Saldo KOTA Pay bertambah Rp100.000');
+        showToast('Topped up +Rp100.000 to GG Member Pay!');
       } catch (err) {
         showToast(err.message);
       }
@@ -2499,10 +2492,10 @@
       const favs = new Set(m.favorites || []);
       if (favs.has(id)) {
         favs.delete(id);
-        showToast('Dihapus dari favorit');
+        showToast('Removed from favorites');
       } else {
         favs.add(id);
-        showToast('Disimpan ke favorit');
+        showToast('Saved to favorites ♡');
       }
       await POS.updateMember({ favorites: Array.from(favs) });
       renderDetailView();
@@ -2616,17 +2609,17 @@
         renderEventSheet();
         renderPromoView();
         renderBag();
-        showToast(`Voucher ${code} aktif di keranjang`);
+        showToast(`Voucher ${code} aktif di keranjang kamu!`);
       });
     }
 
     el.dialNowBtn.addEventListener('click', () => {
       closeModal('call');
-      showToast('Menghubungi KOTA Coffee');
+      showToast('Calling KOTA Coffee & Botanical Bar...');
     });
     el.pingBaristaBtn.addEventListener('click', () => {
       closeModal('call');
-      showToast('Barista sudah diberi tahu');
+      showToast('Barista notified on Live POS!');
     });
 
     document.addEventListener('keydown', (e) => {
@@ -2650,10 +2643,10 @@
       if (state.eventOpen) renderEventSheet();
       if (evt.type === 'STOCK_UPDATED') {
         const item = DATA.getItemById(evt.itemId);
-        showToast(`${item.shortName} ${evt.available ? 'tersedia lagi' : 'sedang habis'}`);
+        showToast(`${item.shortName} is now ${evt.available ? 'back In Stock!' : 'Sold Out'}`);
       } else if (evt.type === 'ORDER_STATUS_UPDATED' && evt.actor === 'POS_BARISTA') {
         const meta = POS.STATUS_META[evt.status];
-        showToast(`#${evt.orderId}: ${meta.heading}`);
+        showToast(`POS Update: #${evt.orderId} is now ${meta.heading}!`);
       }
     });
   }

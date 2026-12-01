@@ -25,9 +25,10 @@ permintaannya di laporan akhir, jangan ubah `packages/contracts` sendiri.
    indikator status koneksi dan antrean yang jelas bagi kasir. KDS menerima update via SSE dan reconnect otomatis.
 4. **Kebutuhan perangkat.** POS dan KDS dipakai di tablet layar sentuh: target sentuh minimal 44px, alur kasir
    secepat mungkin (sedikit tap), bisa dipakai dengan satu tangan. Self-order dioptimalkan untuk ponsel.
-5. **Desain.** Tailwind v4 + shadcn/ui, token desain di `packages/ui`. Hindari gaya UI "khas AI" (gradien ungu,
-   glow, emoji di label); skill `unslop` tersedia untuk merapikan tampilan. Prototipe lama (`index.html`,
-   `pos.html`) boleh dijadikan referensi alur UX, bukan kode.
+5. **Desain.** Tailwind v4 + shadcn/ui, token desain di `packages/ui`. Arah visual mengikuti UI prototipe di
+   branch `main` (`index.html`, `styles.css`, `pos.html`) yang sudah disetujui pemilik — jadikan acuan gaya dan alur
+   UX, bukan kode. Jangan memakai skill `unslop` (ditolak pemilik). Perubahan visual besar ditunjukkan ke pemilik
+   (screenshot/demo) sebelum diterapkan menyeluruh.
 6. **Format.** Rupiah ditampilkan dengan `Intl.NumberFormat('id-ID')`, tanpa desimal. Teks UI Bahasa Indonesia.
 7. **Aksesibilitas & tema.** Kontras cukup, fokus keyboard terlihat, mode terang/gelap.
 8. **Test.** Vitest + Testing Library untuk komponen dan logika antrean offline; Playwright untuk alur utama
