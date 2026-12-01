@@ -1,0 +1,6 @@
+# crontab -e (user yang ada di grup docker). Waktu = Asia/Jakarta. Ganti /opt/seduhin dengan lokasi repo.
+# Base backup WAL-G 02:30, pg_dump → Google Drive 03:15 (kafe sudah tutup).
+30 2 * * * /opt/seduhin/infra/home-server/scripts/backup-base.sh >>/var/log/seduhin/backup-base.log 2>&1
+15 3 * * * /opt/seduhin/infra/home-server/scripts/backup-dump.sh >>/var/log/seduhin/backup-dump.log 2>&1
+# Restore drill bulanan (tanggal 1, 04:00). Wajib lulus sekali sebelum data kafe nyata masuk.
+0 4 1 * * /opt/seduhin/infra/home-server/scripts/restore-drill.sh >>/var/log/seduhin/restore-drill.log 2>&1

@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+  DO_NOT_TRACK: '1'
+  FORCE_COLOR: '1'
+
+jobs:
+  verify:
+    name: Lint, typecheck, test, build, arsitektur
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Riwayat lengkap (tanpa blob) agar turbo --affected bisa membandingkan base..HEAD.
+          fetch-depth: 0
+          filter: blob:none
+
+      - uses: ./.github/actions/setup
+
+      - name: Tentukan cakupan turbo (--affected)
+        shell: bash
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          base="${PR_BASE:-$PUSH_BEFORE}"
+          if [ -n "$base" ] && [ "$base" != "0000000000000000000000000000000000000000" ] \
+             && git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "TURBO_SCM_BASE=$base" >> "$GITHUB_ENV"
+            echo "TURBO_SCOPE=--affected" >> "$GITHUB_ENV"
+            echo "Hanya package yang berubah sejak $base"
+          else
+            echo "TURBO_SCOPE=" >> "$GITHUB_ENV"
+            echo "Base tidak tersedia → semua package"
+          fi
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-
+
+      - name: Format (Prettier)
+        run: pnpm format:check
+
+      - name: Arsitektur (dependency-cruiser)
+        run: pnpm depcruise
+
+      - name: Shell script (shellcheck)
+        run: shellcheck -x infra/postgres/init/*.sh infra/home-server/scripts/*.sh infra/home-server/archive-wal.sh
+
+      - name: Docker Compose valid
+        run: |
+          docker compose --env-file .env.example config --quiet
+          docker compose -f infra/home-server/compose.yml \
+            --env-file infra/home-server/.env.example config --quiet
+
+      - name: Lint, typecheck, test, build
+        run: pnpm turbo run lint typecheck test build ${TURBO_SCOPE:+"$TURBO_SCOPE"}
+
+  integration:
+    name: Integration (Testcontainers + Postgres asli)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup
+
+      # Selalu semua package: test isolasi tenant/RLS tidak boleh dilewati karena filter.
+      - name: Test integrasi (role DB, RLS, isolasi tenant)
+        run: pnpm turbo run test:integration
+
+      - name: Smoke docker-compose.yml lokal
+        run: |
+          cp .env.example .env
+          docker compose up -d --wait
+          docker compose exec -T -e PGPASSWORD=dev-app-change-me postgres \
+            psql -h 127.0.0.1 -U app -d seduhin -v ON_ERROR_STOP=1 -tAc \
+            "select current_user || ' superuser=' || current_setting('is_superuser')" \
+            | tee /dev/stderr | grep -qx 'app superuser=off'
+
+      - name: Bersihkan
+        if: always()
+        run: docker compose down -v
+
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # Binary resmi + checksum dikunci (tanpa gitleaks-action: tidak butuh lisensi bila repo pindah ke organisasi).
+      - name: Pasang gitleaks
+        run: |
+          curl -fsSLo gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+          rm gitleaks.tar.gz
+
+      - name: Scan seluruh riwayat git
+        run: ./gitleaks git --redact --verbose --exit-code 1 .

@@ -1,0 +1,29 @@
+# Update dependensi dikelompokkan & bulanan agar sesuai kapasitas review pemilik (±1 jam/hari).
+# Security update tetap datang segera (diaktifkan di Settings → Code security).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      tooling:
+        dependency-type: development
+        update-types: [minor, patch]
+      runtime:
+        dependency-type: production
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: docker-compose
+    directories: [/, /infra/home-server]
+    schedule:
+      interval: monthly

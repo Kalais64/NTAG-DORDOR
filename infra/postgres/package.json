@@ -1,0 +1,24 @@
+{
+  "name": "@seduhin/infra-postgres",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Skrip init PostgreSQL (role migrator/app/sys_relay) + test yang membuktikan RLS tidak bisa dilewati.",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint . --max-warnings=0",
+    "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts"
+  },
+  "devDependencies": {
+    "@testcontainers/postgresql": "catalog:",
+    "@types/node": "catalog:",
+    "@types/pg": "catalog:",
+    "eslint": "catalog:",
+    "pg": "catalog:",
+    "testcontainers": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

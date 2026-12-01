@@ -1,0 +1,40 @@
+# pnpm 12 membaca setting dari file ini (bukan .npmrc). Key yang tidak dikenal = error.
+packages:
+  - apps/*
+  - packages/*
+  - infra/postgres
+
+# Versi dikunci exact di satu tempat; package memakai "catalog:".
+catalogMode: strict
+catalog:
+  '@eslint/js': 10.0.1
+  '@testcontainers/postgresql': 12.2.2
+  '@types/node': 22.20.7
+  '@types/pg': 8.23.1
+  '@vitest/eslint-plugin': 1.6.28
+  dependency-cruiser: 18.9.0
+  eslint: 10.16.0
+  eslint-config-prettier: 10.1.9
+  globals: 17.14.0
+  pg: 8.23.1
+  prettier: 3.10.1
+  testcontainers: 12.2.2
+  turbo: 2.11.13
+  # typescript-eslint 8.x mendukung TypeScript <6.1; TS 7 (native) belum didukung.
+  typescript: 6.0.3
+  typescript-eslint: 8.74.0
+  vite: 8.4.0
+  vitest: 5.1.2
+
+savePrefix: ''
+engineStrict: true
+# Rantai pasok: paket baru dirilis <1 hari tidak dipasang.
+minimumReleaseAge: 1440
+
+# Skrip install dependensi diblokir kecuali di-review di sini (strictDepBuilds default true).
+# Tiga paket di bawah datang dari testcontainers → docker-modem → ssh2; build native-nya opsional
+# (fallback JS) dan protobufjs hanya cek versi. Tidak ada yang perlu dijalankan.
+allowBuilds:
+  cpu-features: false
+  protobufjs: false
+  ssh2: false

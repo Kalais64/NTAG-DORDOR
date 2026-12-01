@@ -1,3 +1,31 @@
+# OS
 .DS_Store
 Thumbs.db
-data/
+
+# Dependensi & hasil build
+node_modules/
+dist/
+coverage/
+.turbo/
+*.tsbuildinfo
+.vite/
+
+# npm/yarn tidak dipakai (repo memakai pnpm)
+package-lock.json
+yarn.lock
+
+# Env & secret (hanya *.example yang di-commit)
+.env
+.env.*
+!.env.example
+!**/.env.example
+*.pem
+cloudflared/*.json
+infra/home-server/cloudflared/config.yml
+rclone.conf
+
+# Data lokal & backup
+/data/
+backups/
+*.dump
+*.log

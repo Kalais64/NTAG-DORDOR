@@ -1,0 +1,24 @@
+# Prototipe lama (referensi saja, tidak diformat ulang)
+/app.js
+/index.html
+/menu-data.js
+/pos-bridge.js
+/pos.css
+/pos.html
+/pos.js
+/server.js
+/styles.css
+/assets/
+/README.md
+/PROJECT_DOCS.md
+/CLAUDE.md
+
+# Dokumen & konfigurasi agen dikelola peran lain
+/docs/
+/.claude/
+
+# Hasil generate
+pnpm-lock.yaml
+dist/
+coverage/
+.turbo/

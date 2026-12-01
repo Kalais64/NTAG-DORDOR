@@ -1,0 +1,8 @@
+# Disalin otomatis ke config.yml oleh scripts/tunnel-setup.sh (config.yml & *.json di-.gitignore).
+tunnel: <TUNNEL-UUID>
+credentials-file: /etc/cloudflared/<TUNNEL-UUID>.json
+ingress:
+  - hostname: api.seduhin.biz.id
+    service: http://api:3000
+  # Wajib: aturan terakhir menangkap semua hostname lain.
+  - service: http_status:404

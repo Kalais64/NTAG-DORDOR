@@ -1,0 +1,70 @@
+# Server founder (uji coba & pilot) — juga dipakai apa adanya di VPS (ganti host, salin .env).
+# Jalankan dari direktori ini: docker compose --env-file .env up -d --build --wait
+name: seduhin
+
+services:
+  postgres:
+    build:
+      context: .
+      dockerfile: postgres.Dockerfile
+    image: seduhin/postgres-walg:16.16-walg3.0.10
+    restart: unless-stopped
+    shm_size: 256mb
+    environment:
+      POSTGRES_DB: seduhin
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?wajib}
+      DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?wajib}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?wajib}
+      DB_SYS_RELAY_PASSWORD: ${DB_SYS_RELAY_PASSWORD:?wajib}
+      TZ: Asia/Jakarta
+      # WAL-G (dibaca archive_command dan skrip backup lewat `docker compose exec`).
+      WALG_FILE_PREFIX: /backup/walg
+      WALG_COMPRESSION_METHOD: zstd
+      WALG_LIBSODIUM_KEY: ${WALG_LIBSODIUM_KEY:?wajib — openssl rand -hex 32}
+      WALG_LIBSODIUM_KEY_TRANSFORM: hex
+      PGHOST: /var/run/postgresql
+      PGUSER: postgres
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=/usr/local/bin/archive-wal.sh %p
+      # RPO maksimum ±1 menit saat ada transaksi.
+      - -c
+      - archive_timeout=60
+      - -c
+      - max_wal_size=1GB
+      - -c
+      - log_timezone=Asia/Jakarta
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../postgres/init:/docker-entrypoint-initdb.d:ro
+      - ${BACKUP_USB_PATH:?wajib — mount disk USB}:/backup
+    # Tidak ada port yang dibuka ke host; API mengakses lewat jaringan internal.
+    networks: [internal]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d seduhin']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  # Layanan `api` ditambahkan saat apps/api punya server + Dockerfile (DevOps, sprint berikutnya).
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.2
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+    volumes:
+      - ./cloudflared:/etc/cloudflared:ro
+    networks: [internal]
+
+networks:
+  internal:
+
+volumes:
+  pgdata:
