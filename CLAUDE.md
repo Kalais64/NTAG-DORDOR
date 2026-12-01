@@ -1,0 +1,80 @@
+# Modular Multi-Tenant Cafe ERP
+
+Sumber kebutuhan: dokumen *Planning & Feasibility — Modular Multi-Tenant Cafe ERP* (SDLC Fase 1).
+Prototipe lama (vanilla JS: `index.html`, `app.js`, `pos.*`, `server.js`, `menu-data.js`, `assets/`) hanya
+referensi UX dan seed data. Jangan dikembangkan lebih lanjut; kode baru masuk ke struktur monorepo di bawah.
+
+## Dokumen acuan (baca sesuai kebutuhan)
+- Arsitektur: `docs/architecture/ARCHITECTURE.md`
+- Keputusan stack: `docs/research/stack/00-keputusan.md` (riset per peran: 01–04)
+- Anggaran: `docs/budget/06-mode-tanpa-modal.md` (berlaku), detail 00–05
+- UI prototipe: `docs/ui/unslop-report.md`
+
+## Batasan bisnis (wajib dihormati)
+- **Tanpa modal**: tidak ada dana di muka, dana siaga, maupun kartu kredit. Uji coba/pilot harus Rp0;
+  maks Rp500rb hanya untuk mendapatkan klien pertama. Belanja lain menunggu klien berbayar.
+- Belum ada badan usaha → payment **BYO-keys** (tiap kafe memakai akun Midtrans/Xendit sendiri).
+- Tidak ada rekrut. Jadwal tertinggal → **pangkas scope**, bukan tambah orang.
+  Fase 2–3 (inventory, procurement, CRM, delivery, accounting) setelah klien berbayar pertama.
+- Biaya langganan AI tidak dihitung dalam anggaran.
+
+## Stack
+- TypeScript, **pnpm workspaces + Turborepo** (remote cache ditunda). Node 22 LTS.
+- Backend: **NestJS** (Fastify), satu Nest module per modul ERP; schema Drizzle tinggal di modul pemiliknya.
+- DB: **PostgreSQL 16** + **Drizzle** (versi exact). Satu Postgres schema per modul.
+  RLS + `FORCE RLS`, satu pintu `withTenant` (`set_config(...,true)` per transaksi),
+  role `migrator` (owner) / `app` / `sys_relay` (keduanya NOBYPASSRLS, bukan owner).
+- Events: **outbox minimal** (event lintas modul) + **pg-boss** di proses API. `@nestjs/event-emitter`
+  hanya untuk notifikasi post-commit, bukan bus antar modul.
+- Realtime: **SSE** + heartbeat + catch-up `?since=<event_id>`. LISTEN/NOTIFY ditunda sampai API >1 instance.
+- Auth built-in: JWT 15 mnt + refresh berotasi + argon2id + PIN kasir. Modul aktif tidak disimpan di token.
+- Kontrak: **Zod v4** di `packages/contracts`, diimpor langsung oleh frontend (tanpa orval).
+- Frontend: **React 19 + Vite**, TanStack Router + Query, **Tailwind v4 + shadcn/ui**.
+- POS offline (route `/pos` saja): katalog read-only di IndexedDB (Dexie), antrean order + bayar tunai
+  dengan UUIDv7 sebagai idempotency key. Dilarang offline: QRIS/non-tunai, void/refund, tutup shift.
+- Testing: Vitest, Testcontainers (Postgres asli, role non-superuser), Playwright smoke.
+- Infra uji coba: gratis tanpa kartu kredit — topologi di `docs/budget/01c-devops-tanpa-kartu.md`.
+  Infra berbayar (AWS Jakarta, `docs/budget/01-devops.md`) hanya saat pemicu klien besar terpenuhi.
+
+## Struktur repo & kepemilikan
+
+| Path | Pemilik |
+|---|---|
+| `apps/api/` (`platform/`, `modules/`, `drizzle/`), `packages/contracts/` | backend-engineer |
+| `apps/staff/` (POS + KDS + backoffice, PWA), `apps/order/` (QR self-order), `packages/ui/` | frontend-engineer |
+| `infra/`, `docker-compose*.yml`, `Dockerfile`, `.github/`, `turbo.json`, root `package.json`, `pnpm-workspace.yaml`, `.env.example` | devops-engineer |
+| `docs/` (requirements, BP flow, user stories, backlog, ADR, anggaran) | project-manager |
+| review & quality gate (tidak mengedit kode) | supervisor |
+
+Agen hanya mengubah file di area miliknya. Perubahan di area lain diajukan sebagai permintaan di laporan akhir.
+Hasil kerja agen ditulis ringkas (±40–60 baris, tabel) di `docs/` agar mudah diaudit.
+
+## Alur kerja tim
+
+1. **project-manager** memecah fitur jadi story di `docs/stories/<ID>.md` dan memperbarui `docs/BACKLOG.md`.
+2. **backend-engineer** menulis kontrak Zod di `packages/contracts` lebih dulu (contract-first), lalu implementasi.
+3. **frontend-engineer** mulai paralel memakai kontrak tersebut (mock dengan MSW bila API belum siap).
+4. **devops-engineer** menyiapkan lingkungan lokal, CI, migrasi DB, dan deploy secara paralel.
+5. **supervisor** meninjau hasil terhadap acceptance criteria dan aturan wajib sebelum story dinyatakan selesai.
+
+ID story: `<MODUL>-<nomor>`, mis. `CORE_POS-003`. Branch: `feat/<story-id>-<slug>`.
+Commit: Conventional Commits, sebut ID story (`feat(pos): split bill [CORE_POS-003]`).
+
+### Format story (`docs/stories/<ID>.md`)
+Judul, modul & BP terkait (BP-01..BP-09), user story, acceptance criteria (Given/When/Then),
+sketsa kontrak API/event, dampak data (tabel, tenant/outlet scope), pembagian tugas BE/FE/DevOps, status.
+
+## Aturan wajib (dicek supervisor)
+
+- Setiap tabel bisnis punya `tenant_id` (dan `outlet_id` bila datanya level outlet) + policy RLS.
+  Tenant context hanya dari token / payload job, tidak pernah dari input pengguna.
+- Arah dependensi `mod-* → core-*` saja; antar modul lewat facade publik atau domain event, bukan import internal
+  (ditegakkan dependency-cruiser). Tidak ada join ke tabel modul lain; laporan lewat view `reporting.*`.
+- Endpoint modul opsional dilindungi `@RequiresModule('MOD_X')`; aktivasi modul per outlet menghormati
+  Module Dependency Matrix; handler event melewati outlet yang modulnya nonaktif.
+- Uang: tipe `Rupiah` (`bigint`, rupiah utuh); pajak/SC dibulatkan **per nota**. Kuantitas: `numeric(14,4)`.
+  Tidak pernah `float`. Tarif PB1/SC dikonfigurasi per outlet.
+- Outbox ditulis dalam transaksi yang sama; handler idempoten (`UNIQUE(event_id, handler)`).
+- Endpoint transaksi POS idempoten (`UNIQUE(tenant_id, key)` + respons tersimpan).
+- Ledger & audit log append-only. Void, refund, selisih kas, ubah harga, ubah hak akses tercatat di audit.
+- Setiap fitur menyertakan test; fitur yang menyentuh data tenant menyertakan tenant isolation test.
