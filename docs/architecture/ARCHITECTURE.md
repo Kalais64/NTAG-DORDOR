@@ -1,5 +1,5 @@
 # Arsitektur — Modular Multi-Tenant Cafe ERP
-_2026-12-01 · status: usulan v1 · dasar: `docs/research/stack/00-keputusan.md`. Asumsi untuk keputusan yang belum diambil: AWS Jakarta, POS Android, 1 payment provider._
+_2026-12-01 · status: final v1 · ringkasan keputusan: `docs/KEPUTUSAN.md`. Hosting uji coba: server founder + Cloudflare Tunnel (§4 KEPUTUSAN); topologi aplikasi sama di VPS maupun AWS._
 
 ## 1. Gaya: Modular Monolith, 1 deployable
 Satu proses API (HTTP + SSE + worker) dan satu Postgres. Modul dipisah secara **kode dan skema DB**, bukan jaringan.
@@ -11,13 +11,14 @@ flowchart LR
     S[apps/staff<br/>POS · KDS · Backoffice<br/>PWA]
     O[apps/order<br/>QR self-order]
   end
-  CF[Cloudflare<br/>DNS · CDN · WAF] --> API
+  CF[Cloudflare<br/>DNS · Pages · Tunnel · WAF] --> API
   S --> CF
   O --> CF
-  subgraph VM[Lightsail VM · Docker Compose]
+  subgraph VM[Server founder → VPS → AWS · Docker Compose]
     API[API NestJS<br/>HTTP + SSE + pg-boss worker]
+    PG[(PostgreSQL 16<br/>WAL-G + pg_dump)]
   end
-  API --> PG[(RDS PostgreSQL 16<br/>PITR 7 hari)]
+  API --> PG
   PAY[Midtrans/Xendit] -- webhook --> API
   API -. Sentry/pino .-> OBS[Observability]
 ```
@@ -66,7 +67,7 @@ Modul CRUD sederhana (core-iam, core-catalog) boleh tanpa `domain/`. Modul berlo
 
 ## 5. Alur request
 ```
-Cloudflare → Caddy → Fastify/Nest
+Cloudflare → cloudflared (tunnel) → Fastify/Nest
   → AuthGuard        (JWT → ctx {tid, oid, role, did})
   → ModuleGuard      (@RequiresModule: outlet_module, cache 60 dtk)
   → PermissionGuard  (CASL: role × outlet × aksi)

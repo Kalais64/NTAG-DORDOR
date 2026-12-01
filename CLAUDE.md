@@ -4,11 +4,11 @@ Sumber kebutuhan: dokumen *Planning & Feasibility — Modular Multi-Tenant Cafe 
 Prototipe lama (vanilla JS: `index.html`, `app.js`, `pos.*`, `server.js`, `menu-data.js`, `assets/`) hanya
 referensi UX dan seed data. Jangan dikembangkan lebih lanjut; kode baru masuk ke struktur monorepo di bawah.
 
-## Dokumen acuan (baca sesuai kebutuhan)
+## Dokumen acuan
+- **Keputusan final: `docs/KEPUTUSAN.md`** (satu-satunya sumber keputusan bisnis, stack, infra, anggaran)
 - Arsitektur: `docs/architecture/ARCHITECTURE.md`
-- Keputusan stack: `docs/research/stack/00-keputusan.md` (riset per peran: 01–04)
-- Anggaran: `docs/budget/06-mode-tanpa-modal.md` (berlaku), detail 00–05
 - UI prototipe: `docs/ui/unslop-report.md`
+- `docs/` hanya memuat keputusan yang sudah fix. Draf/usulan yang belum disetujui pemilik tidak disimpan di repo.
 
 ## Batasan bisnis (wajib dihormati)
 - **Tanpa modal**: tidak ada dana di muka, dana siaga, maupun kartu kredit. Uji coba/pilot harus Rp0;
@@ -33,8 +33,8 @@ referensi UX dan seed data. Jangan dikembangkan lebih lanjut; kode baru masuk ke
 - POS offline (route `/pos` saja): katalog read-only di IndexedDB (Dexie), antrean order + bayar tunai
   dengan UUIDv7 sebagai idempotency key. Dilarang offline: QRIS/non-tunai, void/refund, tutup shift.
 - Testing: Vitest, Testcontainers (Postgres asli, role non-superuser), Playwright smoke.
-- Infra uji coba: gratis tanpa kartu kredit — topologi di `docs/budget/01c-devops-tanpa-kartu.md`.
-  Infra berbayar (AWS Jakarta, `docs/budget/01-devops.md`) hanya saat pemicu klien besar terpenuhi.
+- Infra uji coba: server founder + Cloudflare Tunnel, tanpa kartu kredit; VPS lokal saat klien pertama bayar;
+  AWS Jakarta hanya saat pemicu klien besar (lihat `docs/KEPUTUSAN.md` §4).
 
 ## Struktur repo & kepemilikan
 
