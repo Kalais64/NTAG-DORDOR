@@ -1,4 +1,5 @@
-# Modular Multi-Tenant Cafe ERP
+# Seduhin — Modular Multi-Tenant Cafe ERP
+_"Seduhin" adalah nama kerja produk (domain `seduhin.biz.id`). Prototipe lama memakai merek kafe contoh "KOTA Coffee"._
 
 Sumber kebutuhan: dokumen *Planning & Feasibility — Modular Multi-Tenant Cafe ERP* (SDLC Fase 1).
 Prototipe lama (vanilla JS: `index.html`, `app.js`, `pos.*`, `server.js`, `menu-data.js`, `assets/`) hanya
@@ -30,6 +31,8 @@ referensi UX dan seed data. Jangan dikembangkan lebih lanjut; kode baru masuk ke
 - Auth built-in: JWT 15 mnt + refresh berotasi + argon2id + PIN kasir. Modul aktif tidak disimpan di token.
 - Kontrak: **Zod v4** di `packages/contracts`, diimpor langsung oleh frontend (tanpa orval).
 - Frontend: **React 19 + Vite**, TanStack Router + Query, **Tailwind v4 + shadcn/ui**.
+- Perangkat: tablet Android (Chrome) **dan** iPad (Safari). iOS tidak punya Web Bluetooth/USB → cetak lewat
+  `PrinterAdapter` + modul `core-device` (Print Station Android / AirPrint). Uji setiap fitur di kedua perangkat.
 - POS offline (route `/pos` saja): katalog read-only di IndexedDB (Dexie), antrean order + bayar tunai
   dengan UUIDv7 sebagai idempotency key. Dilarang offline: QRIS/non-tunai, void/refund, tutup shift.
 - Testing: Vitest, Testcontainers (Postgres asli, role non-superuser), Playwright smoke.
@@ -73,7 +76,8 @@ sketsa kontrak API/event, dampak data (tabel, tenant/outlet scope), pembagian tu
 - Endpoint modul opsional dilindungi `@RequiresModule('MOD_X')`; aktivasi modul per outlet menghormati
   Module Dependency Matrix; handler event melewati outlet yang modulnya nonaktif.
 - Uang: tipe `Rupiah` (`bigint`, rupiah utuh); pajak/SC dibulatkan **per nota**. Kuantitas: `numeric(14,4)`.
-  Tidak pernah `float`. Tarif PB1/SC dikonfigurasi per outlet.
+  Tidak pernah `float`. Pajak/SC sepenuhnya dikonfigurasi per outlet (`outlet_tax_settings`), tidak di-hardcode.
+- Payment lewat interface `PaymentProvider`; kredensial BYO-keys per outlet dienkripsi, tidak pernah ke klien.
 - Outbox ditulis dalam transaksi yang sama; handler idempoten (`UNIQUE(event_id, handler)`).
 - Endpoint transaksi POS idempoten (`UNIQUE(tenant_id, key)` + respons tersimpan).
 - Ledger & audit log append-only. Void, refund, selisih kas, ubah harga, ubah hak akses tercatat di audit.

@@ -28,9 +28,12 @@ flowchart LR
 flowchart TB
   subgraph CORE
     IAM[core-iam] --- CAT[core-catalog] --- POS[core-pos] --- SH[core-shift] --- REP[core-report]
+    DEV[core-device]
   end
+  POS --> DEV
   TQ[mod-table-qr] --> POS
   KDS[mod-kds] --> POS
+  KDS --> DEV
   INV[mod-inventory] --> CAT
   PRC[mod-procurement] --> INV
   CRM[mod-crm] --> POS
@@ -100,11 +103,28 @@ sequenceDiagram
   3. Sinkron: `POST /pos/orders` dengan `Idempotency-Key`; server **tidak pernah menolak** order yang sudah dibayar, selisih harga/stok minus diberi flag.
   4. Saat offline dilarang: QRIS/non-tunai, void/refund, tutup shift.
 
+## 7b. Perangkat, cetak, KDS, payment, pajak
+- **`core-device`** (modul inti, bukan di dokumen awal): registri perangkat outlet (POS, layar KDS, Print Station),
+  printer, dan **routing cetak** (struk → printer kasir; item kategori bar/dapur → printer stasiun).
+  Cetak = `print_job` yang ditulis dalam transaksi + event outbox. Klien mengambil job lewat SSE dan mencetak dengan
+  `PrinterAdapter` di `apps/staff`: `WebBluetooth` / `WebUSB` (Android Chrome), `AirPrint` (`window.print`, iPad),
+  dan nanti `NativeBridge` (app iOS). iPad tanpa printer AirPrint menyerahkan job ke Print Station Android.
+- **`mod-kds`**: output per stasiun di `outlet_module.config` → `screen` | `ticket` | `both`. Mode `ticket`
+  membuat `print_job` lewat facade `core-device`; mode `screen` memakai antrean SSE.
+- **Payment** di `core-pos`: interface `PaymentProvider` (`createCharge`, `verifyWebhook`, `getStatus`).
+  Implementasi: `ManualProvider` (tunai, QRIS statis, EDC kafe — dikonfirmasi kasir), `MidtransProvider`;
+  `XenditProvider` menyusul. Kredensial per outlet (BYO-keys) dienkripsi di DB, tidak pernah dikirim ke klien.
+- **Pajak/SC** di `core-pos/domain`: dihitung dari `outlet_tax_settings`
+  (`price_includes_tax`, `tax_bp`, `sc_bp`, `tax_on_service_charge`, `cash_rounding`), dibulatkan per nota.
+  Perubahan setting tercatat di audit log dan hanya berlaku untuk order baru.
+- **iPad offline**: PWA wajib terpasang di Home Screen + `navigator.storage.persist()`; tanpa itu antrean
+  offline bisa dihapus Safari.
+
 ## 8. Struktur repo
 ```
 apps/api/src/
   platform/   tenancy(withTenant) · auth · module-guard · outbox · jobs · sse · money · audit · config
-  modules/    core-iam · core-catalog · core-pos · core-shift · core-report · mod-*
+  modules/    core-iam · core-catalog · core-pos · core-shift · core-report · core-device · mod-*
   drizzle/    migrasi SQL (termasuk policy RLS & GRANT)
 apps/staff/   POS · KDS · Backoffice (route berbasis role & modul aktif, PWA scope /pos)
 apps/order/   QR self-order (ringan, online-only)

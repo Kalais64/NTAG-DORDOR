@@ -1,4 +1,4 @@
-# Keputusan Final — Modular Multi-Tenant Cafe ERP
+# Keputusan Final — Seduhin (Modular Multi-Tenant Cafe ERP)
 _Berlaku per 2026-12-01. Hanya berisi keputusan yang sudah fix. Draf riset dan anggaran yang sudah tidak berlaku
 dihapus dari folder (masih ada di riwayat git branch `chore/ai-team-planning`). Detail arsitektur: `docs/architecture/ARCHITECTURE.md`._
 
@@ -12,12 +12,34 @@ dihapus dari folder (masih ada di riwayat git branch `chore/ai-team-planning`). 
 | Badan usaha | Belum ada; PT ditunda. Legal minimum: NIB perorangan, NPWP, PSE (gratis) |
 | Biaya AI | Tidak dihitung dalam anggaran |
 
-## 2. Scope
-- **Fase 1 (dibangun sekarang):** CORE_IAM, CORE_CATALOG, CORE_POS, CORE_SHIFT, CORE_REPORT, MOD_TABLE_QR, MOD_KDS.
-- **Fase 2–3** (inventory, procurement, CRM, delivery, accounting): **setelah klien berbayar pertama**.
-- Payment: **BYO-keys** — tiap kafe memakai akun Midtrans/Xendit miliknya sendiri (KYC oleh kafe). MDR ditanggung kafe.
+## 2. Produk
+| Topik | Keputusan |
+|---|---|
+| Nama kerja | **Seduhin** (bisa diganti nanti). Domain `seduhin.biz.id` — tersedia per cek RDAP PANDI 2026-12-01 |
+| Subdomain | `app.` (staf: POS/KDS/backoffice), `order.` (QR pelanggan), `api.` |
+| Pilot | **1 outlet dulu**, maks **3 outlet / 1–2 brand** selama pilot (kapasitas founder solo + server rumah) |
+| Fase 1 (sekarang) | CORE_IAM, CORE_CATALOG, CORE_POS, CORE_SHIFT, CORE_REPORT, MOD_TABLE_QR, MOD_KDS |
+| Fase 2–3 | Inventory, procurement, CRM, delivery, accounting: **setelah klien berbayar pertama** |
 
-## 3. Stack
+## 3. Perangkat POS: tablet Android **dan** iPad
+| Hal | Android (Chrome, PWA) | iPad (Safari, PWA) |
+|---|---|---|
+| Kasir, KDS, backoffice | Ya | Ya |
+| Offline order + tunai | Ya | Ya, **wajib dipasang ke Home Screen** (storage tidak dihapus Safari) |
+| Cetak struk/tiket | Langsung ke printer ESC/POS via Web Bluetooth/WebUSB | iOS tidak punya Web Bluetooth/USB → cetak lewat **Print Station** (perangkat Android di outlet yang menerima job dari server), atau AirPrint bila printernya mendukung |
+| App native iOS | Tidak perlu | Ditunda sampai ada klien berbayar (Apple Developer Program berbayar) |
+
+Syarat pilot dengan iPad: outlet punya minimal 1 perangkat Android (tablet/HP lama) sebagai Print Station.
+
+## 4. Aturan fitur
+- **KDS**: bagian dari modul `MOD_KDS`. Tiap stasiun (bar/dapur) dikonfigurasi per outlet: **layar**, **tiket cetak**, atau **keduanya**.
+- **Pajak & service charge dapat dikustom per outlet**: harga include/exclude PB1, tarif PB1, tarif SC, SC kena PB1 atau tidak, pembulatan tunai. Default outlet baru: exclude, PB1 10%, SC 0%, tanpa pembulatan.
+- **Payment (BYO-keys)**, tiap kafe memakai akun sendiri; MDR ditanggung kafe:
+  1. Fase 1: Tunai + **QRIS statis / EDC milik kafe** (dicatat manual, dikonfirmasi kasir) — tanpa integrasi.
+  2. Integrasi pertama: **Midtrans** (QRIS dinamis + webhook) lewat adapter `PaymentProvider`.
+  3. Xendit menyusul memakai adapter yang sama bila ada kafe yang memintanya.
+
+## 5. Stack
 | Lapisan | Pilihan |
 |---|---|
 | Bahasa / repo | TypeScript, Node 22 LTS, pnpm workspaces + Turborepo |
@@ -29,22 +51,23 @@ dihapus dari folder (masih ada di riwayat git branch `chore/ai-team-planning`). 
 | Kontrak | Zod v4 di `packages/contracts`, diimpor langsung frontend |
 | Frontend | React 19 + Vite, TanStack Router/Query, Tailwind v4 + shadcn/ui. 2 app: `apps/staff`, `apps/order` |
 | Offline POS | Order + bayar tunai saja (UUIDv7 + idempotency). Tanpa QRIS, void/refund, tutup shift saat offline |
-| Testing | Vitest, Testcontainers (Postgres asli), Playwright smoke |
+| Testing | Vitest, Testcontainers (Postgres asli), Playwright smoke (Chrome Android + Safari iPad) |
 | **Tidak dipakai / ditunda** | orval, LISTEN/NOTIFY (sampai >1 instance), Redis, PgBouncer, Kubernetes |
 
-## 4. Infrastruktur
+## 6. Infrastruktur
 | Tahap | Topologi | Biaya |
 |---|---|---|
-| **Uji coba & pilot (sekarang)** | PC/laptop founder (Ubuntu, Docker Compose: API + Postgres) → **Cloudflare Tunnel bernama** (dibuat via CLI `cloudflared`, tanpa onboarding Zero Trust) → `api.<nama>.biz.id`. Frontend di **Cloudflare Pages**. Backup: WAL-G ke disk USB + `pg_dump` harian → Google Drive via **rclone dengan OAuth client sendiri** (consent screen *In production*) | Domain `.biz.id` Rp9.900 th-1 + listrik ±Rp15rb/bln |
+| **Uji coba & pilot (sekarang)** | PC/laptop founder (Ubuntu, Docker Compose: API + Postgres) → **Cloudflare Tunnel bernama** (dibuat via CLI `cloudflared`, tanpa onboarding Zero Trust) → `api.seduhin.biz.id`. Frontend di **Cloudflare Pages**. Backup: WAL-G ke disk USB + `pg_dump` harian → Google Drive via **rclone dengan OAuth client sendiri** (consent screen *In production*) | Domain Rp9.900 th-1 + listrik ±Rp15rb/bln |
 | **Klien pertama membayar** | Pindah ke VPS lokal **Biznet Gio NEO Lite** (bayar transfer), Compose & tunnel sama; server rumah jadi staging + salinan backup | Rp80–109rb/bln |
 | **Klien besar** | AWS Jakarta (Lightsail + RDS PostgreSQL, PITR) saat >20 outlet, DB >3 GB, CPU p95 >60%, atau data wajib di Jakarta | ±Rp0,9–1 jt/bln |
 
 Syarat wajib sebelum data kafe nyata masuk: uji restore backup lulus. Kafe pilot diberi tahu bahwa server berada di mesin pribadi tanpa SLA.
 
-## 5. Urutan belanja saat klien pertama membayar
+## 7. Urutan belanja saat klien pertama membayar
 1. VPS Biznet Gio (Rp80–109rb/bln)
-2. Merek nama aplikasi kelas 42, tarif UMK (Rp500rb) — sebelum itu cek nama di PDKI (gratis)
+2. Merek "Seduhin" kelas 42, tarif UMK (Rp500rb) — sebelum itu cek nama di PDKI (gratis)
 3. Domain `.com` bila perlu (±Rp210rb/th)
 4. Perangkat uji sendiri: printer thermal 80 mm + 58 mm (±Rp0,95 jt); tablet hanya bila outlet belum punya
+5. Apple Developer Program, hanya bila Print Station/AirPrint tidak cukup untuk klien iPad
 
 Aturan teknis wajib (RLS, uang `bigint`, idempotensi, audit, test isolasi tenant) ada di `CLAUDE.md`.
