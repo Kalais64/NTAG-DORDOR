@@ -3,7 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Skrip init PostgreSQL (role migrator/app/sys_relay) + test yang membuktikan RLS tidak bisa dilewati.",
+  "description": "Skrip init PostgreSQL (role migrator/app/sys_relay/sys_fn), harness database test terisolasi, dan test yang membuktikan RLS tidak bisa dilewati.",
+  "exports": {
+    "./testing": "./testing/test-database.ts"
+  },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint . --max-warnings=0",
