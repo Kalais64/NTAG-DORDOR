@@ -56,6 +56,15 @@ module.exports = {
       to: { path: '^packages/ui/' },
     },
     {
+      name: 'contracts-no-node-builtins',
+      severity: 'error',
+      comment:
+        'packages/contracts juga dijalankan di browser (staff/order, iPad Safari); ' +
+        'modul bawaan Node (node:crypto, fs, ...) dilarang di kode produksinya.',
+      from: { path: '^packages/contracts/src/', pathNot: '\\.test\\.ts$' },
+      to: { dependencyTypes: ['core'] },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       comment: 'Dependensi melingkar membuat batas modul kabur.',
