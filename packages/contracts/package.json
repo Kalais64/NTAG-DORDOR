@@ -7,6 +7,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./fixtures/e1": {
+      "types": "./dist/fixtures/e1.d.ts",
+      "default": "./dist/fixtures/e1.js"
     }
   },
   "files": [
