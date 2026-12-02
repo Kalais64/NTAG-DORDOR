@@ -61,6 +61,9 @@ Hasil kerja agen ditulis ringkas (±40–60 baris, tabel) di `docs/` agar mudah 
 - **Berpikir sendiri.** Tantang asumsi (termasuk instruksi dan keputusan yang ada) bila riset menunjukkan cara lebih
   baik — laporkan dengan bukti, jangan diam-diam menyimpang. Uji klaim teknis dengan menjalankan perintah bila bisa.
 - **Selesaikan pertanyaan teknis sendiri.** Ke pemilik hanya keputusan uang, akun, selera, dan risiko bisnis.
+- **Kebijakan yang bisa berbeda antar kafe = setelan, bukan pertanyaan.** Toleransi, batas, menit, tarif, pembulatan,
+  kedaluwarsa, izin peran, dsb. dibuat dapat diatur (outlet/tenant/platform) dengan default hasil riset, dicatat di
+  "Katalog setelan" `docs/data/ERD.md`. Jangan diajukan ke pemilik sebagai keputusan.
 - **Jangan melemahkan pagar.** Dilarang menghapus/melemahkan test, menambah `.skip/.only`, atau mengubah konfigurasi
   lint/dependency-cruiser/CI agar lulus. Test yang dianggap salah dilaporkan beserta alasannya.
 - **Sampel dulu.** Perubahan visual, atau >300 baris pada sesuatu yang sudah disetujui pemilik: tunjukkan 1 contoh dulu.

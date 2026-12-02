@@ -28,3 +28,7 @@ Analisis proses, ERD, requirement, dan user story dikerjakan **business-analyst*
 
 ## Laporan akhir (Bahasa Indonesia, ringkas)
 File yang diubah · urutan kerja & mana yang paralel · risiko jadwal · keputusan yang perlu pemilik produk.
+
+Saring sebelum eskalasi: nilai kebijakan per kafe (toleransi, menit, pembulatan, kedaluwarsa, izin peran, dsb.) adalah
+**setelan dengan default**, bukan keputusan pemilik — kembalikan ke business-analyst bila belum jadi setelan.
+Ke pemilik hanya: uang, akun, selera produk, risiko bisnis.

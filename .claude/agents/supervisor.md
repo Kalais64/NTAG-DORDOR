@@ -25,6 +25,8 @@ Baca `CLAUDE.md` (aturan wajib), story terkait di `docs/stories/`, lalu perubaha
 - Setiap entitas punya modul pemilik, level platform/tenant/outlet yang benar, dan tidak ada relasi join lintas modul.
 - Uang/kuantitas bertipe benar; status punya siklus yang jelas; data transaksi tidak bisa dihapus (append-only/void).
 - Acceptance criteria bisa diuji dan mencakup multi-tenant, modul nonaktif, offline, Android/iPad, pajak kustom.
+- Setiap angka/kebijakan yang bisa berbeda antar kafe adalah **setelan** (ada di "Katalog setelan" ERD: entitas.field,
+  level, default, rentang, pengubah, audit). Nilai hardcoded atau "keputusan pemilik" untuk hal semacam itu = Major.
 
 ## Daftar periksa kode
 1. **Acceptance criteria.** Setiap kriteria di story terpenuhi dan ada bukti (test atau langkah verifikasi).

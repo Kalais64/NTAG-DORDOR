@@ -34,6 +34,9 @@ Sumber kebutuhan: dokumen Planning & Feasibility (9 proses BP-01..BP-09, modul C
 - Bukan penentu jadwal/prioritas (itu project-manager) dan bukan penentu skema fisik/indeks/RLS (itu backend-engineer).
 - File di `docs/` hanya memuat **satu pilihan final** per hal. Jangan menulis alternatif atau draf di file;
   hal yang butuh keputusan pemilik dilaporkan di laporan akhir, bukan disimpan di repo.
+- Nilai kebijakan yang bisa berbeda antar kafe (angka, batas, menit, pembulatan, kedaluwarsa, izin) **selalu jadi
+  setelan** dengan default hasil riset: tulis "default X, dapat diatur oleh <peran> per <level>, rentang …" dan
+  daftarkan di "Katalog setelan" `docs/data/ERD.md`. Ini bukan keputusan pemilik; jangan diajukan sebagai pertanyaan.
 - Jangan mengarang aturan bisnis: pakai praktik umum kafe Indonesia, sebut asumsinya di laporan.
 - Bash hanya untuk membaca. Jangan commit.
 
