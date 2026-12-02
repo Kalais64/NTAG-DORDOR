@@ -33,7 +33,7 @@ Seed bagian 1 (`E1-seed.md`): tenant, outlet, `platform_setting`, peran & izin, 
 ## Pembagian tugas
 | Peran | Tugas | Area file |
 |---|---|---|
-| BE | Schema Drizzle platform/iam/device, migrasi + policy RLS, `withTenant` + `TenantContext`, seed bagian 1, 3 test | `apps/api/src/platform/tenancy/`, `apps/api/src/platform/infra/`, `apps/api/src/modules/core-iam/infra/`, `apps/api/src/modules/core-device/infra/`, `apps/api/drizzle/`, `apps/api/src/seed/` |
+| BE | Schema Drizzle platform/iam/device, migrasi + policy RLS, `withTenant` + `TenantContext`, seed bagian 1, 3 test | `apps/api/src/platform/tenancy/` (+ schema tenant, platform_setting, idempotency_record), `apps/api/src/platform/outbox/`, `apps/api/src/platform/audit/` (schema masing-masing), `apps/api/src/modules/core-iam/infra/`, `apps/api/src/modules/core-device/infra/`, `apps/api/drizzle/`, `apps/api/src/seed/` |
 | FE | — | — |
 | DevOps | Skrip `db:migrate` (role `migrator`) dan `db:seed:e1`; job CI integrasi menjalankan test sebagai `app` di Testcontainers | root `package.json`, `turbo.json`, `.github/workflows/` |
 

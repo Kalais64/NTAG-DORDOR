@@ -52,6 +52,8 @@ referensi UX dan seed data. Jangan dikembangkan lebih lanjut; kode baru masuk ke
 | review & quality gate dokumen dan kode (tidak mengedit) | supervisor |
 
 Agen hanya mengubah file di area miliknya. Perubahan di area lain diajukan sebagai permintaan di laporan akhir.
+Pengecualian: menambah dependensi boleh mengubah catalog `pnpm-workspace.yaml` + `pnpm-lock.yaml` (versi exact),
+wajib disebut di laporan; devops-engineer mengesahkannya sebelum merge.
 Hasil kerja agen ditulis ringkas (±40–60 baris, tabel) di `docs/` agar mudah diaudit.
 `CLAUDE.md`, `.claude/` (agen, hook, settings) dikelola orchestrator (sesi utama) dengan persetujuan pemilik.
 

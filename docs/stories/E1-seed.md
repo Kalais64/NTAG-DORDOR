@@ -1,5 +1,5 @@
 # E1 — Data seed bersama
-_Dipakai semua story E1 (`PLATFORM-001..003`, `CORE_IAM-001`, `CORE_SHIFT-001`, `CORE_POS-001..003`). Data dev, bukan rahasia;
+_Dipakai semua story E1 (`PLATFORM-001..003`, `CORE_IAM-001`, `CORE_SHIFT-001`, `CORE_CATALOG-001`, `CORE_POS-001..003`). Data dev, bukan rahasia;
 tidak pernah dijalankan di lingkungan berisi data kafe nyata. ID memakai UUIDv7 tetap yang diekspor modul seed agar test deterministik._
 
 **Bagian:** 1 (`PLATFORM-001`) = tenant, outlet, `platform_setting`, peran & izin, staf, perangkat. 2 (`PLATFORM-002`) = setelan pajak &

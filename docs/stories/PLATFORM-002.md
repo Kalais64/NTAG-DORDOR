@@ -1,7 +1,7 @@
 # PLATFORM-002 — Schema catalog/pos/shift + GRANT append-only + seed lengkap
 **Modul:** schema Drizzle core-catalog, core-pos, core-shift (+ GRANT lintas schema) · **BP:** BP-01.S3, BP-02.S1–S2, BP-03.S2, BP-04.S1/S5 (data)
 · **Estimasi:** ≤1 hari agen · **Status:** Review
-**Dependensi:** PLATFORM-001 · **Dibutuhkan oleh:** CORE_SHIFT-001, CORE_POS-002
+**Dependensi:** PLATFORM-001 · **Dibutuhkan oleh:** CORE_SHIFT-001, CORE_CATALOG-001, CORE_POS-002
 **Konteks (≤5):** `CLAUDE.md` (aturan wajib), `docs/data/ERD.md` §1, §4–5, `docs/stories/E1-seed.md`, `PLATFORM-001.md`.
 
 **User story:** Sebagai pemilik platform, saya ingin tabel katalog, transaksi, dan shift memakai pagar isolasi yang sama dan tidak bisa

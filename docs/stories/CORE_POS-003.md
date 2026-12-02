@@ -1,7 +1,7 @@
 # CORE_POS-003 — Layar kasir POS (Android & iPad): keranjang, pratinjau pajak, bayar tunai
 **Modul:** CORE_POS (frontend `apps/staff`) · **BP:** BP-04.S1, S4–S6; BR-04-3/4/10/12 · **Estimasi:** ≤1 hari agen · **Status:** Review
-**Dependensi:** kontrak CORE_POS-002 (mulai dengan MSW), CORE_POS-001 (`pos/pricing`), layar CORE_IAM-001 & CORE_SHIFT-001;
-smoke terhadap API nyata setelah CORE_POS-002 selesai
+**Dependensi:** kontrak CORE_POS-002 dan CORE_CATALOG-001 (mulai dengan MSW), CORE_POS-001 (`pos/pricing`), layar CORE_IAM-001 &
+CORE_SHIFT-001; smoke terhadap API nyata setelah CORE_POS-002 dan CORE_CATALOG-001 selesai
 **Konteks (≤5):** `CLAUDE.md`, `BP-04`, `E1-seed.md`, `CORE_POS-002.md` (kontrak), prototipe branch `main` `pos.html` + `pos.css`.
 
 **User story:** Sebagai kasir counter, saya memilih item, melihat total sesuai setelan pajak outlet, menerima uang tunai, dan
@@ -27,11 +27,13 @@ mendapat nomor nota serta kembalian, agar pelanggan dilayani cepat tanpa order g
 | AC5 | **Given** Chrome Android (tablet, landscape) dan Safari iPad **When** smoke alur login PIN → buka shift → order tunai terhadap API nyata (seed E1) **Then** lulus di profil `Galaxy Tab S4 landscape` dan `iPad (gen 7) landscape`; screenshot kedua perangkat dilampirkan untuk persetujuan pemilik | `e2e/pos-cash-order.spec.ts` |
 
 ## Sketsa kontrak
-Memakai kontrak CORE_POS-002 (`POST /pos/orders`, `GET /pos/catalog`) dan `pos/pricing` CORE_POS-001; tidak ada endpoint baru.
-Penyimpanan lokal (Dexie): `cart { lines[], tendered, pendingIdempotencyKey? }`, `device { lastReceiptSeq }`.
+Memakai kontrak CORE_POS-002 (`POST /pos/orders`), CORE_CATALOG-001 (`GET /pos/catalog`) dan `pos/pricing` CORE_POS-001; tidak ada endpoint baru.
+Penyimpanan lokal (Dexie): `cart { lines[], tendered, pendingIdempotencyKey? }`, `device { tenantId, outletId, lastReceiptSeq }`.
+Bila token perangkat diganti dan `tid`/`oid` barunya berbeda dari yang tersimpan, store `cart` dikosongkan dan `lastReceiptSeq` direset
+sebelum katalog baru dimuat (tidak ada keranjang atau kunci yang terbawa ke outlet/tenant lain).
 
 ## Dampak data
-Server: tidak ada di luar CORE_POS-002. Klien: IndexedDB per perangkat (keranjang, kunci tertunda, `lastReceiptSeq`), tanpa data tenant lain.
+Server: tidak ada di luar CORE_POS-002 dan CORE_CATALOG-001. Klien: IndexedDB per perangkat (keranjang, kunci tertunda, `lastReceiptSeq`), tanpa data tenant lain.
 
 ## Pembagian tugas
 | Peran | Tugas | Area file |
