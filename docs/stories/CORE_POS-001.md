@@ -1,5 +1,5 @@
 # CORE_POS-001 — Domain pajak murni: PB1 include/exclude, SC, pembulatan tunai
-**Modul:** CORE_POS (domain, tanpa I/O) · **BP:** BP-04.S4, BR-01-7, BR-04-3, BR-04-4 · **Estimasi:** ≤1 hari agen · **Status:** Review
+**Modul:** CORE_POS (domain, tanpa I/O) · **BP:** BP-04.S4, BR-01-7, BR-04-3, BR-04-4 · **Estimasi:** ≤1 hari agen · **Status:** Approved
 **Dependensi:** — (paralel dengan PLATFORM-001) · **Dibutuhkan oleh:** CORE_POS-002, CORE_POS-003
 **Konteks (≤5):** `CLAUDE.md`, `BP-04` (BR-04-3/4), `BP-01` (BR-01-7), `ERD.md` §4–5.
 

@@ -1,5 +1,5 @@
 # Arsitektur — Modular Multi-Tenant Cafe ERP
-_2026-12-01 · status: final v1 · ringkasan keputusan: `docs/KEPUTUSAN.md`. Hosting uji coba: server founder + Cloudflare Tunnel (§4 KEPUTUSAN); topologi aplikasi sama di VPS maupun AWS._
+_2026-12-02 · status: final v1.1 (ADR-001, model cetak K6) · ringkasan keputusan: `docs/KEPUTUSAN.md`. Hosting uji coba: server founder + Cloudflare Tunnel (§6 KEPUTUSAN); topologi aplikasi sama di VPS maupun AWS._
 
 ## 1. Gaya: Modular Monolith, 1 deployable
 Satu proses API (HTTP + SSE + worker) dan satu Postgres. Modul dipisah secara **kode dan skema DB**, bukan jaringan.
@@ -39,10 +39,17 @@ flowchart TB
   CRM[mod-crm] --> POS
   DLV[mod-delivery] --> POS
   ACC[mod-accounting] --> POS & INV
+  ACC -. mendengar bila aktif .-> PRC
 ```
-- **Arah dependensi hanya `mod-* → core-*`** (dan sesuai matrix dokumen). Core **tidak pernah** memanggil modul opsional; core memancarkan event, modul opsional berlangganan.
+- **Dependensi modul = DAG berakar di core** (ADR-001). Tepi `-->` = **butuh aktif** (aktivasi ditolak bila induk nonaktif;
+  boleh memanggil facade dan mendengar event induk). Tepi `-.->` = **mendengar bila aktif** (hanya mendengar event, tanpa
+  syarat aktivasi). Gabungan tepi tidak boleh bersiklus. Core **tidak pernah** memanggil modul opsional.
 - **Inversi bila core butuh data opsional:** modul opsional yang memanggil facade core (mis. mod-crm → `CorePos.applyDiscount(source, source_id)`; mod-kds → `CorePos.markLinesReady/Served`), atau core mendefinisikan *port* yang diimplementasi modul opsional dan didaftarkan saat aktif.
-- **Tidak ada event mod → mod.** Status lintas modul diangkat lewat core: mod-kds menandai siap via facade core-pos, core-pos memancarkan `OrderReady`/`OrderServed`, lalu table-qr/delivery mendengar event core. Saat KDS nonaktif, kasir menandai siap secara manual.
+- **Menulis ke modul lain hanya lewat facade, di transaksi yang sama.** Mis. mod-procurement → `Inventory.receiveStock(tx)`
+  (tidak ada event `GoodsReceived` ke inventory). Event hanya untuk reaksi sepanjang tepi: `StockLow`→procurement,
+  `StockAdjusted`→accounting, event procurement→accounting (ACC⇢PRC).
+- **Status KDS → TABLE_QR tetap lewat core:** mod-kds menandai siap via facade core-pos, core-pos memancarkan `OrderReady`/`OrderServed`, lalu table-qr/delivery mendengar event core. Saat KDS nonaktif, kasir menandai siap secara manual.
+- Matrix + katalog event ada di `packages/contracts`; test di sana gagal bila ada siklus atau pemancar→pendengar tanpa tepi.
 - **Sinkron (query):** panggil *facade* publik modul lain (`modules/<x>/index.ts`), mis. POS → `Catalog.priceFor(outlet, item)`.
 - **Asinkron (efek samping):** domain event lewat outbox. Contoh: `OrderPaid` → tiket KDS, potong stok, poin CRM, jurnal.
 - **Data:** setiap modul punya **Postgres schema sendiri** (`pos.*`, `catalog.*`, …). Tidak boleh join ke tabel modul lain; pengecualian: `core-report` membaca lewat **view `reporting.*`** yang dimiliki modul sumber.
@@ -62,7 +69,7 @@ Modul CRUD sederhana (core-iam, core-catalog) boleh tanpa `domain/`. Modul berlo
 ## 4. Multi-tenancy
 | Level | Contoh tabel | Kolom kunci | Ditegakkan oleh |
 |---|---|---|---|
-| Platform | `platform.tenant`, `platform.outlet_module`, `platform.account`, `user_tenant_membership`, `pairing_code` | — | role `migrator` / fungsi `SECURITY DEFINER` teraudit |
+| Platform | `platform.tenant`, `platform.outlet_module`, `platform.account`, `user_tenant_membership`, `pairing_code` | — | role `migrator` (DDL) / fungsi `SECURITY DEFINER` teraudit milik `sys_fn` (ADR-002) |
 | Tenant (= Brand) | menu, resep, pelanggan, user | `tenant_id` | **RLS** (batas keamanan) |
 | Outlet | order, shift, stok, meja, tiket KDS | `tenant_id`, `outlet_id` | RLS untuk tenant + **otorisasi app (CASL)** untuk outlet |
 | Override | `catalog.outlet_price` | `tenant_id`, `outlet_id` | sama dengan Outlet |
@@ -81,7 +88,8 @@ Cloudflare → cloudflared (tunnel) → Fastify/Nest
   → PermissionGuard  (CASL: role × outlet × aksi)
   → Controller (validasi Zod) → UseCase
       → withTenant(ctx, tx => { repo…; outbox.add(event) })   // satu transaksi
-  → setelah commit: emit in-process → push SSE
+  → setelah commit: emit in-process hanya membangunkan relay outbox
+relay (advisory lock): isi outbox_event.seq + published_at → job pg-boss per handler + push SSE
 ```
 
 ## 6. Event & job
@@ -92,18 +100,22 @@ sequenceDiagram
   participant W as pg-boss relay
   participant H as handler modul
   POS->>DB: BEGIN; insert order+payment; insert outbox_event(OrderPaid); COMMIT
-  W->>DB: ambil outbox_event belum terkirim
-  W->>H: kds.createTicket / inventory.consume / crm.accrue / accounting.journal
-  H->>DB: cek modul aktif untuk outlet; proses; insert processed_event(event_id, handler)
+  W->>DB: pg_try_advisory_lock; ambil outbox_event ter-commit belum terbit; isi seq + published_at
+  W->>H: job (event_id, tenant_id): kds.createTicket / inventory.consume / crm.accrue / accounting.journal
+  H->>DB: withTenant: baca ulang event; cek modul aktif untuk outlet; proses; insert processed_event(event_id, handler)
 ```
-- Handler **idempoten** (`UNIQUE(event_id, handler)`), membawa `tenant_id`/`outlet_id`, jalan di `withTenant`.
+- Handler **idempoten** (`UNIQUE(event_id, handler)`); job hanya membawa id, handler membaca ulang data di `withTenant`.
+- `sys_relay` hanya punya policy pada `outbox_event` (SELECT + UPDATE `seq`/`published_at`) dan INSERT job di `pgboss`,
+  tanpa GRANT ke schema modul/bisnis. Isi `seq` + `boss.send({ db })` dalam satu transaksi. Detail & versi event: ADR-001.
 - Handler melewati diri jika modulnya nonaktif di outlet itu, sehingga mengaktifkan modul tidak butuh deploy.
 - Job terjadwal (EOD BP-09, retry webhook): fan-out 1 job per tenant lewat `list_active_tenants()`.
 
 ## 7. Realtime & offline
-- **SSE** per outlet: `GET /outlets/:id/stream?since=<event_id>`. Kursor = id `outbox_event` (UUIDv7, urut waktu), jadi catch-up setelah putus koneksi tinggal membaca outbox. Heartbeat 25 dtk.
+- **SSE** per outlet: `GET /outlets/:id/stream?since=<seq>`. Kursor = `outbox_event.seq`, nomor urut yang diberikan relay
+  tunggal saat publish (bukan UUIDv7: urutan id ≠ urutan commit), jadi catch-up setelah putus tidak melewatkan event.
+  Push terjadi saat relay publish. Heartbeat 25 dtk. Detail: ADR-001.
 - **POS offline** (hanya `apps/staff` route `/pos`):
-  1. Snapshot katalog + konfigurasi outlet berversi disimpan di IndexedDB.
+  1. Snapshot katalog + konfigurasi outlet berversi (integer `version`) disimpan di IndexedDB.
   2. Order + bayar tunai ditulis ke antrean lokal dengan UUIDv7; nomor struk `OUTLET-DEVICE-seq`. Server menyimpan
      `device.last_receipt_seq` dan mengirimnya saat login; bila storage terhapus dan nomor bentrok, server menambah
      sufiks + flag `receipt_no_conflict` (tidak menolak order).
@@ -113,13 +125,21 @@ sequenceDiagram
      klien: server meng-upsert dari `opened_at` + jam tutup hari.
   5. **PIN offline** hanya untuk staf yang login online di perangkat itu ≤24 jam terakhir (verifier PIN lokal + lockout).
   6. Saat offline dilarang: QRIS/non-tunai, void/refund, tutup shift.
+  7. Cetak offline: struk + salinan pesanan langsung ke printer yang tersambung (§7b).
 
 ## 7b. Perangkat, cetak, KDS, payment, pajak
 - **`core-device`** (modul inti, bukan di dokumen awal): registri perangkat outlet (POS, layar KDS, Print Station),
   printer, dan **routing cetak** (struk → printer kasir; item kategori bar/dapur → printer stasiun).
-  Cetak = `print_job` yang ditulis dalam transaksi + event outbox. Klien mengambil job lewat SSE dan mencetak dengan
-  `PrinterAdapter` di `apps/staff`: `WebBluetooth` / `WebUSB` (Android Chrome), `AirPrint` (`window.print`, iPad),
-  dan nanti `NativeBridge` (app iOS). iPad tanpa printer AirPrint menyerahkan job ke Print Station Android.
+- **Model cetak (K6):** dokumen cetak (struk, salinan pesanan, tiket) dibuat **fungsi murni di `packages/contracts`**,
+  lalu dicetak lewat `PrinterAdapter` di `apps/staff`: `WebBluetooth` / `WebUSB` (Android Chrome), `AirPrint`
+  (`window.print`, iPad), dan nanti `NativeBridge` (app iOS).
+  - **Online:** server = sumber kebenaran. `print_job` ditulis dalam transaksi + event outbox, di-routing `core-device`,
+    dikirim ke perangkat pencetak lewat SSE. iPad tanpa printer AirPrint menyerahkan job ke Print Station Android.
+  - **Offline:** POS mencetak struk + salinan pesanan ke printer yang tersambung langsung (Android BT/USB, iPad AirPrint
+    di LAN). Saat sinkron, server mencatat `print_job` `origin=offline_local` berstatus `printed` (tidak dicetak ulang),
+    dan tiket KDS order itu diberi flag `late_sync`. iPad offline tanpa printer AirPrint **tidak bisa mencetak**.
+  - **Web Bluetooth:** izin perangkat tidak dipulihkan otomatis setelah reload, jadi Print Station BT butuh 1 ketukan
+    "Hubungkan" setelah halaman dimuat ulang; alternatif: printer USB lewat OTG (WebUSB). Wajib diuji di perangkat nyata.
 - **`mod-kds`**: stasiun adalah entitas `kds.station` dengan `output_mode` = `screen` | `ticket` | `both`. Mode
   `ticket` membuat `print_job` lewat facade `core-device`; mode `screen` memakai antrean SSE.
 - **Payment** di `core-pos`: interface `PaymentProvider` (`createCharge`, `verifyWebhook`, `getStatus`).
@@ -143,7 +163,8 @@ apps/api/src/
   drizzle/    migrasi SQL (termasuk policy RLS & GRANT)
 apps/staff/   POS · KDS · Backoffice (route berbasis role & modul aktif, PWA scope /pos)
 apps/order/   QR self-order (ringan, online-only)
-packages/contracts/  skema Zod + daftar modul & dependency matrix + tipe event + fungsi murni pricing
+packages/contracts/  skema Zod + `common/rupiah.ts` (satu-satunya `RUPIAH_MAX`) + dependency matrix + tipe event berversi
+                     + fungsi murni pricing & dokumen cetak
 packages/ui/         design tokens + komponen shadcn
 ```
 Perubahan dari rencana awal: 3 frontend digabung jadi **2** (`staff`, `order`) supaya tim kecil hanya merawat satu build staf. `packages/db` dihapus: schema Drizzle tinggal di modul pemiliknya.

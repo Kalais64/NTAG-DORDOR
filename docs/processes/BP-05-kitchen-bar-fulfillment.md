@@ -26,7 +26,7 @@ sequenceDiagram
 | Langkah | Uraian | Modul pemilik |
 |---|---|---|
 | BP-05.S1 | Handler `OrderSubmitted`: pecah baris ke stasiun lewat rute kategori/produk; satu tiket per order per stasiun per kiriman | mod-kds |
-| BP-05.S2 | Keluaran per stasiun: `screen` (SSE), `ticket` (print job ke printer stasiun), atau `both` | mod-kds, core-device |
+| BP-05.S2 | Keluaran per stasiun: `screen` (SSE), `ticket` (`print_job` server ke printer stasiun; tidak untuk tiket `late_sync`), atau `both` | mod-kds, core-device |
 | BP-05.S3 | Staf mulai memproses tiket/item (`in_progress`) | mod-kds |
 | BP-05.S4 | Item/tiket siap → facade `CorePos.markLinesReady`; core-pos memancarkan `OrderReady` (kasir/pelayan/pelanggan QR diberi tahu) | mod-kds → core-pos |
 | BP-05.S5 | Pesanan diserahkan/diambil → `served`, timer berhenti → facade `CorePos.markLinesServed` (`OrderServed`) | mod-kds → core-pos |
@@ -46,12 +46,16 @@ sequenceDiagram
 - **BR-05-7** Tiket menampilkan nomor nota/antrean, kanal & tipe layanan, meja atau nama pelanggan, item, modifier, catatan.
 - **BR-05-8** Urutan tampil FIFO berdasarkan waktu kirim; pesanan aggregator ditandai agar tidak tertukar dengan take away.
 - **BR-05-9** Tiket tidak mengubah uang. Void/refund tetap diputuskan di POS (BP-04).
+- **BR-05-10** Tiket dari order yang tersinkron setelah offline diberi flag `late_sync` (aturan sistem). Tiket `late_sync` tidak membuat
+  `print_job` stasiun, karena salinan pesanan sudah dicetak lokal saat offline; di layar ditandai agar tidak dibuat dua kali.
 
 ## Pengecualian
-- Layar KDS putus koneksi → saat tersambung lagi mengambil tiket yang terlewat lewat `?since=` (catch-up SSE).
+- Layar KDS putus koneksi → saat tersambung lagi mengambil tiket yang terlewat lewat `?since=<seq>` (catch-up SSE, nomor urut outbox).
 - Printer stasiun gagal → job `failed`, peringatan ke kasir, bisa cetak ulang atau dialihkan ke printer kasir.
-- POS offline (internet outlet mati) → tiket tidak terkirim; POS mencetak salinan pesanan di printer kasir untuk diserahkan
-  manual ke bar/dapur. Saat sinkron, tiket untuk order yang sudah lunas dibuat dengan tanda `late_sync`.
+- POS offline (internet outlet mati) → tiket tidak terkirim; POS mencetak salinan pesanan langsung ke printer yang tersambung ke
+  perangkat itu (BR-04-15) untuk diserahkan manual ke bar/dapur. Saat sinkron, server mencatat cetakan itu sebagai `print_job`
+  `origin=offline_local` berstatus `printed` dan membuat tiket dengan flag `late_sync`: tampil di layar (mode `screen`/`both`) dengan
+  penanda, tetapi **tidak** dicetak ulang ke printer stasiun (BR-05-10).
 - Pesanan dibatalkan setelah minuman dibuat → tercatat batal; pencatatan bahan terbuang lewat BP-06.
 
 ## Domain event
@@ -63,5 +67,6 @@ MOD_KDS nonaktif → event diabaikan; POS hanya mencetak struk (bisa dibuat sali
 pesanan siap/diserahkan secara manual (BP-04.S11), sehingga pelanggan QR tetap melihat status siap.
 
 ## Android vs iPad
-Layar KDS berjalan di keduanya. Tiket cetak membutuhkan printer yang bisa dijangkau: Bluetooth/USB di perangkat Android
-(Print Station) atau printer AirPrint. Salinan pesanan saat offline di iPad hanya bisa dicetak bila printer AirPrint ada di jaringan lokal.
+Layar KDS berjalan di keduanya. Tiket cetak online = `print_job` server, dicetak perangkat host printer: Bluetooth/USB di Android
+(Print Station) atau printer AirPrint. Salinan pesanan saat offline: Android ke printer Bluetooth/USB-nya; iPad hanya bila printer
+AirPrint ada di jaringan lokal, selain itu tidak bisa mencetak dan pesanan disampaikan lisan/layar kasir.

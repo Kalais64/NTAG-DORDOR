@@ -19,21 +19,33 @@ _2026-12-01 · business-analyst · sumber: dokumen Planning & Feasibility (9 BP)
 - Modul inti selalu aktif. Modul opsional aktif **per outlet**; handler event melewati outlet yang modulnya nonaktif
   dan **tidak ada backfill** event saat modul nanti diaktifkan.
 - Uang = Rupiah utuh. Kuantitas = desimal 4 digit. Semua waktu disimpan UTC, ditampilkan di zona waktu outlet.
+- Catch-up SSE memakai `?since=<seq>` (nomor urut outbox yang diberi relay saat publish); `event_id` UUIDv7 hanya kunci idempotensi handler.
 - Nilai kebijakan yang bisa berbeda antar kafe adalah **setelan** dengan default hasil riset: ditulis "default X, dapat diatur
   <peran> per <level>, rentang …". Daftar lengkap & rumah datanya: `docs/data/ERD.md` §5. Nilai bertanda "(aturan sistem)" tidak bisa diatur.
 
 ## Module Dependency Matrix (aktivasi per outlet)
-| Modul | Butuh aktif | Catatan |
-|---|---|---|
-| MOD_TABLE_QR, MOD_KDS, MOD_CRM, MOD_DELIVERY | CORE_POS (selalu aktif) | — |
-| MOD_INVENTORY | CORE_CATALOG (selalu aktif) | — |
-| MOD_PROCUREMENT | MOD_INVENTORY | Inventory tidak bisa dimatikan selama Procurement aktif |
-| MOD_ACCOUNTING | MOD_INVENTORY | HPP butuh biaya konsumsi stok |
+Dependensi berbentuk DAG berakar di modul inti, dengan dua jenis tepi. **Butuh aktif** (→, keras): modul hanya bisa diaktifkan bila
+tujuannya aktif, dan tujuan tidak bisa dimatikan selama modul ini aktif. **Mendengar bila aktif** (⇢, lunak): modul mendengar event
+tujuan bila tujuan aktif di outlet itu, tanpa mensyaratkan aktivasi.
+
+| Modul | Butuh aktif (→) | Mendengar bila aktif (⇢) | Catatan |
+|---|---|---|---|
+| MOD_TABLE_QR, MOD_KDS, MOD_CRM, MOD_DELIVERY | CORE_POS (selalu aktif) | — | Status KDS ke TABLE_QR lewat core: facade `CorePos.markLinesReady/Served` → `OrderReady`/`OrderServed` |
+| MOD_INVENTORY | CORE_CATALOG (selalu aktif) | — | — |
+| MOD_PROCUREMENT | MOD_INVENTORY | — | Memanggil facade `Inventory.receiveStock(tx)`; mendengar `StockLow` |
+| MOD_ACCOUNTING | MOD_INVENTORY | MOD_PROCUREMENT | HPP butuh biaya konsumsi stok; mendengar `StockAdjusted`, `StockReceived`; jurnal hutang hanya bila Procurement aktif |
+
+**Tepi antar modul inti** juga dicatat di matrix (`packages/contracts`) dan ikut test bebas siklus, walau tidak memengaruhi
+aktivasi: core-pos → core-catalog (`variantsForSale`), core-shift (`currentShift`), core-device (`nextReceiptSeq`); core-shift →
+core-iam (`outletClock`). core-shift tidak bergantung pada core-pos: rekap tender lewat `ShiftTenderPort` (port milik core-shift,
+diimplementasikan core-pos lewat DI; BR-03-13).
 
 ## Katalog domain event lintas modul (lewat outbox)
 Arah: modul inti memancarkan event; modul opsional mendengar event inti dan menulis ke inti hanya lewat **facade** inti
 (mis. `CorePos.applyDiscount`, `CorePos.attachCustomer`, `CorePos.createOrder`, `CorePos.markLinesReady/Served`).
-Modul inti tidak pernah mendengar event modul opsional.
+Modul inti tidak pernah mendengar event modul opsional. Event antar modul opsional hanya mengalir dari tujuan tepi ke modul asal tepi
+(hulu → hilir: `StockLow` INV→PRC, `StockAdjusted`/`StockReceived` INV→ACC, event PRC→ACC lewat tepi lunak). Modul menulis ke modul lain **hanya lewat
+facade dalam transaksi yang sama**, searah tepi keras (satu-satunya antar modul opsional: `Inventory.receiveStock(tx)` dari PRC).
 
 | Event | Pemancar | Pendengar |
 |---|---|---|
@@ -46,8 +58,9 @@ Modul inti tidak pernah mendengar event modul opsional.
 | `OrderPaid`, `OrderRefunded` | core-pos | mod-kds, mod-inventory, mod-crm, mod-accounting, mod-table-qr, core-report |
 | `OrderReady`, `OrderServed` | core-pos | mod-table-qr (status pesanan QR), mod-delivery (siap diambil driver) |
 | `PrintJobCreated` | core-device | perangkat (SSE) |
-| `GoodsReceived`, `SupplierBillRecorded`, `SupplierPaid` | mod-procurement | mod-inventory, mod-accounting |
-| `StockAdjusted`, `StockLow` | mod-inventory | mod-accounting, mod-procurement |
+| `GoodsReceived`, `SupplierBillRecorded`, `SupplierPaid` | mod-procurement | mod-accounting (tepi lunak ⇢). Stok masuk **bukan** lewat event: facade `Inventory.receiveStock(tx)` |
+| `StockAdjusted`, `StockReceived` (hanya `source=direct`, penerimaan tanpa PO) | mod-inventory | mod-accounting (tepi ACC→INV) |
+| `StockLow` | mod-inventory | mod-procurement (tepi PRC→INV) |
 | `CustomerRegistered`, `PointsChanged` | mod-crm | — (notifikasi/SSE) |
 | `BusinessDayClosed` | core-shift | core-report, core-catalog (reset stok habis), mod-accounting |
 | `DailySummaryPublished` | core-report | mod-accounting |

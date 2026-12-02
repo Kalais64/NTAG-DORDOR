@@ -1,5 +1,5 @@
 # PLATFORM-003 — Interceptor idempotensi (`Idempotency-Key` + respons tersimpan)
-**Modul:** lapisan platform (`platform/idempotency`) · **BP:** BP-04.S5, S10; BR-04-10 · **Estimasi:** ≤1 hari agen · **Status:** Review
+**Modul:** lapisan platform (`platform/idempotency`) · **BP:** BP-04.S5, S10; BR-04-10 · **Estimasi:** ≤1 hari agen · **Status:** Approved
 **Dependensi:** PLATFORM-001 (`platform.idempotency_record`) · **Dibutuhkan oleh:** CORE_POS-002
 **Konteks (≤5):** `CLAUDE.md` (aturan wajib), `ARCHITECTURE.md` §5–7, `docs/data/ERD.md` §4, `BP-04` (BR-04-10).
 

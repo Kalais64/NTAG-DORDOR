@@ -30,6 +30,7 @@ DORA 2025, METR 2025). Perubahan metode hanya lewat evaluasi sprint dan persetuj
 | ≤1 hari agen, ≤5 dokumen konteks | Log run terisi |
 | | Story auth/tenant/pembayaran/uang/offline: uji keamanan QA LULUS |
 | | Sprint: SIT + regresi QA LULUS (Kamis), tanpa Blocker terbuka |
+| | Migrasi DB: jalan sebagai `migrator` (bukan superuser), hanya ekstensi trusted di RDS, tanpa `ALTER SYSTEM`/`CREATE ROLE` |
 
 ## Metrik "on the right way" (dicek tiap Jumat)
 | Metrik | Hijau | Merah |

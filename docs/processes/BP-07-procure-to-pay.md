@@ -9,7 +9,7 @@ flowchart LR
   SL[StockLow] -.saran.-> S2
   S2 --> S3{Disetujui?} -- ya --> S4[Terbitkan PO] --> S5[Terima barang GRN]
   S3 -- tidak --> X[Ditolak]
-  S5 --> GR[GoodsReceived → stok]
+  S5 --> GR[Inventory.receiveStock tx → stok, satu transaksi]
   S5 --> S6[Catat tagihan pemasok] --> S7[Bayar pemasok]
   S8[Belanja langsung tanpa PO] --> S5
 ```
@@ -20,10 +20,10 @@ flowchart LR
 | BP-07.S2 | Outlet membuat permintaan pembelian (saran dari stok minimum) | mod-procurement |
 | BP-07.S3 | Owner menyetujui/menolak permintaan | mod-procurement |
 | BP-07.S4 | Terbitkan PO ke pemasok (PDF/WhatsApp), status `issued` | mod-procurement |
-| BP-07.S5 | Terima barang (GRN): qty & harga aktual, tolak barang rusak, penerimaan sebagian → `GoodsReceived` | mod-procurement |
+| BP-07.S5 | Terima barang (GRN): qty & harga aktual, tolak barang rusak, penerimaan sebagian; posting GRN + facade `Inventory.receiveStock(tx)` dalam satu transaksi → `GoodsReceived` | mod-procurement (+mod-inventory via facade) |
 | BP-07.S6 | Catat tagihan/nota pemasok, cocokkan dengan PO & GRN | mod-procurement |
 | BP-07.S7 | Bayar pemasok (tunai dari laci, tunai dari brankas, transfer) → `SupplierPaid` | mod-procurement (+core-shift) |
-| BP-07.S8 | Belanja langsung (pasar/minimarket) tanpa PO: GRN dengan foto nota | mod-procurement |
+| BP-07.S8 | Belanja langsung (pasar/minimarket) tanpa PO: GRN dengan foto nota, stok masuk lewat `Inventory.receiveStock(tx)` seperti S5 | mod-procurement (+mod-inventory via facade) |
 
 ## Aturan bisnis
 - **BR-07-1** Pemasok & item pemasok di level tenant; permintaan, PO, GRN, tagihan di level outlet tujuan.
@@ -32,6 +32,7 @@ flowchart LR
   `procurement.receipt.over_approve` (default Manager/Owner).
 - **BR-07-4** Harga GRN berbeda dari harga PO ditandai; harga GRN menjadi harga terakhir item pemasok dan masuk biaya rata-rata (BR-06-5).
 - **BR-07-5** GRN yang sudah diposting tidak bisa diubah; koreksi lewat retur ke pemasok (GRN negatif dengan alasan).
+  Posting GRN/retur dan gerakan stoknya atomik: satu transaksi lewat facade `Inventory.receiveStock(tx)` (BR-06-12), bukan event.
 - **BR-07-6** PPN pada pembelian menjadi bagian biaya bahan, karena penjualan makanan/minuman kafe objek PBJT dan bukan objek PPN [S3].
 - **BR-07-7** Tagihan pemasok: `unpaid → partially_paid → paid`; jatuh tempo = tanggal tagihan + termin pemasok
   (`supplier.payment_term_days`: default 0 hari = tunai, dapat diatur Owner/Manager per pemasok (tenant), rentang 0–180 hari).
@@ -45,12 +46,13 @@ flowchart LR
 - Tagihan tidak cocok dengan GRN (qty/harga) → tagihan ditandai, pembayaran butuh persetujuan Owner.
 
 ## Domain event
-`GoodsReceived` (ke mod-inventory, mod-accounting), `SupplierBillRecorded`, `SupplierPaid` (ke mod-accounting).
-Mendengar `StockLow` untuk saran permintaan.
+`GoodsReceived`, `SupplierBillRecorded`, `SupplierPaid` (ke mod-accounting lewat tepi lunak ACC⇢PRC; diabaikan bila ACCOUNTING nonaktif).
+Stok tidak diperbarui lewat event, tetapi lewat facade `Inventory.receiveStock(tx)` (tepi keras PRC→INV). Mendengar `StockLow` untuk saran permintaan.
 
 ## Modul opsional nonaktif
 MOD_PROCUREMENT tidak bisa aktif tanpa MOD_INVENTORY. Bila nonaktif, stok masuk lewat penerimaan langsung di BP-06.S3 dan
-hutang pemasok tidak dilacak. MOD_ACCOUNTING nonaktif → tidak ada jurnal hutang.
+hutang pemasok tidak dilacak. MOD_ACCOUNTING nonaktif → tidak ada jurnal hutang. MOD_ACCOUNTING boleh aktif tanpa MOD_PROCUREMENT
+(tepi lunak): tanpa event pemasok, jurnal hutang tidak terbentuk.
 
 ## Android vs iPad
 Sama. GRN di tablet dengan foto nota (kamera perangkat); PDF PO dibagikan lewat menu share perangkat.

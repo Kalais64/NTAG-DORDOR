@@ -13,7 +13,7 @@ flowchart LR
 
 | Langkah | Uraian | Modul pemilik |
 |---|---|---|
-| BP-01.S1 | Operator membuat tenant, langganan trial, akun global owner + keanggotaan tenant, peran bawaan | platform, core-iam |
+| BP-01.S1 | Operator membuat tenant, langganan trial, akun global owner + keanggotaan tenant (fungsi teraudit `SECURITY DEFINER` milik `sys_fn`, ADR-002, dengan batas per jam), peran bawaan (facade core-iam), dalam satu transaksi | platform, core-iam |
 | BP-01.S2 | Owner membuat outlet (alamat, zona waktu, jam tutup hari, NPWPD, header/footer struk) → `OutletCreated` | core-iam |
 | BP-01.S3 | Owner meninjau setelan outlet yang terisi default (ERD §5): pajak & SC (BR-01-7), setelan shift & hari usaha (kas awal, toleransi selisih, batas kas keluar, hitung buta, tutup hari otomatis) | core-pos, core-shift |
 | BP-01.S4 | Owner mengaktifkan/menonaktifkan modul opsional per outlet (cek matrix) dan mengisi konfigurasinya: setelan modul (`outlet_module.config`), denah area & meja + QR, stasiun KDS, koneksi aggregator, bagan akun & aturan posting akuntansi | platform, mod-* |

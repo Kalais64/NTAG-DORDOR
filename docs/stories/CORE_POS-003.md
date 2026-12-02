@@ -1,5 +1,5 @@
 # CORE_POS-003 — Layar kasir POS (Android & iPad): keranjang, pratinjau pajak, bayar tunai
-**Modul:** CORE_POS (frontend `apps/staff`) · **BP:** BP-04.S1, S4–S6; BR-04-3/4/10/12 · **Estimasi:** ≤1 hari agen · **Status:** Review
+**Modul:** CORE_POS (frontend `apps/staff`) · **BP:** BP-04.S1, S4–S6; BR-04-3/4/10/12 · **Estimasi:** ≤1 hari agen · **Status:** Approved
 **Dependensi:** kontrak CORE_POS-002 dan CORE_CATALOG-001 (mulai dengan MSW), CORE_POS-001 (`pos/pricing`), layar CORE_IAM-001 &
 CORE_SHIFT-001; smoke terhadap API nyata setelah CORE_POS-002 dan CORE_CATALOG-001 selesai
 **Konteks (≤5):** `CLAUDE.md`, `BP-04`, `E1-seed.md`, `CORE_POS-002.md` (kontrak), prototipe branch `main` `pos.html` + `pos.css`.

@@ -27,17 +27,19 @@ referensi UX dan seed data. Jangan dikembangkan lebih lanjut; kode baru masuk ke
   role `migrator` (owner) / `app` / `sys_relay` (keduanya NOBYPASSRLS, bukan owner).
 - Events: **outbox minimal** (event lintas modul) + **pg-boss** di proses API. `@nestjs/event-emitter`
   hanya untuk notifikasi post-commit, bukan bus antar modul.
-- Realtime: **SSE** + heartbeat + catch-up `?since=<event_id>`. LISTEN/NOTIFY ditunda sampai API >1 instance.
+- Realtime: **SSE** + heartbeat + catch-up `?since=<seq>` (nomor urut dari relay outbox, ADR-001).
+  LISTEN/NOTIFY ditunda sampai API >1 instance.
 - Auth built-in: JWT 15 mnt + refresh berotasi + argon2id + PIN kasir. Modul aktif tidak disimpan di token.
 - Kontrak: **Zod v4** di `packages/contracts`, diimpor langsung oleh frontend (tanpa orval).
 - Frontend: **React 19 + Vite**, TanStack Router + Query, **Tailwind v4 + shadcn/ui**.
 - Perangkat: tablet Android (Chrome) **dan** iPad (Safari). iOS tidak punya Web Bluetooth/USB → cetak lewat
   `PrinterAdapter` + modul `core-device` (Print Station Android / AirPrint). Uji setiap fitur di kedua perangkat.
 - POS offline (route `/pos` saja): katalog read-only di IndexedDB (Dexie), antrean order + bayar tunai
-  dengan UUIDv7 sebagai idempotency key. Dilarang offline: QRIS/non-tunai, void/refund, tutup shift.
+  dengan UUIDv7 sebagai idempotency key; buka shift dan login PIN bersyarat (ARCHITECTURE §7); cetak struk ke
+  printer lokal, dicatat `origin=offline_local` saat sinkron. Dilarang offline: QRIS/non-tunai, void/refund, tutup shift.
 - Testing: Vitest, Testcontainers (Postgres asli, role non-superuser), Playwright smoke.
 - Infra uji coba: server founder + Cloudflare Tunnel, tanpa kartu kredit; VPS lokal saat klien pertama bayar;
-  AWS Jakarta hanya saat pemicu klien besar (lihat `docs/KEPUTUSAN.md` §4).
+  AWS Jakarta hanya saat pemicu klien besar (lihat `docs/KEPUTUSAN.md` §6).
 
 ## Struktur repo & kepemilikan
 
@@ -119,13 +121,15 @@ sketsa kontrak API/event, dampak data (tabel, tenant/outlet scope), pembagian tu
 
 - Setiap tabel bisnis punya `tenant_id` (dan `outlet_id` bila datanya level outlet) + policy RLS.
   Tenant context hanya dari token / payload job, tidak pernah dari input pengguna.
-- Arah dependensi `mod-* → core-*` saja; antar modul lewat facade publik atau domain event, bukan import internal
-  (ditegakkan dependency-cruiser). Tidak ada join ke tabel modul lain; laporan lewat view `reporting.*`.
+- Dependensi modul = **DAG berakar di core** (ADR-001): modul hanya memanggil facade / mendengar event modul yang
+  tertulis sebagai tepi di dependency matrix ("butuh aktif" atau "mendengar bila aktif"). Menulis ke modul lain hanya
+  lewat facade dalam transaksi yang sama; event untuk reaksi, bukan untuk menulis data milik modul lain. Tanpa import
+  internal (dependency-cruiser) dan tanpa join ke tabel modul lain; laporan lewat view `reporting.*`.
 - Endpoint modul opsional dilindungi `@RequiresModule('MOD_X')`; aktivasi modul per outlet menghormati
   Module Dependency Matrix; handler event melewati outlet yang modulnya nonaktif.
 - Uang: tipe `Rupiah` (`bigint`, rupiah utuh); pajak/SC dibulatkan **per nota**. Kuantitas: `numeric(14,4)`.
   Biaya per unit: `UnitCost` `numeric(18,4)`, hasil qty×biaya dibulatkan ke Rupiah.
-- Arah dependensi: core tidak memanggil modul opsional dan tidak ada event mod→mod (lihat ARCHITECTURE §2).
+- Core tidak memanggil modul opsional; tidak ada siklus dependensi (lihat ARCHITECTURE §2, ADR-001).
   Tidak pernah `float`. Pajak/SC sepenuhnya dikonfigurasi per outlet (`outlet_tax_settings`), tidak di-hardcode.
 - Payment lewat interface `PaymentProvider`; kredensial BYO-keys per outlet dienkripsi, tidak pernah ke klien.
 - Outbox ditulis dalam transaksi yang sama; handler idempoten (`UNIQUE(event_id, handler)`).

@@ -1,5 +1,5 @@
 # CORE_IAM-001 — Login PIN kasir di perangkat terpasang + lockout
-**Modul:** CORE_IAM (+ AuthGuard & `DeviceStatusPort` di `platform/auth`, adapter di core-device) · **BP:** BP-03.S1, BR-01-9, BR-01-11 · **Estimasi:** ≤1 hari agen · **Status:** Review
+**Modul:** CORE_IAM (+ AuthGuard & `DeviceStatusPort` di `platform/auth`, adapter di core-device) · **BP:** BP-03.S1, BR-01-9, BR-01-11 · **Estimasi:** ≤1 hari agen · **Status:** Approved
 **Dependensi:** PLATFORM-001 · **Dibutuhkan oleh:** CORE_SHIFT-001 (`CoreIam.outletClock`), CORE_CATALOG-001, CORE_POS-002, CORE_POS-003
 **Konteks (≤5):** `CLAUDE.md`, `BP-01` (BR-01-9/11), `ERD.md` §4–5, `E1-seed.md`, `ARCHITECTURE.md` §4–5.
 

@@ -23,11 +23,11 @@ sequenceDiagram
 |---|---|---|
 | BP-03.S1 | Kasir login PIN di perangkat POS yang terpasang ke outlet | core-iam, core-device |
 | BP-03.S2 | Buka shift di perangkat: input kas awal; server membuat/memakai hari usaha (BR-03-11) | core-shift |
-| BP-03.S3 | Pembayaran BP-04 dan refund tunai dicatat ke shift aktif perangkat | core-pos → core-shift |
+| BP-03.S3 | Pembayaran BP-04 dan refund tunai dicatat ke shift aktif perangkat: core-pos mengisi `shift_id` dari facade `CoreShift.currentShift` | core-pos → core-shift |
 | BP-03.S4 | Kas masuk / kas keluar (beli es batu, galon) / setor ke brankas, dengan kategori & alasan | core-shift |
 | BP-03.S5 | Buka laci tanpa transaksi ("no sale") dicatat | core-shift, audit |
 | BP-03.S6 | Tutup shift: kasir menghitung kas fisik (per pecahan atau total) tanpa melihat angka sistem | core-shift |
-| BP-03.S7 | Sistem menghitung kas seharusnya & selisih, rekap per metode bayar, mencetak laporan shift | core-shift, core-device |
+| BP-03.S7 | Sistem menghitung kas seharusnya & selisih, rekap per metode bayar, mencetak laporan shift. Rekap penjualan/refund diambil lewat port `ShiftTenderPort` milik core-shift yang diimplementasikan core-pos (DI), bukan dengan membaca tabel `pos.*` | core-shift (+core-pos via port), core-device |
 | BP-03.S8 | Selisih melebihi toleransi → alasan + persetujuan supervisor; manager bisa menutup paksa shift perangkat rusak | core-shift, audit |
 
 ## Aturan bisnis
@@ -55,6 +55,9 @@ sequenceDiagram
   dengan flag `shift_overlap`. Hari usaha tidak pernah dibuat perangkat; server membuat/memakai hari usaha dari waktu buka + jam tutup hari.
 - **BR-03-12** Login PIN saat offline hanya untuk staf yang pernah login online di perangkat itu dalam jendela offline (default 24 jam,
   rentang 1–72, setelan platform yang diatur admin Seduhin); percobaan salah dikunci secara lokal dengan aturan yang sama (BR-01-9).
+- **BR-03-13** Arah dependensi (aturan sistem): core-pos → core-shift (`CoreShift.currentShift`). core-shift tidak mengimpor core-pos;
+  rekap tender per shift (penjualan tunai setelah kembalian & pembulatan, refund tunai, total per metode bayar) diminta lewat
+  `ShiftTenderPort` yang didefinisikan core-shift dan diimplementasikan core-pos lewat DI, dalam transaksi tutup shift yang sama.
 
 ## Pengecualian
 - Perangkat rusak/hilang saat shift terbuka → manager menutup paksa dari perangkat lain dengan hitungan fisik manager.

@@ -1,6 +1,6 @@
 # CORE_SHIFT-001 — Buka shift online + upsert hari usaha oleh server
-**Modul:** CORE_SHIFT · **BP:** BP-03.S2, BR-03-1, BR-03-3, BR-03-11, BR-09-1 · **Estimasi:** ≤1 hari agen · **Status:** Review
-**Dependensi:** PLATFORM-002, CORE_IAM-001 (`CoreIam.outletClock`), CORE_CATALOG-001 (codec `Rupiah` untuk `openingFloat`) · **Dibutuhkan oleh:** CORE_POS-002, CORE_POS-003
+**Modul:** CORE_SHIFT · **BP:** BP-03.S2, BR-03-1, BR-03-3, BR-03-11, BR-09-1 · **Estimasi:** ≤1 hari agen · **Status:** Approved
+**Dependensi:** PLATFORM-002, CORE_IAM-001 (`CoreIam.outletClock`), CORE_CATALOG-001 (`RupiahCodec` untuk `openingFloat`) · **Dibutuhkan oleh:** CORE_POS-002, CORE_POS-003
 **Konteks (≤5):** `CLAUDE.md`, `BP-03`, `BP-09` (BR-09-1), `ERD.md` §4–5, `E1-seed.md`.
 
 **User story:** Sebagai kasir, setelah login PIN saya membuka shift dengan kas awal yang sudah terisi dari setelan outlet (boleh saya
@@ -14,6 +14,7 @@ ubah), agar laci perangkat ini siap menerima pembayaran dan semua transaksinya m
 - Hari usaha **hanya dibuat server**: `business_date` = tanggal lokal (`timezone`) dari `opened_at` server, dikurangi 1 hari bila
   jam lokal < `dayCutoff`; keduanya dibaca lewat facade `CoreIam.outletClock(tx, outletId)` (CORE_IAM-001), tidak membaca tabel `iam.*`. Upsert unik (outlet, `business_date`) aman untuk permintaan bersamaan. Hari berstatus `closed` → tolak.
 - Satu transaksi: insert `business_day` (bila belum ada) + `shift` + `outbox_event` `ShiftOpened` v1.
+- core-shift tidak mengimpor core-pos (BR-03-13); facade `CoreShift.currentShift` dipanggil core-pos, bukan sebaliknya.
 
 ## Acceptance criteria
 | # | Given / When / Then | Test |
@@ -28,7 +29,7 @@ ubah), agar laci perangkat ini siap menerima pembayaran dan semua transaksinya m
 | Endpoint (Bearer access token PIN) | Request (Zod, strict) | Respons |
 |---|---|---|
 | `GET /shifts/current` | — | `{ shift: Shift \| null, defaultOpeningFloat: Rupiah }` |
-| `POST /shifts/open` · izin `shift.open` | `{ id: uuidv7, openingFloat?: Rupiah }` (codec `Rupiah`, CORE_CATALOG-001) | 201/200 `Shift` · 403 · 409 `SHIFT_ALREADY_OPEN` / `BUSINESS_DAY_CLOSED` / `ID_CONFLICT` |
+| `POST /shifts/open` · izin `shift.open` | `{ id: uuidv7, openingFloat?: Rupiah }` (`RupiahCodec`, CORE_CATALOG-001) | 201/200 `Shift` · 403 · 409 `SHIFT_ALREADY_OPEN` / `BUSINESS_DAY_CLOSED` / `ID_CONFLICT` |
 `Shift = { id, outletId, deviceId, businessDate: 'YYYY-MM-DD', openingFloat, openedBy, openedAt, openedOffline, status }`.
 Event `ShiftOpened` v1: `{ shiftId, outletId, deviceId, businessDayId, businessDate, openingFloat, openedBy, openedAt }`.
 
@@ -49,4 +50,4 @@ Event `ShiftOpened` v1: `{ shiftId, outletId, deviceId, businessDayId, businessD
 | DevOps | — (pakai pipeline PLATFORM-001/CORE_IAM-001) | — |
 PR BE dan PR FE terpisah (METODE §Prinsip 4); PR FE mulai dari kontrak PR 1 dengan MSW. Bila salah satu PR melewati ±400 baris, story dipecah.
 
-**Di luar scope:** buka shift offline, tutup shift, kas masuk/keluar, cek status langganan `suspended` (BR-01-13), tutup hari.
+**Di luar scope:** buka shift offline, tutup shift (termasuk `ShiftTenderPort`, BR-03-13), kas masuk/keluar, cek status langganan `suspended` (BR-01-13), tutup hari.

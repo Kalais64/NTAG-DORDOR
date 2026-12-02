@@ -1,5 +1,5 @@
 # Keputusan Final — Seduhin (Modular Multi-Tenant Cafe ERP)
-_Berlaku per 2026-12-01. Hanya berisi keputusan yang sudah fix. Draf riset dan anggaran yang sudah tidak berlaku
+_Berlaku per 2026-12-01, diperbarui 2026-12-02 (ADR-001, model cetak). Hanya berisi keputusan yang sudah fix. Draf riset dan anggaran yang sudah tidak berlaku
 dihapus dari folder (masih ada di riwayat git branch `chore/ai-team-planning`). Detail arsitektur: `docs/architecture/ARCHITECTURE.md`._
 
 ## 1. Batasan bisnis
@@ -18,7 +18,7 @@ dihapus dari folder (masih ada di riwayat git branch `chore/ai-team-planning`). 
 | Nama kerja | **Seduhin** (bisa diganti nanti). Domain `seduhin.biz.id` — tersedia per cek RDAP PANDI 2026-12-01 |
 | Subdomain | `app.` (staf: POS/KDS/backoffice), `order.` (QR pelanggan), `api.` |
 | Pilot | **1 outlet dulu**, maks **3 outlet / 1–2 brand** selama pilot (kapasitas founder solo + server rumah) |
-| Fase 1 (sekarang) | CORE_IAM, CORE_CATALOG, CORE_POS, CORE_SHIFT, CORE_REPORT, MOD_TABLE_QR, MOD_KDS |
+| Fase 1 (sekarang) | Lapisan platform, CORE_IAM, CORE_DEVICE (perangkat, pairing, cetak), CORE_CATALOG, CORE_POS, CORE_SHIFT, CORE_REPORT, MOD_TABLE_QR, MOD_KDS |
 | Fase 2–3 | Inventory, procurement, CRM, delivery, accounting: **setelah klien berbayar pertama** |
 
 ## 3. Perangkat POS: tablet Android **dan** iPad
@@ -30,6 +30,10 @@ dihapus dari folder (masih ada di riwayat git branch `chore/ai-team-planning`). 
 | App native iOS | Tidak perlu | Ditunda sampai ada klien berbayar (Apple Developer Program berbayar) |
 
 Syarat pilot dengan iPad: outlet punya minimal 1 perangkat Android (tablet/HP lama) sebagai Print Station.
+
+Catatan cetak: Print Station Bluetooth perlu **1 ketukan "Hubungkan"** setiap halaman dimuat ulang, atau pakai printer
+USB lewat kabel OTG. Saat internet/server mati, POS mencetak langsung ke printer yang tersambung (Android BT/USB, iPad
+AirPrint); **iPad tanpa printer AirPrint tidak bisa mencetak saat offline**. Detail: ARCHITECTURE §7b.
 
 ## 4. Aturan fitur
 - **KDS**: bagian dari modul `MOD_KDS`. Tiap stasiun (bar/dapur) dikonfigurasi per outlet: **layar**, **tiket cetak**, atau **keduanya**.
@@ -46,12 +50,12 @@ Syarat pilot dengan iPad: outlet punya minimal 1 perangkat Android (tablet/HP la
 | Bahasa / repo | TypeScript, Node 22 LTS, pnpm workspaces + Turborepo |
 | Backend | NestJS (Fastify), modular monolith, satu module per modul ERP |
 | Database | PostgreSQL 16 + Drizzle (versi exact), satu schema per modul, RLS + `FORCE RLS` |
-| Events / jobs | Outbox minimal + pg-boss di proses API |
-| Realtime | SSE + heartbeat + catch-up `?since=` |
+| Events / jobs | Outbox minimal + relay tunggal + pg-boss di proses API; dependensi modul = DAG berakar di core (ADR-001) |
+| Realtime | SSE + heartbeat + catch-up `?since=<seq>` (nomor urut dari relay, ADR-001) |
 | Auth | Built-in: JWT 15 mnt + refresh berotasi + argon2id + PIN kasir |
 | Kontrak | Zod v4 di `packages/contracts`, diimpor langsung frontend |
 | Frontend | React 19 + Vite, TanStack Router/Query, Tailwind v4 + shadcn/ui. 2 app: `apps/staff`, `apps/order` |
-| Offline POS | Order + bayar tunai saja (UUIDv7 + idempotency). Tanpa QRIS, void/refund, tutup shift saat offline |
+| Offline POS | Order + bayar tunai (UUIDv7 + idempotency), buka shift dan login PIN dengan syarat ARCHITECTURE §7, cetak ke printer tersambung. Tanpa QRIS, void/refund, tutup shift saat offline |
 | Testing | Vitest, Testcontainers (Postgres asli), Playwright smoke (Chrome Android + Safari iPad) |
 | **Tidak dipakai / ditunda** | orval, LISTEN/NOTIFY (sampai >1 instance), Redis, PgBouncer, Kubernetes |
 
@@ -61,6 +65,10 @@ Syarat pilot dengan iPad: outlet punya minimal 1 perangkat Android (tablet/HP la
 | **Uji coba & pilot (sekarang)** | PC/laptop founder (Ubuntu, Docker Compose: API + Postgres) → **Cloudflare Tunnel bernama** (dibuat via CLI `cloudflared`, tanpa onboarding Zero Trust) → `api.seduhin.biz.id`. Frontend di **Cloudflare Pages**. Backup: WAL-G ke disk USB + `pg_dump` harian → Google Drive via **rclone dengan OAuth client sendiri** (consent screen *In production*) | Domain Rp9.900 th-1 + listrik ±Rp15rb/bln |
 | **Klien pertama membayar** | Pindah ke VPS lokal **Biznet Gio NEO Lite** (bayar transfer), Compose & tunnel sama; server rumah jadi staging + salinan backup | Rp80–109rb/bln |
 | **Klien besar** | AWS Jakarta (Lightsail + RDS PostgreSQL, PITR) saat >20 outlet, DB >3 GB, CPU p95 >60%, atau data wajib di Jakarta | ±Rp0,9–1 jt/bln |
+
+Sprint 0/E1 boleh memakai **quick tunnel** tanpa domain, dengan satu origin (staff + API di path `/api`). Domain wajib
+ada sebelum story SSE/offline/pairing pertama; kapan dibeli: menunggu pemilik.
+Migrasi DB berjalan sebagai `migrator` tanpa superuser (portabel ke RDS; DoD di `docs/plan/METODE.md`).
 
 Syarat wajib sebelum data kafe nyata masuk: uji restore backup lulus. Kafe pilot diberi tahu bahwa server berada di mesin pribadi tanpa SLA.
 

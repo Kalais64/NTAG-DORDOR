@@ -38,7 +38,10 @@ flowchart LR
 - **BR-02-9** Produk yang dijual tanpa resep tetap bisa dijual; muncul di laporan "produk tanpa resep" bila MOD_INVENTORY aktif.
 - **BR-02-10** Saat menandai "habis", staf memilih masa berlakunya (`outlet_price.sold_out_until`, per outlet per varian): default
   sampai hari usaha ditutup (BP-09) lalu kembali "tersedia", atau sampai diubah manual.
-- **BR-02-11** Setiap perubahan katalog menaikkan versi katalog outlet; POS offline memakai versi terakhir yang diunduh.
+- **BR-02-11** Setiap perubahan katalog menaikkan versi katalog outlet (`catalog_version.version`, integer naik 1 dalam transaksi
+  perubahan; baris dibuat lazy oleh core-catalog lewat upsert; perubahan level tenant = satu update untuk semua outlet tenant; hanya
+  core-catalog yang menulis). Snapshot POS offline dikunci dengan (`catalog_version.version`, `outlet_tax_settings.version`); POS offline
+  memakai snapshot terakhir yang diunduh dan menarik ulang bila salah satu versi naik.
   Order offline dengan harga lama tetap diterima dengan flag `price_mismatch` (harga di order yang berlaku).
 - **BR-02-12** Item tanpa rute stasiun masuk ke stasiun bawaan outlet; produk siap jual (mis. botol air) boleh ditandai "tanpa produksi".
 

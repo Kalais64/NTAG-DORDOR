@@ -1,6 +1,6 @@
 # CORE_POS-002 — API buat order + bayar tunai (CreateCashOrder)
 **Modul:** CORE_POS (+ facade `CoreDevice.nextReceiptSeq`) · **BP:** BP-04.S1, S3, S5, S6; BR-03-2, BR-04-1/2/3/4/10/12
-· **Estimasi:** ≤1 hari agen · **Status:** Review
+· **Estimasi:** ≤1 hari agen · **Status:** Approved
 **Dependensi:** PLATFORM-002, PLATFORM-003, CORE_IAM-001, CORE_SHIFT-001 (`CoreShift.currentShift`), CORE_CATALOG-001
 (`CoreCatalog.variantsForSale`), CORE_POS-001 · **Dibutuhkan oleh:** CORE_POS-003 (kontrak dulu)
 **Konteks (≤5):** `CLAUDE.md`, `BP-04`, `ERD.md` §4, `E1-seed.md`, `CORE_POS-001.md`.
@@ -34,7 +34,7 @@ kembalian yang dihitung server sesuai setelan outlet, tanpa order ganda bila per
 | Galat | 400 `VALIDATION` · 403 `FORBIDDEN` · 409 `NO_OPEN_SHIFT` · 422 `VARIANT_NOT_FOUND` / `INSUFFICIENT_TENDER` · galat idempotensi PLATFORM-003 |
 | Facade `core-device/index.ts` | `CoreDevice.nextReceiptSeq(tx, deviceId) → { outletCode, deviceCode, seq }` |
 | Event v1 | `OrderSubmitted { orderId, outletId, businessDate, lines: [{ orderLineId, productId, variantId, qty }] }` · `OrderPaid { orderId, outletId, shiftId, businessDate, grandTotal, taxTotal, serviceCharge, rounding, payments: [{ kind, amount }] }` |
-Semua uang di JSON memakai codec `Rupiah`/`RupiahSigned` dari CORE_CATALOG-001 (integer ≤ `RUPIAH_MAX` ↔ `bigint`); `bigint` di DB.
+Semua uang di JSON memakai `RupiahCodec`/`SignedRupiahCodec` dari CORE_CATALOG-001 (integer ≤ `RUPIAH_MAX` ↔ `bigint`; mis. `rounding` memakai `SignedRupiahCodec`); `bigint` di DB.
 
 ## Dampak data
 | Tabel | Baca / tulis | Level |
@@ -51,8 +51,9 @@ Semua uang di JSON memakai codec `Rupiah`/`RupiahSigned` dari CORE_CATALOG-001 (
 |---|---|---|
 | BE · PR tunggal (±330 baris non-test) | Kontrak **dulu** (±70, dibagikan ke CORE_POS-003), use case CreateCashOrder + repository + pemetaan totals → kolom (±200), `CoreDevice.nextReceiptSeq` (±30), controller + event (±30), test AC1–4 | `packages/contracts/src/pos/` (kecuali `pricing*`), `apps/api/src/modules/core-pos/` (kecuali `api/catalog.controller.ts` dan `infra/tax-settings.repository.ts`), `apps/api/src/modules/core-device/index.ts` + `application/` |
 | FE | — (layar: CORE_POS-003) | — |
-`core-pos.module.ts` dan repository `outlet_tax_settings` dibuat oleh CORE_CATALOG-001; story ini hanya memakainya (menambah provider CreateCashOrder ke modul, repository tidak diubah).
 | DevOps | — | — |
+
+`core-pos.module.ts` dan repository `outlet_tax_settings` dibuat oleh CORE_CATALOG-001; story ini hanya memakainya (menambah provider CreateCashOrder ke modul, repository tidak diubah).
 
 **Di luar scope:** `GET /pos/catalog` (CORE_CATALOG-001), diskon, modifier, open bill, QRIS/EDC/split, void/refund, cetak struk,
 sinkron offline, KDS, harga/ketersediaan per outlet.

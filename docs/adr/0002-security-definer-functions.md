@@ -1,0 +1,50 @@
+# ADR-002 — Fungsi `SECURITY DEFINER` (pemilik `sys_fn`)
+_2026-12-02 · Status: **Diterima** (usulan supervisor, disetujui orchestrator) · Terkait: ARCHITECTURE §4, ERD `platform.*`,
+ADR-001, PLATFORM-001, PLATFORM-004, story pairing CORE_DEVICE_
+
+## Konteks
+- Beberapa operasi harus melintasi batas tenant atau menyentuh tabel platform tanpa konteks tenant: provisioning tenant
+  (BP-01.S1), penebusan `pairing_code` (perangkat belum punya tenant), dan akses `platform.account` (role `app` tanpa SELECT).
+- ARCH §4 menyebut "role `migrator` / fungsi `SECURITY DEFINER`" tanpa menetapkan pemilik fungsi.
+- `FORCE ROW LEVEL SECURITY` juga berlaku bagi **owner tabel** (`migrator`) [1]. Agar fungsi milik `migrator` jalan,
+  policy harus `TO migrator` di banyak tabel. Itu terlalu luas, karena migrator memiliki semua tabel.
+- Fungsi `SECURITY DEFINER` rawan dibajak lewat `search_path`, dan secara bawaan bisa dieksekusi `PUBLIC` [2].
+
+## Keputusan
+1. **Role khusus `sys_fn`**: `NOLOGIN`, `NOBYPASSRLS`, bukan owner tabel. Dibuat oleh bootstrap infra (bukan migrasi,
+   sesuai DoD tanpa `CREATE ROLE`), bersama `migrator`/`app`/`sys_relay`. `migrator` diberi keanggotaan `sys_fn`
+   (`INHERIT FALSE`) hanya agar bisa `ALTER FUNCTION … OWNER TO sys_fn`.
+2. **Hak `sys_fn` sempit per tabel:** GRANT hanya kolom/aksi yang dipakai fungsinya, ditambah policy RLS `TO sys_fn`
+   per tabel dengan predikat sesempit mungkin (mis. hanya baris `pairing_code` berstatus `issued` dan belum kedaluwarsa).
+3. **Pola wajib setiap fungsi:**
+   - `SECURITY DEFINER` + `SET search_path = pg_catalog, <schema>` (pg_temp terakhir/tidak ada); nama objek dikualifikasi schema.
+   - `REVOKE EXECUTE … FROM PUBLIC`; `GRANT EXECUTE` hanya ke `app`.
+   - **Audit:** setiap pemanggilan (berhasil/gagal) menulis `audit_log` di dalam fungsi.
+   - **Rate-limit:** per kunci (IP/perangkat/aktor) di dalam fungsi, selain rate limit di API.
+   - Input divalidasi di fungsi; keluaran minimal (id/token, bukan baris penuh).
+4. **Pemakai:** provisioning tenant (PLATFORM-004) dan penebusan `pairing_code` (story pairing CORE_DEVICE). Akses
+   `platform.account` (login global) memakai pola yang sama.
+5. **Penegakan:** test katalog (lanjutan PLATFORM-001) gagal bila fungsi `SECURITY DEFINER` dimiliki selain `sys_fn`,
+   tanpa `search_path` terkunci, atau `PUBLIC` masih punya EXECUTE.
+
+## Alternatif ditolak
+| Alternatif | Alasan ditolak |
+|---|---|
+| Fungsi milik `migrator` + policy `TO migrator` | Owner semua tabel; policy jadi pintu lebar ke seluruh data |
+| Role ber-`BYPASSRLS` sebagai pemilik | Mematikan dinding tenant untuk seluruh isi fungsi |
+| Operasi lintas tenant di aplikasi dengan role `app` | `app` butuh hak lintas tenant; melanggar "tenant hanya dari token" |
+| Koneksi admin terpisah di API | Kredensial kuat di proses API; sulit diaudit |
+
+## Konsekuensi
+- (+) Hak lintas tenant terkurung di fungsi kecil yang teraudit dan diuji katalog.
+- (−) Tambah satu role di bootstrap (devops) dan policy per tabel. Jalan di RDS: role biasa, tanpa superuser [3].
+- Tindak lanjut: devops (role `sys_fn` di bootstrap), BA (PLATFORM-004, AC katalog fungsi di PLATFORM-001, story pairing),
+  BE (fungsi + test).
+
+## Sumber
+1. PostgreSQL 16, Row Security Policies (`FORCE ROW LEVEL SECURITY` untuk owner; `BYPASSRLS`):
+   https://www.postgresql.org/docs/16/ddl-rowsecurity.html
+2. PostgreSQL 16, CREATE FUNCTION, *Writing SECURITY DEFINER Functions Safely*:
+   https://www.postgresql.org/docs/16/sql-createfunction.html#SQL-CREATEFUNCTION-SECURITY
+3. AWS RDS, master user & role (tanpa superuser penuh):
+   https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Appendix.PostgreSQL.CommonDBATasks.Roles.html

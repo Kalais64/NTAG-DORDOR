@@ -1,13 +1,13 @@
 # BP-06 Inventory Consumption & Stock Control
 **Tujuan:** stok bahan per outlet tercatat otomatis dari penjualan dan pergerakan fisik, sehingga HPP, susut, dan kebutuhan
 belanja terlihat. **Aktor:** Sistem, Manager outlet, Staf (barista/gudang), Owner. **Pemicu:** `OrderPaid`, `OrderRefunded`,
-`GoodsReceived`, jadwal opname, bahan rusak, kiriman antar outlet. **Fase:** 2 (MOD_INVENTORY).
+GRN diposting (facade `Inventory.receiveStock` dari BP-07), jadwal opname, bahan rusak, kiriman antar outlet. **Fase:** 2 (MOD_INVENTORY).
 
 ```mermaid
 flowchart LR
   OP[OrderPaid] --> S1[Konsumsi resep]
   RF[OrderRefunded + kembalikan stok] --> S2[Balik konsumsi]
-  GR[GoodsReceived / terima langsung] --> S3[Stok masuk + biaya rata-rata]
+  GR[Inventory.receiveStock dari GRN / terima langsung] --> S3[Stok masuk + biaya rata-rata]
   S4[Produksi bahan setengah jadi] & S5[Waste] & S6[Transfer antar outlet] & S7[Stock opname] --> L[(Ledger stok)]
   S1 & S2 & S3 --> L --> S8[Saldo & peringatan stok minimum]
 ```
@@ -16,7 +16,7 @@ flowchart LR
 |---|---|---|
 | BP-06.S1 | Handler `OrderPaid`: pecah resep varian + opsi modifier → gerakan `sale` per bahan | mod-inventory |
 | BP-06.S2 | Handler `OrderRefunded` bertanda "kembalikan stok" → gerakan balik | mod-inventory |
-| BP-06.S3 | Stok masuk: `GoodsReceived` (BP-07) atau penerimaan langsung tanpa PO; hitung ulang biaya rata-rata | mod-inventory |
+| BP-06.S3 | Stok masuk: facade `Inventory.receiveStock(tx)` yang dipanggil mod-procurement saat GRN/retur diposting (BP-07.S5, S8; satu transaksi dengan GRN), atau penerimaan langsung tanpa PO (→ `StockReceived` `source=direct`; bayar tunai dari laci lewat facade core-shift); hitung ulang biaya rata-rata | mod-inventory (+core-shift via facade) |
 | BP-06.S4 | Produksi bahan setengah jadi (sirup gula aren, cold brew): bahan keluar, bahan jadi masuk | mod-inventory |
 | BP-06.S5 | Catat waste (kedaluwarsa, rusak, tumpah, salah buat) bahan atau produk | mod-inventory |
 | BP-06.S6 | Transfer antar outlet: kirim → terima (jumlah aktual) | mod-inventory |
@@ -42,6 +42,12 @@ flowchart LR
 - **BR-06-10** Saat MOD_INVENTORY pertama aktif, saldo awal diisi lewat opname pertama; penjualan sebelumnya tidak diproses.
 - **BR-06-11** `StockLow` dipancarkan saat saldo turun ke/di bawah stok minimum bahan (`stock_balance.min_qty`): default kosong = tanpa
   peringatan, dapat diatur Manager per outlet per bahan, rentang ≥0 (satuan dasar).
+- **BR-06-12** Stok masuk dari GRN dicatat atomik (aturan sistem): mod-procurement memanggil `Inventory.receiveStock(tx)` di dalam transaksi
+  posting GRN, sehingga GRN `posted` selalu punya gerakan `receipt`/`return` dan sebaliknya. Gagal di stok = GRN batal diposting.
+- **BR-06-13** Penerimaan langsung tanpa PO (aturan sistem) memancarkan `StockReceived.v1` (`source=direct`, tanpa `goods_receipt_id`;
+  bahan, qty, nilai Rupiah, cara bayar) untuk jurnal mod-accounting lewat tepi ACC→INV. Penerimaan lewat `receiveStock(tx)` dari
+  procurement **tidak** memancarkannya (sudah dijurnal dari `GoodsReceived`), sehingga tidak ada jurnal ganda. Bayar tunai dari laci
+  dicatat sebagai kas keluar shift lewat facade core-shift dalam transaksi yang sama (BR-03-7 berlaku).
 
 ## Pengecualian
 - Resep belum ada → tidak ada konsumsi; produk masuk daftar "produk tanpa resep".
@@ -50,11 +56,13 @@ flowchart LR
 - Penerima transfer menolak barang rusak → jumlah diterima 0, selisih sebagai waste pengirim.
 
 ## Domain event
-Mendengar `OrderPaid`, `OrderRefunded`, `GoodsReceived`. Memancarkan `StockAdjusted` (waste/opname/transfer, untuk jurnal) dan `StockLow`.
+Mendengar `OrderPaid`, `OrderRefunded`. Menyediakan facade `Inventory.receiveStock(tx)` untuk mod-procurement (tepi keras PRC→INV).
+Memancarkan `StockAdjusted` (waste/opname/transfer) dan `StockReceived` (hanya penerimaan langsung) untuk jurnal mod-accounting,
+serta `StockLow` (untuk saran mod-procurement).
 
 ## Modul opsional nonaktif
 MOD_INVENTORY nonaktif → event penjualan diabaikan, menu stok tersembunyi. MOD_PROCUREMENT nonaktif → stok masuk lewat penerimaan
-langsung (S3). MOD_ACCOUNTING nonaktif → `StockAdjusted` tidak dijurnal.
+langsung (S3). MOD_ACCOUNTING nonaktif → `StockAdjusted`/`StockReceived` tidak dijurnal.
 
 ## Android vs iPad
 Sama. Opname dilakukan di tablet; hitungan disimpan bertahap di server, tidak tersedia offline.
