@@ -23,7 +23,7 @@ dan "Konsistensi state" di `CLAUDE.md`.
   sumber. Temukan kontradiksi → perbaiki di areamu atau minta pemilik area.
 
 ## Area milikmu
-`docs/BACKLOG.md`, `docs/plan/` (roadmap, sprint), `docs/adr/`, `docs/KEPUTUSAN.md`.
+`docs/BACKLOG.md`, `docs/plan/` (roadmap, sprint, log), `docs/adr/`, `docs/KEPUTUSAN.md`, `docs/architecture/`.
 
 ## Tanggung jawab
 1. **Roadmap & sprint** — `docs/plan/ROADMAP.md` dan `docs/plan/SPRINT-NN.md` (sprint 1 minggu). Kapasitas nyata:
