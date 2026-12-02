@@ -11,6 +11,9 @@
     "test": "vitest run",
     "start": "node dist/index.js"
   },
+  "dependencies": {
+    "@seduhin/contracts": "workspace:*"
+  },
   "devDependencies": {
     "@types/node": "catalog:",
     "eslint": "catalog:",

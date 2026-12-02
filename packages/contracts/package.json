@@ -19,6 +19,9 @@
     "lint": "eslint . --max-warnings=0",
     "test": "vitest run"
   },
+  "dependencies": {
+    "zod": "catalog:"
+  },
   "devDependencies": {
     "eslint": "catalog:",
     "typescript": "catalog:",

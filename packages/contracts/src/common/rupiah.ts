@@ -1,0 +1,31 @@
+import { z } from 'zod';
+
+/** Uang dalam rupiah utuh. Tidak pernah `number`/float. Satu-satunya definisi batas uang (K7). */
+export type Rupiah = bigint;
+
+/**
+ * Batas per nilai (termasuk total nota): Rp999.999.999.999. Jauh di bawah `Number.MAX_SAFE_INTEGER`
+ * sehingga aman bila suatu saat dikonversi ke angka JS, dan di bawah kolom Postgres `bigint`.
+ * Varian bertanda dibatasi ±RUPIAH_MAX.
+ */
+export const RUPIAH_MAX: Rupiah = 999_999_999_999n;
+
+export const RUPIAH_INVALID = 'RUPIAH_INVALID';
+export const AMOUNT_OUT_OF_RANGE = 'AMOUNT_OUT_OF_RANGE';
+
+/** Rupiah 0..RUPIAH_MAX bertipe bigint (angka JS ditolak agar tidak ada float yang lolos). */
+export const RupiahSchema = z
+  .bigint({ error: RUPIAH_INVALID })
+  .min(0n, { error: RUPIAH_INVALID })
+  .max(RUPIAH_MAX, { error: AMOUNT_OUT_OF_RANGE });
+
+/** Rupiah bertanda −RUPIAH_MAX..RUPIAH_MAX (mis. pembulatan, selisih kas). */
+export const SignedRupiahSchema = z
+  .bigint({ error: RUPIAH_INVALID })
+  .min(-RUPIAH_MAX, { error: AMOUNT_OUT_OF_RANGE })
+  .max(RUPIAH_MAX, { error: AMOUNT_OUT_OF_RANGE });
+
+/** Benar bila `value` berada dalam 0..RUPIAH_MAX. */
+export function isRupiahInRange(value: Rupiah): boolean {
+  return value >= 0n && value <= RUPIAH_MAX;
+}

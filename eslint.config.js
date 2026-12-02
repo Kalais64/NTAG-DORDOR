@@ -59,6 +59,39 @@ export default defineConfig(
     },
   },
 
+  // Domain pajak murni (CORE_POS-001): deterministik, uang hanya bigint (Rupiah).
+  // Tanpa jam/locale, tanpa parsing float, tanpa pembulatan Math.* dan literal desimal.
+  {
+    files: ['packages/contracts/src/pos/pricing/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'Date', message: 'Pricing harus murni; waktu diteruskan sebagai input.' },
+        { name: 'Intl', message: 'Pricing tidak bergantung locale; format di lapisan UI.' },
+        { name: 'parseFloat', message: 'Uang tidak pernah float; pakai bigint/Rupiah.' },
+      ],
+      'no-restricted-properties': [
+        'error',
+        { object: 'Number', property: 'parseFloat', message: 'Uang tidak pernah float.' },
+        ...['round', 'floor', 'ceil', 'trunc'].map((property) => ({
+          object: 'Math',
+          property,
+          message: 'Jangan membulatkan uang dengan float; pakai helper bigint di arith.ts.',
+        })),
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          // Hanya literal angka (raw diawali digit atau titik): 0.11, .5, 1., 1e-2. String tidak kena.
+          selector:
+            'Literal[raw=/^(\\d[\\d_]*)?\\.\\d|^\\d[\\d_]*\\.$|^\\d[\\d_]*(\\.\\d*)?[eE]-/]',
+          message: 'Literal desimal dilarang di pricing; nyatakan tarif dalam basis poin (bigint).',
+        },
+      ],
+    },
+  },
+
   // File JS biasa (config) tidak di-typecheck.
   {
     files: ['**/*.js', '**/*.cjs', '**/*.mjs'],
