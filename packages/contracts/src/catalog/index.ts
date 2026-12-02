@@ -1,0 +1,45 @@
+import { z } from 'zod';
+
+import { RupiahCodec } from '../common/rupiah.js';
+import { OutletTaxSettingsSchema } from '../pos/tax-settings.js';
+
+// CORE_CATALOG-001 · `GET /pos/catalog` (Bearer PIN, outlet dari token). Hanya item `active`, urut server.
+
+/** Setelan pajak outlet + `version` (`outlet_tax_settings.version`, disalin ke order). */
+export const TaxSettingsSnapshotSchema = OutletTaxSettingsSchema.extend({
+  version: z.int().positive(),
+});
+
+export const PosCategorySchema = z.object({
+  id: z.uuid(),
+  name: z.string().min(1),
+  sortOrder: z.int(),
+});
+
+export const PosVariantSchema = z.object({
+  id: z.uuid(),
+  name: z.string().min(1),
+  price: RupiahCodec,
+  isDefault: z.boolean(),
+});
+
+export const PosProductSchema = z.object({
+  id: z.uuid(),
+  categoryId: z.uuid(),
+  name: z.string().min(1),
+  /** Kena PB1. */
+  taxable: z.boolean(),
+  variants: z.array(PosVariantSchema).min(1),
+});
+
+export const PosCatalogResponseSchema = z.object({
+  categories: z.array(PosCategorySchema),
+  products: z.array(PosProductSchema),
+  taxSettings: TaxSettingsSnapshotSchema,
+});
+
+export type TaxSettingsSnapshot = z.output<typeof TaxSettingsSnapshotSchema>;
+export type PosCategory = z.output<typeof PosCategorySchema>;
+export type PosVariant = z.output<typeof PosVariantSchema>;
+export type PosProduct = z.output<typeof PosProductSchema>;
+export type PosCatalogResponse = z.output<typeof PosCatalogResponseSchema>;

@@ -1,0 +1,71 @@
+import { z } from 'zod';
+
+/** UUIDv7 dibuat klien: kunci idempotensi dan ID shift (PLATFORM-003, CORE_SHIFT-001). */
+export const UuidV7Schema = z.uuid({ version: 'v7' });
+export const IdempotencyKeySchema = UuidV7Schema;
+export const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key';
+/** Header respons bernilai `true` bila respons adalah replay dari rekaman idempotensi. */
+export const IDEMPOTENT_REPLAYED_HEADER = 'Idempotent-Replayed';
+
+/** Tanggal usaha lokal outlet `YYYY-MM-DD`; waktu = ISO 8601 (server mengirim UTC `Z`). */
+export const BusinessDateSchema = z.iso.date();
+export const TimestampSchema = z.iso.datetime({ offset: true });
+
+/** Kode galat bernama + status HTTP-nya. Satu-satunya daftar kode galat API E1. */
+export const ERROR_STATUS = {
+  VALIDATION: 400,
+  IDEMPOTENCY_KEY_INVALID: 400,
+  UNAUTHENTICATED: 401,
+  INVALID_CREDENTIALS: 401,
+  DEVICE_REVOKED: 401,
+  DEVICE_INVALID: 401,
+  FORBIDDEN: 403,
+  USER_NOT_IN_OUTLET: 403,
+  SHIFT_ALREADY_OPEN: 409,
+  BUSINESS_DAY_CLOSED: 409,
+  ID_CONFLICT: 409,
+  NO_OPEN_SHIFT: 409,
+  IDEMPOTENCY_IN_PROGRESS: 409,
+  VARIANT_NOT_FOUND: 422,
+  INSUFFICIENT_TENDER: 422,
+  IDEMPOTENCY_KEY_REUSED: 422,
+  PIN_LOCKED: 423,
+  INTERNAL: 500,
+} as const;
+
+export type ApiErrorCode = keyof typeof ERROR_STATUS;
+export const ERROR_CODES = Object.keys(ERROR_STATUS) as [ApiErrorCode, ...ApiErrorCode[]];
+export const ErrorCodeSchema = z.enum(ERROR_CODES);
+
+const err = <C extends ApiErrorCode, D extends z.ZodType>(code: C, details: D) =>
+  z.object({ code: z.literal(code), message: z.string(), details });
+
+const DETAIL_CODES = [
+  'VALIDATION',
+  'INVALID_CREDENTIALS',
+  'PIN_LOCKED',
+  'SHIFT_ALREADY_OPEN',
+  'VARIANT_NOT_FOUND',
+] as const satisfies readonly ApiErrorCode[];
+type PlainCode = Exclude<ApiErrorCode, (typeof DETAIL_CODES)[number]>;
+const PLAIN_CODES = ERROR_CODES.filter(
+  (c): c is PlainCode => !(DETAIL_CODES as readonly string[]).includes(c),
+) as [PlainCode, ...PlainCode[]];
+
+/**
+ * Bentuk galat tunggal `{ code, message, details? }` untuk semua endpoint. `message` untuk log/dev,
+ * UI memetakan teks dari `code`. `details` hanya ada pada kode yang membawanya.
+ */
+export const ApiErrorSchema = z.discriminatedUnion('code', [
+  err(
+    'VALIDATION',
+    z.object({ issues: z.array(z.object({ path: z.string(), message: z.string() })) }),
+  ),
+  err('INVALID_CREDENTIALS', z.object({ attemptsLeft: z.int().min(0) })),
+  err('PIN_LOCKED', z.object({ lockedUntil: TimestampSchema })),
+  err('SHIFT_ALREADY_OPEN', z.object({ shiftId: z.uuid() })),
+  err('VARIANT_NOT_FOUND', z.object({ variantIds: z.array(z.uuid()).min(1) })),
+  z.object({ code: z.enum(PLAIN_CODES), message: z.string() }),
+]);
+
+export type ApiError = z.output<typeof ApiErrorSchema>;

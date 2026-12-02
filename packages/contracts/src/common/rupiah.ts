@@ -25,6 +25,26 @@ export const SignedRupiahSchema = z
   .min(-RUPIAH_MAX, { error: AMOUNT_OUT_OF_RANGE })
   .max(RUPIAH_MAX, { error: AMOUNT_OUT_OF_RANGE });
 
+const SafeIntJson = z
+  .int({ error: RUPIAH_INVALID })
+  .min(Number.MIN_SAFE_INTEGER, { error: AMOUNT_OUT_OF_RANGE })
+  .max(Number.MAX_SAFE_INTEGER, { error: AMOUNT_OUT_OF_RANGE });
+
+/**
+ * JSON integer (0..MAX_SAFE_INTEGER) ↔ `Rupiah` bigint. Akhiran `Codec` = bentuk JSON ↔ domain; dipakai
+ * untuk setiap uang di request/response. Decode menolak > RUPIAH_MAX; encode menolak bigint > RUPIAH_MAX.
+ */
+export const RupiahCodec = z.codec(SafeIntJson.min(0, { error: RUPIAH_INVALID }), RupiahSchema, {
+  decode: (n) => BigInt(n),
+  encode: (b) => Number(b),
+});
+
+/** JSON integer bertanda ↔ `SignedRupiahSchema` (±RUPIAH_MAX), mis. pembulatan tunai (≤0). */
+export const SignedRupiahCodec = z.codec(SafeIntJson, SignedRupiahSchema, {
+  decode: (n) => BigInt(n),
+  encode: (b) => Number(b),
+});
+
 /** Benar bila `value` berada dalam 0..RUPIAH_MAX. */
 export function isRupiahInRange(value: Rupiah): boolean {
   return value >= 0n && value <= RUPIAH_MAX;

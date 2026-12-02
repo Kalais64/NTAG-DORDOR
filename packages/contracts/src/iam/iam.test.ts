@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  E1_ACCESS_CLAIMS_SARI,
+  E1_DEVICE_CLAIMS,
+  E1_IDS,
+  E1_PIN_LOGIN_SARI,
+  E1_STAFF,
+} from '../fixtures/e1.js';
+import {
+  AccessTokenClaimsSchema,
+  DeviceTokenClaimsSchema,
+  PinLoginRequestSchema,
+  PinLoginResponseSchema,
+  StaffListResponseSchema,
+} from './index.js';
+
+describe('iam contracts (CORE_IAM-001)', () => {
+  it('fixture staf, login, dan klaim lolos skema', () => {
+    for (const s of Object.values(E1_STAFF)) expect(StaffListResponseSchema.parse(s)).toEqual(s);
+    expect(PinLoginResponseSchema.parse(E1_PIN_LOGIN_SARI)).toEqual(E1_PIN_LOGIN_SARI);
+    for (const c of Object.values(E1_DEVICE_CLAIMS)) DeviceTokenClaimsSchema.parse(c);
+    expect(AccessTokenClaimsSchema.parse(E1_ACCESS_CLAIMS_SARI).sub).toBe(E1_IDS.user.Sari);
+  });
+
+  it('POST /auth/pin: PIN 6 digit, body strict (tenantId/outletId → ditolak)', () => {
+    const ok = { userId: E1_IDS.user.Sari, pin: '111111' };
+    expect(PinLoginRequestSchema.parse(ok)).toEqual(ok);
+    const bad = [
+      { ...ok, tenantId: E1_IDS.tenant.A },
+      { ...ok, outletId: E1_IDS.outlet.A_SNP },
+      { ...ok, pin: '11111' },
+      { ...ok, pin: '1111111' },
+      { ...ok, pin: '11111a' },
+      { ...ok, pin: 111111 },
+      { ...ok, userId: 'sari' },
+      { pin: '111111' },
+    ];
+    for (const b of bad) expect(PinLoginRequestSchema.safeParse(b).success).toBe(false);
+  });
+
+  it('respons login: expiresIn 900, izin berupa string', () => {
+    const r = { ...E1_PIN_LOGIN_SARI };
+    expect(PinLoginResponseSchema.safeParse({ ...r, expiresIn: 3600 }).success).toBe(false);
+    expect(PinLoginResponseSchema.safeParse({ ...r, accessToken: '' }).success).toBe(false);
+  });
+
+  it('klaim token: jenis wajib cocok, ver positif', () => {
+    const d = E1_DEVICE_CLAIMS.A_SNP_K1;
+    expect(DeviceTokenClaimsSchema.safeParse({ ...d, typ: 'access' }).success).toBe(false);
+    expect(DeviceTokenClaimsSchema.safeParse({ ...d, ver: 0 }).success).toBe(false);
+    expect(AccessTokenClaimsSchema.safeParse(d).success).toBe(false);
+    expect(AccessTokenClaimsSchema.safeParse({ ...E1_ACCESS_CLAIMS_SARI, kind: 'x' }).success).toBe(
+      false,
+    );
+  });
+});
