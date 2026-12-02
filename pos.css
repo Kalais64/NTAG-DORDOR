@@ -915,3 +915,51 @@ html[data-theme="light"] .pos-modal-backdrop { background: rgba(14, 38, 22, 0.36
 html[data-theme="light"] .pos-modal { background: rgba(255, 255, 255, 0.96); border-color: rgba(42, 126, 58, 0.2); }
 html[data-theme="light"] .pos-close-btn { background: rgba(34, 110, 48, 0.09); color: #184a24; }
 html[data-theme="light"] .pos-toast { background: rgba(18, 60, 28, 0.94); color: #f4ffec; }
+
+/* ==========================================================================
+   RESPONSIVE FIXES: PHONE & TABLET (layout only, visual style unchanged)
+   ========================================================================== */
+
+.pos-brand-group,
+.pos-brand-group > div,
+.pos-kicker-row { min-width: 0; }
+.pos-kicker { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Header that cannot fit one row: brand + actions on top, workspace tabs on their own full row */
+@media (max-width: 1279px) {
+  .pos-nav-tabs { order: 3; flex: 1 1 100%; }
+}
+
+/* Tablet portrait: keep the register beside the menu so the cart stays in view */
+@media (min-width: 681px) and (max-width: 960px) {
+  .cashier-grid { grid-template-columns: minmax(0, 1fr) 300px; }
+}
+@media (max-width: 540px) {
+  .pos-title { white-space: normal; }
+}
+
+/* Touch devices: every control gets a >= 44px target */
+@media (pointer: coarse) {
+  .pos-tab-btn,
+  .pos-btn,
+  .btn-json,
+  .btn-advance,
+  .cashier-cat-pill,
+  .stock-toggle-btn,
+  .pos-input,
+  .pos-select { min-height: 44px; min-width: 44px; flex-shrink: 0; }
+  .pos-input,
+  .pos-select { height: 44px; }
+  .btn-json { padding-inline: 14px; }
+  .reg-qty-btn { position: relative; }
+  .reg-qty-btn::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+  .reg-qty-ctrl { gap: 14px; }
+}
