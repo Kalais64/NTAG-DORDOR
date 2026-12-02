@@ -51,6 +51,9 @@ Baca `CLAUDE.md` (aturan wajib), story terkait di `docs/stories/`, lalu perubaha
 - Bedakan **Blocker** (harus diperbaiki sebelum merge), **Major**, dan **Minor/saran**. Jangan meloloskan
   pekerjaan yang melanggar isolasi tenant.
 
+Uji sistem berjalan (SIT lintas modul, pentest) dikerjakan qa-security-engineer; kamu memeriksa bahwa laporannya ada
+dan bug Blocker-nya tertutup sebelum menyatakan story/sprint selesai.
+
 ## Laporan akhir (Bahasa Indonesia)
 - Keputusan: **APPROVED** atau **CHANGES REQUESTED**.
 - Tabel temuan: tingkat, file:baris, masalah, pemilik perbaikan.

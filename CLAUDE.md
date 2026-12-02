@@ -48,6 +48,7 @@ referensi UX dan seed data. Jangan dikembangkan lebih lanjut; kode baru masuk ke
 | `infra/`, `docker-compose*.yml`, `Dockerfile`, `.github/`, `turbo.json`, root `package.json`, `pnpm-workspace.yaml`, `.env.example` | devops-engineer |
 | `docs/processes/`, `docs/requirements/`, `docs/data/` (ERD), `docs/stories/` | business-analyst |
 | `docs/BACKLOG.md`, `docs/plan/`, `docs/adr/`, `docs/KEPUTUSAN.md` | project-manager |
+| `tests/sit/`, `tests/security/`, `docs/qa/` (SIT, pentest, laporan bug) | qa-security-engineer |
 | review & quality gate dokumen dan kode (tidak mengedit) | supervisor |
 
 Agen hanya mengubah file di area miliknya. Perubahan di area lain diajukan sebagai permintaan di laporan akhir.
@@ -78,6 +79,8 @@ Hasil kerja agen ditulis ringkas (±40–60 baris, tabel) di `docs/` agar mudah 
 3. **frontend-engineer** mulai paralel memakai kontrak tersebut (mock dengan MSW bila API belum siap).
 4. **devops-engineer** menyiapkan lingkungan lokal, CI, migrasi DB, dan deploy secara paralel.
 5. **supervisor** meninjau hasil terhadap acceptance criteria dan aturan wajib sebelum story dinyatakan selesai.
+6. **qa-security-engineer** menguji keamanan story yang menyentuh auth/tenant/pembayaran/uang/offline, dan menjalankan
+   SIT lintas modul + regresi tiap akhir sprint (`docs/qa/SIT-<sprint>.md`). Bug → peran pemilik kode.
 
 ID story: `<MODUL>-<nomor>`, mis. `CORE_POS-003`. Branch: `feat/<story-id>-<slug>`.
 Commit: Conventional Commits, sebut ID story (`feat(pos): split bill [CORE_POS-003]`).

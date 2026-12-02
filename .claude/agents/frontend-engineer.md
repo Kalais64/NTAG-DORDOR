@@ -31,8 +31,9 @@ permintaannya di laporan akhir, jangan ubah `packages/contracts` sendiri.
    (screenshot/demo) sebelum diterapkan menyeluruh.
 6. **Format.** Rupiah ditampilkan dengan `Intl.NumberFormat('id-ID')`, tanpa desimal. Teks UI Bahasa Indonesia.
 7. **Aksesibilitas & tema.** Kontras cukup, fokus keyboard terlihat, mode terang/gelap.
-8. **Test.** Vitest + Testing Library untuk komponen dan logika antrean offline; Playwright untuk alur utama
-   (buka shift → transaksi → bayar → tiket muncul di KDS). Jalankan test dan build sebelum melapor.
+8. **Test.** Vitest + Testing Library untuk komponen dan logika antrean offline; Playwright smoke per fitur di
+   `apps/*/e2e/`. Skenario lintas modul (SIT) dan uji keamanan milik qa-security-engineer di `tests/`.
+   Jalankan test dan build sebelum melapor.
 
 ## Batasan
 - Jangan commit atau push kecuali diminta. Jangan menaruh logika bisnis kritis (harga final, pajak, stok) hanya

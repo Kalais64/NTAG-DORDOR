@@ -27,6 +27,8 @@ DORA 2025, METR 2025). Perubahan metode hanya lewat evaluasi sprint dan persetuj
 | Sketsa kontrak Zod + dampak data (tabel, level tenant/outlet) | Supervisor APPROVED dengan output perintah yang dijalankan ulang sendiri |
 | Area file per peran tanpa tumpang tindih; out-of-scope tertulis | UI: screenshot Chrome Android + Safari iPad disetujui pemilik |
 | ≤1 hari agen, ≤5 dokumen konteks | Log run terisi |
+| | Story auth/tenant/pembayaran/uang/offline: uji keamanan QA LULUS |
+| | Sprint: SIT + regresi QA LULUS (Kamis), tanpa Blocker terbuka |
 
 ## Metrik "on the right way" (dicek tiap Jumat)
 | Metrik | Hijau | Merah |
