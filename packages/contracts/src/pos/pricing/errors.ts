@@ -1,4 +1,4 @@
-import { RUPIAH_INVALID } from '../../money.js';
+import { AMOUNT_OUT_OF_RANGE, RUPIAH_INVALID } from '../../common/rupiah.js';
 
 /** Kode galat validasi pricing (dipakai sebagai `message` issue Zod). */
 export const PRICING_ERROR = {
@@ -8,6 +8,7 @@ export const PRICING_ERROR = {
   QTY_INVALID: 'QTY_INVALID',
   QTY_NOT_POSITIVE: 'QTY_NOT_POSITIVE',
   RUPIAH_INVALID,
+  AMOUNT_OUT_OF_RANGE,
   ITEM_DISCOUNT_EXCEEDS_GROSS: 'ITEM_DISCOUNT_EXCEEDS_GROSS',
   ORDER_DISCOUNT_EXCEEDS_NET: 'ORDER_DISCOUNT_EXCEEDS_NET',
   NO_LINES: 'NO_LINES',

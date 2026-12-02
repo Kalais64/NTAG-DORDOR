@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { RupiahSchema } from '../../money.js';
+import { RUPIAH_MAX, RupiahSchema, SignedRupiahSchema } from '../../common/rupiah.js';
 import { OutletTaxSettingsSchema } from '../tax-settings.js';
 import { lineGross, parseQty, QTY_PATTERN } from './arith.js';
 import { PRICING_ERROR as E } from './errors.js';
@@ -23,6 +23,9 @@ export const PricingLineInputSchema = z
   })
   .superRefine((l, ctx) => {
     const gross = lineGross(l.unitPrice, l.qty);
+    if (gross !== null && gross > RUPIAH_MAX) {
+      ctx.addIssue({ code: 'custom', message: E.AMOUNT_OUT_OF_RANGE, path: ['qty'] });
+    }
     if (gross !== null && l.itemDiscount > gross) {
       ctx.addIssue({
         code: 'custom',
@@ -48,11 +51,17 @@ export const PricingInputSchema = z
     settings: OutletTaxSettingsSchema,
   })
   .superRefine((input, ctx) => {
+    let grossTotal = 0n;
     let net = 0n;
     for (const l of input.lines) {
       const gross = lineGross(l.unitPrice, l.qty);
       if (gross === null) return;
+      grossTotal += gross;
       net += gross - l.itemDiscount;
+    }
+    // Total akhir (dengan SC/PB1) tetap diperiksa di computeOrderTotals.
+    if (grossTotal > RUPIAH_MAX) {
+      ctx.addIssue({ code: 'custom', message: E.AMOUNT_OUT_OF_RANGE, path: ['lines'] });
     }
     if (input.orderDiscount > net) {
       ctx.addIssue({
@@ -91,7 +100,7 @@ export const TenderKindSchema = z.enum(['cash', 'non_cash']);
 
 export const CashRoundingResultSchema = z.strictObject({
   /** ≤ 0, dicatat terpisah (`rounding_total`). */
-  rounding: z.bigint().max(0n),
+  rounding: SignedRupiahSchema.max(0n),
   payable: RupiahSchema,
 });
 

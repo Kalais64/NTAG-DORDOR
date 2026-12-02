@@ -1,4 +1,4 @@
-import type { Rupiah } from '../../money.js';
+import type { Rupiah } from '../../common/rupiah.js';
 
 /** Basis poin: 10000 bp = 100%. */
 export const BP = 10_000n;

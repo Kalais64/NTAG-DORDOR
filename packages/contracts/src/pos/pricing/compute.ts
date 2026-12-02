@@ -1,4 +1,4 @@
-import type { Rupiah } from '../../money.js';
+import { isRupiahInRange, type Rupiah } from '../../common/rupiah.js';
 import type { OutletTaxSettings } from '../tax-settings.js';
 import { BP, lineGross, parseQty, roundHalfUp } from './arith.js';
 import { PRICING_ERROR as E } from './errors.js';
@@ -64,6 +64,10 @@ function allocate(lines: readonly PricingLineInput[], orderDiscount: Rupiah): Al
  */
 export function computeOrderTotals(input: PricingInput): PricingResult {
   const s = input.settings;
+  assertInRange([
+    input.orderDiscount,
+    ...input.lines.flatMap((l) => [l.unitPrice, l.itemDiscount]),
+  ]);
   const lines = allocate(input.lines, input.orderDiscount);
 
   let B = 0n;
@@ -109,7 +113,7 @@ export function computeOrderTotals(input: PricingInput): PricingResult {
     total = G + serviceCharge + taxTotal;
   }
 
-  return {
+  const result: PricingResult = {
     lines: lines.map(({ lineNo, gross, discount, net }) => ({ lineNo, gross, discount, net })),
     grossTotal: B,
     discountTotal: B - G,
@@ -122,6 +126,24 @@ export function computeOrderTotals(input: PricingInput): PricingResult {
     taxTotal,
     total,
   };
+  assertInRange([
+    ...result.lines.flatMap((l) => [l.gross, l.discount, l.net]),
+    result.grossTotal,
+    result.discountTotal,
+    result.netTotal,
+    result.taxableNetTotal,
+    result.serviceCharge,
+    result.taxMenu,
+    result.taxOnServiceCharge,
+    result.taxTotal,
+    result.total,
+  ]);
+  return result;
+}
+
+/** Setiap komponen & total wajib 0..RUPIAH_MAX (K7); selain itu galat bernama. */
+function assertInRange(values: readonly Rupiah[]): void {
+  if (!values.every(isRupiahInRange)) throw new RangeError(E.AMOUNT_OUT_OF_RANGE);
 }
 
 /**
@@ -134,6 +156,7 @@ export function applyCashRounding(
   tender: TenderKind,
 ): CashRoundingResult {
   if (total < 0n) throw new RangeError(E.NEGATIVE_TOTAL);
+  assertInRange([total]);
   if (tender !== 'cash' || settings.cashRoundingMode === 'none') {
     return { rounding: 0n, payable: total };
   }

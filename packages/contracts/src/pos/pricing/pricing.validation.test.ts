@@ -1,6 +1,7 @@
 // AC5 CORE_POS-001: setelan di luar rentang / masukan salah ditolak Zod dengan galat bernama.
 import { describe, expect, it, vi } from 'vitest';
 
+import { RUPIAH_MAX } from '../../common/rupiah.js';
 import {
   DEFAULT_OUTLET_TAX_SETTINGS,
   OutletTaxSettingsSchema,
@@ -152,6 +153,48 @@ describe('pricing.validation (AC5)', () => {
     const bad = { ...valid, lines: [{ ...line, qty }] };
     expect(() => computeOrderTotals(bad)).toThrow(code);
     expect(() => computeOrderTotals(bad)).not.toThrow(PRICING_ERROR.ITEM_DISCOUNT_EXCEEDS_GROSS);
+  });
+
+  describe('batas RUPIAH_MAX (K7)', () => {
+    const noTax = { ...settings, taxBp: 0, scBp: 0 };
+    const big = (unitPrice: bigint, qty = '1') => ({ ...line, unitPrice, qty });
+
+    it('total tepat RUPIAH_MAX masih diterima', () => {
+      const r = computeOrderTotals({
+        lines: [big(RUPIAH_MAX)],
+        orderDiscount: 0n,
+        settings: noTax,
+      });
+      expect(r.total).toBe(RUPIAH_MAX);
+    });
+
+    it('total melewati batas karena PB1/SC → fungsi melempar AMOUNT_OUT_OF_RANGE', () => {
+      const input = { lines: [big(RUPIAH_MAX)], orderDiscount: 0n, settings };
+      expect(PricingInputSchema.safeParse(input).success).toBe(true);
+      expect(() => computeOrderTotals(input)).toThrow(PRICING_ERROR.AMOUNT_OUT_OF_RANGE);
+    });
+
+    it.each([
+      ['harga satuan > batas', { ...valid, lines: [big(RUPIAH_MAX + 1n)] }],
+      ['diskon order > batas', { ...valid, orderDiscount: RUPIAH_MAX + 1n }],
+      ['bruto baris (harga × qty) > batas', { ...valid, lines: [big(500_000_000_000n, '2')] }],
+      [
+        'Σ bruto > batas',
+        { ...valid, lines: [big(600_000_000_000n), { ...big(600_000_000_000n), lineNo: 2 }] },
+      ],
+    ])('%s → galat bernama di skema dan fungsi', (_name, raw) => {
+      const { compute, messages } = guarded(raw);
+      expect(messages).toContain(PRICING_ERROR.AMOUNT_OUT_OF_RANGE);
+      expect(compute).not.toHaveBeenCalled();
+      expect(() => computeOrderTotals(raw)).toThrow(PRICING_ERROR.AMOUNT_OUT_OF_RANGE);
+    });
+
+    it('pembulatan tunai menolak total > batas', () => {
+      expect(() => applyCashRounding(RUPIAH_MAX + 1n, settings, 'cash')).toThrow(
+        PRICING_ERROR.AMOUNT_OUT_OF_RANGE,
+      );
+      expect(applyCashRounding(RUPIAH_MAX, settings, 'cash').rounding).toBe(-499n);
+    });
   });
 
   it('DEFAULT_OUTLET_TAX_SETTINGS beku dan tidak bisa diubah', () => {
