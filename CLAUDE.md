@@ -72,6 +72,29 @@ Hasil kerja agen ditulis ringkas (±40–60 baris, tabel) di `docs/` agar mudah 
 - **Sampel dulu.** Perubahan visual, atau >300 baris pada sesuatu yang sudah disetujui pemilik: tunjukkan 1 contoh dulu.
 - **Metode kerja:** `docs/plan/METODE.md` (Definition of Ready/Done, metrik, gerbang).
 
+## Rantai koreksi (siapa mengoreksi siapa)
+
+| Pengusul | Atasan langsung (mengoreksi) | Atasan berikutnya |
+|---|---|---|
+| backend, frontend, devops, qa-security | **supervisor** (teknis) | orchestrator → pemilik |
+| business-analyst | **project-manager** (proses, scope) + supervisor (data, teknis) | orchestrator → pemilik |
+| project-manager ↔ supervisor | saling mengoreksi: PM menguji dampak scope/jadwal, supervisor menguji dampak teknis | orchestrator → pemilik |
+
+- Setiap **usulan** (penyimpangan dari story/arsitektur, aturan baru, ubah keputusan, tambah dependensi) ditulis di
+  laporan sebagai "Usulan" dan tidak dianggap berlaku sampai atasan langsung memutuskan: terima / ubah / tolak + alasan.
+- Atasan yang menerima usulan yang melewati wilayahnya (arsitektur, lintas modul, metode, scope, keputusan di
+  `KEPUTUSAN.md`) wajib meminta koreksi atasannya sebelum berlaku. Ke pemilik hanya uang, akun, selera, risiko bisnis.
+- **Pikirkan mendasar dulu, ubah kemudian.** Setiap perubahan melewati analisis dampak: akar masalah (bukan gejala),
+  ≥2 alternatif, dampak jangka panjang (Fase 2–3, multi-outlet, offline, VPS → AWS), dan semua dokumen/state yang ikut berubah.
+
+## Konsistensi state
+- **State proyek — satu sumber per jenis:** keputusan `docs/KEPUTUSAN.md` · arsitektur `docs/architecture/` · data,
+  siklus status & setelan `docs/data/ERD.md` · spec `docs/stories/` · rencana `docs/plan/` · riwayat `docs/plan/LOG.md`.
+  Satu perubahan memperbarui semua sumber yang terdampak dalam commit yang sama; tidak ada salinan kedua.
+- **State sistem:** status entitas hanya berubah lewat transisi yang tertulis di ERD dan oleh modul pemiliknya.
+  Frontend: state server lewat TanStack Query, state offline di Dexie (antrean + katalog), state UI lokal di komponen;
+  tidak ada salinan state server di store global. Event/outbox punya status yang jelas dan idempoten.
+
 ## Alur kerja tim
 
 0. **business-analyst** memetakan proses (BP), merancang ERD logis, dan menulis requirement + story;
