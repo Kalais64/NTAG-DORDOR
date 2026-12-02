@@ -8,7 +8,9 @@
  *  c-wrap           chip/tombol membungkus lebih dari N baris; tombol pil terlipat menjadi bulat
  *  d-title-words    judul patah per kata (≥3 baris, ≥ separuh baris berisi 1 kata) / kata terbelah;
  *                   Major bila ≥4 baris atau ≥3 baris 1 kata dari judul ≥4 kata, selainnya Minor
- *  e-touch          target sentuh < 44×44 px (Minor), < 24×24 px (Major, WCAG 2.5.8 AA)
+ *  e-touch          area sentuh < 44×44 px (Minor), < 24×24 px (Major, WCAG 2.5.8 AA). Kotak elemen
+ *                   yang kecil diuji ulang dengan elementFromPoint (grid 5×5 di bujursegi pusat);
+ *                   perluasan lewat ::before/::after/label dihitung hanya bila menang hit-test
  *  f-console        console.error / pageerror (diisi oleh spec, bukan fungsi ini)
  *  g-crowded        bar navigasi: anak bertumpuk (Major); bar terbungkus >1 baris, atau bar ≥80% vw
  *                   dengan isi >92% / jarak antar-anak <6px (Minor)
@@ -361,6 +363,57 @@ export function auditLayout(opts: AuditOptions): Finding[] {
     }
   }
 
+  // Hit-test area sentuh: bujursegi side×side di pusat elemen, grid 5×5 titik; SEMUA titik harus
+  // mengenai elemen (atau turunannya / label miliknya). Titik yang direbut tetangga, terpotong
+  // overflow leluhur, atau di luar viewport = gagal. Posisi scroll dikembalikan setelah audit.
+  const savedScroll: [Element, number, number][] = [];
+  for (const node of Array.from(document.querySelectorAll('*'))) {
+    if (node.scrollTop !== 0 || node.scrollLeft !== 0) {
+      savedScroll.push([node, node.scrollTop, node.scrollLeft]);
+    }
+  }
+  const winX = window.scrollX;
+  const winY = window.scrollY;
+  function restoreScroll(): void {
+    for (const node of Array.from(document.querySelectorAll('*'))) {
+      if (node.scrollTop !== 0) node.scrollTop = 0;
+      if (node.scrollLeft !== 0) node.scrollLeft = 0;
+    }
+    for (const [node, top, left] of savedScroll) {
+      node.scrollTop = top;
+      node.scrollLeft = left;
+    }
+    window.scrollTo(winX, winY);
+  }
+  function owns(el: Element, hit: Element | null): boolean {
+    if (!hit) return false;
+    if (el === hit || el.contains(hit)) return true;
+    const labels = (el as HTMLInputElement).labels;
+    return labels ? Array.from(labels).some((l) => l === hit || l.contains(hit)) : false;
+  }
+  function hitSquare(el: Element, side: number): { ok: boolean; why: string } {
+    el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const half = side / 2 - 0.5;
+    for (const fx of [-1, -0.5, 0, 0.5, 1]) {
+      for (const fy of [-1, -0.5, 0, 0.5, 1]) {
+        const x = cx + fx * half;
+        const y = cy + fy * half;
+        if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) {
+          return { ok: false, why: 'di luar viewport' };
+        }
+        const hit = document.elementFromPoint(x, y);
+        if (!owns(el, hit)) {
+          const at = `(${String(fx)},${String(fy)})`;
+          return { ok: false, why: `titik ${at} kena ${hit ? describe(hit) : 'kosong'}` };
+        }
+      }
+    }
+    return { ok: true, why: '' };
+  }
+
   // (e) target sentuh
   const touchSel =
     'button, a[href], input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="tab"], [role="radio"], [role="checkbox"], [role="switch"]';
@@ -375,12 +428,21 @@ export function auditLayout(opts: AuditOptions): Finding[] {
       continue;
     const r = el.getBoundingClientRect();
     const size = `${r.width.toFixed(0)}×${r.height.toFixed(0)}`;
-    if (r.width < opts.hardMinTouch || r.height < opts.hardMinTouch) {
-      add('e-touch', 'Major', el, '', `${size} < ${String(opts.hardMinTouch)}px`);
-    } else if (r.width < opts.minTouch || r.height < opts.minTouch) {
-      add('e-touch', 'Minor', el, '', `${size} < ${String(opts.minTouch)}px`);
+    const boxHard = r.width < opts.hardMinTouch || r.height < opts.hardMinTouch;
+    const boxSoft = r.width < opts.minTouch || r.height < opts.minTouch;
+    if (!boxSoft) continue;
+    // Kotak kecil: ukur area sentuh nyata (mis. diperluas lewat ::after) dengan hit-test.
+    const hard = boxHard ? hitSquare(el, opts.hardMinTouch) : { ok: true, why: '' };
+    const soft = hard.ok ? hitSquare(el, opts.minTouch) : hard;
+    if (!hard.ok) {
+      const min = String(opts.hardMinTouch);
+      add('e-touch', 'Major', el, '', `kotak ${size}, area sentuh < ${min}px: ${hard.why}`);
+    } else if (!soft.ok) {
+      const min = String(opts.minTouch);
+      add('e-touch', 'Minor', el, '', `kotak ${size}, area sentuh < ${min}px: ${soft.why}`);
     }
   }
+  restoreScroll();
 
   return Array.from(out.values());
 }
