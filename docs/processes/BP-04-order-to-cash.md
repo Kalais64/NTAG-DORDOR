@@ -34,12 +34,18 @@ flowchart LR
 - **BR-04-1** Order milik outlet, mencatat perangkat, kasir, kanal, tipe layanan, dan tanggal usaha; pembayaran mencatat shift.
 - **BR-04-2** Order menyimpan salinan nama/harga item dan setelan pajak outlet saat order dibuat (BR-01-8, BR-02-4).
 - **BR-04-3** Hitung per nota: baris = (harga varian + Σ opsi) × qty; diskon item, lalu diskon order dialokasikan pro-rata ke baris.
-  B = bruto, G = net setelah diskon, G_kena = net baris kena PB1, p = G_kena ÷ G. Diskon selalu mengurangi DPP PB1.
-  Dasar SC = setelan `sc_base` outlet (default G, atau B; BR-01-7). Rumus dan pembulatan sekali per nota = aturan sistem.
-  - **Exclude:** SC = r(dasar×sc); PB1 = r((G_kena + SC·p·k)×t); Total = G + SC + PB1.
-  - **Include:** PB1_menu = G_kena − r(G_kena ÷ (1+t)); SC = r(dasar × (1 − p·t÷(1+t)) × sc); PB1_sc = r(SC·p·t)·k;
-    PB1 = PB1_menu + PB1_sc; Total = G + SC + PB1_sc.
-  - t = tarif PB1, sc = tarif SC, k = 1 bila SC kena PB1. r() = pembulatan ke rupiah terdekat (setengah ke atas), sekali per nota.
+  B = bruto, B_kena = bruto baris kena PB1, G = net setelah diskon, G_kena = net baris kena PB1. Diskon selalu mengurangi DPP PB1.
+  Dasar SC = setelan `sc_base` outlet (default setelah diskon, atau sebelum diskon; BR-01-7), selalu **tanpa porsi PB1**. Rumus = aturan sistem.
+  - f = 1 + t (include) atau 1 (exclude). D_kena = (sebelum diskon ? B_kena : G_kena) ÷ f; D_bebas = sebelum diskon ? B − B_kena : G − G_kena;
+    D = D_kena + D_bebas. SC = r(D × sc), dan SC = 0 bila G = 0. SC_kena = SC × D_kena ÷ D bila D > 0, selain itu 0.
+  - **Exclude:** PB1 = r((G_kena + k·SC_kena) × t); Total = G + SC + PB1.
+  - **Include:** PB1_menu = G_kena − r(G_kena ÷ f); PB1_sc = r(k·SC_kena × t); PB1 = PB1_menu + PB1_sc; Total = G + SC + PB1_sc.
+  - t = tarif PB1, sc = tarif SC, k = 1 bila SC kena PB1. Semua nilai antara = pecahan bilangan bulat; r() = pembulatan ke rupiah
+    terdekat (setengah ke atas), hanya di tempat yang tertulis, sekali per nota.
+  - Dasar: DPP PBJT = jumlah yang dibayar konsumen, termasuk SC ([Hukumonline](https://www.hukumonline.com/klinik/a/cara-menghitung-biaya-pajak-restoran-lt5faba191bbdee/),
+    [S1]); bagian SC mengikuti status pajak baris asalnya ([Square](https://squareup.com/help/gb/en/article/7625-get-started-with-service-charges),
+    [Square API](https://developer.squareup.com/docs/orders-api/service-charges)); pada harga include, PB1 dikeluarkan dulu dari dasar SC
+    ([Eats365](https://support.eats365pos.com/service-charge/set-up-service-charge)).
 - **BR-04-4** Pembulatan tunai: default nonaktif, dapat diatur Owner per outlet (nonaktif/ke bawah, kelipatan 100/500/1.000, default 100).
   Hanya untuk pembayaran tunai, dicatat terpisah, dan tidak mengubah PB1/SC.
 - **BR-04-5** Batas diskon manual per peran (`role.manual_discount_limit_bp`): default Owner & Manager 100%, peran lain 0%; dapat diatur

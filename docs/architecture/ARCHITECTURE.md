@@ -54,7 +54,7 @@ modules/core-pos/
   index.ts          # facade publik + daftar event yang dipancarkan/didengar
   api/              # controller, mapping ke packages/contracts
   application/      # use case: CreateOrder, PayOrder, VoidOrder (transaksi + outbox di sini)
-  domain/           # aturan murni TS tanpa I/O: total, pajak/SC, state order  ← wajib diuji
+  domain/           # aturan murni TS tanpa I/O: total, state order; pajak/SC re-export dari contracts/pos/pricing  ← wajib diuji
   infra/            # schema Drizzle, repository, handler event
 ```
 Modul CRUD sederhana (core-iam, core-catalog) boleh tanpa `domain/`. Modul berlogika uang/stok (pos, shift, inventory, accounting) **wajib** punya `domain/` yang diuji tanpa DB.
@@ -125,7 +125,8 @@ sequenceDiagram
 - **Payment** di `core-pos`: interface `PaymentProvider` (`createCharge`, `verifyWebhook`, `getStatus`).
   Implementasi: `ManualProvider` (tunai, QRIS statis, EDC kafe — dikonfirmasi kasir), `MidtransProvider`;
   `XenditProvider` menyusul. Kredensial per outlet (BYO-keys) dienkripsi di DB, tidak pernah dikirim ke klien.
-- **Pajak/SC** di `core-pos/domain`: dihitung dari `outlet_tax_settings`
+- **Pajak/SC** di `packages/contracts/src/pos/pricing` (fungsi murni: tanpa I/O, `Date`, `Intl`, modul Node; dipakai
+  server, layar POS, dan hitung offline), diekspor ulang `core-pos/domain`: dihitung dari `outlet_tax_settings`
   (`price_includes_tax`, `tax_bp`, `sc_bp`, `sc_base` = after_discount|before_discount, `tax_on_service_charge`,
   `cash_rounding_mode`, `cash_rounding_unit`), dibulatkan per nota. Diskon selalu mengurangi DPP PB1; PB1 atas SC
   proporsional terhadap bagian yang kena PB1. Perubahan setting tercatat di audit log dan hanya berlaku untuk order baru.
@@ -142,7 +143,7 @@ apps/api/src/
   drizzle/    migrasi SQL (termasuk policy RLS & GRANT)
 apps/staff/   POS · KDS · Backoffice (route berbasis role & modul aktif, PWA scope /pos)
 apps/order/   QR self-order (ringan, online-only)
-packages/contracts/  skema Zod + daftar modul & dependency matrix + tipe event
+packages/contracts/  skema Zod + daftar modul & dependency matrix + tipe event + fungsi murni pricing
 packages/ui/         design tokens + komponen shadcn
 ```
 Perubahan dari rencana awal: 3 frontend digabung jadi **2** (`staff`, `order`) supaya tim kecil hanya merawat satu build staf. `packages/db` dihapus: schema Drizzle tinggal di modul pemiliknya.

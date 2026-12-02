@@ -297,13 +297,14 @@ Semua entitas di bawah juga punya `id`, `tenant_id`, `created_at`, `updated_at` 
 | platform.tenant | `code` text unik global (label, bukan kredensial) · `name` · `status` enum. Tanpa `tenant_id` |
 | platform.account | `email` text unik global · `password_hash` (argon2id) · `status`. Tanpa `tenant_id` |
 | platform.user_tenant_membership | `account_id` · `tenant_id` · `user_id` (iam.user) · `status` · unik (account, tenant) |
-| platform.platform_setting | `key` text unik · `value` json (tervalidasi skema per kunci, §5) · `updated_by` (admin Seduhin) · `updated_at`. Tanpa `tenant_id` || platform.pairing_code | `tenant_id`, `outlet_id` · `code_hash` · `device_kind` · `expires_at` (dibuat + `pairing.code_ttl_minutes`) · `used_at`?, `used_by_device_id`? · `failed_attempts` int · `created_by` |
+| platform.platform_setting | `key` text unik · `value` json (tervalidasi skema per kunci, §5) · `updated_by` (admin Seduhin) · `updated_at`. Tanpa `tenant_id` |
+| platform.pairing_code | `tenant_id`, `outlet_id` · `code_hash` · `device_kind` · `expires_at` (dibuat + `pairing.code_ttl_minutes`) · `used_at`?, `used_by_device_id`? · `failed_attempts` int · `created_by` |
 | iam.outlet | `code` text 2–6 huruf kapital unik per tenant (prefiks nota) · `name` · `timezone` enum(Asia/Jakarta, Asia/Makassar, Asia/Jayapura) · `day_cutoff` time 00:00–12:00 (04:00) · `npwpd` text? · `receipt_header`/`receipt_footer` text · `status` |
 | iam.user | `account_id`? · `display_name` · `pin_hash` text? (argon2id, 6 digit) · `pin_failed_count` int · `pin_locked_until` Waktu? · `status` |
 | iam.role / role_permission | `code`, `name`, `is_system` bool, `manual_discount_limit_bp` Bp 0–10000 (Owner/Manager 10000, lainnya 0) / (`role_id`, `permission` text, mis. `pos.order.create`, `pos.payment.cash`, `shift.open`) |
 | iam.user_outlet_role | `user_id`, `role_id`, `outlet_id`? · unik (user, outlet) `NULLS NOT DISTINCT` |
 | iam.auth_session | `user_id` · `device_id`? · `kind` enum(backoffice, pos_pin) · `family_id` uuid · `refresh_token_hash` · `expires_at`, `revoked_at`? |
-| device.device | `outlet_id` · `code` text unik per outlet (bagian nomor nota) · `kind` enum · `platform` enum · `status` · `paired_at`, `revoked_at`?, `last_seen_at` · `last_receipt_seq` int (dikirim saat login) · `pending_offline_count` int |
+| device.device | `outlet_id` · `code` text unik per outlet (bagian nomor nota) · `kind` enum · `platform` enum · `status` · `paired_at`, `revoked_at`?, `last_seen_at` (ditulis paling cepat tiap 60 dtk) · `token_version` int (1, naik saat token perangkat dicabut/diterbitkan ulang; klaim `ver` token harus sama) · `last_receipt_seq` int (dikirim saat login) · `pending_offline_count` int |
 | shift.outlet_shift_settings | `outlet_id` (unik) · `default_opening_float` Rupiah (0) · `cash_variance_tolerance` Rupiah (10.000) · `cash_out_approval_limit` Rupiah (100.000) · `blind_close` bool (true) · `day_auto_close_delay_minutes` int 0–360 (60) |
 | catalog.category / product | `name`, `sort_order`, `status` / `category_id`, `name`, `taxable` bool (true), `requires_preparation` bool (true), `status` |
 | catalog.variant | `product_id` · `name` · `base_price` Rupiah ≥0 · `is_default` bool · `status` |
@@ -321,7 +322,7 @@ Semua entitas di bawah juga punya `id`, `tenant_id`, `created_at`, `updated_at` 
 
 **Invarian E1** (diuji di `core-pos/domain`): `net_total = gross_total − discount_total = Σ order_line.net_amount`;
 `grand_total = net_total + service_charge + (tax_total` bila exclude, atau PB1 atas SC bila include`) + rounding_total`
-(rumus lengkap BR-04-3; PB1 atas SC hanya sebesar porsi `taxable_net_total ÷ net_total`);
+(rumus lengkap BR-04-3: dasar SC tanpa porsi PB1; PB1 atas SC hanya atas bagian SC dari baris kena PB1, `SC_kena`; SC = 0 bila net 0);
 `paid_total = Σ payment.amount (succeeded) = grand_total` saat `paid`; `change_amount = tendered − amount` (tunai, ≥0).
 Contoh: exclude, PB1 10%, SC 0%, item Rp28.000 + Rp25.000 → net 53.000, PB1 5.300, total 58.300. Include, PB1 10%, SC 5%,
 SC kena PB1, net 55.000 → DPP 50.000, PB1 menu 5.000, SC 2.500, PB1 SC 250, total 57.750.

@@ -8,7 +8,8 @@ DORA 2025, METR 2025). Perubahan metode hanya lewat evaluasi sprint dan persetuj
 2. **Spec → kontrak → test → implementasi → verifikasi.** Story = spec, kontrak Zod = plan, test per acceptance
    criteria ditulis sebelum kode.
 3. **Pagar mesin di atas aturan tertulis.** Aturan mutlak ditegakkan CI + hook (`.claude/settings.json`), bukan prompt.
-4. **Batch kecil.** Story ≤1 hari kerja agen, diff ≤±400 baris non-test, satu modul.
+4. **Batch kecil.** Story ≤1 hari kerja agen, satu modul; diff ≤±400 baris non-test **per PR per peran**
+   (BE dan FE story yang sama = PR terpisah). Story fondasi schema boleh lintas modul, dicatat di log run.
 5. **Agen berpikir dan meriset sendiri** (aturan di `CLAUDE.md`); pemilik hanya memutuskan uang, akun, selera, risiko.
 6. **Ukur, jangan merasa.** Setiap story dicatat di log run; "on the right way" dijawab dengan metrik.
 

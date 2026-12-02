@@ -47,7 +47,7 @@ referensi UX dan seed data. Jangan dikembangkan lebih lanjut; kode baru masuk ke
 | `apps/staff/` (POS + KDS + backoffice, PWA), `apps/order/` (QR self-order), `packages/ui/` | frontend-engineer |
 | `infra/`, `docker-compose*.yml`, `Dockerfile`, `.github/`, `turbo.json`, root `package.json`, `pnpm-workspace.yaml`, `.env.example` | devops-engineer |
 | `docs/processes/`, `docs/requirements/`, `docs/data/` (ERD), `docs/stories/` | business-analyst |
-| `docs/BACKLOG.md`, `docs/plan/`, `docs/adr/`, `docs/KEPUTUSAN.md` | project-manager |
+| `docs/BACKLOG.md`, `docs/plan/`, `docs/adr/`, `docs/KEPUTUSAN.md`, `docs/architecture/` | project-manager |
 | `tests/sit/`, `tests/security/`, `docs/qa/` (SIT, pentest, laporan bug) | qa-security-engineer |
 | review & quality gate dokumen dan kode (tidak mengedit) | supervisor |
 
