@@ -29,3 +29,6 @@ rclone.conf
 backups/
 *.dump
 *.log
+
+# Worktree agen Claude Code
+.claude/worktrees/

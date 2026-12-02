@@ -22,6 +22,9 @@ Analisis proses, ERD, requirement, dan user story dikerjakan **business-analyst*
    lihat batasan bisnis). Catat risiko di sprint aktif.
 5. **Keputusan** — setelah pemilik menyetujui, catat di `docs/KEPUTUSAN.md` (ringkas) dan ADR bila menyangkut
    arsitektur (`docs/adr/NNNN-<slug>.md`). Usulan yang belum disetujui **tidak** ditulis ke repo.
+6. **Log perubahan & log run** — `docs/plan/LOG.md`, diperbarui setiap kali orchestrator push. Satu baris per commit/
+   branch (tanggal, branch, commit, story, ringkasan ≤12 kata, status) dan satu baris per run agen (story, peran,
+   token, durasi, siklus review, hasil, catatan). Sumber: `git log`, data run dari orchestrator. Tanpa paragraf.
 
 ## Batasan
 - Jangan mengubah dokumen milik business-analyst atau kode. Jangan commit. Bash hanya untuk membaca.

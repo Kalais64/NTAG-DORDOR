@@ -81,6 +81,7 @@ Hasil kerja agen ditulis ringkas (±40–60 baris, tabel) di `docs/` agar mudah 
 5. **supervisor** meninjau hasil terhadap acceptance criteria dan aturan wajib sebelum story dinyatakan selesai.
 6. **qa-security-engineer** menguji keamanan story yang menyentuh auth/tenant/pembayaran/uang/offline, dan menjalankan
    SIT lintas modul + regresi tiap akhir sprint (`docs/qa/SIT-<sprint>.md`). Bug → peran pemilik kode.
+7. Setiap push, **project-manager** memperbarui `docs/plan/LOG.md` (log perubahan + log run, tabel ringkas).
 
 ID story: `<MODUL>-<nomor>`, mis. `CORE_POS-003`. Branch: `feat/<story-id>-<slug>`.
 Commit: Conventional Commits, sebut ID story (`feat(pos): split bill [CORE_POS-003]`).
