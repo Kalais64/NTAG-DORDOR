@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seduhin Roadmap</title>
+<style>
+:root {
+  --bg: #f4f6f2; --panel: #ffffff; --ink: #18261c; --muted: #66756a; --line: #e2e8e0; --line-strong: #cdd6cb;
+  --accent: #2e7d32; --accent-soft: #e6f2e4; --wave: #f8faf6;
+  --done: #2e7d32; --active: #1f6fb2; --review: #b7791f; --todo: #a7b3a9; --waiting: #c2410c; --cut: #8b8f99;
+  --plan: #6b7a70; --band: rgba(183, 121, 31, .08); --band-ink: #8a5a12; --today: #c2410c; --row: 40px; --left: 340px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1511; --panel: #161e18; --ink: #e5ece6; --muted: #93a197; --line: #233026; --line-strong: #2f3e33;
+    --accent: #66bb6a; --accent-soft: #1d2b20; --wave: #131a15; --done: #4caf50; --active: #4a9be0; --review: #d9a441;
+    --todo: #56635a; --waiting: #f07a3c; --cut: #6b7080; --plan: #8d9a91; --band: rgba(217, 164, 65, .08); --band-ink: #d9a441;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1511; --panel: #161e18; --ink: #e5ece6; --muted: #93a197; --line: #233026; --line-strong: #2f3e33;
+  --accent: #66bb6a; --accent-soft: #1d2b20; --wave: #131a15; --done: #4caf50; --active: #4a9be0; --review: #d9a441;
+  --todo: #56635a; --waiting: #f07a3c; --cut: #6b7080; --plan: #8d9a91; --band: rgba(217, 164, 65, .08); --band-ink: #d9a441;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header.top { padding: 20px 24px 8px; display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between; }
+h1 { margin: 0; font-size: 20px; letter-spacing: -.01em; }
+.sub { color: var(--muted); font-size: 13px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button, select, input { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line-strong); border-radius: 8px; padding: 6px 10px; min-height: 34px; }
+button { cursor: pointer; }
+button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; padding: 8px 24px 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.card .k { color: var(--muted); font-size: 12px; }
+.card .v { font-size: 22px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.card .meter { height: 6px; background: var(--line); border-radius: 99px; margin-top: 8px; overflow: hidden; }
+.card .meter i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; padding: 0 24px 24px; }
+@media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } :root { --left: 230px; } }
+@media (max-width: 640px) { header.top, .cards, .layout { padding-left: 16px; padding-right: 16px; } }
+.chart { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: auto; max-height: calc(100vh - 210px); position: relative; }
+.grid { position: relative; min-width: max-content; }
+.row { display: grid; grid-template-columns: var(--left) var(--tw); min-height: var(--row); border-bottom: 1px solid var(--line); }
+.cell-l { position: sticky; left: 0; z-index: 3; background: var(--panel); border-right: 1px solid var(--line-strong); padding: 6px 10px; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cell-l .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+.cell-l .who { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.cell-r { position: relative; }
+.head { position: sticky; top: 0; z-index: 5; background: var(--panel); }
+.head .row { min-height: 26px; }
+.head .cell-l { z-index: 6; font-weight: 600; color: var(--muted); font-size: 12px; }
+.tick { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line); font-size: 11px; color: var(--muted); padding: 5px 4px; white-space: nowrap; overflow: hidden; }
+.tick.month { font-weight: 600; color: var(--ink); border-left-color: var(--line-strong); }
+.phase .cell-l, .wave .cell-l { cursor: pointer; }
+.phase .cell-l { font-weight: 700; background: var(--bg); }
+.phase .cell-r { background: var(--bg); }
+.wave .cell-l { font-weight: 600; background: var(--wave); padding-left: 24px; }
+.wave .cell-r { background: var(--wave); }
+.wave .wid { font-size: 11px; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 5px; padding: 1px 6px; }
+.item .cell-l { padding-left: 40px; }
+.caret { width: 14px; color: var(--muted); transition: transform .15s; flex: none; }
+.collapsed .caret { transform: rotate(-90deg); }
+.plan { position: absolute; top: 6px; height: 6px; border: 1.5px solid var(--plan); border-radius: 4px; opacity: .8; }
+.plan.alone { top: 9px; height: calc(var(--row) - 18px); border-style: dashed; background: transparent; cursor: pointer; }
+.bar { position: absolute; top: 16px; height: calc(var(--row) - 22px); border-radius: 5px; cursor: pointer; overflow: hidden; display: flex; align-items: center; min-width: 6px; }
+.bar .fill { position: absolute; inset: 0; }
+.bar .prog { position: absolute; top: 0; bottom: 0; left: 0; opacity: .35; background: #fff; }
+.bar .lbl { position: relative; padding: 0 6px; font-size: 11px; font-weight: 600; white-space: nowrap; color: #fff; }
+.bar.outside .lbl { display: none; }
+.outlbl { position: absolute; top: 12px; height: 18px; display: flex; align-items: center; font-size: 11px; color: var(--muted); white-space: nowrap; pointer-events: none; }
+.s-done .fill { background: var(--done); } .s-active .fill { background: var(--active); } .s-review .fill { background: var(--review); }
+.s-todo .fill { background: var(--todo); } .s-waiting .fill { background: var(--waiting); } .s-cut .fill { background: var(--cut); }
+.bar.open { border-right: 3px dotted var(--panel); }
+.plan.s-waiting { border-color: var(--waiting); } .plan.s-cut { border-color: var(--cut); }
+.summary { position: absolute; top: 15px; height: 10px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 16%, transparent); overflow: hidden; }
+.summary i { position: absolute; inset: 0 auto 0 0; background: var(--accent); }
+.wave .summary { height: 8px; top: 16px; }
+.overlay { position: absolute; top: 0; bottom: 0; pointer-events: none; z-index: 1; }
+.band { background: var(--band); border-left: 1px dashed var(--band-ink); border-right: 1px dashed var(--band-ink); }
+.band span { display: inline-block; margin: 128px 0 0 4px; font-size: 11px; color: var(--band-ink); font-weight: 600; writing-mode: vertical-rl; }
+.today { border-left: 2px solid var(--today); z-index: 4; }
+.today span { position: absolute; top: 2px; left: 4px; font-size: 10px; font-weight: 700; color: var(--today); background: var(--panel); padding: 0 3px; border-radius: 3px; }
+.ms { position: absolute; top: 6px; width: 13px; height: 13px; transform: translateX(-6px) rotate(45deg); border-radius: 2px; background: var(--accent); cursor: pointer; }
+.ms.waiting { background: var(--waiting); } .ms.done { background: var(--done); }
+.msl { position: absolute; top: 4px; font-size: 11px; font-weight: 600; white-space: nowrap; padding-left: 12px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.side { display: flex; flex-direction: column; gap: 12px; }
+.box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.box h2 { margin: 0 0 8px; font-size: 14px; }
+.box ul { margin: 0; padding-left: 18px; } .box li { margin: 4px 0; }
+.legend { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; font-size: 12px; }
+.legend div { display: flex; gap: 6px; align-items: center; }
+.sw { width: 18px; height: 10px; border-radius: 3px; flex: none; }
+.detail dl { display: grid; grid-template-columns: 84px 1fr; gap: 4px 8px; margin: 0; font-size: 13px; }
+.detail dt { color: var(--muted); } .detail dd { margin: 0; }
+.late { color: var(--waiting); font-weight: 600; } .early { color: var(--done); font-weight: 600; }
+.empty { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Seduhin — Gantt pengembangan</h1>
+    <div class="sub" id="sub"></div>
+  </div>
+  <div class="controls">
+    <input id="q" type="search" placeholder="Cari tugas / story…" aria-label="Cari">
+    <select id="fstatus" aria-label="Filter status">
+      <option value="">Semua status</option><option value="done">Selesai</option><option value="active">Berjalan</option>
+      <option value="review">Review</option><option value="todo">Rencana</option><option value="waiting">Menunggu</option><option value="cut">Kandidat pangkas</option>
+    </select>
+    <span role="group" aria-label="Zoom" id="zoom"></span>
+    <button id="theme" title="Ganti tema" aria-label="Ganti tema">◐</button>
+  </div>
+</header>
+
+<section class="cards" id="cards"></section>
+
+<div class="layout">
+  <div class="chart" id="chart"><div class="grid" id="grid"></div></div>
+  <aside class="side">
+    <div class="box detail" id="detail"><h2>Detail</h2><p class="empty">Klik task, wave, atau gerbang untuk melihat target vs realisasi.</p></div>
+    <div class="box"><h2>Menunggu keputusan pemilik</h2><ul id="decisions"></ul></div>
+    <div class="box"><h2>Legenda</h2><div class="legend" id="legend"></div></div>
+  </aside>
+</div>
+
+<script src="data.js"></script>
+<script>
+(() => {
+  const D = window.SEDUHIN_GANTT;
+  if (!D) { document.body.insertAdjacentHTML('beforeend', '<p style="padding:24px">data.js tidak ditemukan.</p>'); return; }
+  const DAY = 864e5, $ = (s) => document.querySelector(s);
+  const store = { get(k, d) { try { const v = localStorage.getItem('gantt.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+                  set(k, v) { try { localStorage.setItem('gantt.' + k, JSON.stringify(v)); } catch {} } };
+  const STATUS = { done: 'Selesai', active: 'Berjalan', review: 'Review', todo: 'Rencana', waiting: 'Menunggu', cut: 'Kandidat pangkas' };
+  const ZOOMS = [{ k: 'Bulan', px: 4 }, { k: 'Minggu', px: 10 }, { k: 'Hari', px: 24 }];
+  const t0 = new Date(D.start + 'T00:00:00'), total = D.weeks * 7;
+  const dateOf = (s) => new Date(s + 'T00:00:00');
+  const dayIdx = (d) => Math.round((d - t0) / DAY);
+  const atIdx = (i) => new Date(t0.getTime() + i * DAY);
+  const wkStart = (w) => (w - 1) * 7;
+  const weekOf = (i) => Math.floor(i / 7) + 1;
+  const fmt = (d, o = { day: 'numeric', month: 'short' }) => d.toLocaleDateString('id-ID', o);
+  const today = dayIdx(new Date(new Date().toDateString()));
+  // Rentang [a, b) dalam indeks hari
+  const planOf = (t) => t.planW ? [wkStart(t.planW[0]), wkStart(t.planW[1]) + 7] : [dayIdx(dateOf(t.plan[0])), dayIdx(dateOf(t.plan[1])) + 1];
+  const actOf = (t) => !t.actual ? null : [dayIdx(dateOf(t.actual[0])), t.actual[1] ? dayIdx(dateOf(t.actual[1])) + 1 : Math.max(dayIdx(dateOf(t.actual[0])) + 1, today + 1)];
+  const extent = (tasks) => { const s = tasks.flatMap((t) => [planOf(t), actOf(t)].filter(Boolean)); return [Math.min(...s.map((x) => x[0])), Math.max(...s.map((x) => x[1]))]; };
+  const range = (a, b) => `${fmt(atIdx(a))} – ${fmt(atIdx(b - 1))}`;
+
+  let px = store.get('px', 10), collapsed = new Set(store.get('collapsed', [])), q = '', fstatus = '';
+  const theme = store.get('theme', null); if (theme) document.documentElement.dataset.theme = theme;
+  const long = { day: 'numeric', month: 'long', year: 'numeric' };
+  $('#sub').textContent = `Fase → wave → task · minggu ke-1 = ${fmt(t0, long)} · data per ${fmt(dateOf(D.updated), long)} · sumber: docs/plan/gantt/data.js`;
+
+  // Ringkasan
+  const tasksOf = (p) => p.waves.flatMap((w) => w.tasks);
+  const all = D.phases.flatMap(tasksOf);
+  const weight = (t) => { const [a, b] = planOf(t); return Math.max(1, b - a); };
+  const pct = (tasks) => { const live = tasks.filter((t) => t.status !== 'cut'); const w = live.reduce((s, t) => s + weight(t), 0);
+    return w ? Math.round(live.reduce((s, t) => s + weight(t) * (t.status === 'done' ? 100 : t.progress || 0), 0) / w) : 0; };
+  const finished = all.filter((t) => t.actual && t.actual[1]);
+  const onTime = finished.filter((t) => actOf(t)[1] <= planOf(t)[1]).length;
+  const curWave = D.phases.flatMap((p) => p.waves).find((w) => { const [a, b] = extent(w.tasks); return today >= a && today < b && w.tasks.some((t) => t.status !== 'done'); });
+  const nextMs = D.milestones.map((m) => ({ ...m, d: dayIdx(dateOf(m.date)) })).filter((m) => m.d >= today).sort((a, b) => a.d - b.d)[0];
+  const cards = [
+    { k: D.phases[0].name.split(' — ')[0], v: pct(tasksOf(D.phases[0])) + '%', m: pct(tasksOf(D.phases[0])) },
+    { k: 'Seluruh rencana', v: pct(all) + '%', m: pct(all) },
+    { k: 'Wave berjalan', v: curWave ? `${curWave.id} ${curWave.name}` : '—' },
+    { k: 'Selesai tepat/lebih cepat', v: `${onTime} / ${finished.length}` },
+    { k: 'Gerbang berikutnya', v: nextMs ? `${nextMs.label} · ${nextMs.d - today} hari` : '—' },
+    { k: 'Keputusan pemilik', v: String(D.decisions.length) },
+  ];
+  $('#cards').innerHTML = cards.map((c) => `<div class="card"><div class="k">${c.k}</div><div class="v" style="${c.v.length > 12 ? 'font-size:15px' : ''}">${c.v}</div>${c.m != null ? `<div class="meter"><i style="width:${c.m}%"></i></div>` : ''}</div>`).join('');
+  $('#decisions').innerHTML = D.decisions.map((d) => `<li>${d.q}</li>`).join('');
+  $('#legend').innerHTML = Object.entries(STATUS).map(([k, v]) => `<div><span class="sw" style="background:var(--${k})"></span>${v}</div>`).join('')
+    + '<div><span class="sw" style="border:1.5px solid var(--plan);height:6px"></span>Target</div><div><span class="sw" style="background:var(--done)"></span>Realisasi (bar tebal)</div>'
+    + '<div><span class="sw" style="background:var(--band);border:1px dashed var(--band-ink)"></span>Libur</div><div><span class="sw" style="background:var(--today);height:2px"></span>Hari ini</div>';
+
+  // Kontrol
+  $('#zoom').innerHTML = ZOOMS.map((z) => `<button data-px="${z.px}" aria-pressed="${z.px === px}">${z.k}</button>`).join(' ');
+  $('#zoom').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; px = +b.dataset.px; store.set('px', px);
+    $('#zoom').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(+x.dataset.px === px))); render(); });
+  $('#theme').addEventListener('click', () => { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    r.dataset.theme = dark ? 'light' : 'dark'; store.set('theme', r.dataset.theme); });
+  $('#q').addEventListener('input', (e) => { q = e.target.value.toLowerCase(); render(); });
+  $('#fstatus').addEventListener('change', (e) => { fstatus = e.target.value; render(); });
+
+  const delta = (t) => {
+    const p = planOf(t), a = actOf(t);
+    if (!a) return today >= p[0] && t.status !== 'done' ? `<span class="late">Belum mulai, target mulai ${fmt(atIdx(p[0]))}</span>` : 'Belum mulai';
+    if (!t.actual[1]) return today + 1 > p[1] ? `<span class="late">Lewat target ${today + 1 - p[1]} hari</span>` : 'Sesuai jadwal';
+    const d = a[1] - p[1];
+    return d < 0 ? `<span class="early">${-d} hari lebih cepat</span>` : d > 0 ? `<span class="late">Terlambat ${d} hari</span>` : 'Tepat target';
+  };
+  function showTask(t, w, p) {
+    const pl = planOf(t), a = actOf(t);
+    $('#detail').innerHTML = `<h2>${t.name}</h2><dl>
+      <dt>Fase</dt><dd>${p.name}</dd><dt>Wave</dt><dd>${w.id} · ${w.name}</dd><dt>Pemilik</dt><dd>${t.owner || '—'}</dd>
+      <dt>Target</dt><dd>${range(pl[0], pl[1])} · mg ${weekOf(pl[0])}${weekOf(pl[1] - 1) !== weekOf(pl[0]) ? '–' + weekOf(pl[1] - 1) : ''}</dd>
+      <dt>Realisasi</dt><dd>${a ? `${fmt(atIdx(a[0]))} – ${t.actual[1] ? fmt(atIdx(a[1] - 1)) : 'berjalan'}` : '—'}</dd>
+      <dt>Selisih</dt><dd>${delta(t)}</dd>
+      <dt>Status</dt><dd>${STATUS[t.status]} · ${t.status === 'done' ? 100 : t.progress || 0}%</dd>
+      ${t.stories ? `<dt>Story</dt><dd>${t.stories.join(', ')}</dd>` : ''}${t.note ? `<dt>Catatan</dt><dd>${t.note}</dd>` : ''}</dl>`;
+  }
+  function showWave(w, p) {
+    const [a, b] = extent(w.tasks), done = w.tasks.filter((t) => t.status === 'done').length;
+    $('#detail').innerHTML = `<h2>${w.id} · ${w.name}</h2><dl><dt>Fase</dt><dd>${p.name}</dd><dt>Rentang</dt><dd>${range(a, b)}</dd>
+      <dt>Task</dt><dd>${done} / ${w.tasks.length} selesai</dd><dt>Progres</dt><dd>${pct(w.tasks)}%</dd></dl>`;
+  }
+
+  const label = (text, x, w) => text.length * 6.2 + 12 < w;
+  function taskBars(t) {
+    const p = planOf(t), a = actOf(t);
+    if (!a) {
+      const w = Math.max(6, (p[1] - p[0]) * px);
+      return `<div class="plan alone s-${t.status}" style="left:${p[0] * px}px;width:${w}px"></div><div class="outlbl" style="left:${p[0] * px + w + 6}px">${t.name}</div>`;
+    }
+    const w = Math.max(6, (a[1] - a[0]) * px), fits = label(t.name, a[0], w), end = Math.max(a[1], p[1]);
+    return `<div class="plan s-${t.status}" style="left:${p[0] * px}px;width:${Math.max(6, (p[1] - p[0]) * px)}px"></div>`
+      + `<div class="bar s-${t.status}${fits ? '' : ' outside'}${t.actual[1] ? '' : ' open'}" style="left:${a[0] * px}px;width:${w}px"><span class="fill"></span>`
+      + `${t.status !== 'done' && t.progress ? `<span class="prog" style="width:${t.progress}%"></span>` : ''}<span class="lbl">${t.name}</span></div>`
+      + (fits ? '' : `<div class="outlbl" style="left:${end * px + 6}px">${t.name}</div>`);
+  }
+  const summary = (tasks) => { const [a, b] = extent(tasks); return `<div class="summary" style="left:${a * px}px;width:${(b - a) * px}px"><i style="width:${pct(tasks)}%"></i></div>`; };
+
+  function render() {
+    document.documentElement.style.setProperty('--tw', total * px + 'px');
+    let h = '<div class="head">', ticks = '', d = new Date(t0);
+    while (dayIdx(d) < total) { ticks += `<div class="tick month" style="left:${Math.max(0, dayIdx(d)) * px}px">${fmt(d, { month: 'long', year: 'numeric' })}</div>`; d = new Date(d.getFullYear(), d.getMonth() + 1, 1); }
+    h += `<div class="row"><div class="cell-l">Fase / wave / task</div><div class="cell-r">${ticks}</div></div>`;
+    ticks = ''; for (let w = 1; w <= D.weeks; w++) { const i = wkStart(w); ticks += `<div class="tick" style="left:${i * px}px;width:${7 * px}px">${px >= 10 ? `M${w} · ${fmt(atIdx(i))}` : `M${w}`}</div>`; }
+    h += `<div class="row"><div class="cell-l">Pemilik</div><div class="cell-r">${ticks}</div></div>`;
+    ticks = D.milestones.map((m, i) => { const x = dayIdx(dateOf(m.date)) * px; return `<div class="ms ${m.status}" style="left:${x}px" data-ms="${i}" title="${m.label} · ${fmt(dateOf(m.date))}"></div><div class="msl" style="left:${x}px">${m.label}</div>`; }).join('');
+    h += `<div class="row"><div class="cell-l">Gerbang</div><div class="cell-r">${ticks}</div></div></div>`;
+
+    const filtering = !!(q || fstatus);
+    const match = (t) => (!q || (t.name + ' ' + (t.owner || '') + ' ' + (t.stories || []).join(' ')).toLowerCase().includes(q)) && (!fstatus || t.status === fstatus);
+    D.phases.forEach((p, pi) => {
+      const pTasks = tasksOf(p); if (filtering && !pTasks.some(match)) return;
+      const pc = collapsed.has(p.id) && !filtering;
+      h += `<div class="row phase${pc ? ' collapsed' : ''}" data-phase="${p.id}"><div class="cell-l"><span class="caret">▾</span><span class="name">${p.name}</span><span class="who">${pct(pTasks)}%</span></div><div class="cell-r">${summary(pTasks)}</div></div>`;
+      if (pc) return;
+      p.waves.forEach((w, wi) => {
+        const shown = w.tasks.filter(match); if (filtering && !shown.length) return;
+        const key = p.id + '/' + w.id, wc = collapsed.has(key) && !filtering;
+        h += `<div class="row wave${wc ? ' collapsed' : ''}" data-wave="${key}" data-pi="${pi}" data-wi="${wi}"><div class="cell-l"><span class="caret">▾</span><span class="wid">${w.id}</span><span class="name">${w.name}</span><span class="who">${pct(w.tasks)}%</span></div><div class="cell-r">${summary(w.tasks)}</div></div>`;
+        if (wc) return;
+        shown.forEach((t) => { const ti = w.tasks.indexOf(t);
+          h += `<div class="row item" data-pi="${pi}" data-wi="${wi}" data-ti="${ti}"><div class="cell-l"><span class="dot" style="background:var(--${t.status})"></span><span class="name" title="${t.name}">${t.name}</span><span class="who">${t.owner || ''}</span></div><div class="cell-r">${taskBars(t)}</div></div>`; });
+      });
+    });
+    const off = getComputedStyle(document.documentElement).getPropertyValue('--left').trim();
+    D.bands.forEach((bd) => { const a = dayIdx(dateOf(bd.from)), b = dayIdx(dateOf(bd.to)) + 1;
+      h += `<div class="overlay band" style="left:calc(${off} + ${a * px}px);width:${(b - a) * px}px"><span>${bd.label}</span></div>`; });
+    if (today >= 0 && today < total) h += `<div class="overlay today" style="left:calc(${off} + ${(today + .5) * px}px)"><span>Hari ini</span></div>`;
+    $('#grid').innerHTML = h;
+  }
+
+  $('#grid').addEventListener('click', (e) => {
+    const toggle = (k) => { collapsed.has(k) ? collapsed.delete(k) : collapsed.add(k); store.set('collapsed', [...collapsed]); render(); };
+    const ph = e.target.closest('.phase'); if (ph) return toggle(ph.dataset.phase);
+    const wv = e.target.closest('.wave');
+    if (wv) { const p = D.phases[+wv.dataset.pi], w = p.waves[+wv.dataset.wi]; if (e.target.closest('.caret')) return toggle(wv.dataset.wave); showWave(w, p); return; }
+    const it = e.target.closest('.item'); if (it) { const p = D.phases[+it.dataset.pi], w = p.waves[+it.dataset.wi]; showTask(w.tasks[+it.dataset.ti], w, p); return; }
+    const ms = e.target.closest('.ms'); if (ms) { const m = D.milestones[+ms.dataset.ms];
+      $('#detail').innerHTML = `<h2>${m.label}</h2><dl><dt>Tanggal</dt><dd>${fmt(dateOf(m.date), long)} · mg ${weekOf(dayIdx(dateOf(m.date)))}</dd><dt>Status</dt><dd>${STATUS[m.status]}</dd></dl>`; }
+  });
+
+  render();
+  $('#chart').scrollLeft = Math.max(0, (today - 7) * px);
+})();
+</script>
+</body>
+</html>

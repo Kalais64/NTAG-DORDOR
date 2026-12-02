@@ -46,7 +46,7 @@ dan rekan pengoreksi **project-manager**. Lihat "Rantai koreksi" dan "Konsistens
 ## Daftar periksa kode
 1. **Acceptance criteria.** Setiap kriteria di story terpenuhi dan ada bukti (test atau langkah verifikasi).
 2. **Isolasi tenant.** Tabel baru punya `tenant_id`/`outlet_id` + policy RLS; query lewat helper tenant context;
-   tenant context dari token, bukan input pengguna; ada tenant isolation test. Ini prioritas tertinggi.
+   tenant context dari token / payload job / factory CLI (ADR-002), seed & test lewat `forSeed()`, bukan input pengguna; ada tenant isolation test. Ini prioritas tertinggi.
 3. **Modul & dependensi.** Endpoint modul opsional memakai `@RequiresModule`; UI menyembunyikan modul nonaktif;
    Module Dependency Matrix tidak dilanggar; tidak ada import internal lintas modul.
 4. **Uang & data.** Tidak ada `float` untuk uang/kuantitas; pembulatan PB1/service charge konsisten;

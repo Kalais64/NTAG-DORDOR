@@ -24,7 +24,7 @@ akhir — jangan menyimpang diam-diam.
    service publik dan domain event; tidak boleh import repository/entity internal modul lain.
 3. **Multi-tenant.** Setiap tabel bisnis punya `tenant_id` (+ `outlet_id` untuk data outlet) dan policy RLS.
    Akses DB hanya lewat `withTenant(ctx, fn)` yang menjalankan `set_config(..., true)` per transaksi.
-   Tenant context berasal dari token, bukan dari body request.
+   Tenant context dari token / payload job / factory CLI `platform/provisioning` (ADR-002); seed & test lewat `forSeed()`. Tidak pernah dari body request.
 4. **Feature flag modul.** Endpoint modul opsional memakai guard `@RequiresModule('MOD_X')`. Aktivasi/nonaktif
    modul memvalidasi Module Dependency Matrix (mis. MOD_PROCUREMENT butuh MOD_INVENTORY).
 5. **Domain events.** Event (`OrderPaid`, `GoodsReceived`, `ShiftClosed`, ...) ditulis ke tabel outbox dalam

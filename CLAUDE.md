@@ -108,7 +108,8 @@ Hasil kerja agen ditulis ringkas (±40–60 baris, tabel) di `docs/` agar mudah 
 5. **supervisor** meninjau hasil terhadap acceptance criteria dan aturan wajib sebelum story dinyatakan selesai.
 6. **qa-security-engineer** menguji keamanan story yang menyentuh auth/tenant/pembayaran/uang/offline, dan menjalankan
    SIT lintas modul + regresi tiap akhir sprint (`docs/qa/SIT-<sprint>.md`). Bug → peran pemilik kode.
-7. Setiap push, **project-manager** memperbarui `docs/plan/LOG.md` (log perubahan + log run, tabel ringkas).
+7. Setiap push, **project-manager** memperbarui `docs/plan/LOG.md` (log perubahan + log run, tabel ringkas) dan
+   `docs/plan/gantt/data.js` (fase → wave → task: target `plan`, realisasi `actual`, status). Tampilan: `docs/plan/gantt/index.html`.
 
 ID story: `<MODUL>-<nomor>`, mis. `CORE_POS-003`. Branch: `feat/<story-id>-<slug>`.
 Commit: Conventional Commits, sebut ID story (`feat(pos): split bill [CORE_POS-003]`).
@@ -120,7 +121,8 @@ sketsa kontrak API/event, dampak data (tabel, tenant/outlet scope), pembagian tu
 ## Aturan wajib (dicek supervisor)
 
 - Setiap tabel bisnis punya `tenant_id` (dan `outlet_id` bila datanya level outlet) + policy RLS.
-  Tenant context hanya dari token / payload job, tidak pernah dari input pengguna.
+  Tenant context hanya dari token / payload job / factory CLI `platform/provisioning` (tenantId baru dibuat server,
+  ADR-002); seed & test lewat `forSeed()` yang hanya boleh diimpor `src/seed` dan test. Tidak pernah dari input pengguna.
 - Dependensi modul = **DAG berakar di core** (ADR-001): modul hanya memanggil facade / mendengar event modul yang
   tertulis sebagai tepi di dependency matrix ("butuh aktif" atau "mendengar bila aktif"). Menulis ke modul lain hanya
   lewat facade dalam transaksi yang sama; event untuk reaksi, bukan untuk menulis data milik modul lain. Tanpa import
