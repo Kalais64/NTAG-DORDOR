@@ -1,5 +1,5 @@
-// Pemeriksaan statis (tanpa Docker) atas skrip init role. Bukti perilaku nyata ada di
-// roles.int.test.ts (Testcontainers, Postgres asli).
+// Pemeriksaan statis (tanpa database) atas skrip init role. Bukti perilaku nyata ada di
+// roles.int.test.ts (Postgres asli: cluster lokal atau Testcontainers).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -11,17 +11,23 @@ const compose = readFileSync(
   'utf8',
 );
 
-function createRoleStatement(role: string): string {
-  const match = new RegExp(`CREATE ROLE ${role}\\s[^;]+;`).exec(script);
-  if (!match) throw new Error(`CREATE ROLE ${role} tidak ditemukan di init/10-roles.sh`);
+// Atribut role ditegaskan lewat ALTER ROLE (idempoten) setelah CREATE ROLE polos.
+function alterRoleStatement(role: string): string {
+  const match = new RegExp(`ALTER ROLE ${role}\\s+(?:NO)?LOGIN[^;]+;`).exec(script);
+  if (!match) throw new Error(`ALTER ROLE ${role} ... LOGIN tidak ditemukan di init/10-roles.sh`);
   return match[0];
 }
 
 describe('init/10-roles.sh', () => {
-  it.each(['migrator', 'app', 'sys_relay'])(
-    'role %s dibuat NOSUPERUSER dan NOBYPASSRLS',
+  it.each(['migrator', 'app', 'sys_relay', 'sys_fn'])('role %s dibuat bila belum ada', (role) => {
+    expect(script).toMatch(new RegExp(`ARRAY\\[[^\\]]*'${role}'[^\\]]*\\]`));
+    expect(script).toMatch(/format\('CREATE ROLE %I', r\)/);
+  });
+
+  it.each(['migrator', 'app', 'sys_relay', 'sys_fn'])(
+    'role %s ditegaskan NOSUPERUSER, NOBYPASSRLS, NOCREATEROLE',
     (role) => {
-      const stmt = createRoleStatement(role);
+      const stmt = alterRoleStatement(role);
       expect(stmt).toMatch(/\bNOSUPERUSER\b/);
       expect(stmt).toMatch(/\bNOBYPASSRLS\b/);
       expect(stmt).toMatch(/\bNOCREATEROLE\b/);
@@ -30,9 +36,15 @@ describe('init/10-roles.sh', () => {
     },
   );
 
+  it('sys_fn NOLOGIN; migrator anggota sys_fn tanpa INHERIT (ADR-002)', () => {
+    expect(alterRoleStatement('sys_fn')).toMatch(/^ALTER ROLE sys_fn\s+NOLOGIN\b/);
+    expect(script).toMatch(/GRANT sys_fn TO migrator WITH INHERIT FALSE, SET TRUE;/);
+    expect(script).not.toMatch(/GRANT\s+sys_fn\s+TO\s+(?!migrator\b)/i);
+  });
+
   it('database dimiliki migrator, bukan app/sys_relay', () => {
     expect(script).toMatch(/ALTER DATABASE :"db" OWNER TO migrator;/);
-    expect(script).not.toMatch(/OWNER TO (app|sys_relay)\b/);
+    expect(script).not.toMatch(/OWNER TO (app|sys_relay|sys_fn)\b/);
   });
 
   it('app/sys_relay tidak pernah diberi keanggotaan role pemilik', () => {

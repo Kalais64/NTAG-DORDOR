@@ -1,56 +1,14 @@
-// Bukti bahwa role aplikasi TIDAK bisa melewati RLS (Postgres asli via Testcontainers,
-// memakai image yang sama dengan docker-compose.yml dan skrip init yang sama).
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-
-import { PostgreSqlContainer } from '@testcontainers/postgresql';
-import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import pg from 'pg';
+// Bukti bahwa role aplikasi TIDAK bisa melewati RLS, di Postgres asli: cluster lokal (TEST_DATABASE_URL,
+// database baru per file) atau Testcontainers (image docker-compose.yml). Keduanya memakai init/10-roles.sh.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-const composeFile = fileURLToPath(new URL('../../../docker-compose.yml', import.meta.url));
-const initScript = fileURLToPath(new URL('../init/10-roles.sh', import.meta.url));
-
-const imageMatch = /^\s*image:\s*(postgres:\S+)\s*$/m.exec(readFileSync(composeFile, 'utf8'));
-if (!imageMatch?.[1]) throw new Error('image postgres tidak ditemukan di docker-compose.yml');
-const IMAGE = imageMatch[1];
-
-const DB = 'seduhin';
-const PW = {
-  postgres: 'test-superuser-pw',
-  migrator: 'test-migrator-pw',
-  app: 'test-app-pw',
-  sys_relay: 'test-relay-pw',
-} as const;
-type Role = keyof typeof PW;
+import { startTestDatabase } from '../testing/test-database.js';
+import type { TestDatabase } from '../testing/test-database.js';
 
 const TENANT_A = '00000000-0000-7000-8000-00000000000a';
 const TENANT_B = '00000000-0000-7000-8000-00000000000b';
 
-let container: StartedPostgreSqlContainer;
-const clients: pg.Client[] = [];
-
-async function connect(role: Role): Promise<pg.Client> {
-  const deadline = Date.now() + 30_000;
-  for (;;) {
-    const client = new pg.Client({
-      host: container.getHost(),
-      port: container.getPort(),
-      database: DB,
-      user: role,
-      password: PW[role],
-    });
-    try {
-      await client.connect();
-      clients.push(client);
-      return client;
-    } catch (err) {
-      await client.end().catch(() => undefined);
-      if (Date.now() > deadline) throw err;
-      await new Promise((r) => setTimeout(r, 500));
-    }
-  }
-}
+let db: TestDatabase;
 
 async function sqlState(promise: Promise<unknown>): Promise<string | undefined> {
   try {
@@ -62,59 +20,50 @@ async function sqlState(promise: Promise<unknown>): Promise<string | undefined> 
 }
 
 beforeAll(async () => {
-  container = await new PostgreSqlContainer(IMAGE)
-    .withDatabase(DB)
-    .withUsername('postgres')
-    .withPassword(PW.postgres)
-    .withEnvironment({
-      DB_MIGRATOR_PASSWORD: PW.migrator,
-      DB_APP_PASSWORD: PW.app,
-      DB_SYS_RELAY_PASSWORD: PW.sys_relay,
-    })
-    .withCopyFilesToContainer([
-      { source: initScript, target: '/docker-entrypoint-initdb.d/10-roles.sh', mode: 0o755 },
-    ])
-    .start();
+  db = await startTestDatabase();
 });
 
 afterAll(async () => {
-  await Promise.all(clients.map((c) => c.end().catch(() => undefined)));
-  await container.stop();
+  await db.stop();
 });
 
-describe('role database (docker-compose + init/10-roles.sh)', () => {
-  it.each(['migrator', 'app', 'sys_relay'] as const)(
-    '%s bukan superuser dan rolbypassrls=false',
-    async (role) => {
-      const su = await connect('postgres');
-      const { rows } = await su.query<{
-        rolsuper: boolean;
-        rolbypassrls: boolean;
-        rolcreaterole: boolean;
-        rolcreatedb: boolean;
-        rolreplication: boolean;
-      }>(
-        `select rolsuper, rolbypassrls, rolcreaterole, rolcreatedb, rolreplication
-           from pg_roles where rolname = $1`,
-        [role],
-      );
-      expect(rows).toEqual([
-        {
-          rolsuper: false,
-          rolbypassrls: false,
-          rolcreaterole: false,
-          rolcreatedb: false,
-          rolreplication: false,
-        },
-      ]);
-    },
-  );
+describe('role database (init/10-roles.sh)', () => {
+  it.each([
+    ['migrator', true],
+    ['app', true],
+    ['sys_relay', true],
+    ['sys_fn', false],
+  ] as const)('%s bukan superuser, rolbypassrls=false, login=%s', async (role, canLogin) => {
+    const admin = await db.connect('admin');
+    const { rows } = await admin.query<{
+      rolsuper: boolean;
+      rolbypassrls: boolean;
+      rolcreaterole: boolean;
+      rolcreatedb: boolean;
+      rolreplication: boolean;
+      rolcanlogin: boolean;
+    }>(
+      `select rolsuper, rolbypassrls, rolcreaterole, rolcreatedb, rolreplication, rolcanlogin
+         from pg_roles where rolname = $1`,
+      [role],
+    );
+    expect(rows).toEqual([
+      {
+        rolsuper: false,
+        rolbypassrls: false,
+        rolcreaterole: false,
+        rolcreatedb: false,
+        rolreplication: false,
+        rolcanlogin: canLogin,
+      },
+    ]);
+  });
 
-  it.each(['app', 'sys_relay'] as const)(
+  it.each(['app', 'sys_relay', 'sys_fn'] as const)(
     '%s tidak memiliki objek apa pun dan bukan anggota role pemilik',
     async (role) => {
-      const su = await connect('postgres');
-      const { rows } = await su.query<{
+      const admin = await db.connect('admin');
+      const { rows } = await admin.query<{
         owned: number;
         member_migrator: boolean;
         db_owner: string;
@@ -131,8 +80,56 @@ describe('role database (docker-compose + init/10-roles.sh)', () => {
     },
   );
 
+  it('ADR-002: hanya migrator anggota sys_fn, tanpa INHERIT (bisa SET ROLE, tidak mewarisi hak)', async () => {
+    const admin = await db.connect('admin');
+    const { rows } = await admin.query<{
+      member: string;
+      admin_option: boolean;
+      inherit_option: boolean;
+      set_option: boolean;
+    }>(
+      `select pg_get_userbyid(member) as member, admin_option, inherit_option, set_option
+         from pg_auth_members where roleid = (select oid from pg_roles where rolname = 'sys_fn')`,
+    );
+    expect(rows).toEqual([
+      { member: 'migrator', admin_option: false, inherit_option: false, set_option: true },
+    ]);
+  });
+
+  it('ADR-002: migrator bisa menyerahkan fungsi SECURITY DEFINER ke sys_fn', async () => {
+    const migrator = await db.connect('migrator');
+    // Urutan penting: REVOKE/GRANT selagi migrator masih owner. Setelah OWNER TO sys_fn, migrator
+    // (INHERIT FALSE) tidak bisa GRANT lagi kecuali `SET ROLE sys_fn`. ACL ikut pindah ke owner baru.
+    await migrator.query(`
+      create schema fn_probe;
+      grant usage, create on schema fn_probe to sys_fn;
+      grant usage on schema fn_probe to app;
+      create function fn_probe.whoami() returns text
+        language sql security definer set search_path = pg_catalog
+        as 'select current_user::text';
+      revoke execute on function fn_probe.whoami() from public;
+      grant execute on function fn_probe.whoami() to app;
+      alter function fn_probe.whoami() owner to sys_fn;
+    `);
+    const { rows: acl } = await migrator.query<{ owner: string; app: boolean; relay: boolean }>(
+      `select pg_get_userbyid(proowner) as owner,
+              has_function_privilege('app', oid, 'EXECUTE') as app,
+              has_function_privilege('sys_relay', oid, 'EXECUTE') as relay
+         from pg_proc where oid = 'fn_probe.whoami()'::regprocedure`,
+    );
+    expect(acl).toEqual([{ owner: 'sys_fn', app: true, relay: false }]);
+
+    const app = await db.connect('app');
+    const { rows } = await app.query<{ who: string }>('select fn_probe.whoami() as who');
+    expect(rows[0]?.who).toBe('sys_fn');
+    // Tanpa INHERIT, migrator tidak memakai hak sys_fn secara otomatis.
+    expect(
+      await sqlState(migrator.query('grant execute on function fn_probe.whoami() to sys_relay')),
+    ).toBe('42501');
+  });
+
   it('app terhubung sebagai non-superuser dan tidak bisa membuat objek di public', async () => {
-    const app = await connect('app');
+    const app = await db.connect('app');
     const { rows } = await app.query<{ su: string }>(
       `select current_setting('is_superuser') as su`,
     );
@@ -141,7 +138,7 @@ describe('role database (docker-compose + init/10-roles.sh)', () => {
   });
 
   it('RLS + FORCE RLS berlaku untuk app: hanya baris tenant aktif yang terlihat', async () => {
-    const migrator = await connect('migrator');
+    const migrator = await db.connect('migrator');
     await migrator.query(`
       create schema rls_probe;
       create table rls_probe.item (tenant_id uuid not null, name text not null);
@@ -154,7 +151,7 @@ describe('role database (docker-compose + init/10-roles.sh)', () => {
       grant select, insert on rls_probe.item to app;
     `);
 
-    const app = await connect('app');
+    const app = await db.connect('app');
     for (const [tenant, name] of [
       [TENANT_A, 'kopi susu A'],
       [TENANT_B, 'kopi susu B'],

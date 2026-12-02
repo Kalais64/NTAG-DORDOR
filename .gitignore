@@ -24,8 +24,9 @@ cloudflared/*.json
 infra/home-server/cloudflared/config.yml
 rclone.conf
 
-# Data lokal & backup
+# Data lokal & backup (cluster Postgres lokal tanpa Docker: .local/pg)
 /data/
+/.local/
 backups/
 *.dump
 *.log

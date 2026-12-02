@@ -19,7 +19,7 @@ export default defineConfig(
     'menu-data.js',
     'pos-bridge.js',
     'pos.js',
-    'server.js',
+    'server.cjs',
     'assets/**',
   ]),
 
