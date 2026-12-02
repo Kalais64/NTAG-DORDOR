@@ -1,0 +1,20 @@
+{
+  "name": "@seduhin/tests",
+  "version": "0.0.0",
+  "private": true,
+  "description": "SIT lintas modul & uji keamanan (milik qa-security-engineer)",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint . --max-warnings=0",
+    "test:ui-responsive": "playwright test -c sit/ui-responsive/playwright.config.ts",
+    "report:ui-responsive": "node sit/ui-responsive/summarize.ts",
+    "browsers:install": "playwright install chromium webkit"
+  },
+  "devDependencies": {
+    "@playwright/test": "catalog:",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:"
+  }
+}

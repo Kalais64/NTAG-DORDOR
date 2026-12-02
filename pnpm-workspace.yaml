@@ -3,11 +3,13 @@ packages:
   - apps/*
   - packages/*
   - infra/postgres
+  - tests
 
 # Versi dikunci exact di satu tempat; package memakai "catalog:".
 catalogMode: strict
 catalog:
   '@eslint/js': 10.0.1
+  '@playwright/test': 1.65.1
   '@testcontainers/postgresql': 12.2.2
   '@types/node': 22.20.7
   '@types/pg': 8.23.1
