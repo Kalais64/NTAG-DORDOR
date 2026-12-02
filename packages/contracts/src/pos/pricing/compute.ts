@@ -1,6 +1,6 @@
 import type { Rupiah } from '../../money.js';
 import type { OutletTaxSettings } from '../tax-settings.js';
-import { BP, lineGross, roundHalfUp } from './arith.js';
+import { BP, lineGross, parseQty, roundHalfUp } from './arith.js';
 import { PRICING_ERROR as E } from './errors.js';
 import type {
   CashRoundingResult,
@@ -21,9 +21,11 @@ interface Allocated extends PricedLine {
  */
 function allocate(lines: readonly PricingLineInput[], orderDiscount: Rupiah): Allocated[] {
   const rows = lines.map((l) => {
-    const gross = lineGross(l.unitPrice, l.qty);
-    if (gross === null || l.itemDiscount > gross)
-      throw new RangeError(E.ITEM_DISCOUNT_EXCEEDS_GROSS);
+    const scaledQty = parseQty(l.qty);
+    if (scaledQty === null) throw new RangeError(E.QTY_INVALID);
+    if (scaledQty === 0n) throw new RangeError(E.QTY_NOT_POSITIVE);
+    const gross = lineGross(l.unitPrice, l.qty) ?? 0n;
+    if (l.itemDiscount > gross) throw new RangeError(E.ITEM_DISCOUNT_EXCEEDS_GROSS);
     return { line: l, gross, base: gross - l.itemDiscount, share: 0n, rem: 0n };
   });
   const sum = rows.reduce((s, r) => s + r.base, 0n);

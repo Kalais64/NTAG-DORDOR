@@ -141,4 +141,29 @@ describe('pricing.validation (AC5)', () => {
     );
     expect(() => applyCashRounding(-1n, settings, 'cash')).toThrow(PRICING_ERROR.NEGATIVE_TOTAL);
   });
+
+  it.each([
+    ['abc', PRICING_ERROR.QTY_INVALID],
+    ['-1', PRICING_ERROR.QTY_INVALID],
+    ['1.00001', PRICING_ERROR.QTY_INVALID],
+    ['0', PRICING_ERROR.QTY_NOT_POSITIVE],
+    ['0.0000', PRICING_ERROR.QTY_NOT_POSITIVE],
+  ])('fungsi menolak qty %s dengan %s, bukan galat diskon', (qty, code) => {
+    const bad = { ...valid, lines: [{ ...line, qty }] };
+    expect(() => computeOrderTotals(bad)).toThrow(code);
+    expect(() => computeOrderTotals(bad)).not.toThrow(PRICING_ERROR.ITEM_DISCOUNT_EXCEEDS_GROSS);
+  });
+
+  it('DEFAULT_OUTLET_TAX_SETTINGS beku dan tidak bisa diubah', () => {
+    expect(Object.isFrozen(DEFAULT_OUTLET_TAX_SETTINGS)).toBe(true);
+    const mutable = DEFAULT_OUTLET_TAX_SETTINGS as OutletTaxSettings;
+    expect(() => {
+      mutable.taxBp = 0;
+    }).toThrow(TypeError);
+    expect(() => {
+      Object.assign(mutable, { scBp: 500 });
+    }).toThrow(TypeError);
+    expect(DEFAULT_OUTLET_TAX_SETTINGS.taxBp).toBe(1000);
+    expect(DEFAULT_OUTLET_TAX_SETTINGS.scBp).toBe(0);
+  });
 });

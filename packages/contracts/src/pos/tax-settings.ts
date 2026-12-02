@@ -23,8 +23,8 @@ export const OutletTaxSettingsSchema = z.strictObject({
 
 export type OutletTaxSettings = z.output<typeof OutletTaxSettingsSchema>;
 
-/** Default outlet baru (ERD §5, BR-01-7). */
-export const DEFAULT_OUTLET_TAX_SETTINGS: OutletTaxSettings = {
+/** Default outlet baru (ERD §5, BR-01-7). Dibekukan agar tidak bisa diubah pemakai. Objeknya datar. */
+export const DEFAULT_OUTLET_TAX_SETTINGS: Readonly<OutletTaxSettings> = Object.freeze({
   priceIncludesTax: false,
   taxBp: 1000,
   scBp: 0,
@@ -32,4 +32,4 @@ export const DEFAULT_OUTLET_TAX_SETTINGS: OutletTaxSettings = {
   taxOnServiceCharge: true,
   cashRoundingMode: 'none',
   cashRoundingUnit: 100,
-};
+});
