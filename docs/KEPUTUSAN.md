@@ -33,7 +33,8 @@ Syarat pilot dengan iPad: outlet punya minimal 1 perangkat Android (tablet/HP la
 
 ## 4. Aturan fitur
 - **KDS**: bagian dari modul `MOD_KDS`. Tiap stasiun (bar/dapur) dikonfigurasi per outlet: **layar**, **tiket cetak**, atau **keduanya**.
-- **Pajak & service charge dapat dikustom per outlet**: harga include/exclude PB1, tarif PB1, tarif SC, SC kena PB1 atau tidak, pembulatan tunai. Default outlet baru: exclude, PB1 10%, SC 0%, tanpa pembulatan.
+- **Pajak & service charge dapat dikustom per outlet**: harga include/exclude PB1, tarif PB1, tarif SC, SC kena PB1 atau tidak, dasar SC (setelah/sebelum diskon), pembulatan tunai (nonaktif/ke bawah, kelipatan). Default outlet baru: exclude, PB1 10%, SC 0% dari subtotal setelah diskon, tanpa pembulatan.
+- **Kebijakan yang bisa berbeda antar kafe adalah setelan** dengan default (daftar lengkap: `docs/data/ERD.md` §5 Katalog setelan).
 - **Payment (BYO-keys)**, tiap kafe memakai akun sendiri; MDR ditanggung kafe:
   1. Fase 1: Tunai + **QRIS statis / EDC milik kafe** (dicatat manual, dikonfirmasi kasir) — tanpa integrasi.
   2. Integrasi pertama: **Midtrans** (QRIS dinamis + webhook) lewat adapter `PaymentProvider`.

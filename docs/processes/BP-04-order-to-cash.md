@@ -1,0 +1,81 @@
+# BP-04 Order-to-Cash Multi-Channel
+**Tujuan:** setiap pesanan dari kasir, meja, QR, atau aggregator tercatat, dihitung benar (diskon, SC, PB1), dibayar, diteruskan
+ke produksi, dan diserahkan. **Aktor:** Kasir, Pelayan, Pelanggan, Supervisor, Midtrans, Aggregator. **Pemicu:** pelanggan memesan.
+**Fase:** 1 (QRIS dinamis setelah integrasi Midtrans; aggregator: 3).
+
+```mermaid
+flowchart LR
+  S1[Buat order: kanal, tipe layanan] --> S2{Bayar dulu?}
+  S2 -- open bill / QR / meja --> S3[Kirim ke produksi OrderSubmitted] --> S4
+  S2 -- kasir counter --> S4[Diskon/promo + hitung total] --> S5[Bayar: tunai/QRIS/EDC/split]
+  S5 --> S6[Lunas OrderPaid + struk] --> S11[Siap / diserahkan OrderReady, OrderServed]
+  S1 -.-> S7[Pisah/gabung bill]:::opt
+  S1 -.-> S8[Void sebelum lunas]
+  S6 -.-> S9[Refund sesudah lunas]
+  X[Antrean offline] -.sinkron.-> S10[Terima order offline]
+  classDef opt stroke-dasharray:4
+```
+
+| Langkah | Uraian | Modul pemilik |
+|---|---|---|
+| BP-04.S1 | Buat order: kanal (kasir, meja, QR, aggregator), tipe layanan (dine-in/take away/delivery), item+modifier. Meja/QR dan aggregator: modul opsional memanggil facade `CorePos.createOrder` | core-pos (via facade dari mod-table-qr, mod-delivery) |
+| BP-04.S2 | Pesanan QR/aggregator diterima staf (atau lunas online) sebelum diproduksi | core-pos |
+| BP-04.S3 | Kirim item ke produksi → `OrderSubmitted` (open bill: saat disimpan; counter: saat lunas) | core-pos |
+| BP-04.S4 | Diskon manual di POS; promo/voucher/tukar poin lewat endpoint mod-crm → facade `CorePos.applyDiscount(source, source_id)`; hitung subtotal, SC, PB1, pembulatan | core-pos (+mod-crm via facade) |
+| BP-04.S5 | Terima pembayaran: tunai (uang diterima, kembalian), QRIS statis/EDC (konfirmasi kasir), QRIS dinamis (Midtrans), split | core-pos |
+| BP-04.S6 | Order lunas → `OrderPaid`; struk dicetak/ditampilkan | core-pos, core-device |
+| BP-04.S7 | Pisah bill (pindah item ke order baru) / gabung bill / pindah meja | core-pos, mod-table-qr |
+| BP-04.S8 | Void item/order sebelum lunas (alasan + izin) → `OrderLineVoided` / `OrderVoided` | core-pos |
+| BP-04.S9 | Refund penuh/sebagian sesudah lunas (alasan + izin, online) → `OrderRefunded` | core-pos |
+| BP-04.S10 | Sinkron order tunai offline dengan Idempotency-Key | core-pos |
+| BP-04.S11 | Tandai item siap/diserahkan: dari mod-kds via facade `CorePos.markLinesReady/Served`, atau manual oleh kasir bila KDS nonaktif → `OrderReady`, `OrderServed` | core-pos |
+
+## Aturan bisnis
+- **BR-04-1** Order milik outlet, mencatat perangkat, kasir, kanal, tipe layanan, dan tanggal usaha; pembayaran mencatat shift.
+- **BR-04-2** Order menyimpan salinan nama/harga item dan setelan pajak outlet saat order dibuat (BR-01-8, BR-02-4).
+- **BR-04-3** Hitung per nota: baris = (harga varian + Σ opsi) × qty; diskon item, lalu diskon order dialokasikan pro-rata ke baris.
+  B = bruto, G = net setelah diskon, G_kena = net baris kena PB1, p = G_kena ÷ G. Diskon selalu mengurangi DPP PB1.
+  Dasar SC = setelan `sc_base` outlet (default G, atau B; BR-01-7). Rumus dan pembulatan sekali per nota = aturan sistem.
+  - **Exclude:** SC = r(dasar×sc); PB1 = r((G_kena + SC·p·k)×t); Total = G + SC + PB1.
+  - **Include:** PB1_menu = G_kena − r(G_kena ÷ (1+t)); SC = r(dasar × (1 − p·t÷(1+t)) × sc); PB1_sc = r(SC·p·t)·k;
+    PB1 = PB1_menu + PB1_sc; Total = G + SC + PB1_sc.
+  - t = tarif PB1, sc = tarif SC, k = 1 bila SC kena PB1. r() = pembulatan ke rupiah terdekat (setengah ke atas), sekali per nota.
+- **BR-04-4** Pembulatan tunai: default nonaktif, dapat diatur Owner per outlet (nonaktif/ke bawah, kelipatan 100/500/1.000, default 100).
+  Hanya untuk pembayaran tunai, dicatat terpisah, dan tidak mengubah PB1/SC.
+- **BR-04-5** Batas diskon manual per peran (`role.manual_discount_limit_bp`): default Owner & Manager 100%, peran lain 0%; dapat diatur
+  Owner per peran (tenant), rentang 0–100%. Di atas batas butuh PIN pemegang izin `pos.discount.override` (default Manager/Owner)
+  + alasan. Komplimen = diskon 100% + alasan.
+  Diskon dari promo/voucher/poin hanya masuk lewat facade dan mencatat sumbernya.
+- **BR-04-6** Split tender: pembayaran ditambah sampai lunas; hanya tunai yang boleh melebihi sisa tagihan (kembalian).
+- **BR-04-7** QRIS statis/EDC: kasir konfirmasi setelah melihat notifikasi/mutasi di aplikasi merchant, bukan tangkapan layar pelanggan [S12]. Isian nomor
+  referensi/4 digit akhir default wajib, dapat diatur Owner per metode bayar per outlet.
+- **BR-04-8** QRIS dinamis: kedaluwarsa default 15 menit, dapat diatur Owner per outlet, rentang 15–60 menit [S11]; lunas hanya dari webhook terverifikasi atau Status API; status `settlement`
+  menang atas `pending` yang datang belakangan; webhook diproses idempoten.
+- **BR-04-9** Void = sebelum lunas; refund = sesudah lunas. Keduanya butuh izin, alasan, tercatat di audit, dan tidak bisa offline [S6].
+  Refund QRIS dinamis lewat API provider bila didukung; selain itu refund tunai dari laci (masuk shift) atau transfer manual.
+- **BR-04-10** Endpoint buat/bayar order idempoten: kunci UUIDv7 yang sama mengembalikan respons tersimpan, bukan order baru.
+- **BR-04-11** Offline: hanya order + tunai. Server tidak menolak order lunas dari antrean; beri flag `price_mismatch`,
+  `shift_closed`, `shift_overlap`, atau `device_revoked`.
+- **BR-04-12** Nomor nota `OUTLET-PERANGKAT-urut`, unik per outlet. Server menyimpan urutan terakhir perangkat dan mengirimnya saat
+  login; bila tetap bentrok saat sinkron, server menambah sufiks dan flag `receipt_no_conflict`, tidak menolak order.
+  Struk memuat subtotal, diskon, SC, PB1 terpisah, total, metode bayar, kembalian, NPWPD bila diisi.
+- **BR-04-13** Pesanan QR, setelan MOD_TABLE_QR per outlet (`outlet_module.config`) yang diatur Owner/Manager: cara bayar default
+  di kasir (pilihan: kasir / online / pilihan pelanggan; online butuh QRIS dinamis aktif); pesanan tanpa bayar online default wajib
+  diterima staf sebelum produksi (bisa dimatikan = langsung masuk produksi); peringatan belum diterima default menit ke-5 (rentang 1–29),
+  batal otomatis (`rejected`, lewat facade core-pos) default menit ke-10 (rentang 5–30, harus > peringatan).
+- **BR-04-14** Pisah bill memindahkan baris ke order baru di sesi meja yang sama; gabung bill hanya untuk order belum lunas [S10].
+
+## Pengecualian
+- QRIS kedaluwarsa/gagal → order tetap `open`, kasir pilih metode lain; saldo terpotong tapi `expire` → cek Status API, lalu refund manual.
+- Ketuk ganda → kunci idempoten. Item habis → void baris "stok habis". Printer gagal → job `failed`, cetak ulang; order tetap sah.
+
+## Domain event
+`OrderSubmitted`, `OrderPaid`, `OrderLineVoided`, `OrderVoided`, `OrderRefunded`, `OrderReady`, `OrderServed`.
+
+## Modul opsional nonaktif
+TABLE_QR nonaktif → tidak ada meja/QR; order bisa disimpan "atas nama" (open bill tanpa meja). CRM nonaktif → tanpa member,
+poin, promo otomatis; diskon manual tetap ada. DELIVERY nonaktif → pesanan GoFood/GrabFood diinput manual sebagai kanal
+aggregator dengan metode bayar "aggregator". KDS nonaktif → tanpa tiket; kasir menandai siap/diserahkan manual (S11).
+
+## Android vs iPad
+Struk: Android cetak langsung (Bluetooth/USB); iPad lewat AirPrint atau Print Station. Offline tunai di keduanya; iPad hanya bila PWA di Home Screen.
