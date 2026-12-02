@@ -17,7 +17,7 @@ flowchart LR
 | Langkah | Uraian | Modul pemilik |
 |---|---|---|
 | BP-02.S1 | Kelola kategori (urutan tampil) | core-catalog |
-| BP-02.S2 | Kelola produk, varian (ukuran/suhu) dan harga dasar | core-catalog |
+| BP-02.S2 | Kelola produk, varian (ukuran/suhu) dan harga dasar; Fase 1 lewat ekspor → edit → impor CSV (BR-02-13) | core-catalog |
 | BP-02.S3 | Kelola grup modifier (susu, add-on, level gula/es) dan opsinya; tautkan ke produk | core-catalog |
 | BP-02.S4 | Kelola bahan baku, satuan, resep varian & resep opsi modifier | mod-inventory |
 | BP-02.S5 | Override harga & ketersediaan varian per outlet | core-catalog |
@@ -44,6 +44,10 @@ flowchart LR
   memakai snapshot terakhir yang diunduh dan menarik ulang bila salah satu versi naik.
   Order offline dengan harga lama tetap diterima dengan flag `price_mismatch` (harga di order yang berlaku).
 - **BR-02-12** Item tanpa rute stasiun masuk ke stasiun bawaan outlet; produk siap jual (mis. botol air) boleh ditandai "tanpa produksi".
+- **BR-02-13** Katalog Fase 1 dikelola lewat CSV (aturan sistem): ekspor → edit → impor. Satu baris per varian; impor = upsert dengan kunci
+  stabil `variant.sku` (unik per tenant; kosong = varian baru, SKU dibuat sistem). Baris yang tidak ada di file **tidak pernah dihapus**;
+  menghilangkan item hanya lewat kolom status `archived`. Ubah harga/nama tercatat di audit dan menaikkan versi katalog (BR-02-11).
+  Impor memakai use case yang sama dengan UI katalog nanti; satu file = satu transaksi (semua baris valid atau ditolak dengan daftar galat).
 
 ## Pengecualian
 - Varian ditandai habis saat sudah ada di keranjang → POS memperingatkan; order yang sudah dikirim tidak diubah.

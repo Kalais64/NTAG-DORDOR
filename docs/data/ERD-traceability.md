@@ -11,7 +11,7 @@ Tulisan ke entitas modul lain selalu lewat facade pemiliknya dalam transaksi yan
 | BP-01.S3 | outlet_tax_settings, outlet_shift_settings, audit_log, outbox_event | outlet, outlet_tax_settings, outlet_shift_settings |
 | BP-01.S4 | outlet_module, audit_log, area, dining_table, station, aggregator_connection, gl_account, posting_rule, fiscal_period | outlet_module, outlet, gl_account |
 | BP-01.S5 | account, user_tenant_membership, user, role, role_permission, user_outlet_role, audit_log | account, outlet, role |
-| BP-01.S6 | pairing_code, device, printer, print_route, outbox_event | pairing_code, platform_setting, outlet, device |
+| BP-01.S6 | pairing_code, device, printer, print_route, outbox_event; via facade core-iam: outlet (`setup → active`), auth_session (cabut) | pairing_code, platform_setting, outlet, device |
 | BP-01.S7 | outlet_payment_method, payment_credential, audit_log | outlet, payment_credential |
 | BP-01.S8 | tenant, subscription, platform_setting, audit_log | tenant, subscription, platform_setting |
 | BP-02.S1 | category | category |

@@ -1,14 +1,14 @@
 # Log perubahan & log run
 _Dikelola project-manager; diperbarui setiap orchestrator push. Sumber: `git log`, data run dari orchestrator._
-_Pembaruan terakhir: 2026-12-02 (setelah 1747f52; review supervisor dokumen PM r1)._
+_Pembaruan terakhir: 2026-12-02 (setelah 7996eee; review supervisor ronde 2, pangkas U1–U5 final, Gantt)._
 
 ## 1. Branch aktif
 | Branch | Tujuan | Basis | Status | PR |
 |---|---|---|---|---|
-| `chore/ai-team-planning` | Tim agen, metode, keputusan, BP/ERD, story E1, scaffold | `main` | pushed (d374bdc) + perubahan belum di-commit (ROADMAP, ADR-001/002, ARCH, KEPUTUSAN, SPRINT-00, METODE, LOG, CLAUDE, agen PM, BP/ERD/story BA) | — |
-| `feat/CORE_POS-001-tax-pricing` | Domain pajak & service charge + modul `Rupiah` (K7) | `chore/ai-team-planning` | pushed (823c23b), **APPROVED** supervisor, siap merge; Done setelah merge + uji keamanan QA; 2 Minor BE menyusul | — |
-| `fix/ui-responsive-prototype` | Perbaikan UI responsif prototipe (frontend) | `chore/ai-team-planning` | lokal (1747f52, menggantikan 948ce80), belum push | — |
-| `test/ui-responsive` | Suite test UI responsif (QA) | `chore/ai-team-planning` | pushed (90dbb07) | — |
+| `chore/ai-team-planning` | Tim agen, metode, keputusan, BP/ERD, story, scaffold | `main` | pushed (7996eee) + belum di-commit: PLATFORM-001/004, ERD (BA), ADR-002 Adendum 1, ROADMAP §2b, ARCH §4, SPRINT-00, Gantt `data.js`, LOG | — |
+| `feat/CORE_POS-001-tax-pricing` | Domain pajak & SC + modul `Rupiah` (K7) | `chore/ai-team-planning` | **di-merge** (0df19ed); Done menunggu uji keamanan QA story uang; 2 Minor BE menyusul | — |
+| `fix/ui-responsive-prototype` | Perbaikan UI responsif prototipe (frontend) | `chore/ai-team-planning` | pushed (1747f52, menggantikan 948ce80); diverifikasi QA a126bd4 | — |
+| `test/ui-responsive` | Suite test UI responsif (QA) | `chore/ai-team-planning` | pushed (a126bd4) | — |
 
 ## 2. Log perubahan
 | Tanggal | Branch | Commit | Story/area | Ringkasan | Status |
@@ -35,10 +35,14 @@ _Pembaruan terakhir: 2026-12-02 (setelah 1747f52; review supervisor dokumen PM r
 | 2026-12-02 | chore/ai-team-planning | d374bdc | agen | Rantai koreksi dan tugas konsistensi state | pushed |
 | 2026-12-02 | feat/CORE_POS-001-tax-pricing | 8ffc035 | CORE_POS-001 | Lint melarang modul Node dan float di pricing | pushed |
 | 2026-12-02 | test/ui-responsive | 90dbb07 | QA | Suite test UI responsif + baseline | pushed |
-| 2026-12-02 | feat/CORE_POS-001-tax-pricing | 823c23b | CORE_POS-001, K7 | Satu modul `Rupiah`, `RUPIAH_MAX` aman | pushed, APPROVED, siap merge |
-| 2026-12-02 | fix/ui-responsive-prototype | 1747f52 | UI prototipe | Layout responsif untuk HP dan tablet (ganti 948ce80) | lokal, belum push |
-| 2026-12-02 | chore/ai-team-planning | (belum commit) | plan, adr, arsitektur | ROADMAP, ADR-001/002, ARCH/KEPUTUSAN/SPRINT-00/METODE; PLATFORM-004 masuk rencana | menunggu commit orchestrator |
-| 2026-12-02 | chore/ai-team-planning | (belum commit) | CLAUDE, agen | Aturan DAG, kursor `seq`, rujukan §6, area PM | menunggu commit orchestrator |
+| 2026-12-02 | feat/CORE_POS-001-tax-pricing | 823c23b | CORE_POS-001, K7 | Satu modul `Rupiah`, `RUPIAH_MAX` aman | pushed, APPROVED |
+| 2026-12-02 | fix/ui-responsive-prototype | 1747f52 | UI prototipe | Layout responsif untuk HP dan tablet (ganti 948ce80) | pushed |
+| 2026-12-02 | chore/ai-team-planning | 184df9c | adr, arsitektur, plan | ADR-001/002, aturan DAG, model cetak, outbox `seq`, roadmap | pushed |
+| 2026-12-02 | chore/ai-team-planning | 0df19ed | CORE_POS-001 | Merge pajak & SC; pipeline 23/23, depcruise bersih (dicek orchestrator) | pushed, merged |
+| 2026-12-02 | chore/ai-team-planning | b8e835c | agen | PM memiliki docs/architecture dan log | pushed |
+| 2026-12-02 | test/ui-responsive | a126bd4 | QA | Hit-test target sentuh; verifikasi fix responsif, Major 130→0 | pushed |
+| 2026-12-02 | chore/ai-team-planning | 7996eee | plan | Gantt hidup (fase → wave → task, target vs realisasi) | pushed |
+| 2026-12-02 | chore/ai-team-planning | (belum commit) | PLATFORM-004, adr, plan | Story provisioning (BA), ADR-002 Adendum 1 + ralat r2, ROADMAP G1 + pangkas final, Gantt Fase 1 | menunggu commit orchestrator |
 
 ## 3. Log run agen
 | Tanggal | Story/tugas | Peran | Token | Durasi | Siklus review | Hasil | Catatan |
@@ -50,7 +54,7 @@ _Pembaruan terakhir: 2026-12-02 (setelah 1747f52; review supervisor dokumen PM r
 | 2026-12-02 | Review story E1 | supervisor | 147k kum. | 1,3 mnt | r2 | 6 APPROVED, 3 CHANGES REQUESTED | alasan: ukuran story |
 | 2026-12-02 | Perbaikan story | BA | 238k kum. | 2,2 mnt | r2→r3 | selesai | disetujui di r3 (258afd2); status file masih Review (K9) |
 | 2026-12-02 | CORE_POS-001 pajak | backend | 116k | 9 mnt | 0 | hijau | 57 test, 0 selisih; lanjut ff0f225, 8ffc035, 823c23b |
-| 2026-12-02 | Perbaikan UI responsif | frontend | — | — | — | 948ce80 lokal | data run belum diterima |
+| 2026-12-02 | Perbaikan UI responsif | frontend | — | — | — | 1747f52 | data run belum diterima |
 | 2026-12-02 | Suite test UI responsif | QA | — | — | — | 90dbb07 | data run belum diterima |
 | 2026-12-02 | ROADMAP + cek konsistensi state | PM | 131k | 4,5 mnt | r0 | 13 kontradiksi, 6 usulan | usulan diteruskan ke supervisor |
 | 2026-12-02 | Koreksi usulan ROADMAP | supervisor | 91k | 4,5 mnt | r1 | dikoreksi; disetujui orchestrator | K5, K6, K7, K11, K12, ADR, migrasi, tunnel |
@@ -58,18 +62,24 @@ _Pembaruan terakhir: 2026-12-02 (setelah 1747f52; review supervisor dokumen PM r
 | 2026-12-02 | Review dokumen PM | supervisor | — | — | r1 | CHANGES REQUESTED (kecil) | ADR-001 §7 `pgboss`, ADR-002 `sys_fn`, PLATFORM-004 |
 | 2026-12-02 | Review CORE_POS-001 | supervisor | — | — | r1 | APPROVED, 2 Minor | Done setelah merge + uji keamanan QA |
 | 2026-12-02 | Perbaikan dokumen PM (ADR-002, status K) | PM | — | — | r1→r2 | selesai | sempat terhenti batas pemakaian; dilanjutkan |
+| 2026-12-02 | Review PLATFORM-004 | supervisor | — | — | r1 | CHANGES REQUESTED | tolak lewat nilai kembali (uji PG16), rate-limit, urutan ALTER OWNER, gap G1 |
+| 2026-12-02 | Verifikasi fix UI responsif (after) | QA | 211k | — | — | Major 130→0 (a126bd4) | hit-test `elementFromPoint` |
+| 2026-12-02 | ADR-002 Adendum 1 + G1 di ROADMAP | PM | — | — | r0 | selesai; usulan pangkas U1–U5 menunggu supervisor | data run menyusul |
+| 2026-12-02 | Review usulan PM ronde 2 (Adendum, U1–U5, jadwal) | supervisor | 98k | — | r2 | dikoreksi; disetujui orchestrator | advisory lock (3 sesi lolos di PG16), SET ROLE, ON CONFLICT; mg 9–10 optimistis |
+| 2026-12-02 | Terapkan ronde 2 + hitung ulang + Gantt Fase 1 | PM | — | — | r2 | selesai | ±48 story; ±42 dengan pangkas QR; data run menyusul |
 
 _kum. = token kumulatif sesi agen yang dilanjutkan._
 
 ## 4. Metrik sementara Sprint 0
 | Metrik | Nilai | Ambang (hijau / merah) | Status |
 |---|---|---|---|
-| First-pass (diterima di review pertama) | 0% (0/5 story E1 di r1) | ≥60% / <40% dua sprint | merah (sprint 1 dari 2) |
+| First-pass (diterima di review pertama) | 14% (1/7: story E1 0/5, kode CORE_POS-001 ya, PLATFORM-004 tidak) | ≥60% / <40% dua sprint | merah (sprint 1 dari 2) |
 | Siklus review per story | 2,3 (6 story di r2, 3 story di r3) | ≤1,5 / >2,5 | kuning |
 | Pelanggaran aturan agen | 1 (BA menulis file via Bash) | — | catat |
 | Bug lolos CI + supervisor | — | ≤1, 0 bocor tenant / 1 bocor tenant | — |
 | Waktu review pemilik per story | — | ≤30 / >60 mnt | — |
 | AC berubah setelah implementasi mulai | — | ≤20% / >40% | — |
-| Throughput vs rencana | 1/9 story E1 APPROVED (CORE_POS-001), 0 Done (menunggu merge + QA) | ≥70% / <50% dua sprint | — |
-| Kontradiksi CLAUDE.md / KEPUTUSAN / agen | 0 terbuka; K1, K2, K14 menunggu commit orchestrator | 0 / ≥3 | hijau |
-| Kontradiksi state total (ROADMAP §5) | 16: 13 tertutup/selesai, 3 terbuka (K9 tinggal PLATFORM-001, K13 tinggal POS-002, K16 baru SHIFT↔POS) | — | catat |
+| Throughput vs rencana | 1/9 story E1 di-merge (CORE_POS-001), 0 Done (menunggu uji keamanan QA) | ≥70% / <50% dua sprint | — |
+| Kontradiksi CLAUDE.md / KEPUTUSAN / agen | 0 terbuka (K17 ditutup) | 0 / ≥3 | hijau |
+| Kontradiksi state total (ROADMAP §5) | 18: 14 tertutup/selesai, 4 terbuka (K9 PLATFORM-001, K13 POS-002, K16 SHIFT↔POS, K18 story G1) | — | catat |
+| Proyeksi jadwal Fase 1 | ±48 story (U1–U5 final) → go-live mg 12–14; ±42 dengan pangkas QR → mg 11–13; ±39 (+KDS penuh) → mg 11–12, mg 10 hanya bila ≥7 story/mg | go-live ≤ mg 10 | merah |

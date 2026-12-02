@@ -5,7 +5,9 @@ tidak pernah dijalankan di lingkungan berisi data kafe nyata. ID memakai UUIDv7 
 **Bagian:** 1 (`PLATFORM-001`) = tenant, outlet, `platform_setting`, peran & izin, staf, perangkat. 2 (`PLATFORM-002`) = setelan pajak &
 shift, metode bayar, katalog. Token perangkat dicetak oleh seed sejak `CORE_IAM-001`.
 **Cara jalan:** seed idempoten (jalan 2× = hasil sama). Baris level platform (`tenant`, `platform_setting`) ditulis role `migrator`;
-data tenant ditulis lewat `withTenant` per tenant dengan role `app` (sekaligus membuktikan policy RLS mengizinkan tulis yang sah).
+data tenant ditulis lewat `withTenant(forSeed(tenantId))` per tenant dengan role `app` (sekaligus membuktikan policy RLS mengizinkan tulis
+yang sah). `forSeed()` hanya boleh diimpor `src/seed` dan test (dependency-cruiser). Peran & izin diambil dari `defaultRoles` +
+`syncSystemRoles` yang diekspor `core-iam/index.ts` (sumber yang sama dengan provisioning, PLATFORM-004); seed tidak mengimpor `domain/`.
 
 ## Tenant, outlet, setelan
 | Tenant (`code`) | Outlet (`code`) | Zona · jam tutup hari | Pajak `outlet_tax_settings` | Shift `outlet_shift_settings` |

@@ -18,7 +18,7 @@ pernah bisa membocorkan data antar kafe.
 ## Sketsa kontrak (internal, tanpa HTTP)
 | Unit | Bentuk | Aturan |
 |---|---|---|
-| `TenantContext` | `{ tenantId, outletId?, userId?, deviceId? }` bertipe *branded* | hanya dibuat oleh AuthGuard (dari token) atau payload job; tidak bisa dibuat dari body/query |
+| `TenantContext` | `{ tenantId, outletId?, userId?, deviceId? }` bertipe *branded* | hanya dibuat oleh AuthGuard (dari token), payload job, atau factory `forProvisioning()` CLI provisioning (UUIDv7 baru, PLATFORM-004); tidak bisa dibuat dari body/query/argumen |
 | `withTenant(ctx, fn(tx))` | satu transaksi; `set_config('app.tenant_id', ctx.tenantId, true)` di awal | tanpa ctx → error sebelum query; semua repository wajib menerima `tx` |
 | Policy RLS | `tenant_id = current_setting('app.tenant_id', true)::uuid` untuk USING dan WITH CHECK | `platform.tenant`: `id = …`; bentuk fisik ditentukan backend-engineer |
 

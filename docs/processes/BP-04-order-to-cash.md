@@ -70,7 +70,8 @@ flowchart LR
   diterima staf sebelum produksi (bisa dimatikan = langsung masuk produksi); peringatan belum diterima default menit ke-5 (rentang 1–29),
   batal otomatis (`rejected`, lewat facade core-pos) default menit ke-10 (rentang 5–30, harus > peringatan).
 - **BR-04-14** Pisah bill memindahkan baris ke order baru di sesi meja yang sama; gabung bill hanya untuk order belum lunas [S10].
-- **BR-04-15** Model cetak (aturan sistem). **Online:** server sumber kebenaran; struk dan salinan pesanan menjadi `print_job`
+- **BR-04-15** Model cetak (aturan sistem). Pangkas U5 hanya membatasi scope story cetak onboarding (G1-10) ke struk kasir; salinan
+  pesanan dan routing stasiun di luar G1, tetapi memakai jalur yang sama (`PrinterAdapter`, render murni, `print_job`). Tiket KDS tetap (BR-05-2). **Online:** server sumber kebenaran; struk dan salinan pesanan menjadi `print_job`
   (`origin=server`) yang diarahkan `print_route` ke printer, lalu diambil perangkat host printer lewat SSE. **Offline:** POS mencetak struk
   dan salinan pesanan langsung ke printer yang tersambung ke perangkat itu (Android Bluetooth/USB; iPad AirPrint di jaringan lokal).
   **Saat sinkron:** server mencatat `print_job` `origin=offline_local` berstatus `printed` dalam transaksi order yang sama, tanpa

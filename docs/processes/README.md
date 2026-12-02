@@ -37,7 +37,8 @@ tujuan bila tujuan aktif di outlet itu, tanpa mensyaratkan aktivasi.
 
 **Tepi antar modul inti** juga dicatat di matrix (`packages/contracts`) dan ikut test bebas siklus, walau tidak memengaruhi
 aktivasi: core-pos → core-catalog (`variantsForSale`), core-shift (`currentShift`), core-device (`nextReceiptSeq`); core-shift →
-core-iam (`outletClock`). core-shift tidak bergantung pada core-pos: rekap tender lewat `ShiftTenderPort` (port milik core-shift,
+core-iam (`outletClock`); core-device → core-iam (`recordPosDevicePaired`, `revokeDeviceSessions`). Lapisan `platform/` tidak mengimpor
+modul: kebutuhan platform ke modul lewat port + adapter (`DeviceStatusPort`, `TenantDefaultsPort`). core-shift tidak bergantung pada core-pos: rekap tender lewat `ShiftTenderPort` (port milik core-shift,
 diimplementasikan core-pos lewat DI; BR-03-13).
 
 ## Katalog domain event lintas modul (lewat outbox)
@@ -51,7 +52,7 @@ facade dalam transaksi yang sama**, searah tepi keras (satu-satunya antar modul 
 |---|---|---|
 | `TenantProvisioned`, `OutletCreated` | platform / core-iam | core-pos (setelan pajak & metode bayar default), core-shift (setelan shift default) |
 | `OutletModuleChanged`, `TaxSettingsChanged` | platform / core-pos | cache ModuleGuard, POS (snapshot), audit |
-| `DevicePaired`, `DeviceRevoked` | core-device | core-iam (cabut sesi perangkat), core-pos (flag sinkron) |
+| `DevicePaired`, `DeviceRevoked` | core-device | core-pos (flag sinkron). core-iam tidak mendengar: status outlet & cabut sesi lewat facade `CoreIam.recordPosDevicePaired` / `revokeDeviceSessions` di transaksi yang sama (hindari siklus core-device ↔ core-iam) |
 | `CatalogChanged` | core-catalog | POS offline snapshot, mod-delivery, mod-table-qr |
 | `ShiftOpened`, `ShiftClosed`, `CashMovementRecorded` | core-shift | core-report, mod-accounting |
 | `OrderSubmitted`, `OrderLineVoided`, `OrderVoided` | core-pos | mod-kds, mod-crm (lepas promo), mod-table-qr |
