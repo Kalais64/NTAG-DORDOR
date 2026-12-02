@@ -5763,7 +5763,8 @@ html[data-theme="light"] .event-story {
 }
 
 /* Desktop Responsive Upgrades for Home & Event Sheet (> 680px) */
-@media (min-width: 681px) {
+/* Hero: 3-column grid only from 1024px; below that it stays a one-card scroll-snap carousel */
+@media (min-width: 1024px) {
   body:not(.mobile-preview-mode) .hero-event-carousel {
     margin: 0;
     padding: 2px 0 8px;
@@ -5773,6 +5774,9 @@ html[data-theme="light"] .event-story {
   }
   body:not(.mobile-preview-mode) .hero-event-slide { flex: none; min-height: 196px; }
   body:not(.mobile-preview-mode) .hero-event-dots { display: none; }
+}
+
+@media (min-width: 681px) {
   body:not(.mobile-preview-mode) .home-specials-row { margin: 0; padding: 4px 2px 10px; }
   body:not(.mobile-preview-mode) .special-card { flex: 0 0 180px; }
   body:not(.mobile-preview-mode) .home-events-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -5855,4 +5859,102 @@ html[data-theme="light"] .event-story {
   .event-frame-container {
     height: calc(100dvh - env(safe-area-inset-top, 10px) - 24px) !important;
   }
+}
+
+/* ==========================================================================
+   RESPONSIVE FIXES: PHONE & TABLET (layout only, visual style unchanged)
+   ========================================================================== */
+
+/* Chips & pill CTAs never fold into two lines / round blobs */
+.hero-event-pill,
+.hero-event-price,
+.hero-event-cta { white-space: nowrap; }
+.home-event-tile-copy span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
+.dp-title-line { min-width: 0; }
+.dp-title-line strong { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dp-badge { flex-shrink: 0; white-space: nowrap; }
+.desktop-toolbar > *,
+.toolbar-right-tools > * { flex-shrink: 0; }
+
+/* Tablet portrait (681–1023px): hero carousel + tabs move to the existing bottom dock */
+@media (min-width: 681px) and (max-width: 1023px) {
+  .toolbar-segmented { display: none; }
+
+  body:not(.mobile-preview-mode) .hero-event-carousel {
+    margin: 0 -28px -10px;
+    padding: 4px 28px 18px;
+    scroll-padding-inline: 28px;
+  }
+
+  /* Multi-column grids are too narrow in portrait: stack like the phone layout */
+  body:not(.mobile-preview-mode) :is(.home-events-grid, .promo-two-col, .bag-responsive-grid, .orders-responsive-grid, .me-responsive-grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body:not(.mobile-preview-mode) .bag-right-col { position: static; }
+
+  body:not(.mobile-preview-mode) .glass-bottom-dock {
+    display: grid !important;
+    left: 0;
+    right: 0;
+    margin-inline: auto;
+    width: min(480px, calc(100% - 40px));
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+  }
+
+  body:not(.mobile-preview-mode) .scroll-body,
+  body:not(.mobile-preview-mode) .orders-scroll,
+  body:not(.mobile-preview-mode) .bag-scroll { padding-bottom: 120px; }
+  body:not(.mobile-preview-mode) .floating-minicart { bottom: calc(env(safe-area-inset-bottom, 0px) + 98px); }
+  body:not(.mobile-preview-mode).has-cart-items .home-scroll,
+  body:not(.mobile-preview-mode).has-cart-items .menu-scroll { padding-bottom: 184px; }
+}
+
+/* Touch devices: every control gets a >= 44px target */
+@media (pointer: coarse) {
+  .toolbar-tab,
+  .toolbar-toggle,
+  .toolbar-theme-btn,
+  .toolbar-pos-link { min-height: 44px; min-width: 44px; flex-shrink: 0; }
+  .toolbar-tab { padding-inline: 14px; }
+  .toolbar-segmented { padding: 2px; }
+  .desktop-toolbar { padding-block: 4px; }
+  .toolbar-pos-link { padding-inline: 16px; }
+  .home-header-actions { gap: 10px; }
+
+  /* Invisible hit-area extension keeps the approved compact look */
+  :is(.mode-opt, .qo-points-pill, .outlet-selector-btn, .qo-order-cta, .table-pill,
+      .qo-promo-shortcut, .home-see-all-btn, .special-plus-btn, .menu-store-chip, .cat-pill,
+      .add-more-pill, .mini-glass-btn, .stage-pill, .utility-glass-btn, .history-btn,
+      .topup-pill-btn, .appearance-opt, .qty-btn, .bag-change-btn) { position: relative; }
+  :is(.theme-mini-btn, .mode-opt, .qo-points-pill, .outlet-selector-btn, .qo-order-cta,
+      .table-pill, .qo-promo-shortcut, .home-see-all-btn, .special-plus-btn, .menu-store-chip,
+      .cat-pill, .add-more-pill, .mini-glass-btn, .stage-pill, .utility-glass-btn, .history-btn,
+      .topup-pill-btn, .appearance-opt, .notched-add-btn, .qty-btn, .bag-change-btn)::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+  .stage-pill { overflow: visible; }
+  /* Pager dots: 25x44 tap box, the visible dot (drawn by ::before) keeps its 7px / 22px size */
+  .hero-event-dots { gap: 0; margin-top: -12px; margin-bottom: -12px; }
+  .hero-dot,
+  .hero-dot.is-active { position: relative; width: 25px; height: 44px; background: transparent; }
+  .hero-dot.is-active { width: 40px; }
+  .hero-dot::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    transform: translate(-50%, -50%);
+    background: rgba(160, 190, 175, 0.38);
+    transition: width 0.26s var(--ease-ios), background 0.24s;
+  }
+  .hero-dot.is-active::before { width: 22px; background: var(--lime-neon); }
 }
