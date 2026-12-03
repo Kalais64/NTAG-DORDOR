@@ -2,6 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "types": ["node"],
+    "experimentalDecorators": true,
     "noEmit": true
   },
   "include": ["src", "test", "*.config.ts"]
