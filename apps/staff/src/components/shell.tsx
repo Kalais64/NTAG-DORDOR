@@ -61,7 +61,7 @@ export function Shell({ title, children }: { title: string; children: ReactNode 
               />
               <span role="status">SEDUHIN POS · {online ? 'ONLINE' : 'OFFLINE'}</span>
             </p>
-            <h1 className="truncate text-base font-bold tracking-wide uppercase">{title}</h1>
+            <h1 className="text-base font-bold tracking-wide wrap-break-word uppercase">{title}</h1>
           </div>
         </div>
         <div className="flex items-center gap-1.5">

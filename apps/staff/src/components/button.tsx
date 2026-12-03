@@ -5,7 +5,7 @@ import { cn } from '../lib/cn';
 
 // Tombol shadcn/ui dengan gaya prototipe pos.css (pil, gradien matcha/lime). Semua ukuran ≥44px.
 const button = cva(
-  'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full font-bold whitespace-nowrap transition-transform duration-200 ease-glass active:scale-95 disabled:pointer-events-none disabled:opacity-40',
+  'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full text-center leading-tight font-bold wrap-break-word transition-transform duration-200 ease-glass active:scale-95 disabled:pointer-events-none disabled:opacity-40',
   {
     variants: {
       variant: {

@@ -208,10 +208,12 @@ function Register({
             key={l.variantId}
             className="flex items-center gap-2 rounded-2xl border border-field-line bg-field px-3 py-1.5 text-sm"
           >
-            <span className="min-w-0 flex-1">
-              <strong className="block truncate">{l.productName}</strong>
-              <span className="block truncate text-xs text-ink-dim">
-                {l.variantName} · {formatRupiah(l.unitPrice)}
+            {/* Nama panjang dibungkus ke baris berikutnya (tanpa elipsis); kontrol qty tidak menyusut. */}
+            <span className="min-w-0 flex-1 wrap-break-word">
+              <strong className="block leading-snug">{l.productName}</strong>
+              <span className="block text-xs leading-snug text-ink-dim">
+                {l.variantName} ·{' '}
+                <span className="whitespace-nowrap">{formatRupiah(l.unitPrice)}</span>
               </span>
             </span>
             <Button
@@ -226,7 +228,7 @@ function Register({
               −
             </Button>
             <span
-              className="w-6 text-center font-display font-bold"
+              className="w-6 shrink-0 text-center font-display font-bold"
               aria-label={`Jumlah ${l.variantName}`}
             >
               {l.qty}
@@ -267,6 +269,7 @@ function Register({
       )}
       <div className="grid grid-cols-3 gap-2" role="group" aria-label="Uang tunai cepat">
         <Button
+          className="px-2"
           disabled={!totals || locked}
           onClick={() => {
             if (totals) edit((c) => ({ ...c, tendered: totals.payable }));
@@ -277,6 +280,7 @@ function Register({
         {NOTES.map((n) => (
           <Button
             key={String(n)}
+            className="px-2"
             disabled={!totals || locked}
             onClick={() => {
               edit((c) => ({ ...c, tendered: n }));
