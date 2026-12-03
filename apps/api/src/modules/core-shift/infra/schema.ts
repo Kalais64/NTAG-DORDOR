@@ -71,7 +71,8 @@ export const businessDay = shiftSchema.table(
     ...timestamps(),
   },
   (t) => [
-    unique('business_day_tenant_id_uq').on(t.tenantId, t.id),
+    // (tenant, outlet, id): FK shift memaksa shift satu outlet dengan hari usahanya.
+    unique('business_day_outlet_id_uq').on(t.tenantId, t.outletId, t.id),
     unique('business_day_outlet_date_uq').on(t.tenantId, t.outletId, t.businessDate),
   ],
 );
@@ -112,8 +113,8 @@ export const shift = shiftSchema.table(
       .where(sql`${t.status} = 'open' and not ('shift_overlap' = any(${t.flags}))`),
     foreignKey({
       name: 'shift_business_day_fk',
-      columns: [t.tenantId, t.businessDayId],
-      foreignColumns: [businessDay.tenantId, businessDay.id],
+      columns: [t.tenantId, t.outletId, t.businessDayId],
+      foreignColumns: [businessDay.tenantId, businessDay.outletId, businessDay.id],
     }),
     check(
       'shift_money_ck',

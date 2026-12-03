@@ -160,6 +160,15 @@ describe('AC4 constraint unik (schema-types)', () => {
     ).toBeUndefined();
   });
 
+  it('shift wajib satu outlet dengan business_day-nya (FK 3 kolom)', async () => {
+    const cross = asA((tx) =>
+      insertRow(tx, 'shift.shift', make('shift.shift', 60, { outlet_id: uuidv7() })),
+    );
+    expect(await sqlState(cross)).toBe('23503');
+    const same = asA((tx) => insertRow(tx, 'shift.shift', make('shift.shift', 61, {})));
+    expect(await sqlState(same)).toBeUndefined();
+  });
+
   it('order_line/payment wajib satu outlet dengan order dan metode bayar (FK 3 kolom)', async () => {
     const otherOutlet = uuidv7();
     const line = asA((tx) =>

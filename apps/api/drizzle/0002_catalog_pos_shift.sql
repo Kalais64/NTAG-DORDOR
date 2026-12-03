@@ -215,7 +215,7 @@ CREATE TABLE "shift"."business_day" (
 	"closed_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "business_day_tenant_id_uq" UNIQUE("tenant_id","id"),
+	CONSTRAINT "business_day_outlet_id_uq" UNIQUE("tenant_id","outlet_id","id"),
 	CONSTRAINT "business_day_outlet_date_uq" UNIQUE("tenant_id","outlet_id","business_date")
 );
 --> statement-breakpoint
@@ -266,7 +266,7 @@ ALTER TABLE "catalog"."variant" ADD CONSTRAINT "variant_product_fk" FOREIGN KEY 
 ALTER TABLE "pos"."order_line" ADD CONSTRAINT "order_line_order_fk" FOREIGN KEY ("tenant_id","outlet_id","order_id") REFERENCES "pos"."order"("tenant_id","outlet_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "pos"."payment" ADD CONSTRAINT "payment_order_fk" FOREIGN KEY ("tenant_id","outlet_id","order_id") REFERENCES "pos"."order"("tenant_id","outlet_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "pos"."payment" ADD CONSTRAINT "payment_method_fk" FOREIGN KEY ("tenant_id","outlet_id","payment_method_id") REFERENCES "pos"."outlet_payment_method"("tenant_id","outlet_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "shift"."shift" ADD CONSTRAINT "shift_business_day_fk" FOREIGN KEY ("tenant_id","business_day_id") REFERENCES "shift"."business_day"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "shift"."shift" ADD CONSTRAINT "shift_business_day_fk" FOREIGN KEY ("tenant_id","outlet_id","business_day_id") REFERENCES "shift"."business_day"("tenant_id","outlet_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "order_outlet_business_date_idx" ON "pos"."order" USING btree ("tenant_id","outlet_id","business_date");--> statement-breakpoint
 CREATE INDEX "outlet_payment_method_outlet_idx" ON "pos"."outlet_payment_method" USING btree ("tenant_id","outlet_id");--> statement-breakpoint
 CREATE INDEX "payment_order_idx" ON "pos"."payment" USING btree ("tenant_id","order_id");--> statement-breakpoint

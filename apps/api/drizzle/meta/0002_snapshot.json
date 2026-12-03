@@ -1,5 +1,5 @@
 {
-  "id": "778a6229-0fef-492f-aeb9-03011f36afd0",
+  "id": "3c6ba489-454a-488a-9439-cafa1f906447",
   "prevId": "ffe8caea-49ff-48ac-a035-bce5da2b138f",
   "version": "7",
   "dialect": "postgresql",
@@ -2410,10 +2410,10 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "business_day_tenant_id_uq": {
-          "name": "business_day_tenant_id_uq",
+        "business_day_outlet_id_uq": {
+          "name": "business_day_outlet_id_uq",
           "nullsNotDistinct": false,
-          "columns": ["tenant_id", "id"]
+          "columns": ["tenant_id", "outlet_id", "id"]
         },
         "business_day_outlet_date_uq": {
           "name": "business_day_outlet_date_uq",
@@ -2691,8 +2691,8 @@
           "tableFrom": "shift",
           "tableTo": "business_day",
           "schemaTo": "shift",
-          "columnsFrom": ["tenant_id", "business_day_id"],
-          "columnsTo": ["tenant_id", "id"],
+          "columnsFrom": ["tenant_id", "outlet_id", "business_day_id"],
+          "columnsTo": ["tenant_id", "outlet_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
