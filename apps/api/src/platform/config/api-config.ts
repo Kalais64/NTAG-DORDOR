@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+import { parseKeyring } from '../auth/keyring.js';
+import type { Keyring } from '../auth/keyring.js';
+
 /** Konfigurasi runtime API dari env. Gagal parse = proses berhenti saat startup (tanpa nilai rahasia default). */
 const EnvSchema = z.object({
   API_PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
@@ -9,6 +12,8 @@ const EnvSchema = z.object({
   /** Daftar origin dipisah koma; default = Vite dev `apps/staff`. */
   API_CORS_ORIGINS: z.string().default('http://localhost:5173'),
   /** Lama menunggu permintaan paralel berkunci idempotensi sama sebelum 409 (PLATFORM-003). */
+  /** Keyring JWT `kid:<base64 PKCS#8 Ed25519>[,…]`, kunci pertama aktif (CORE_IAM-001). Wajib, tanpa default. */
+  AUTH_JWT_KEYS: z.string().min(1),
   API_IDEMPOTENCY_LOCK_TIMEOUT_MS: z.coerce.number().int().min(10).max(60_000).default(5000),
 });
 
@@ -18,6 +23,7 @@ export interface ApiConfig {
   databaseUrl: string;
   corsOrigins: string[];
   idempotencyLockTimeoutMs: number;
+  keyring: Keyring;
 }
 
 export const API_CONFIG = Symbol('API_CONFIG');
@@ -37,5 +43,6 @@ export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
       .map((o) => o.trim())
       .filter((o) => o !== ''),
     idempotencyLockTimeoutMs: e.API_IDEMPOTENCY_LOCK_TIMEOUT_MS,
+    keyring: parseKeyring(e.AUTH_JWT_KEYS),
   };
 }

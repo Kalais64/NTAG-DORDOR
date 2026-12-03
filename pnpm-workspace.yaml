@@ -15,6 +15,7 @@ catalog:
   '@testcontainers/postgresql': 12.2.2
   '@types/node': 22.20.7
   '@types/pg': 8.23.1
+  argon2: 0.45.2
   '@vitest/eslint-plugin': 1.6.28
   dependency-cruiser: 18.9.0
   drizzle-kit: 0.31.11
@@ -23,6 +24,8 @@ catalog:
   eslint-config-prettier: 10.1.9
   fastify: 5.12.8
   globals: 17.14.0
+  # JWT (CORE_IAM-001): tanpa dependensi, EdDSA lewat node:crypto.
+  jose: 6.2.19
   pg: 8.23.1
   pg-boss: 12.40.1
   prettier: 3.10.1
@@ -47,7 +50,10 @@ minimumReleaseAge: 1440
 # (fallback JS) dan protobufjs hanya cek versi. Tidak ada yang perlu dijalankan.
 # esbuild (dari drizzle-kit, dev saja): biner datang lewat optionalDependencies @esbuild/<platform>;
 # postinstall hanya memvalidasi biner, tidak perlu dijalankan.
+# argon2 (PLATFORM-004): biner N-API prebuilt ikut di paket (prebuilds/<platform>), dimuat node-gyp-build saat
+# runtime; skrip install hanya fallback kompilasi node-gyp, tidak perlu dijalankan.
 allowBuilds:
+  argon2: false
   cpu-features: false
   esbuild: false
   protobufjs: false

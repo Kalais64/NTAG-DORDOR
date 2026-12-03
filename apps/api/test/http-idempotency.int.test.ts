@@ -8,9 +8,9 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { appModule } from '../src/app.module.js';
-import { loadApiConfig } from '../src/platform/config/api-config.js';
 import { uuidv7 } from '../src/platform/db/uuidv7.js';
 import { createApp } from '../src/platform/http/create-app.js';
+import { Public } from '../src/platform/auth/index.js';
 import { setRequestTenant } from '../src/platform/http/request-context.js';
 import { Idempotent, IdempotencyConfigError } from '../src/platform/idempotency/index.js';
 import {
@@ -19,6 +19,7 @@ import {
 } from '../src/platform/idempotency/idempotency.nest.js';
 import { forSeed } from '../src/platform/tenancy/for-seed.js';
 import type { Tx } from '../src/platform/tenancy/with-tenant.js';
+import { testConfig } from './auth-support.js';
 import { A, B, startHarness } from './support.js';
 import type { Harness } from './support.js';
 
@@ -36,6 +37,7 @@ class TestTenantGuard implements CanActivate {
 }
 
 @Controller('t')
+@Public()
 @UseGuards(TestTenantGuard)
 class ItemsController {
   @Post('orders/:id/pay')
@@ -59,18 +61,11 @@ let app: NestFastifyApplication;
 
 beforeAll(async () => {
   h = await startHarness();
-  const config = loadApiConfig({
-    DATABASE_URL: h.db.url('app'),
-    API_IDEMPOTENCY_LOCK_TIMEOUT_MS: '200',
+  const config = testConfig(h.db.url('app'), { API_IDEMPOTENCY_LOCK_TIMEOUT_MS: '200' });
+  app = await createApp(appModule(config, { extraImports: [ItemsModule] }), {
+    corsOrigins: [],
+    logger: false,
   });
-  const root = appModule(config);
-  app = await createApp(
-    { ...root, imports: [...(root.imports ?? []), ItemsModule] },
-    {
-      corsOrigins: [],
-      logger: false,
-    },
-  );
 });
 afterAll(async () => {
   await app.close();
@@ -172,12 +167,11 @@ describe('pemindaian startup menolak konfigurasi salah', () => {
     @Module({ controllers: [BadController] })
     // eslint-disable-next-line @typescript-eslint/no-extraneous-class -- kelas @Module Nest memang kosong (lihat Usulan allowWithDecorator)
     class BadModule {}
-    const root = appModule(loadApiConfig({ DATABASE_URL: h.db.url('app') }));
     await expect(
-      createApp(
-        { ...root, imports: [...(root.imports ?? []), BadModule] },
-        { corsOrigins: [], logger: false },
-      ),
+      createApp(appModule(testConfig(h.db.url('app')), { extraImports: [BadModule] }), {
+        corsOrigins: [],
+        logger: false,
+      }),
     ).rejects.toThrow(IdempotencyConfigError);
   });
 });

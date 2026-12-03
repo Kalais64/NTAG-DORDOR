@@ -1,13 +1,23 @@
 import type { DynamicModule } from '@nestjs/common';
 
+import { CoreDeviceModule } from './modules/core-device/index.js';
 import type { ApiConfig } from './platform/config/api-config.js';
 import { PlatformModule } from './platform/platform.module.js';
+import type { PlatformOptions } from './platform/platform.module.js';
+
+/** Modul ERP aktif di proses API (satu Nest module per modul ERP). */
+export const ERP_MODULES = [CoreDeviceModule];
 
 /**
- * Akar komposisi: satu-satunya tempat yang merangkai `platform/` dengan modul ERP (satu Nest module per modul).
- * Berupa fungsi, bukan kelas `@Module` kosong: Nest menerima DynamicModule berakar `PlatformModule`.
+ * Akar komposisi: satu-satunya tempat yang merangkai `platform/` dengan modul ERP. Akar = `PlatformModule`
+ * (global) yang mengimpor modul ERP, sehingga AuthGuard global melihat `DEVICE_STATUS_PORT` dari core-device.
  */
-export function appModule(config: ApiConfig): DynamicModule {
-  const platform = PlatformModule.forRoot(config);
-  return { ...platform, imports: [...(platform.imports ?? [])] };
+export function appModule(
+  config: ApiConfig,
+  options: Omit<PlatformOptions, 'imports'> & { extraImports?: PlatformOptions['imports'] } = {},
+): DynamicModule {
+  return PlatformModule.forRoot(config, {
+    clock: options.clock,
+    imports: [...ERP_MODULES, ...(options.extraImports ?? [])],
+  });
 }

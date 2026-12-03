@@ -1,0 +1,44 @@
+import { inArray } from 'drizzle-orm';
+
+import type { Clock } from '../clock/clock.js';
+import { platformSetting } from '../tenancy/schema.js';
+import type { Tx } from '../tenancy/with-tenant.js';
+
+/** Setelan platform integer (Katalog setelan ERD §5): default + rentang sah. Nilai di luar rentang → default. */
+const INT_SETTINGS = {
+  'auth.pin_max_attempts': { fallback: 5, min: 3, max: 10 },
+  'auth.pin_lock_minutes': { fallback: 15, min: 5, max: 60 },
+} as const;
+export type IntSettingKey = keyof typeof INT_SETTINGS;
+const KEYS = Object.keys(INT_SETTINGS) as IntSettingKey[];
+const TTL_MS = 60_000;
+
+/**
+ * Pembaca `platform.platform_setting` dengan cache ≤60 dtk (CORE_IAM-001). Dibaca lewat `tx` milik pemanggil
+ * (di dalam `withTenant`), karena koneksi API hanya role `app`.
+ */
+export class PlatformSettings {
+  private cache: { at: number; values: Record<IntSettingKey, number> } | undefined;
+
+  constructor(private readonly clock: Clock) {}
+
+  async ints(tx: Tx): Promise<Record<IntSettingKey, number>> {
+    const now = this.clock.now().getTime();
+    if (this.cache && now - this.cache.at >= 0 && now - this.cache.at < TTL_MS) {
+      return this.cache.values;
+    }
+    const rows = await tx
+      .select({ key: platformSetting.key, value: platformSetting.value })
+      .from(platformSetting)
+      .where(inArray(platformSetting.key, KEYS));
+    const values = {} as Record<IntSettingKey, number>;
+    for (const key of KEYS) {
+      const { fallback, min, max } = INT_SETTINGS[key];
+      const raw = rows.find((r) => r.key === key)?.value;
+      values[key] =
+        Number.isInteger(raw) && Number(raw) >= min && Number(raw) <= max ? Number(raw) : fallback;
+    }
+    this.cache = { at: now, values };
+    return values;
+  }
+}
