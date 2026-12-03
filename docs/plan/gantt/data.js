@@ -4,7 +4,7 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-04 01:59',
+  updated: '2026-12-04 02:36',
   start: '2026-12-01',
   weeks: 40,
 
@@ -57,9 +57,9 @@ window.SEDUHIN_GANTT = {
             { name: 'Perbaiki CI: depcruise contracts + gitleaks', owner: 'DevOps', plan: ['2026-12-04', '2026-12-04'], actual: ['2026-12-04', null], status: 'active', progress: 0, note: 'CI PR #1 merah: depcruise tidak menemukan @seduhin/contracts (belum di-build di CI); gitleaks gagal. Test integrasi di CI lulus' },
             { name: 'Seleksi fitur per interface (POS, KDS, backoffice, QR, CLI)', owner: 'BA + PM + Supervisor', plan: ['2026-12-04', '2026-12-05'], status: 'todo', progress: 0, note: 'Permintaan pemilik 4 Des: fitur useful, efektif, efisien; target jumlah tap per alur. Antre di akun kedua setelah reset 04:40' },
             { name: 'PLATFORM-003 idempotensi', owner: 'Backend', plan: ['2026-12-04', '2026-12-04'], actual: ['2026-12-03', '2026-12-04'], status: 'review', progress: 90, stories: ['PLATFORM-003'], note: 'APPROVED inti (819b2b5); probe supervisor: lintas tenant & COMMIT gagal aman. Done setelah adapter Nest + 4 minor di PR 0 CORE_IAM-001' },
-            { name: 'Bootstrap API Nest + Fastify (PR 0 CORE_IAM-001)', owner: 'Backend', plan: ['2026-12-04', '2026-12-04'], actual: ['2026-12-04', null], status: 'active', progress: 70, stories: ['CORE_IAM-001'], note: 'e998979 di-commit (Nest + Fastify, adapter idempotensi). Sempat terhenti limit kuota, dilanjutkan otomatis setelah reset' },
-            { name: 'CORE_IAM-001 login PIN + token perangkat', owner: 'Backend + Frontend', plan: ['2026-12-04', '2026-12-05'], actual: ['2026-12-04', null], status: 'active', progress: 0, stories: ['CORE_IAM-001'], note: 'Setelah PR 0, di branch yang sama' },
-            { name: 'CORE_CATALOG-001 katalog + RupiahCodec', owner: 'Backend', plan: ['2026-12-05', '2026-12-05'], status: 'todo', progress: 0, stories: ['CORE_CATALOG-001'] },
+            { name: 'Bootstrap API Nest + Fastify (PR 0 CORE_IAM-001)', owner: 'Backend', plan: ['2026-12-04', '2026-12-04'], actual: ['2026-12-04', '2026-12-04'], status: 'review', progress: 90, stories: ['CORE_IAM-001'], note: 'e998979 (pushed): Nest 12.6.3 + Fastify, prefix /api, filter galat, pipe Zod, adapter idempotensi + 6 syarat PLATFORM-003. Review supervisor berjalan' },
+            { name: 'CORE_IAM-001 login PIN + token perangkat', owner: 'Backend + Frontend', plan: ['2026-12-04', '2026-12-05'], actual: ['2026-12-04', '2026-12-04'], status: 'review', progress: 90, stories: ['CORE_IAM-001'], note: '197b4c2 + 9625b32 (pushed): AuthGuard EdDSA, lockout PIN atomik + audit, GET /pos/staff (+ outlet code/name/timezone untuk FE). 58 test integrasi. Review supervisor berjalan' },
+            { name: 'CORE_CATALOG-001 katalog + RupiahCodec', owner: 'Backend', plan: ['2026-12-05', '2026-12-05'], actual: ['2026-12-04', null], status: 'active', progress: 0, stories: ['CORE_CATALOG-001'], note: 'Dimulai lebih awal di atas branch IAM + schema PLATFORM-002' },
             { name: 'CORE_SHIFT-001 buka shift', owner: 'Backend + Frontend', plan: ['2026-12-05', '2026-12-05'], status: 'todo', progress: 0, stories: ['CORE_SHIFT-001'] },
             { name: 'CORE_POS-002 order + bayar tunai', owner: 'Backend', plan: ['2026-12-05', '2026-12-06'], status: 'todo', progress: 0, stories: ['CORE_POS-002'] },
             { name: 'UI staff E1: login PIN, buka shift, layar kasir (MSW)', owner: 'Frontend', plan: ['2026-12-03', '2026-12-06'], actual: ['2026-12-02', null], status: 'review', progress: 90, stories: ['CORE_IAM-001 (FE)', 'CORE_SHIFT-001 (FE)', 'CORE_POS-003'], note: 'a3b23de: teks tidak terpotong. Review supervisor berjalan di sesi akun kedua. Pemilik mendelegasikan keputusan (4 Des 00:13): lanjut tanpa menunggu persetujuan UI' },
