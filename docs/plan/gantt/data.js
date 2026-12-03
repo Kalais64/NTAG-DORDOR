@@ -4,7 +4,7 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-04 02:36',
+  updated: '2026-12-04 03:59',
   start: '2026-12-01',
   weeks: 40,
 
@@ -55,7 +55,7 @@ window.SEDUHIN_GANTT = {
             { name: 'PLATFORM-004 provisioning + seed E1 (syarat E2E)', owner: 'Backend', plan: ['2026-12-03', '2026-12-04'], actual: ['2026-12-03', '2026-12-04'], status: 'review', progress: 95, stories: ['PLATFORM-004'], note: 'APPROVED isi (851 baris diterima sebagai pengecualian fondasi). Blocker integrasi F1 (depcruise seed) → orchestrator setuju pengecualian sempit seed → infra/schema. Follow-up: CLI ke Nest, ledger izin peran (sebelum modul opsional pertama)' },
             { name: 'Integrasi platform E1 (001→003→002→004, migrasi 0004/0005) + seed bagian 1+2', owner: 'Backend', plan: ['2026-12-04', '2026-12-04'], actual: ['2026-12-04', null], status: 'active', progress: 50, note: 'int/E1-platform: 001+003 dan 002 sudah tergabung; 004 dilanjutkan di akun utama (akun kedua kena limit 5 jam)' },
             { name: 'Perbaiki CI: depcruise contracts + gitleaks', owner: 'DevOps', plan: ['2026-12-04', '2026-12-04'], actual: ['2026-12-04', null], status: 'active', progress: 0, note: 'CI PR #1 merah: depcruise tidak menemukan @seduhin/contracts (belum di-build di CI); gitleaks gagal. Test integrasi di CI lulus' },
-            { name: 'Seleksi fitur per interface (POS, KDS, backoffice, QR, CLI)', owner: 'BA + PM + Supervisor', plan: ['2026-12-04', '2026-12-05'], status: 'todo', progress: 0, note: 'Permintaan pemilik 4 Des: fitur useful, efektif, efisien; target jumlah tap per alur. Antre di akun kedua setelah reset 04:40' },
+            { name: 'Seleksi fitur per interface (POS, KDS, backoffice, QR, CLI)', owner: 'BA + PM + Supervisor', plan: ['2026-12-04', '2026-12-05'], status: 'todo', progress: 0, note: 'Permintaan pemilik 4 Des: fitur useful, efektif, efisien; target jumlah tap per alur. Otomatis mulai 04:42 di akun kedua (setelah reset)' },
             { name: 'PLATFORM-003 idempotensi', owner: 'Backend', plan: ['2026-12-04', '2026-12-04'], actual: ['2026-12-03', '2026-12-04'], status: 'review', progress: 90, stories: ['PLATFORM-003'], note: 'APPROVED inti (819b2b5); probe supervisor: lintas tenant & COMMIT gagal aman. Done setelah adapter Nest + 4 minor di PR 0 CORE_IAM-001' },
             { name: 'Bootstrap API Nest + Fastify (PR 0 CORE_IAM-001)', owner: 'Backend', plan: ['2026-12-04', '2026-12-04'], actual: ['2026-12-04', '2026-12-04'], status: 'review', progress: 90, stories: ['CORE_IAM-001'], note: 'e998979 (pushed): Nest 12.6.3 + Fastify, prefix /api, filter galat, pipe Zod, adapter idempotensi + 6 syarat PLATFORM-003. Review supervisor berjalan' },
             { name: 'CORE_IAM-001 login PIN + token perangkat', owner: 'Backend + Frontend', plan: ['2026-12-04', '2026-12-05'], actual: ['2026-12-04', '2026-12-04'], status: 'review', progress: 90, stories: ['CORE_IAM-001'], note: '197b4c2 + 9625b32 (pushed): AuthGuard EdDSA, lockout PIN atomik + audit, GET /pos/staff (+ outlet code/name/timezone untuk FE). 58 test integrasi. Review supervisor berjalan' },
