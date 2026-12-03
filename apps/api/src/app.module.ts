@@ -2,12 +2,13 @@ import type { DynamicModule } from '@nestjs/common';
 
 import { CoreDeviceModule } from './modules/core-device/index.js';
 import { CoreIamModule } from './modules/core-iam/index.js';
+import { CorePosModule } from './modules/core-pos/index.js';
 import type { ApiConfig } from './platform/config/api-config.js';
 import { PlatformModule } from './platform/platform.module.js';
 import type { PlatformOptions } from './platform/platform.module.js';
 
 /** Modul ERP aktif di proses API (satu Nest module per modul ERP). */
-export const ERP_MODULES = [CoreDeviceModule, CoreIamModule];
+export const ERP_MODULES = [CoreDeviceModule, CoreIamModule, CorePosModule];
 
 /**
  * Akar komposisi: satu-satunya tempat yang merangkai `platform/` dengan modul ERP. Akar = `PlatformModule`
