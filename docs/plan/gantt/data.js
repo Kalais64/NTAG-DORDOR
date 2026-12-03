@@ -4,7 +4,7 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-03 01:00',
+  updated: '2026-12-03 01:30',
   start: '2026-12-01',
   weeks: 40,
 
@@ -23,6 +23,7 @@ window.SEDUHIN_GANTT = {
             { q: 'Go-live pilot: diputuskan setelah kalibrasi kecepatan nyata E1 (8 Des)', since: '2026-12-02' },
     { q: 'Beli domain seduhin.biz.id (Rp9.900) — boleh kapan saja, dilakukan pemilik; prioritas E2E lokal', since: '2026-12-02' },
     { q: 'Harga langganan & cara tagih (sebelum klien berbayar)', since: '2026-12-02' },
+    { q: 'Izin buka draft PR ke chore/ai-team-planning agar CI GitHub jalan (terlihat teman)', since: '2026-12-03' },
   ],
 
   phases: [
@@ -50,7 +51,7 @@ window.SEDUHIN_GANTT = {
           id: 'W0.3', name: 'E1 — fitur tipis (target E2E lokal 6 Des)', tasks: [
             { name: 'CORE_POS-001 pajak & service charge', owner: 'Backend', plan: ['2026-12-02', '2026-12-03'], actual: ['2026-12-02', '2026-12-02'], status: 'review', progress: 90, stories: ['CORE_POS-001'], note: 'Merged (0df19ed). Done setelah uji keamanan QA' },
             { name: 'Kontrak API E1 + fixture (contract-first)', owner: 'Backend', plan: ['2026-12-02', '2026-12-03'], actual: ['2026-12-02', '2026-12-02'], status: 'done', progress: 100, stories: ['CORE_CATALOG-001'], note: 'APPROVED supervisor, merged 80a2f1e. Tindak lanjut: snapshot pajak respons non-strict (dikerjakan di PLATFORM-001)' },
-            { name: 'PLATFORM-001 tenancy + RLS', owner: 'Backend', plan: ['2026-12-03', '2026-12-03'], actual: ['2026-12-03', '2026-12-03'], status: 'review', progress: 90, stories: ['PLATFORM-001'], note: '42d95c6: 11 tabel RLS+FORCE, 17/17 test integrasi (isolasi, relay atomik), uji mutasi menangkap 6 kegagalan. Menunggu review supervisor; diff ±605 > 400 (story fondasi)' },
+            { name: 'PLATFORM-001 tenancy + RLS', owner: 'Backend', plan: ['2026-12-03', '2026-12-03'], actual: ['2026-12-03', '2026-12-03'], status: 'review', progress: 90, stories: ['PLATFORM-001'], note: 'Supervisor: CHANGES REQUESTED kecil — 3 test pagar (pgboss, policy migrator, append-only) + fungsi current_tenant_id(); 7/10 mutan RLS sudah tertangkap. Merge butuh CI hijau (perlu PR, menunggu izin pemilik). Seed pindah ke PLATFORM-004' },
             { name: 'PLATFORM-002 schema catalog/pos/shift', owner: 'Backend', plan: ['2026-12-04', '2026-12-04'], status: 'todo', progress: 0, stories: ['PLATFORM-002'] },
             { name: 'PLATFORM-003 idempotensi', owner: 'Backend', plan: ['2026-12-04', '2026-12-04'], status: 'todo', progress: 0, stories: ['PLATFORM-003'] },
             { name: 'CORE_IAM-001 login PIN + token perangkat', owner: 'Backend + Frontend', plan: ['2026-12-04', '2026-12-05'], status: 'todo', progress: 0, stories: ['CORE_IAM-001'] },
