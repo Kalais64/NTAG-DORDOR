@@ -64,4 +64,7 @@ export async function api<S extends z.ZodType>(path: string, r: Request<S>): Pro
   return r.schema.parse(json);
 }
 
+/** Header Bearer dari sesi PIN; tanpa sesi → server menjawab 401 dan UI kembali ke layar PIN. */
+export const bearerAuth = (): Auth => ({ bearer: session.get()?.accessToken ?? '' });
+
 export const isMockApi = import.meta.env.DEV && import.meta.env.VITE_API_MOCK !== '0';

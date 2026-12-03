@@ -1,7 +1,17 @@
 // Server tiruan E1 (dev & Vitest) mengikuti kontrak `@seduhin/contracts` dan seed `E1-seed.md`.
 // Bukan sumber kebenaran: API nyata tetap menghitung ulang semuanya.
-import { ERROR_STATUS, PinLoginRequestSchema, type ApiErrorCode } from '@seduhin/contracts';
-import { E1_DEVICE_TOKENS, E1_IDS as I, E1_STAFF } from '@seduhin/contracts/fixtures/e1';
+import {
+  ERROR_STATUS,
+  OpenShiftRequestSchema,
+  PinLoginRequestSchema,
+  type ApiErrorCode,
+} from '@seduhin/contracts';
+import {
+  E1_DEVICE_CLAIMS,
+  E1_DEVICE_TOKENS,
+  E1_IDS as I,
+  E1_STAFF,
+} from '@seduhin/contracts/fixtures/e1';
 import { http, HttpResponse } from 'msw';
 
 export type DeviceKey = keyof typeof E1_DEVICE_TOKENS;
@@ -119,4 +129,50 @@ const iamHandlers = [
   }),
 ];
 
-export const handlers = [...iamHandlers];
+// CORE_SHIFT-001: satu shift `open` per perangkat; ID sama = idempoten, ID dipakai perangkat lain = 409.
+type WireShift = Record<string, unknown> & { id: string };
+const shifts = new Map<DeviceKey, WireShift>();
+onReset(() => {
+  shifts.clear();
+});
+export const openMockShift = (device: DeviceKey, shift: WireShift) => shifts.set(device, shift);
+const defaultFloat = (d: DeviceKey) => (outletOf(d) === 'A_SNP' ? 200000 : 0);
+
+const shiftHandlers = [
+  http.get('/api/shifts/current', ({ request }) => {
+    const s = sessionFrom(request);
+    if (s instanceof Response) return s;
+    const shift = shifts.get(s.device) ?? null;
+    return HttpResponse.json({ shift, defaultOpeningFloat: defaultFloat(s.device) });
+  }),
+
+  http.post('/api/shifts/open', async ({ request }) => {
+    const s = sessionFrom(request);
+    if (s instanceof Response) return s;
+    if (!s.permissions.includes('shift.open')) return fail('FORBIDDEN');
+    const body = OpenShiftRequestSchema.safeParse(await request.json());
+    if (!body.success) return fail('VALIDATION', { issues: [] });
+    const { id, openingFloat } = body.data;
+    const mine = shifts.get(s.device);
+    if (mine)
+      return mine.id === id
+        ? HttpResponse.json(mine)
+        : fail('SHIFT_ALREADY_OPEN', { shiftId: mine.id });
+    if ([...shifts.values()].some((x) => x.id === id)) return fail('ID_CONFLICT');
+    const shift = {
+      id,
+      outletId: I.outlet[outletOf(s.device)],
+      deviceId: E1_DEVICE_CLAIMS[s.device].did,
+      businessDate: new Date().toISOString().slice(0, 10),
+      openingFloat: openingFloat === undefined ? defaultFloat(s.device) : Number(openingFloat),
+      openedBy: s.userId,
+      openedAt: new Date().toISOString(),
+      openedOffline: false,
+      status: 'open',
+    };
+    shifts.set(s.device, shift);
+    return HttpResponse.json(shift, { status: 201 });
+  }),
+];
+
+export const handlers = [...iamHandlers, ...shiftHandlers];

@@ -1,6 +1,8 @@
 // Harness Vitest (jsdom): IndexedDB palsu, MSW node, render app lengkap dengan router memori.
 import 'fake-indexeddb/auto';
 
+import { PinLoginResponseSchema } from '@seduhin/contracts';
+import { E1_DEVICE_TOKENS } from '@seduhin/contracts/fixtures/e1';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { cleanup, render } from '@testing-library/react';
@@ -8,7 +10,8 @@ import { afterAll, afterEach, beforeAll } from 'vitest';
 
 import { resetMockState } from '../mocks/handlers';
 import { mockServer } from '../mocks/node';
-import { db } from '../src/lib/device';
+import { api } from '../src/lib/api';
+import { db, saveDeviceToken } from '../src/lib/device';
 import { session } from '../src/lib/session';
 import { createAppRouter } from '../src/router';
 
@@ -27,6 +30,18 @@ afterEach(async () => {
 afterAll(() => {
   mockServer.close();
 });
+
+/** Pasang perangkat contoh lalu login PIN lewat API tiruan (tanpa UI). */
+export async function loginAs(device: keyof typeof E1_DEVICE_TOKENS, userId: string, pin: string) {
+  const row = await saveDeviceToken(E1_DEVICE_TOKENS[device]);
+  const res = await api('/auth/pin', {
+    method: 'POST',
+    auth: { device: row.token },
+    body: { userId, pin },
+    schema: PinLoginResponseSchema,
+  });
+  session.set({ accessToken: res.accessToken, user: res.user });
+}
 
 export function renderApp(path: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

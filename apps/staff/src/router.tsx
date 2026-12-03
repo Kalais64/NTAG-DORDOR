@@ -13,11 +13,20 @@ import type { ReactNode } from 'react';
 import { Shell } from './components/shell';
 import { DevicePage } from './features/auth/device-page';
 import { LoginPage } from './features/auth/login-page';
+import { OpenShiftPage } from './features/shift/open-shift-page';
+import { useCurrentShift } from './features/shift/use-current-shift';
 import { useSession } from './lib/session';
 
 /** Halaman yang butuh login PIN. 401 di mana pun mengosongkan sesi → kembali ke layar PIN. */
 function RequireSession({ children }: { children: ReactNode }) {
   return useSession() ? children : <Navigate to="/pos/login" />;
+}
+
+/** Kasir wajib punya shift `open` di perangkat ini (CORE_SHIFT-001). */
+function RequireShift({ children }: { children: ReactNode }) {
+  const current = useCurrentShift();
+  if (current.isPending) return null;
+  return current.data?.shift ? children : <Navigate to="/pos/shift/open" />;
 }
 
 const root = createRootRouteWithContext<{ queryClient: QueryClient }>()({
@@ -38,12 +47,23 @@ const routes = [
   createRoute({ getParentRoute: () => root, path: '/pos/login', component: LoginPage }),
   createRoute({
     getParentRoute: () => root,
+    path: '/pos/shift/open',
+    component: () => (
+      <RequireSession>
+        <OpenShiftPage />
+      </RequireSession>
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => root,
     path: '/pos',
     component: () => (
       <RequireSession>
-        <Shell title="Kasir">
-          <p className="p-8 text-center">Layar kasir menyusul (CORE_POS-003).</p>
-        </Shell>
+        <RequireShift>
+          <Shell title="Kasir">
+            <p className="p-8 text-center">Layar kasir menyusul (CORE_POS-003).</p>
+          </Shell>
+        </RequireShift>
       </RequireSession>
     ),
   }),
