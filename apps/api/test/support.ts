@@ -17,18 +17,39 @@ export interface TenantIds {
   outlet: string;
   user: string;
   role: string;
+  category: string;
+  product: string;
+  paymentMethod: string;
+  order: string;
+  businessDay: string;
 }
 const ids = (): TenantIds => ({
   tenant: uuidv7(),
   outlet: uuidv7(),
   user: uuidv7(),
   role: uuidv7(),
+  category: uuidv7(),
+  product: uuidv7(),
+  paymentMethod: uuidv7(),
+  order: uuidv7(),
+  businessDay: uuidv7(),
 });
 export const A: TenantIds = ids();
 export const B: TenantIds = ids();
 
 type Row = Record<string, unknown>;
 const day = () => new Date(Date.now() + 86_400_000);
+/** Baris seed (n=1) memakai ID tetap/outlet seed; n≥2 memakai nilai baru agar kunci unik berbeda. */
+const pick = (n: number, seed: string) => (n === 1 ? seed : uuidv7());
+const taxSnapshot = {
+  price_includes_tax: false,
+  tax_bp: 1000,
+  sc_bp: 0,
+  sc_base: 'after_discount',
+  tax_on_service_charge: true,
+  cash_rounding_mode: 'none',
+  cash_rounding_unit: 100,
+};
 
 /**
  * Baris contoh per tabel tenant. n=1 = baris seed; n≥2 = baris baru (kunci unik berbeda).
@@ -72,6 +93,102 @@ export const FIXTURES: Record<string, (t: TenantIds, n: number) => Row> = {
     code: `K${String(n)}`,
     kind: 'pos',
     platform: 'android',
+  }),
+  // ── PLATFORM-002 (urutan = urutan insert: induk sebelum anak FK)
+  'catalog.category': (t, n) => ({
+    id: pick(n, t.category),
+    tenant_id: t.tenant,
+    name: 'Kopi',
+  }),
+  'catalog.product': (t, n) => ({
+    id: pick(n, t.product),
+    tenant_id: t.tenant,
+    category_id: t.category,
+    name: 'Latte',
+  }),
+  'catalog.variant': (t, n) => ({
+    id: uuidv7(),
+    tenant_id: t.tenant,
+    product_id: t.product,
+    sku: `S-${String(n)}`,
+    name: 'Medium',
+    base_price: 32000,
+  }),
+  'catalog.catalog_version': (t, n) => ({
+    id: uuidv7(),
+    tenant_id: t.tenant,
+    outlet_id: pick(n, t.outlet),
+  }),
+  'pos.outlet_tax_settings': (t, n) => ({
+    id: uuidv7(),
+    tenant_id: t.tenant,
+    outlet_id: pick(n, t.outlet),
+  }),
+  'pos.outlet_payment_method': (t, n) => ({
+    id: pick(n, t.paymentMethod),
+    tenant_id: t.tenant,
+    outlet_id: t.outlet,
+    kind: 'cash',
+    label: 'Tunai',
+  }),
+  'pos.order': (t, n) => ({
+    id: pick(n, t.order),
+    tenant_id: t.tenant,
+    outlet_id: t.outlet,
+    receipt_no: `SNP-K1-${String(n).padStart(4, '0')}`,
+    device_id: uuidv7(),
+    cashier_user_id: t.user,
+    service_type: 'take_away',
+    status: 'paid',
+    business_date: '2026-12-02',
+    ...taxSnapshot,
+    tax_settings_version: 1,
+  }),
+  'pos.order_line': (t, n) => ({
+    id: uuidv7(),
+    tenant_id: t.tenant,
+    outlet_id: t.outlet,
+    order_id: t.order,
+    line_no: n,
+    variant_id: uuidv7(),
+    product_id: t.product,
+    name_snapshot: 'Latte',
+    variant_name_snapshot: 'Medium',
+    unit_price: 32000,
+    qty: '1',
+    taxable: true,
+    gross_amount: 32000,
+    net_amount: 32000,
+  }),
+  'pos.payment': (t) => ({
+    id: uuidv7(),
+    tenant_id: t.tenant,
+    outlet_id: t.outlet,
+    order_id: t.order,
+    payment_method_id: t.paymentMethod,
+    kind: 'cash',
+    amount: 35200,
+  }),
+  'shift.outlet_shift_settings': (t, n) => ({
+    id: uuidv7(),
+    tenant_id: t.tenant,
+    outlet_id: pick(n, t.outlet),
+  }),
+  'shift.business_day': (t, n) => ({
+    id: pick(n, t.businessDay),
+    tenant_id: t.tenant,
+    outlet_id: t.outlet,
+    business_date: `2026-11-${String(n).padStart(2, '0')}`,
+  }),
+  'shift.shift': (t) => ({
+    id: uuidv7(),
+    tenant_id: t.tenant,
+    outlet_id: t.outlet,
+    device_id: uuidv7(),
+    business_day_id: t.businessDay,
+    opened_by: t.user,
+    opened_at: new Date(),
+    opening_float: 0,
   }),
   'platform.idempotency_record': (t) => ({
     id: uuidv7(),
