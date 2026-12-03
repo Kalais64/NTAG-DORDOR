@@ -13,10 +13,13 @@ catalog:
   '@types/pg': 8.23.1
   '@vitest/eslint-plugin': 1.6.28
   dependency-cruiser: 18.9.0
+  drizzle-kit: 0.31.11
+  drizzle-orm: 0.45.4
   eslint: 10.16.0
   eslint-config-prettier: 10.1.9
   globals: 17.14.0
   pg: 8.23.1
+  pg-boss: 12.40.1
   prettier: 3.10.1
   testcontainers: 12.2.2
   turbo: 2.11.13
@@ -35,7 +38,10 @@ minimumReleaseAge: 1440
 # Skrip install dependensi diblokir kecuali di-review di sini (strictDepBuilds default true).
 # Tiga paket di bawah datang dari testcontainers → docker-modem → ssh2; build native-nya opsional
 # (fallback JS) dan protobufjs hanya cek versi. Tidak ada yang perlu dijalankan.
+# esbuild (dari drizzle-kit, dev saja): biner datang lewat optionalDependencies @esbuild/<platform>;
+# postinstall hanya memvalidasi biner, tidak perlu dijalankan.
 allowBuilds:
   cpu-features: false
+  esbuild: false
   protobufjs: false
   ssh2: false

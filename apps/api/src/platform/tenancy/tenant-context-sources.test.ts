@@ -1,0 +1,46 @@
+// Pagar sumber TenantContext (CLAUDE.md, ARCHITECTURE §4): forSeed hanya dari src/seed & test; pembuat konteks
+// (mintTenantContext) hanya dari sumber sah yang terdaftar di sini. Menambah sumber = ubah daftar + review.
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it } from 'vitest';
+
+const SRC = fileURLToPath(new URL('../../', import.meta.url));
+/** Komentar boleh menyebut nama fungsi; yang dicek hanya kode. */
+function stripComments(text: string): string {
+  return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+}
+const isTest = (f: string) => /\.(test|spec)\.ts$/.test(f);
+const prodFiles = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
+  .filter((f) => f.endsWith('.ts') && !isTest(f))
+  .map((f) => ({
+    path: f.replaceAll('\\', '/'),
+    text: stripComments(readFileSync(SRC + f, 'utf8')),
+  }));
+
+/** Sumber konteks sah. Kelak: AuthGuard (token), payload job, platform/provisioning (forProvisioning). */
+const MINT_ALLOWED = ['platform/tenancy/tenant-context.ts', 'platform/tenancy/for-seed.ts'];
+
+describe('sumber TenantContext', () => {
+  it('menemukan file sumber (cegah lulus kosong)', () => {
+    expect(prodFiles.map((f) => f.path)).toContain('platform/tenancy/with-tenant.ts');
+  });
+
+  it('forSeed hanya diimpor src/seed/** (dan test)', () => {
+    const offenders = prodFiles
+      .filter(
+        (f) => /from\s+['"][^'"]*for-seed(\.js)?['"]/.test(f.text) || /\bforSeed\s*\(/.test(f.text),
+      )
+      .map((f) => f.path)
+      .filter((p) => !p.startsWith('seed/') && p !== 'platform/tenancy/for-seed.ts');
+    expect(offenders).toEqual([]);
+  });
+
+  it('mintTenantContext hanya dipakai sumber sah', () => {
+    const offenders = prodFiles
+      .filter((f) => f.text.includes('mintTenantContext'))
+      .map((f) => f.path)
+      .filter((p) => !MINT_ALLOWED.includes(p));
+    expect(offenders).toEqual([]);
+  });
+});
