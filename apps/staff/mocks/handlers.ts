@@ -135,7 +135,7 @@ const shifts = new Map<DeviceKey, WireShift>();
 onReset(() => {
   shifts.clear();
 });
-export const openMockShift = (device: DeviceKey, shift: WireShift) => shifts.set(device, shift);
+export const mockShiftOf = (device: DeviceKey) => shifts.get(device);
 const defaultFloat = (d: DeviceKey) => (outletOf(d) === 'A_SNP' ? 200000 : 0);
 
 const shiftHandlers = [

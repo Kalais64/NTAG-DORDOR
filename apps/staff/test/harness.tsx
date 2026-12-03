@@ -10,6 +10,7 @@ import { afterAll, afterEach, beforeAll } from 'vitest';
 
 import { resetMockState } from '../mocks/handlers';
 import { mockServer } from '../mocks/node';
+import { cartStore } from '../src/features/order/cart-store';
 import { api } from '../src/lib/api';
 import { db, saveDeviceToken } from '../src/lib/device';
 import { session } from '../src/lib/session';
@@ -26,6 +27,7 @@ afterEach(async () => {
   resetMockState();
   session.clear();
   await Promise.all([db.device.clear(), db.cart.clear()]);
+  await cartStore.load();
 });
 afterAll(() => {
   mockServer.close();
