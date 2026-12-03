@@ -271,3 +271,67 @@ describe('idempotency.expiry (30 hari)', () => {
     expect(after.rows).toEqual([{ future: true, status: 'completed' }]);
   });
 });
+
+describe('regresi review PLATFORM-003', () => {
+  it('paralel lintas tenant dengan kunci sama → keduanya 201, masing-masing tepat 1 rekaman', async () => {
+    const key = uuidv7();
+    const ha = testHandler(A, `xt-a-${key}`, { delayMs: 150 });
+    const hb = testHandler(B, `xt-b-${key}`, { delayMs: 150 });
+    const [ra, rb] = await Promise.all([
+      send(A, key, { qty: 1 }, ha.run),
+      send(B, key, { qty: 1 }, hb.run),
+    ]);
+    expect([ra.status, rb.status]).toEqual([201, 201]);
+    expect([ra.headers, rb.headers]).toEqual([{}, {}]);
+    expect([ha.calls.n, hb.calls.n]).toEqual([1, 1]);
+    expect(await records(A, key)).toBe(1);
+    expect(await records(B, key)).toBe(1);
+  });
+
+  it('COMMIT gagal setelah handler 2xx → galat, tanpa rekaman, kunci bisa dipakai ulang', async () => {
+    // Constraint trigger DEFERRED: baru gagal saat COMMIT, setelah rekaman ditandai completed.
+    await admin.query(`
+      create or replace function public.fail_on_commit() returns trigger language plpgsql as
+        $$ begin raise exception 'commit gagal (uji)'; end $$;
+      create constraint trigger fail_on_commit after insert on platform.audit_log
+        deferrable initially deferred for each row
+        when (new.entity_id like 'commitfail-%') execute function public.fail_on_commit();`);
+    try {
+      const key = uuidv7();
+      let n = 0;
+      const handler = async (tx: Tx): Promise<HandlerResult> => {
+        n += 1;
+        return testHandler(A, n === 1 ? `commitfail-${key}` : `commitok-${key}`).run(tx);
+      };
+      await expect(send(A, key, { qty: 1 }, handler)).rejects.toThrow();
+      expect(await records(A, key)).toBe(0);
+      expect(await count(A, 'platform.audit_log', 'entity_id', `commitfail-${key}`)).toBe(0);
+      const retry = await send(A, key, { qty: 1 }, handler);
+      expect(retry.status).toBe(201);
+      expect(retry.headers).toEqual({});
+      expect(n).toBe(2);
+      expect(await records(A, key)).toBe(1);
+    } finally {
+      await admin.query('drop trigger fail_on_commit on platform.audit_log');
+    }
+  });
+
+  it('lock_not_available dari HANDLER (bukan klaim kunci) → galat diteruskan, bukan 409', async () => {
+    const holder = await h.db.connect('admin');
+    await holder.query('begin');
+    await holder.query('select id from iam.outlet where id = $1 for update', [A.outlet]);
+    try {
+      const key = uuidv7();
+      const res = send(A, key, { qty: 1 }, async (tx) => {
+        await tx.execute(sql`select set_config('lock_timeout', '100ms', true)`);
+        await tx.execute(sql`select id from iam.outlet where id = ${A.outlet} for update`);
+        return { status: 201, body: {} };
+      });
+      await expect(res).rejects.toMatchObject({ cause: { code: '55P03' } });
+      expect(await records(A, key)).toBe(0);
+    } finally {
+      await holder.query('rollback');
+      await holder.end();
+    }
+  });
+});
