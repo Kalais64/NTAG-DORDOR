@@ -106,7 +106,7 @@ function LoginForm({ device }: { device: DeviceRow }) {
                   }}
                   className={cn(
                     'flex min-h-14 w-full items-center gap-3 rounded-2xl border border-field-line bg-card px-3 text-left font-bold',
-                    s.id === userId && 'bg-primary border-transparent',
+                    s.id === userId && 'bg-primary border-transparent text-on-primary',
                   )}
                 >
                   <span className="bg-badge flex size-9 items-center justify-center rounded-xl font-display">

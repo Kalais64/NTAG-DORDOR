@@ -1,0 +1,373 @@
+import type { PosCatalogResponse } from '@seduhin/contracts';
+import { formatRupiah, parseRupiahDigits } from '@seduhin/ui';
+import { useMutation } from '@tanstack/react-query';
+import { useState } from 'react';
+import { createPortal } from 'react-dom';
+
+import { Button } from '../../components/button';
+import { Shell } from '../../components/shell';
+import { cn } from '../../lib/cn';
+import { useOnline } from '../../lib/online';
+import { useCurrentShift } from '../shift/use-current-shift';
+import { addVariant, changeQty, isLocked, previewTotals, type Cart } from './cart';
+import { cartStore, useCart } from './cart-store';
+import { payCash, payErrorText, type PaidOrder } from './pay';
+import { useCartLoaded, useCatalog } from './use-catalog';
+
+const pct = (bp: number) => `${new Intl.NumberFormat('id-ID').format(bp / 100)}%`;
+const NOTES = [50_000n, 100_000n];
+
+export function CashierPage() {
+  const catalog = useCatalog();
+  const loaded = useCartLoaded();
+  const businessDate = useCurrentShift().data?.shift?.businessDate ?? '';
+  return (
+    <Shell title="Kasir">
+      {catalog.isError && (
+        <p role="alert" className="p-6 text-center font-semibold text-danger">
+          Katalog gagal dimuat. Periksa koneksi lalu muat ulang.
+        </p>
+      )}
+      {catalog.data && loaded.isSuccess && (
+        <div className="grid items-start gap-4 min-[681px]:grid-cols-[minmax(0,1fr)_300px] min-[961px]:grid-cols-[minmax(0,1fr)_370px]">
+          <CatalogPanel catalog={catalog.data} />
+          <Register catalog={catalog.data} businessDate={businessDate} />
+        </div>
+      )}
+    </Shell>
+  );
+}
+
+function CatalogPanel({ catalog }: { catalog: PosCatalogResponse }) {
+  const [categoryId, setCategoryId] = useState<string | null>(null);
+  const locked = isLocked(useCart());
+  const pill = (active: boolean) =>
+    cn(
+      'min-h-11 rounded-full border border-field-line bg-chip px-4 text-sm font-semibold text-ink-dim',
+      active && 'bg-primary border-transparent font-bold text-on-primary',
+    );
+  return (
+    <section aria-label="Katalog">
+      <div className="mb-3 flex flex-wrap gap-2" role="toolbar" aria-label="Kategori">
+        <button
+          type="button"
+          className={pill(categoryId === null)}
+          aria-pressed={categoryId === null}
+          onClick={() => {
+            setCategoryId(null);
+          }}
+        >
+          Semua
+        </button>
+        {catalog.categories.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            className={pill(categoryId === c.id)}
+            aria-pressed={categoryId === c.id}
+            onClick={() => {
+              setCategoryId(c.id);
+            }}
+          >
+            {c.name}
+          </button>
+        ))}
+      </div>
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(156px,1fr))] gap-3">
+        {catalog.products
+          .filter((p) => categoryId === null || p.categoryId === categoryId)
+          .map((p) => (
+            <li
+              key={p.id}
+              className="flex flex-col items-center gap-2 rounded-3xl border border-panel-line bg-card p-3 text-center shadow-sm"
+            >
+              <span
+                aria-hidden="true"
+                className="bg-badge flex size-16 items-center justify-center rounded-2xl font-display text-2xl font-bold"
+              >
+                {p.name.charAt(0)}
+              </span>
+              <strong className="text-sm leading-tight">{p.name}</strong>
+              {p.variants.map((v) => (
+                <Button
+                  key={v.id}
+                  className="w-full justify-between rounded-2xl px-3"
+                  disabled={locked}
+                  aria-label={`Tambah ${p.name} ${v.name} ${formatRupiah(v.price)}`}
+                  onClick={() => {
+                    cartStore.update((c) => addVariant(c, p, v));
+                  }}
+                >
+                  <span>{v.name}</span>
+                  <span className="font-display text-accent">{formatRupiah(v.price)}</span>
+                </Button>
+              ))}
+            </li>
+          ))}
+      </ul>
+    </section>
+  );
+}
+
+function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className={cn('flex justify-between text-sm', strong && 'text-base font-bold')}>
+      <span className={strong ? '' : 'text-ink-dim'}>{label}</span>
+      <span className={cn('font-display tabular-nums', strong && 'text-xl text-accent')}>
+        {value}
+      </span>
+    </div>
+  );
+}
+
+function Register({
+  catalog,
+  businessDate,
+}: {
+  catalog: PosCatalogResponse;
+  businessDate: string;
+}) {
+  const cart = useCart();
+  const online = useOnline();
+  const [paid, setPaid] = useState<PaidOrder | null>(null);
+  const pay = useMutation({ mutationFn: payCash, onSuccess: setPaid });
+  const tax = catalog.taxSettings;
+  const totals = previewTotals(cart.lines, tax);
+  const locked = isLocked(cart);
+  const edit = (fn: (c: Cart) => Cart) => {
+    cartStore.update(fn);
+  };
+  const change = totals && cart.tendered !== null ? cart.tendered - totals.payable : null;
+  const canPay = online && totals !== null && change !== null && change >= 0n && !pay.isPending;
+
+  return (
+    <aside
+      className="glass-panel sticky top-4 flex flex-col gap-3 rounded-[28px] p-4"
+      aria-label="Keranjang"
+    >
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="font-display text-[10px] font-bold tracking-[0.11em] text-accent">
+            ORDER BARU · {businessDate}
+          </p>
+          <h2 className="text-lg font-bold">Keranjang</h2>
+        </div>
+        <Button
+          disabled={locked || cart.lines.length === 0}
+          onClick={() => {
+            edit((c) => ({ ...c, lines: [], tendered: null }));
+          }}
+        >
+          Kosongkan
+        </Button>
+      </div>
+      <div
+        className="grid grid-cols-2 gap-1 rounded-full bg-field p-1"
+        role="radiogroup"
+        aria-label="Jenis layanan"
+      >
+        {(['take_away', 'dine_in'] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="radio"
+            aria-checked={cart.serviceType === t}
+            disabled={locked}
+            className={cn(
+              'min-h-11 rounded-full text-sm font-bold text-ink-dim',
+              cart.serviceType === t && 'bg-card text-ink shadow-sm',
+            )}
+            onClick={() => {
+              edit((c) => ({ ...c, serviceType: t }));
+            }}
+          >
+            {t === 'take_away' ? 'Bawa pulang' : 'Makan di sini'}
+          </button>
+        ))}
+      </div>
+      <input
+        aria-label="Nama pelanggan atau meja"
+        placeholder="Nama / meja (opsional)"
+        maxLength={40}
+        disabled={locked}
+        value={cart.label}
+        onChange={(e) => {
+          const label = e.target.value;
+          edit((c) => ({ ...c, label }));
+        }}
+        className="min-h-11 rounded-2xl border border-field-line bg-field px-3 text-sm"
+      />
+      <ul className="flex max-h-72 min-h-24 flex-col gap-2 overflow-y-auto" aria-label="Item">
+        {cart.lines.length === 0 && (
+          <li className="py-6 text-center text-sm text-ink-muted">
+            Ketuk menu untuk menambah item.
+          </li>
+        )}
+        {cart.lines.map((l) => (
+          <li
+            key={l.variantId}
+            className="flex items-center gap-2 rounded-2xl border border-field-line bg-field px-3 py-1.5 text-sm"
+          >
+            <span className="min-w-0 flex-1">
+              <strong className="block truncate">{l.productName}</strong>
+              <span className="block truncate text-xs text-ink-dim">
+                {l.variantName} · {formatRupiah(l.unitPrice)}
+              </span>
+            </span>
+            <Button
+              size="icon"
+              variant="ghost"
+              disabled={locked}
+              aria-label={`Kurangi ${l.variantName}`}
+              onClick={() => {
+                edit((c) => changeQty(c, l.variantId, -1));
+              }}
+            >
+              −
+            </Button>
+            <span
+              className="w-6 text-center font-display font-bold"
+              aria-label={`Jumlah ${l.variantName}`}
+            >
+              {l.qty}
+            </span>
+            <Button
+              size="icon"
+              variant="ghost"
+              disabled={locked}
+              aria-label={`Tambah ${l.variantName}`}
+              onClick={() => {
+                edit((c) => changeQty(c, l.variantId, 1));
+              }}
+            >
+              +
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {totals && (
+        <div className="flex flex-col gap-1 border-t border-panel-line pt-3" aria-label="Total">
+          <Row label="Subtotal" value={formatRupiah(totals.netTotal)} />
+          {totals.serviceCharge > 0n && (
+            <Row
+              label={`Service charge ${pct(tax.scBp)}`}
+              value={formatRupiah(totals.serviceCharge)}
+            />
+          )}
+          {tax.priceIncludesTax ? (
+            <Row label={`PB1 ${pct(tax.taxBp)} termasuk`} value={formatRupiah(totals.taxTotal)} />
+          ) : (
+            <Row label={`PB1 ${pct(tax.taxBp)}`} value={formatRupiah(totals.taxTotal)} />
+          )}
+          {totals.rounding !== 0n && (
+            <Row label="Pembulatan" value={formatRupiah(totals.rounding)} />
+          )}
+          <Row label="Total" value={formatRupiah(totals.payable)} strong />
+        </div>
+      )}
+      <div className="grid grid-cols-3 gap-2" role="group" aria-label="Uang tunai cepat">
+        <Button
+          disabled={!totals || locked}
+          onClick={() => {
+            if (totals) edit((c) => ({ ...c, tendered: totals.payable }));
+          }}
+        >
+          Uang pas
+        </Button>
+        {NOTES.map((n) => (
+          <Button
+            key={String(n)}
+            disabled={!totals || locked}
+            onClick={() => {
+              edit((c) => ({ ...c, tendered: n }));
+            }}
+          >
+            {formatRupiah(n).slice(2)}
+          </Button>
+        ))}
+      </div>
+      <input
+        aria-label="Uang tunai"
+        inputMode="numeric"
+        placeholder="Nominal lain"
+        disabled={!totals || locked}
+        value={cart.tendered === null ? '' : formatRupiah(cart.tendered)}
+        onChange={(e) => {
+          const tendered = parseRupiahDigits(e.target.value);
+          edit((c) => ({ ...c, tendered }));
+        }}
+        className="min-h-11 rounded-2xl border border-field-line bg-field px-3 font-display text-lg"
+      />
+      {change !== null && (
+        <Row label="Kembalian" value={change >= 0n ? formatRupiah(change) : 'Uang kurang'} />
+      )}
+      <p role="alert" className="min-h-5 text-sm font-semibold text-danger">
+        {!online
+          ? 'Butuh koneksi untuk pembayaran.'
+          : pay.isError
+            ? payErrorText(pay.error)
+            : locked && !pay.isPending
+              ? 'Pembayaran belum selesai. Ketuk Bayar untuk melanjutkan.'
+              : ''}
+      </p>
+      <Button
+        variant="primary"
+        size="lg"
+        disabled={!canPay}
+        onClick={() => {
+          pay.mutate();
+        }}
+      >
+        {pay.isPending ? 'Memproses…' : `Bayar ${totals ? formatRupiah(totals.payable) : ''}`}
+      </Button>
+      {paid && (
+        <ReceiptDialog
+          order={paid}
+          onClose={() => {
+            setPaid(null);
+            pay.reset();
+          }}
+        />
+      )}
+    </aside>
+  );
+}
+
+function ReceiptDialog({ order, onClose }: { order: PaidOrder; onClose: () => void }) {
+  // Portal ke body: panel kaca (backdrop-filter) menjadi containing block untuk `fixed`.
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="receipt-title"
+      className="fixed inset-0 z-10 flex items-center justify-center bg-black/35 p-4 backdrop-blur-sm"
+    >
+      <div
+        className="glass-panel flex w-full max-w-sm flex-col items-center gap-3 rounded-[28px] p-6 text-center"
+        style={{ background: 'var(--sd-body)' }}
+      >
+        <p
+          id="receipt-title"
+          className="font-display text-xs font-bold tracking-[0.11em] text-accent"
+        >
+          LUNAS · NOTA
+        </p>
+        <p className="font-display text-3xl font-bold">{order.receiptNo}</p>
+        <div className="w-full">
+          <Row label="Total" value={formatRupiah(order.payment.amount)} />
+          <Row label="Tunai" value={formatRupiah(order.payment.tendered)} />
+        </div>
+        <div className="w-full rounded-2xl bg-field p-3">
+          <p className="text-sm text-ink-dim">Kembalian</p>
+          <p className="font-display text-4xl font-bold text-accent">
+            {formatRupiah(order.payment.change)}
+          </p>
+        </div>
+        <Button variant="primary" size="lg" className="w-full" autoFocus onClick={onClose}>
+          Order baru
+        </Button>
+      </div>
+    </div>,
+    document.body,
+  );
+}

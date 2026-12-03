@@ -1,0 +1,50 @@
+// @vitest-environment jsdom
+import { ShiftSchema } from '@seduhin/contracts';
+import { E1_IDS } from '@seduhin/contracts/fixtures/e1';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import { loginAs, renderApp } from '../../../test/harness';
+import { api, bearerAuth } from '../../lib/api';
+import { uuidv7 } from '../../lib/uuidv7';
+
+const amountOf = (region: HTMLElement, label: string) =>
+  within(region).getByText(label).nextElementSibling?.textContent;
+
+describe('layar kasir [CORE_POS-003 AC1-AC2]', () => {
+  it('A·SNP: total, tunai Rp100.000, nota SNP-K1-0001 lalu keranjang kosong', async () => {
+    await loginAs('A_SNP_K1', E1_IDS.user.Sari, '111111');
+    await api('/shifts/open', {
+      method: 'POST',
+      auth: bearerAuth(),
+      body: { id: uuidv7() },
+      schema: ShiftSchema,
+    });
+    const user = userEvent.setup();
+    renderApp('/pos');
+
+    await user.click(await screen.findByRole('button', { name: /Tambah Aren Palm Latte Medium/ }));
+    await user.click(screen.getByRole('button', { name: /Tambah Aren Palm Latte Large/ }));
+    const total = screen.getByLabelText('Total');
+    expect(amountOf(total, 'Subtotal')).toBe('Rp70.000');
+    expect(amountOf(total, 'Service charge 5%')).toBe('Rp3.500');
+    expect(amountOf(total, 'PB1 10%')).toBe('Rp7.350');
+    expect(amountOf(total, 'Pembulatan')).toBe('−Rp350');
+    expect(amountOf(total, 'Total')).toBe('Rp80.500');
+
+    const pay = screen.getByRole<HTMLButtonElement>('button', { name: /^Bayar/ });
+    await user.click(screen.getByRole('button', { name: '50.000' }));
+    expect(pay.disabled).toBe(true);
+    await user.click(screen.getByRole('button', { name: '100.000' }));
+    expect(screen.getByText('Kembalian').nextElementSibling?.textContent).toBe('Rp19.500');
+    expect(pay.disabled).toBe(false);
+
+    await user.click(pay);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('SNP-K1-0001')).toBeTruthy();
+    expect(within(dialog).getByText('Rp19.500')).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'Order baru' }));
+    expect(screen.getByText('Ketuk menu untuk menambah item.')).toBeTruthy();
+  });
+});

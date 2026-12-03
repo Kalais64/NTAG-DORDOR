@@ -4,13 +4,14 @@ import { useState } from 'react';
 
 import { Button } from '../../components/button';
 import { Shell } from '../../components/shell';
-import { isMockApi } from '../../lib/api';
 import { saveDeviceToken } from '../../lib/device';
 import { session } from '../../lib/session';
 
-/** Token contoh hanya dimuat di mode mock (tidak ikut build produksi). */
+/** Token contoh hanya dimuat di mode mock; kondisi ditulis langsung agar build produksi membuangnya. */
 const loadMockTokens = async (): Promise<Record<string, string>> =>
-  isMockApi ? (await import('@seduhin/contracts/fixtures/e1')).E1_DEVICE_TOKENS : {};
+  import.meta.env.DEV && import.meta.env.VITE_API_MOCK !== '0'
+    ? (await import('@seduhin/contracts/fixtures/e1')).E1_DEVICE_TOKENS
+    : {};
 
 /** Halaman dev E1: tempel token perangkat cetakan seed (UI pairing di luar scope E1). */
 export function DevicePage() {

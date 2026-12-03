@@ -10,9 +10,9 @@ import {
 } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
-import { Shell } from './components/shell';
 import { DevicePage } from './features/auth/device-page';
 import { LoginPage } from './features/auth/login-page';
+import { CashierPage } from './features/order/cashier-page';
 import { OpenShiftPage } from './features/shift/open-shift-page';
 import { useCurrentShift } from './features/shift/use-current-shift';
 import { useSession } from './lib/session';
@@ -60,9 +60,7 @@ const routes = [
     component: () => (
       <RequireSession>
         <RequireShift>
-          <Shell title="Kasir">
-            <p className="p-8 text-center">Layar kasir menyusul (CORE_POS-003).</p>
-          </Shell>
+          <CashierPage />
         </RequireShift>
       </RequireSession>
     ),
