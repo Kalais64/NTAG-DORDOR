@@ -55,8 +55,9 @@ export async function findShiftById(tx: Tx, id: string): Promise<ShiftRecord | u
 }
 
 /**
- * Shift `open` perangkat (bukan `shift_overlap`). `FOR SHARE` pada baris shift: tutup shift paralel (UPDATE) menunggu
- * transaksi pemanggil (mis. bayar order CORE_POS-002) selesai, jadi pembayaran tidak masuk shift yang sedang ditutup.
+ * Shift `open` perangkat (bukan `shift_overlap`). `FOR SHARE` (baris shift + hari usahanya): tutup shift/hari paralel
+ * (UPDATE) menunggu transaksi pemanggil (mis. bayar order CORE_POS-002) selesai, jadi pembayaran tidak masuk shift yang
+ * sedang ditutup. Tanpa `OF`: Drizzle menulis nama bertanda schema, sedangkan Postgres hanya menerima nama tanpa schema.
  */
 export async function findOpenShift(tx: Tx, deviceId: string): Promise<ShiftRecord | undefined> {
   const [row] = await selectShift(tx)
@@ -67,7 +68,7 @@ export async function findOpenShift(tx: Tx, deviceId: string): Promise<ShiftReco
         sql`not ('shift_overlap' = any(${shift.flags}))`,
       ),
     )
-    .for('share', { of: shift });
+    .for('share');
   return row;
 }
 
