@@ -70,14 +70,25 @@ export const E1_DEVICE_TOKENS = Object.fromEntries(
   Object.entries(E1_DEVICE_CLAIMS).map(([k, c]) => [k, mockJwt(c)]),
 ) as Record<keyof typeof E1_DEVICE_CLAIMS, string>;
 
-const staff = (users: Record<string, string>) => ({
+const staff = (
+  outlet: { code: string; name: string; timezone: 'Asia/Jakarta' | 'Asia/Makassar' },
+  users: Record<string, string>,
+) => ({
+  outlet,
   staff: Object.entries(users).map(([displayName, id]) => ({ id, displayName })),
 });
-/** `GET /pos/staff` (owner tanpa outlet ikut tampil di semua outlet tenant-nya). */
+const WIB = 'Asia/Jakarta' as const;
+/** `GET /pos/staff` (owner tanpa outlet ikut tampil di semua outlet tenant-nya), urut nama. */
 export const E1_STAFF = {
-  A_SNP: staff({ Bima: I.user.Bima, Rina: I.user.Rina, Sari: I.user.Sari }),
-  A_KMG: staff({ Joko: I.user.Joko, Rina: I.user.Rina }),
-  B_SNP: staff(I.userB),
+  A_SNP: staff(
+    { code: 'SNP', name: 'Senopati', timezone: WIB },
+    { Bima: I.user.Bima, Rina: I.user.Rina, Sari: I.user.Sari },
+  ),
+  A_KMG: staff(
+    { code: 'KMG', name: 'Kemang', timezone: WIB },
+    { Joko: I.user.Joko, Rina: I.user.Rina },
+  ),
+  B_SNP: staff({ code: 'SNP', name: 'Pettarani', timezone: 'Asia/Makassar' }, I.userB),
 } satisfies Record<string, Wire<typeof StaffListResponseSchema>>;
 
 /** Sari login di A·SNP·K1 pada 2026-12-02T01:00Z, berlaku 15 menit. */
