@@ -4,7 +4,7 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-04 10:40',
+  updated: '2026-12-04 10:55',
   start: '2026-12-01',
   weeks: 40,
 
@@ -52,7 +52,7 @@ window.SEDUHIN_GANTT = {
             { name: 'CORE_POS-001 pajak & service charge', owner: 'Backend', plan: ['2026-12-02', '2026-12-03'], actual: ['2026-12-02', '2026-12-02'], status: 'review', progress: 90, stories: ['CORE_POS-001'], note: 'Merged (0df19ed). Done setelah uji keamanan QA' },
             { name: 'Kontrak API E1 + fixture (contract-first)', owner: 'Backend', plan: ['2026-12-02', '2026-12-03'], actual: ['2026-12-02', '2026-12-02'], status: 'done', progress: 100, stories: ['CORE_CATALOG-001'], note: 'APPROVED supervisor, merged 80a2f1e. Tindak lanjut: snapshot pajak respons non-strict (dikerjakan di PLATFORM-001)' },
             { name: 'PLATFORM-001 tenancy + RLS', owner: 'Backend', plan: ['2026-12-03', '2026-12-03'], actual: ['2026-12-03', '2026-12-03'], status: 'review', progress: 90, stories: ['PLATFORM-001'], note: '994444d: 3 test pagar ditambah, 10/10 mutan RLS tertangkap, 21/21 test integrasi (diverifikasi orchestrator). Merge menunggu CI hijau (perlu izin PR pemilik). Seed pindah ke PLATFORM-004' },
-            { name: 'PLATFORM-002 schema catalog/pos/shift', owner: 'Backend', plan: ['2026-12-04', '2026-12-04'], actual: ['2026-12-03', '2026-12-04'], status: 'review', progress: 95, stories: ['PLATFORM-002'], note: 'APPROVED supervisor (c5a2d66) dengan 1 syarat merge: FK 3 kolom shift → business_day (sedang dikerjakan). Lalu merge setelah CI hijau' },
+            { name: 'PLATFORM-002 schema catalog/pos/shift', owner: 'Backend', plan: ['2026-12-04', '2026-12-04'], actual: ['2026-12-03', '2026-12-04'], status: 'review', progress: 98, stories: ['PLATFORM-002'], note: 'APPROVED; syarat merge selesai (c34def3, pushed): FK 3 kolom shift → business_day, 43/43 test. Tinggal merge: menunggu CI (izin PR pemilik) + urutan migrasi' },
             { name: 'PLATFORM-004 provisioning + seed E1 (syarat E2E)', owner: 'Backend', plan: ['2026-12-03', '2026-12-04'], actual: ['2026-12-03', '2026-12-04'], status: 'review', progress: 90, stories: ['PLATFORM-004'], note: 'bf80b03 + 1a75f5b (pushed): fungsi provision_tenant (sys_fn), CLI, seed E1 bagian 1 + db:seed:e1; 39/39 test. ±850 baris (di atas batas 400). Review supervisor + rencana urutan merge migrasi berjalan' },
             { name: 'PLATFORM-003 idempotensi', owner: 'Backend', plan: ['2026-12-04', '2026-12-04'], actual: ['2026-12-03', '2026-12-04'], status: 'review', progress: 90, stories: ['PLATFORM-003'], note: 'APPROVED inti (819b2b5); probe supervisor: lintas tenant & COMMIT gagal aman. Done setelah adapter Nest + 4 minor di PR 0 CORE_IAM-001' },
             { name: 'Bootstrap API Nest + Fastify (PR 0 CORE_IAM-001)', owner: 'Backend', plan: ['2026-12-04', '2026-12-04'], actual: ['2026-12-04', null], status: 'active', progress: 5, stories: ['CORE_IAM-001'], note: 'Celah ditemukan 4 Des: belum ada server HTTP & Nest belum di catalog. Diputuskan orchestrator: jadi PR 0 sebelum IAM' },
