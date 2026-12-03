@@ -25,6 +25,11 @@ export const OrderLineSchema = z.object({
   productName: z.string().min(1),
   variantName: z.string().min(1),
   unitPrice: RupiahCodec,
+  /**
+   * Respons: bilangan bulat (E1 hanya menjual qty utuh). ERD `pos.order_line.qty` = `numeric(14,4)`;
+   * server WAJIB menolak/menjaga nilai pecahan sebelum mengisi field ini (mis. `1.5000` dari DB → error,
+   * bukan dibulatkan diam-diam). Bila qty pecahan diizinkan kelak, ganti tipe ini (breaking change).
+   */
   qty: z.int().positive(),
   gross: RupiahCodec,
   discount: RupiahCodec,
