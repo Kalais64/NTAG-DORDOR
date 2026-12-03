@@ -10,7 +10,11 @@ import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { isMockApi } from './lib/api';
 import { createAppRouter } from './router';
+
+// Server tiruan MSW hanya di dev (bukan build produksi); matikan dengan VITE_API_MOCK=0.
+if (isMockApi) await (await import('../mocks/browser')).startMockWorker();
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
