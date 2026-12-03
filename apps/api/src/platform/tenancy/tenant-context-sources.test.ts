@@ -18,8 +18,12 @@ const prodFiles = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
     text: stripComments(readFileSync(SRC + f, 'utf8')),
   }));
 
-/** Sumber konteks sah. Kelak: AuthGuard (token), payload job, platform/provisioning (forProvisioning). */
-const MINT_ALLOWED = ['platform/tenancy/tenant-context.ts', 'platform/tenancy/for-seed.ts'];
+/** Sumber konteks sah. Kelak: AuthGuard (token), payload job. PLATFORM-004: forProvisioning (ADR-002 Adendum 1 §4). */
+const MINT_ALLOWED = [
+  'platform/tenancy/tenant-context.ts',
+  'platform/tenancy/for-seed.ts',
+  'platform/provisioning/for-provisioning.ts',
+];
 
 describe('sumber TenantContext', () => {
   it('menemukan file sumber (cegah lulus kosong)', () => {

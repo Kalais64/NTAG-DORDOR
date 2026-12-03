@@ -26,5 +26,9 @@ export const auditLog = platformSchema.table(
     occurredAt: at('occurred_at').notNull().defaultNow(),
     ...timestamps(),
   },
-  (t) => [index('audit_log_tenant_occurred_idx').on(t.tenantId, t.occurredAt)],
+  (t) => [
+    index('audit_log_tenant_occurred_idx').on(t.tenantId, t.occurredAt),
+    // Rate-limit fungsi SECURITY DEFINER per action (ADR-002 Adendum 1): hitung audit 1 jam terakhir.
+    index('audit_log_action_occurred_idx').on(t.action, t.occurredAt),
+  ],
 );

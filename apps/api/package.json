@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@seduhin/contracts": "workspace:*",
+    "argon2": "catalog:",
     "drizzle-orm": "catalog:",
     "pg": "catalog:",
     "pg-boss": "catalog:"

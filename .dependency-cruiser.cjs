@@ -35,6 +35,35 @@ module.exports = {
       to: { path: MODULES },
     },
     {
+      name: 'no-external-module-internals',
+      severity: 'error',
+      comment:
+        'Kode di luar modules/ (seed, cli, platform) hanya memakai facade modules/<x>/index.ts, ' +
+        'bukan api/, application/, domain/, infra/ (PLATFORM-004: seed tidak mengimpor core-iam/domain/).',
+      from: {
+        path: '^apps/api/src/',
+        pathNot: [`${MODULES}`, '\\.(test|spec)\\.ts$'],
+      },
+      to: { path: `${MODULES}[^/]+/.+/` },
+    },
+    {
+      name: 'for-provisioning-only-cli',
+      severity: 'error',
+      comment:
+        'forProvisioning() membuat TenantContext baru (ADR-002 Adendum 1 §4); hanya use case CLI provisioning.',
+      from: { pathNot: ['^apps/api/src/platform/provisioning/', '\\.(test|spec)\\.ts$'] },
+      to: { path: '^apps/api/src/platform/provisioning/for-provisioning\\.ts$' },
+    },
+    {
+      name: 'for-seed-only-seed-and-tests',
+      severity: 'error',
+      comment: 'forSeed() hanya untuk seed (src/seed) dan test.',
+      from: {
+        pathNot: ['^apps/api/src/seed/', '^apps/api/test/', '\\.(test|spec)\\.ts$'],
+      },
+      to: { path: '^apps/api/src/platform/tenancy/for-seed\\.ts$' },
+    },
+    {
       name: 'no-app-to-app',
       severity: 'error',
       comment: 'App tidak saling import. Kode bersama masuk packages/* (mis. packages/contracts).',

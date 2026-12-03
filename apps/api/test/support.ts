@@ -17,12 +17,14 @@ export interface TenantIds {
   outlet: string;
   user: string;
   role: string;
+  account: string;
 }
 const ids = (): TenantIds => ({
   tenant: uuidv7(),
   outlet: uuidv7(),
   user: uuidv7(),
   role: uuidv7(),
+  account: uuidv7(),
 });
 export const A: TenantIds = ids();
 export const B: TenantIds = ids();
@@ -88,6 +90,18 @@ export const FIXTURES: Record<string, (t: TenantIds, n: number) => Row> = {
     version: 1,
     payload: {},
   }),
+  'platform.subscription': (t) => ({
+    id: uuidv7(),
+    tenant_id: t.tenant,
+    status: 'trial',
+  }),
+  'platform.user_tenant_membership': (t) => ({
+    id: uuidv7(),
+    tenant_id: t.tenant,
+    account_id: t.account,
+    user_id: t.user,
+    status: 'active',
+  }),
   'platform.audit_log': (t) => ({
     id: uuidv7(),
     tenant_id: t.tenant,
@@ -96,6 +110,24 @@ export const FIXTURES: Record<string, (t: TenantIds, n: number) => Row> = {
     entity_id: '1',
   }),
 };
+
+/**
+ * Tabel tenant yang hanya ditulis fungsi SECURITY DEFINER (`sys_fn`, PLATFORM-004): app hanya SELECT, jadi baris
+ * seed harness ditulis superuser. Akun (allowlist tanpa tenant_id) juga ditulis superuser.
+ */
+export const WRITTEN_BY_SYS_FN = new Set([
+  'platform.subscription',
+  'platform.user_tenant_membership',
+]);
+
+export async function adminInsert(client: pg.Client, table: string, row: Row): Promise<void> {
+  const cols = Object.keys(row).map((c) => `"${c}"`);
+  const params = Object.keys(row).map((_, i) => `$${String(i + 1)}`);
+  await client.query(
+    `insert into ${table} (${cols.join(', ')}) values (${params.join(', ')})`,
+    Object.values(row),
+  );
+}
 
 export function insertSql(table: string, row: Row) {
   const [schema = '', name = ''] = table.split('.');
@@ -123,6 +155,7 @@ export async function startHarness({ seed = true } = {}): Promise<Harness> {
   const tenantDb = new TenantDb(drizzle({ client: appPool }));
   if (seed) {
     const migrator = await db.connect('migrator');
+    const admin = await db.connect('admin');
     for (const [t, code] of [
       [A, 'kota'],
       [B, 'sinar'],
@@ -131,10 +164,19 @@ export async function startHarness({ seed = true } = {}): Promise<Harness> {
         `insert into platform.tenant (id, code, name, status) values ($1, $2, $2, 'active')`,
         [t.tenant, code],
       );
+      await adminInsert(admin, 'platform.account', {
+        id: t.account,
+        email: `owner-${code}@contoh.id`,
+        password_hash: '$argon2id$fixture',
+      });
       await tenantDb.withTenant(forSeed(t.tenant), async (tx) => {
         for (const [table, make] of Object.entries(FIXTURES))
-          await insertRow(tx, table, make(t, 1));
+          if (!WRITTEN_BY_SYS_FN.has(table)) await insertRow(tx, table, make(t, 1));
       });
+      for (const table of WRITTEN_BY_SYS_FN) {
+        const make = FIXTURES[table];
+        if (make) await adminInsert(admin, table, make(t, 1));
+      }
     }
   }
   return {
