@@ -4,7 +4,7 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-03 02:40',
+  updated: '2026-12-03 03:00',
   start: '2026-12-01',
   weeks: 40,
 
@@ -52,7 +52,7 @@ window.SEDUHIN_GANTT = {
             { name: 'CORE_POS-001 pajak & service charge', owner: 'Backend', plan: ['2026-12-02', '2026-12-03'], actual: ['2026-12-02', '2026-12-02'], status: 'review', progress: 90, stories: ['CORE_POS-001'], note: 'Merged (0df19ed). Done setelah uji keamanan QA' },
             { name: 'Kontrak API E1 + fixture (contract-first)', owner: 'Backend', plan: ['2026-12-02', '2026-12-03'], actual: ['2026-12-02', '2026-12-02'], status: 'done', progress: 100, stories: ['CORE_CATALOG-001'], note: 'APPROVED supervisor, merged 80a2f1e. Tindak lanjut: snapshot pajak respons non-strict (dikerjakan di PLATFORM-001)' },
             { name: 'PLATFORM-001 tenancy + RLS', owner: 'Backend', plan: ['2026-12-03', '2026-12-03'], actual: ['2026-12-03', '2026-12-03'], status: 'review', progress: 90, stories: ['PLATFORM-001'], note: '994444d: 3 test pagar ditambah, 10/10 mutan RLS tertangkap, 21/21 test integrasi (diverifikasi orchestrator). Merge menunggu CI hijau (perlu izin PR pemilik). Seed pindah ke PLATFORM-004' },
-            { name: 'PLATFORM-002 schema catalog/pos/shift', owner: 'Backend', plan: ['2026-12-04', '2026-12-04'], actual: ['2026-12-03', '2026-12-03'], status: 'review', progress: 90, stories: ['PLATFORM-002'], note: '3435788: 12 tabel catalog/pos/shift + RLS, 40/40 test integrasi, 11/11 mutan tertangkap. Menunggu review supervisor (±650 baris > 400)' },
+            { name: 'PLATFORM-002 schema catalog/pos/shift', owner: 'Backend', plan: ['2026-12-04', '2026-12-04'], actual: ['2026-12-03', '2026-12-03'], status: 'review', progress: 90, stories: ['PLATFORM-002'], note: 'Supervisor: CHANGES REQUESTED kecil — indeks shift harus menerima shift_overlap (offline) + 4 pagar minor; 40/40 test & 9/10 mutan diverifikasi supervisor. Sedang diperbaiki' },
             { name: 'PLATFORM-004 provisioning + seed E1 (syarat E2E)', owner: 'Backend', plan: ['2026-12-03', '2026-12-04'], actual: ['2026-12-03', null], status: 'active', progress: 5, stories: ['PLATFORM-004'], note: 'Ditarik ke E1 karena seed pindah ke sini (keputusan supervisor)' },
             { name: 'PLATFORM-003 idempotensi', owner: 'Backend', plan: ['2026-12-04', '2026-12-04'], actual: ['2026-12-03', null], status: 'active', progress: 5, stories: ['PLATFORM-003'], note: 'Dimulai lebih awal di atas PLATFORM-001' },
             { name: 'CORE_IAM-001 login PIN + token perangkat', owner: 'Backend + Frontend', plan: ['2026-12-04', '2026-12-05'], status: 'todo', progress: 0, stories: ['CORE_IAM-001'] },
