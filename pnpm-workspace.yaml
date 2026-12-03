@@ -8,16 +8,39 @@ packages:
 catalogMode: strict
 catalog:
   '@eslint/js': 10.0.1
+  '@fontsource/bai-jamjuree': 5.3.0
+  '@fontsource/oxanium': 5.3.0
+  # Revisi browser sama dengan 1.65.2 (chromium 1255, webkit 2388).
+  '@playwright/test': 1.65.1
+  '@tailwindcss/vite': 4.3.5
+  '@tanstack/react-query': 5.108.4
+  '@tanstack/react-router': 1.170.46
   '@testcontainers/postgresql': 12.2.2
+  '@testing-library/dom': 10.4.2
+  '@testing-library/react': 16.3.3
+  '@testing-library/user-event': 14.6.13
   '@types/node': 22.20.7
   '@types/pg': 8.23.1
+  '@types/react': 19.3.3
+  '@types/react-dom': 19.3.0
+  '@vitejs/plugin-react': 6.3.0
   '@vitest/eslint-plugin': 1.6.28
+  class-variance-authority: 0.7.1
+  clsx: 2.1.1
   dependency-cruiser: 18.9.0
+  dexie: 4.4.7
   eslint: 10.16.0
   eslint-config-prettier: 10.1.9
+  fake-indexeddb: 6.2.8
   globals: 17.14.0
+  jsdom: 31.0.1
+  msw: 3.0.8
   pg: 8.23.1
   prettier: 3.10.1
+  react: 19.3.1
+  react-dom: 19.3.1
+  tailwind-merge: 3.7.2
+  tailwindcss: 4.3.5
   testcontainers: 12.2.2
   turbo: 2.11.13
   # typescript-eslint 8.x mendukung TypeScript <6.1; TS 7 (native) belum didukung.
