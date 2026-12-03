@@ -4,7 +4,7 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-03 20:35',
+  updated: '2026-12-03 21:10',
   start: '2026-12-01',
   weeks: 40,
 
@@ -59,7 +59,7 @@ window.SEDUHIN_GANTT = {
             { name: 'CORE_CATALOG-001 katalog + RupiahCodec', owner: 'Backend', plan: ['2026-12-05', '2026-12-05'], status: 'todo', progress: 0, stories: ['CORE_CATALOG-001'] },
             { name: 'CORE_SHIFT-001 buka shift', owner: 'Backend + Frontend', plan: ['2026-12-05', '2026-12-05'], status: 'todo', progress: 0, stories: ['CORE_SHIFT-001'] },
             { name: 'CORE_POS-002 order + bayar tunai', owner: 'Backend', plan: ['2026-12-05', '2026-12-06'], status: 'todo', progress: 0, stories: ['CORE_POS-002'] },
-            { name: 'UI staff E1: login PIN, buka shift, layar kasir (MSW)', owner: 'Frontend', plan: ['2026-12-03', '2026-12-06'], actual: ['2026-12-02', null], status: 'active', progress: 55, stories: ['CORE_IAM-001 (FE)', 'CORE_SHIFT-001 (FE)', 'CORE_POS-003'], note: '3 commit: kerangka React/Vite/Tailwind, login PIN, buka shift. Berikutnya layar kasir + Playwright. Sempat terhenti 2× oleh batas token' },
+            { name: 'UI staff E1: login PIN, buka shift, layar kasir (MSW)', owner: 'Frontend', plan: ['2026-12-03', '2026-12-06'], actual: ['2026-12-02', null], status: 'review', progress: 90, stories: ['CORE_IAM-001 (FE)', 'CORE_SHIFT-001 (FE)', 'CORE_POS-003'], note: 'Branch feat/E1-staff-ui (5 commit): login PIN, buka shift, kasir + nota; vitest 24/24, Playwright Android 3/3 (WebKit lokal bermasalah). Perbaikan teks terpotong di keranjang; lalu persetujuan pemilik + review supervisor' },
           ],
         },
         {
