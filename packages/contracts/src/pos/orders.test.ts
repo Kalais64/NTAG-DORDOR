@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { E1_IDS, E1_ORDER } from '../fixtures/e1.js';
 import { CreateCashOrderRequestSchema, CreateCashOrderResponseSchema } from './orders.js';
+import { DEFAULT_OUTLET_TAX_SETTINGS, OutletTaxSettingsSchema } from './tax-settings.js';
 
 const Req = CreateCashOrderRequestSchema;
 const Res = CreateCashOrderResponseSchema;
@@ -56,5 +57,16 @@ describe('pos orders contract (CORE_POS-002)', () => {
     ];
     for (const b of bad) expect(z.safeDecode(Res, b as z.input<typeof Res>).success).toBe(false);
     expect(Res.safeParse({ order: { ...o, receiptNo: 'SNP-K1-10000' } }).success).toBe(true);
+  });
+
+  it('response: taxSnapshot toleran field ekstra (strip), input pricing tetap strict', () => {
+    const o = res.order;
+    const withExtra = { order: { ...o, taxSnapshot: { ...o.taxSnapshot, futureFlag: 1 } } };
+    const r = z.safeDecode(Res, withExtra);
+    expect(r.success).toBe(true);
+    expect(r.data?.order.taxSnapshot).not.toHaveProperty('futureFlag');
+    expect(OutletTaxSettingsSchema.safeParse(DEFAULT_OUTLET_TAX_SETTINGS).success).toBe(true);
+    const strictExtra = { ...DEFAULT_OUTLET_TAX_SETTINGS, futureFlag: 1 };
+    expect(OutletTaxSettingsSchema.safeParse(strictExtra).success).toBe(false);
   });
 });
