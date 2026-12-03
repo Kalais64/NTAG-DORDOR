@@ -105,10 +105,11 @@ export const shift = shiftSchema.table(
     ...timestamps(),
   },
   (t) => [
-    // Satu shift `open` per perangkat (BR-03-1).
+    // Satu shift `open` per perangkat (BR-03-1); shift tumpang tindih dari sinkron offline diterima dengan
+    // flag `shift_overlap` (ERD §3 core-shift) sehingga tidak dihitung.
     uniqueIndex('shift_one_open_per_device_uq')
       .on(t.tenantId, t.deviceId)
-      .where(sql`${t.status} = 'open'`),
+      .where(sql`${t.status} = 'open' and not ('shift_overlap' = any(${t.flags}))`),
     foreignKey({
       name: 'shift_business_day_fk',
       columns: [t.tenantId, t.businessDayId],

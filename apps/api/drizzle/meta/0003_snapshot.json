@@ -1,6 +1,6 @@
 {
-  "id": "3be7df09-9071-468c-b1a6-a534a96dded9",
-  "prevId": "fe8d2c16-7a31-42fb-b1a2-87079d0f170c",
+  "id": "2b5c4441-8001-4f4d-86bd-01c23c7803ff",
+  "prevId": "778a6229-0fef-492f-aeb9-03011f36afd0",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1698,9 +1698,9 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "order_tenant_id_uq": {
-          "name": "order_tenant_id_uq",
-          "columns": ["tenant_id", "id"],
+        "order_outlet_id_uq": {
+          "name": "order_outlet_id_uq",
+          "columns": ["tenant_id", "outlet_id", "id"],
           "nullsNotDistinct": false
         },
         "order_receipt_no_uq": {
@@ -1714,6 +1714,10 @@
         "order_tax_ck": {
           "name": "order_tax_ck",
           "value": "\"pos\".\"order\".\"tax_bp\" between 0 and 1000 and \"pos\".\"order\".\"sc_bp\" between 0 and 10000 and \"pos\".\"order\".\"cash_rounding_unit\" in (100, 500, 1000)"
+        },
+        "order_pos_actor_ck": {
+          "name": "order_pos_actor_ck",
+          "value": "\"pos\".\"order\".\"channel\" <> 'pos' or (\"pos\".\"order\".\"device_id\" is not null and \"pos\".\"order\".\"cashier_user_id\" is not null)"
         },
         "order_money_ck": {
           "name": "order_money_ck",
@@ -1882,10 +1886,10 @@
         "order_line_order_fk": {
           "name": "order_line_order_fk",
           "tableFrom": "order_line",
-          "columnsFrom": ["tenant_id", "order_id"],
+          "columnsFrom": ["tenant_id", "outlet_id", "order_id"],
           "tableTo": "order",
           "schemaTo": "pos",
-          "columnsTo": ["tenant_id", "id"],
+          "columnsTo": ["tenant_id", "outlet_id", "id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -2022,9 +2026,9 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "outlet_payment_method_tenant_id_uq": {
-          "name": "outlet_payment_method_tenant_id_uq",
-          "columns": ["tenant_id", "id"],
+        "outlet_payment_method_outlet_id_uq": {
+          "name": "outlet_payment_method_outlet_id_uq",
+          "columns": ["tenant_id", "outlet_id", "id"],
           "nullsNotDistinct": false
         }
       },
@@ -2310,20 +2314,20 @@
         "payment_order_fk": {
           "name": "payment_order_fk",
           "tableFrom": "payment",
-          "columnsFrom": ["tenant_id", "order_id"],
+          "columnsFrom": ["tenant_id", "outlet_id", "order_id"],
           "tableTo": "order",
           "schemaTo": "pos",
-          "columnsTo": ["tenant_id", "id"],
+          "columnsTo": ["tenant_id", "outlet_id", "id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         },
         "payment_method_fk": {
           "name": "payment_method_fk",
           "tableFrom": "payment",
-          "columnsFrom": ["tenant_id", "payment_method_id"],
+          "columnsFrom": ["tenant_id", "outlet_id", "payment_method_id"],
           "tableTo": "outlet_payment_method",
           "schemaTo": "pos",
-          "columnsTo": ["tenant_id", "id"],
+          "columnsTo": ["tenant_id", "outlet_id", "id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -2677,7 +2681,7 @@
           "isUnique": true,
           "with": {},
           "method": "btree",
-          "where": "\"shift\".\"shift\".\"status\" = 'open'",
+          "where": "\"shift\".\"shift\".\"status\" = 'open' and not ('shift_overlap' = any(\"shift\".\"shift\".\"flags\"))",
           "concurrently": false
         }
       },

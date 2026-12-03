@@ -145,6 +145,46 @@ describe('AC4 constraint unik (schema-types)', () => {
       ),
     );
     expect(await sqlState(open(13))).toBeUndefined();
+    // Tumpang tindih dari sinkron offline: diterima bila diberi flag `shift_overlap` (review M1).
+    expect(await sqlState(open(14, { flags: '{shift_overlap}' }))).toBeUndefined();
+    expect(await sqlState(open(15))).toBe('23505');
+  });
+
+  it('order channel pos wajib punya device_id dan cashier_user_id; channel lain boleh kosong', async () => {
+    const order = (n: number, over: Record<string, unknown>) =>
+      asA((tx) => insertRow(tx, 'pos.order', make('pos.order', n, over)));
+    expect(await sqlState(order(40, { device_id: null }))).toBe('23514');
+    expect(await sqlState(order(41, { cashier_user_id: null }))).toBe('23514');
+    expect(
+      await sqlState(order(42, { channel: 'qr', device_id: null, cashier_user_id: null })),
+    ).toBeUndefined();
+  });
+
+  it('order_line/payment wajib satu outlet dengan order dan metode bayar (FK 3 kolom)', async () => {
+    const otherOutlet = uuidv7();
+    const line = asA((tx) =>
+      insertRow(tx, 'pos.order_line', make('pos.order_line', 50, { outlet_id: otherOutlet })),
+    );
+    expect(await sqlState(line)).toBe('23503');
+    const pay = asA((tx) =>
+      insertRow(tx, 'pos.payment', make('pos.payment', 51, { outlet_id: otherOutlet })),
+    );
+    expect(await sqlState(pay)).toBe('23503');
+    // Order di outlet lain + metode bayar outlet seed: ditolak karena metode bayar beda outlet.
+    const orderId = uuidv7();
+    await asA((tx) =>
+      insertRow(tx, 'pos.order', make('pos.order', 52, { id: orderId, outlet_id: otherOutlet })),
+    );
+    const crossMethod = asA((tx) =>
+      insertRow(
+        tx,
+        'pos.payment',
+        make('pos.payment', 53, { outlet_id: otherOutlet, order_id: orderId }),
+      ),
+    );
+    expect(await sqlState(crossMethod)).toBe('23503');
+    const ok = asA((tx) => insertRow(tx, 'pos.payment', make('pos.payment', 54, {})));
+    expect(await sqlState(ok)).toBeUndefined();
   });
 
   it('receipt_no unik per outlet, boleh sama di outlet lain', async () => {

@@ -1,3 +1,4 @@
+import { OutletTaxSettingsSchema } from '@seduhin/contracts';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -25,9 +26,19 @@ import {
 // variant) disimpan tanpa FK. order/order_line/payment: `app` tanpa DELETE, koreksi lewat status.
 export const posSchema = pgSchema('pos');
 
-// Nilai enum sama dengan OutletTaxSettingsSchema (packages/contracts/src/pos/tax-settings.ts).
-export const scBase = posSchema.enum('sc_base', ['after_discount', 'before_discount']);
-export const cashRoundingMode = posSchema.enum('cash_rounding_mode', ['none', 'down']);
+// Nilai enum sc_base/cash_rounding_mode diambil dari OutletTaxSettingsSchema (satu sumber dengan kontrak).
+// Zod mengetik `.options` sebagai array biasa; pgEnum butuh tuple tidak kosong.
+function enumValues<T extends string>(options: readonly T[]): [T, ...T[]] {
+  const [first, ...rest] = options;
+  if (first === undefined) throw new Error('enum kontrak kosong');
+  return [first, ...rest];
+}
+const taxShape = OutletTaxSettingsSchema.shape;
+export const scBase = posSchema.enum('sc_base', enumValues(taxShape.scBase.options));
+export const cashRoundingMode = posSchema.enum(
+  'cash_rounding_mode',
+  enumValues(taxShape.cashRoundingMode.options),
+);
 export const paymentMethodKind = posSchema.enum('payment_method_kind', [
   'cash',
   'qris_static',
@@ -125,7 +136,8 @@ export const outletPaymentMethod = posSchema.table(
     ...timestamps(),
   },
   (t) => [
-    unique('outlet_payment_method_tenant_id_uq').on(t.tenantId, t.id),
+    // (tenant, outlet, id): FK payment memaksa metode bayar dari outlet yang sama dengan pembayaran.
+    unique('outlet_payment_method_outlet_id_uq').on(t.tenantId, t.outletId, t.id),
     index('outlet_payment_method_outlet_idx').on(t.tenantId, t.outletId),
     check('outlet_payment_method_qris_ck', sql`${t.qrisExpiryMinutes} between 15 and 60`),
   ],
@@ -188,10 +200,16 @@ export const order = posSchema.table(
     ...timestamps(),
   },
   (t) => [
-    unique('order_tenant_id_uq').on(t.tenantId, t.id),
+    // (tenant, outlet, id): FK order_line/payment memaksa outlet_id anak = outlet_id order.
+    unique('order_outlet_id_uq').on(t.tenantId, t.outletId, t.id),
     unique('order_receipt_no_uq').on(t.tenantId, t.outletId, t.receiptNo),
     index('order_outlet_business_date_idx').on(t.tenantId, t.outletId, t.businessDate),
     taxChecks(t, 'order'),
+    // Order kasir selalu punya perangkat & kasir; channel table/qr/aggregator boleh kosong.
+    check(
+      'order_pos_actor_ck',
+      sql`${t.channel} <> 'pos' or (${t.deviceId} is not null and ${t.cashierUserId} is not null)`,
+    ),
     check(
       'order_money_ck',
       sql`least(${t.grossTotal}, ${t.discountTotal}, ${t.netTotal}, ${t.taxableNetTotal}, ${t.serviceCharge},
@@ -235,8 +253,8 @@ export const orderLine = posSchema.table(
     unique('order_line_no_uq').on(t.tenantId, t.orderId, t.lineNo),
     foreignKey({
       name: 'order_line_order_fk',
-      columns: [t.tenantId, t.orderId],
-      foreignColumns: [order.tenantId, order.id],
+      columns: [t.tenantId, t.outletId, t.orderId],
+      foreignColumns: [order.tenantId, order.outletId, order.id],
     }),
     check('order_line_qty_ck', sql`${t.qty} > 0`),
     check(
@@ -272,13 +290,17 @@ export const payment = posSchema.table(
     index('payment_shift_idx').on(t.tenantId, t.shiftId),
     foreignKey({
       name: 'payment_order_fk',
-      columns: [t.tenantId, t.orderId],
-      foreignColumns: [order.tenantId, order.id],
+      columns: [t.tenantId, t.outletId, t.orderId],
+      foreignColumns: [order.tenantId, order.outletId, order.id],
     }),
     foreignKey({
       name: 'payment_method_fk',
-      columns: [t.tenantId, t.paymentMethodId],
-      foreignColumns: [outletPaymentMethod.tenantId, outletPaymentMethod.id],
+      columns: [t.tenantId, t.outletId, t.paymentMethodId],
+      foreignColumns: [
+        outletPaymentMethod.tenantId,
+        outletPaymentMethod.outletId,
+        outletPaymentMethod.id,
+      ],
     }),
     check(
       'payment_money_ck',

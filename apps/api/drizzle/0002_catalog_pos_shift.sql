@@ -111,9 +111,10 @@ CREATE TABLE "pos"."order" (
 	"paid_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "order_tenant_id_uq" UNIQUE("tenant_id","id"),
+	CONSTRAINT "order_outlet_id_uq" UNIQUE("tenant_id","outlet_id","id"),
 	CONSTRAINT "order_receipt_no_uq" UNIQUE("tenant_id","outlet_id","receipt_no"),
 	CONSTRAINT "order_tax_ck" CHECK ("pos"."order"."tax_bp" between 0 and 1000 and "pos"."order"."sc_bp" between 0 and 10000 and "pos"."order"."cash_rounding_unit" in (100, 500, 1000)),
+	CONSTRAINT "order_pos_actor_ck" CHECK ("pos"."order"."channel" <> 'pos' or ("pos"."order"."device_id" is not null and "pos"."order"."cashier_user_id" is not null)),
 	CONSTRAINT "order_money_ck" CHECK (least("pos"."order"."gross_total", "pos"."order"."discount_total", "pos"."order"."net_total", "pos"."order"."taxable_net_total", "pos"."order"."service_charge",
                 "pos"."order"."tax_total", "pos"."order"."grand_total", "pos"."order"."paid_total") >= 0 and "pos"."order"."rounding_total" <= 0)
 );
@@ -161,7 +162,7 @@ CREATE TABLE "pos"."outlet_payment_method" (
 	"qris_expiry_minutes" integer DEFAULT 15 NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "outlet_payment_method_tenant_id_uq" UNIQUE("tenant_id","id"),
+	CONSTRAINT "outlet_payment_method_outlet_id_uq" UNIQUE("tenant_id","outlet_id","id"),
 	CONSTRAINT "outlet_payment_method_qris_ck" CHECK ("pos"."outlet_payment_method"."qris_expiry_minutes" between 15 and 60)
 );
 --> statement-breakpoint
@@ -262,12 +263,12 @@ CREATE TABLE "shift"."shift" (
 --> statement-breakpoint
 ALTER TABLE "catalog"."product" ADD CONSTRAINT "product_category_fk" FOREIGN KEY ("tenant_id","category_id") REFERENCES "catalog"."category"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "catalog"."variant" ADD CONSTRAINT "variant_product_fk" FOREIGN KEY ("tenant_id","product_id") REFERENCES "catalog"."product"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "pos"."order_line" ADD CONSTRAINT "order_line_order_fk" FOREIGN KEY ("tenant_id","order_id") REFERENCES "pos"."order"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "pos"."payment" ADD CONSTRAINT "payment_order_fk" FOREIGN KEY ("tenant_id","order_id") REFERENCES "pos"."order"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "pos"."payment" ADD CONSTRAINT "payment_method_fk" FOREIGN KEY ("tenant_id","payment_method_id") REFERENCES "pos"."outlet_payment_method"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "pos"."order_line" ADD CONSTRAINT "order_line_order_fk" FOREIGN KEY ("tenant_id","outlet_id","order_id") REFERENCES "pos"."order"("tenant_id","outlet_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "pos"."payment" ADD CONSTRAINT "payment_order_fk" FOREIGN KEY ("tenant_id","outlet_id","order_id") REFERENCES "pos"."order"("tenant_id","outlet_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "pos"."payment" ADD CONSTRAINT "payment_method_fk" FOREIGN KEY ("tenant_id","outlet_id","payment_method_id") REFERENCES "pos"."outlet_payment_method"("tenant_id","outlet_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "shift"."shift" ADD CONSTRAINT "shift_business_day_fk" FOREIGN KEY ("tenant_id","business_day_id") REFERENCES "shift"."business_day"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "order_outlet_business_date_idx" ON "pos"."order" USING btree ("tenant_id","outlet_id","business_date");--> statement-breakpoint
 CREATE INDEX "outlet_payment_method_outlet_idx" ON "pos"."outlet_payment_method" USING btree ("tenant_id","outlet_id");--> statement-breakpoint
 CREATE INDEX "payment_order_idx" ON "pos"."payment" USING btree ("tenant_id","order_id");--> statement-breakpoint
 CREATE INDEX "payment_shift_idx" ON "pos"."payment" USING btree ("tenant_id","shift_id");--> statement-breakpoint
-CREATE UNIQUE INDEX "shift_one_open_per_device_uq" ON "shift"."shift" USING btree ("tenant_id","device_id") WHERE "shift"."shift"."status" = 'open';
+CREATE UNIQUE INDEX "shift_one_open_per_device_uq" ON "shift"."shift" USING btree ("tenant_id","device_id") WHERE "shift"."shift"."status" = 'open' and not ('shift_overlap' = any("shift"."shift"."flags"));

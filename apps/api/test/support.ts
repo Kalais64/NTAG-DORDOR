@@ -136,6 +136,8 @@ export const FIXTURES: Record<string, (t: TenantIds, n: number) => Row> = {
     tenant_id: t.tenant,
     outlet_id: t.outlet,
     receipt_no: `SNP-K1-${String(n).padStart(4, '0')}`,
+    device_id: uuidv7(),
+    cashier_user_id: t.user,
     service_type: 'take_away',
     status: 'paid',
     business_date: '2026-12-02',

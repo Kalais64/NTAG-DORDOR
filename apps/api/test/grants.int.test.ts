@@ -46,14 +46,16 @@ afterAll(async () => {
 });
 
 describe('AC2 GRANT (grants)', () => {
-  it('app tanpa DELETE/TRUNCATE pada tabel transaksi & ledger (daftar AC2 + pola dari katalog)', async () => {
+  it('app tanpa DELETE/TRUNCATE pada tabel transaksi & ledger + semua tabel catalog/pos/shift', async () => {
     const { rows } = await admin.query<{ fqn: string }>(
       `select n.nspname || '.' || c.relname as fqn from pg_class c join pg_namespace n on n.oid = c.relnamespace
-        where c.relkind in ('r','p') and n.nspname || '.' || c.relname ~ $1 order by 1`,
-      [LEDGER_PATTERN],
+        where c.relkind in ('r','p') and (n.nspname || '.' || c.relname ~ $1 or n.nspname = any($2))
+        order by 1`,
+      [LEDGER_PATTERN, NEW_SCHEMAS],
     );
     const tables = [...new Set([...NO_DELETE, ...rows.map((r) => r.fqn)])];
-    expect(rows.length).toBeGreaterThanOrEqual(5); // cegah lulus kosong
+    expect(rows.length).toBeGreaterThanOrEqual(12); // cegah lulus kosong (12 tabel catalog/pos/shift)
+    expect(tables).toEqual(expect.arrayContaining(['catalog.category', 'pos.outlet_tax_settings']));
     for (const fqn of tables) {
       const privs = await privileges('app', fqn);
       expect({ fqn, del: privs.includes('DELETE'), trunc: privs.includes('TRUNCATE') }).toEqual({
