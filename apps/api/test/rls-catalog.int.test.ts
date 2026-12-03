@@ -11,6 +11,8 @@ const EXCLUDED_SCHEMAS = ['pg_catalog', 'information_schema', 'pg_toast', 'drizz
 const SCHEMA_FILTER = `n.nspname <> all($1::text[]) and n.nspname !~ '^pg_(temp|toast_temp)_'`;
 const ALLOWLIST = ['platform.tenant', 'platform.platform_setting', 'platform.account'];
 const RUNTIME_ROLES = ['app', 'sys_relay', 'sys_fn'];
+/** Tabel append-only (ERD §1): role runtime tanpa UPDATE/DELETE/TRUNCATE. Ledger modul lain ditambahkan di sini. */
+const APPEND_ONLY = ['platform.audit_log'];
 
 let h: Harness;
 let admin: pg.Client;
@@ -216,5 +218,134 @@ describe('AC1 katalog RLS (rls-catalog)', () => {
          and relkind in ('r','p','v','m','S','f')`,
     );
     expect(owned).toEqual([{ n: 0 }]);
+  });
+});
+
+describe('pagar hak & policy tambahan (review supervisor PLATFORM-001)', () => {
+  it('M4: hak sys_relay di schema pgboss persis USAGE, SELECT version/queue, INSERT + SELECT(id) job/job_common', async () => {
+    const { rows: tablePrivs } = await admin.query<{ rel: string; priv: string }>(
+      `select c.relname as rel, p.priv
+         from pg_class c join pg_namespace n on n.oid = c.relnamespace
+         cross join unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) as p(priv)
+        where n.nspname = 'pgboss' and c.relkind in ('r','p','v','m','f')
+          and has_table_privilege('sys_relay', c.oid, p.priv)
+        order by 1, 2`,
+    );
+    expect(tablePrivs).toEqual([
+      { rel: 'job', priv: 'INSERT' },
+      { rel: 'job_common', priv: 'INSERT' },
+      { rel: 'queue', priv: 'SELECT' },
+      { rel: 'version', priv: 'SELECT' },
+    ]);
+
+    const { rows: colPrivs } = await admin.query<{ col: string; priv: string }>(
+      `select c.relname || '.' || a.attname as col, p.priv
+         from pg_class c join pg_namespace n on n.oid = c.relnamespace
+         join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+         cross join unnest(array['SELECT','INSERT','UPDATE','REFERENCES']) as p(priv)
+        where n.nspname = 'pgboss' and c.relkind in ('r','p','v','m','f')
+          and has_column_privilege('sys_relay', c.oid, a.attnum, p.priv)
+          and not has_table_privilege('sys_relay', c.oid, p.priv)
+        order by 1, 2`,
+    );
+    expect(colPrivs).toEqual([
+      { col: 'job.id', priv: 'SELECT' },
+      { col: 'job_common.id', priv: 'SELECT' },
+    ]);
+
+    const { rows: other } = await admin.query<{ what: string }>(
+      `select 'sequence ' || c.relname as what
+         from pg_class c join pg_namespace n on n.oid = c.relnamespace
+        where n.nspname = 'pgboss' and c.relkind = 'S'
+          and (has_sequence_privilege('sys_relay', c.oid, 'USAGE') or has_sequence_privilege('sys_relay', c.oid, 'SELECT')
+               or has_sequence_privilege('sys_relay', c.oid, 'UPDATE'))
+       union all
+       select 'function ' || p.oid::regprocedure::text
+         from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'pgboss'
+          and exists (select 1 from aclexplode(p.proacl) x
+                       where x.grantee = (select oid from pg_roles where rolname = 'sys_relay'))
+       union all
+       select 'schema CREATE' where has_schema_privilege('sys_relay', 'pgboss', 'CREATE')
+       union all
+       select 'schema tanpa USAGE' where not has_schema_privilege('sys_relay', 'pgboss', 'USAGE')`,
+    );
+    expect(other).toEqual([]);
+  });
+
+  it('M5: policy TO migrator hanya di tabel allowlist tanpa tenant_id', async () => {
+    const { rows } = await admin.query<{ fqn: string; has_tenant: boolean }>(
+      `select distinct n.nspname || '.' || c.relname as fqn,
+              exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'tenant_id'
+                        and not a.attisdropped) as has_tenant
+         from pg_policy p join pg_class c on c.oid = p.polrelid join pg_namespace n on n.oid = c.relnamespace
+        where (select oid from pg_roles where rolname = 'migrator') = any(p.polroles)
+        order by 1`,
+    );
+    expect(rows.map((r) => r.fqn)).toEqual(['platform.platform_setting', 'platform.tenant']);
+    expect(rows.filter((r) => r.has_tenant || !ALLOWLIST.includes(r.fqn))).toEqual([]);
+  });
+
+  it('M8: app dan sys_relay tanpa UPDATE/DELETE/TRUNCATE pada tabel append-only', async () => {
+    for (const fqn of APPEND_ONLY) {
+      const { rows } = await admin.query<{
+        role: string;
+        upd: boolean;
+        del: boolean;
+        trunc: boolean;
+      }>(
+        `select r as role,
+                has_any_column_privilege(r, $1::regclass, 'UPDATE') as upd,
+                has_table_privilege(r, $1::regclass, 'DELETE') as del,
+                has_table_privilege(r, $1::regclass, 'TRUNCATE') as trunc
+           from unnest(array['app', 'sys_relay']) as r order by 1`,
+        [fqn],
+      );
+      expect({ fqn, rows }).toEqual({
+        fqn,
+        rows: [
+          { role: 'app', upd: false, del: false, trunc: false },
+          { role: 'sys_relay', upd: false, del: false, trunc: false },
+        ],
+      });
+    }
+  });
+
+  it('semua policy app di tabel tenant memakai platform.current_tenant_id() (USING + WITH CHECK)', async () => {
+    const { rows } = await admin.query<{
+      fqn: string;
+      cmd: string;
+      qual: string | null;
+      chk: string | null;
+    }>(
+      `select pp.schemaname || '.' || pp.tablename || ':' || pp.policyname as fqn, pp.cmd,
+              pp.qual, pp.with_check as chk
+         from pg_policies pp
+         join pg_class c on c.relname = pp.tablename
+         join pg_namespace n on n.oid = c.relnamespace and n.nspname = pp.schemaname
+        where 'app' = any(pp.roles)
+          and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'tenant_id'
+                        and not a.attisdropped)
+        order by 1`,
+    );
+    expect(rows.length).toBeGreaterThanOrEqual(9);
+    const uses = (e: string | null) =>
+      e?.includes('current_tenant_id()') === true && !e.includes('current_setting');
+    const bad = rows.filter(
+      (r) => !uses(r.qual) || (['ALL', 'INSERT', 'UPDATE'].includes(r.cmd) && !uses(r.chk)),
+    );
+    expect(bad).toEqual([]);
+
+    const { rows: fn } = await admin.query<{
+      volatile: string;
+      secdef: boolean;
+      public_exec: boolean;
+    }>(
+      `select provolatile as volatile, prosecdef as secdef,
+              p.proacl is null or exists (select 1 from aclexplode(p.proacl) x
+                                           where x.grantee = 0 and x.privilege_type = 'EXECUTE') as public_exec
+         from pg_proc p where p.oid = 'platform.current_tenant_id()'::regprocedure`,
+    );
+    expect(fn).toEqual([{ volatile: 's', secdef: false, public_exec: false }]);
   });
 });
