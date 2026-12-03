@@ -42,9 +42,25 @@ module.exports = {
         'bukan api/, application/, domain/, infra/ (PLATFORM-004: seed tidak mengimpor core-iam/domain/).',
       from: {
         path: '^apps/api/src/',
-        pathNot: [`${MODULES}`, '\\.(test|spec)\\.ts$'],
+        pathNot: [`${MODULES}`, '^apps/api/src/seed/', '\\.(test|spec)\\.ts$'],
       },
       to: { path: `${MODULES}[^/]+/.+/` },
+    },
+    {
+      // Pengecualian SEMPIT untuk seed dev (disetujui orchestrator 2026-12-04, integrasi E1 PLATFORM-002/004):
+      // seed bagian 2 menulis tabel katalog/pos/shift dengan tabel Drizzle bertipe, jadi seed boleh mengimpor
+      // HANYA modules/<x>/infra/schema.ts. domain/, application/, api/ dan infra lain tetap dilarang
+      // (bukti: apps/api/src/seed/seed-boundaries.test.ts). Seed tidak pernah jalan di DB berisi data kafe nyata.
+      name: 'seed-only-module-schema',
+      severity: 'error',
+      comment:
+        'src/seed hanya boleh memakai facade modules/<x>/index.ts atau tabel modules/<x>/infra/schema.ts; ' +
+        'domain/, application/, api/ dan infra lain dilarang.',
+      from: { path: '^apps/api/src/seed/', pathNot: '\\.(test|spec)\\.ts$' },
+      to: {
+        path: `${MODULES}[^/]+/.+/`,
+        pathNot: `${MODULES}[^/]+/infra/schema\\.ts$`,
+      },
     },
     {
       name: 'for-provisioning-only-cli',
