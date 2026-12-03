@@ -4,7 +4,7 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-04 04:55',
+  updated: '2026-12-04 04:59',
   start: '2026-12-01',
   weeks: 40,
 
@@ -60,7 +60,7 @@ window.SEDUHIN_GANTT = {
             { name: 'Bootstrap API Nest + Fastify (PR 0 CORE_IAM-001)', owner: 'Backend', plan: ['2026-12-04', '2026-12-04'], actual: ['2026-12-04', '2026-12-04'], status: 'done', progress: 100, stories: ['CORE_IAM-001'], note: 'APPROVED (pengecualian ukuran fondasi). Smoke: /health 200, JWT alg:none ditolak' },
             { name: 'CORE_IAM-001 login PIN + token perangkat', owner: 'Backend + Frontend', plan: ['2026-12-04', '2026-12-05'], actual: ['2026-12-04', '2026-12-04'], status: 'review', progress: 92, stories: ['CORE_IAM-001'], note: 'APPROVED supervisor dengan syarat: test asumsi keamanan (user nonaktif, perangkat pending), token perangkat dicetak seed, AUTH_JWT_KEYS di .env.example, dok kontrak. Lanjutan sebelum pilot: batas gagal PIN beruntun (NIST) + buka kunci manager' },
             { name: 'CORE_CATALOG-001 katalog + RupiahCodec', owner: 'Backend', plan: ['2026-12-05', '2026-12-05'], actual: ['2026-12-04', '2026-12-04'], status: 'review', progress: 90, stories: ['CORE_CATALOG-001'], note: '052056d (pushed): GET /api/pos/catalog + facade CoreCatalog; 90 test integrasi; respons = fixture E1 (MSW FE tetap valid). Gambar produk ditunda. Review supervisor 04:43 (akun kedua)' },
-            { name: 'CORE_SHIFT-001 buka shift', owner: 'Backend + Frontend', plan: ['2026-12-05', '2026-12-05'], actual: ['2026-12-04', null], status: 'active', progress: 10, stories: ['CORE_SHIFT-001'], note: 'Mulai 04:43 di akun kedua, di atas branch katalog. Kedua akun hampir habis kuota sesi: akun utama reset 06:30, akun kedua 09:40' },
+            { name: 'CORE_SHIFT-001 buka shift', owner: 'Backend + Frontend', plan: ['2026-12-05', '2026-12-05'], actual: ['2026-12-04', null], status: 'active', progress: 70, stories: ['CORE_SHIFT-001'], note: 'Pushed 05434b4, ad48037, acd4057: buka shift online + hari usaha oleh server, facade CoreIam.hasPermission. Terhenti limit akun kedua 04:59; test integrasi + review supervisor dilanjutkan di akun utama setelah 06:30' },
             { name: 'CORE_POS-002 order + bayar tunai', owner: 'Backend', plan: ['2026-12-05', '2026-12-06'], status: 'todo', progress: 0, stories: ['CORE_POS-002'] },
             { name: 'UI staff E1: login PIN, buka shift, layar kasir (MSW)', owner: 'Frontend', plan: ['2026-12-03', '2026-12-06'], actual: ['2026-12-02', null], status: 'review', progress: 90, stories: ['CORE_IAM-001 (FE)', 'CORE_SHIFT-001 (FE)', 'CORE_POS-003'], note: 'a3b23de: teks tidak terpotong. Review supervisor berjalan di sesi akun kedua. Pemilik mendelegasikan keputusan (4 Des 00:13): lanjut tanpa menunggu persetujuan UI' },
             { name: 'Sesi akun kedua: review FE, dokumen ERD/ADR tertunda, rencana SIT-00 + test keamanan', owner: 'Orchestrator (akun 2)', plan: ['2026-12-04', '2026-12-05'], actual: ['2026-12-04', null], status: 'active', progress: 0, note: 'Headless, token akun kedua; branch docs/akun2-erd-adr, test/sit-00' },
