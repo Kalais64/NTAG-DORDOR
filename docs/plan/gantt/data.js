@@ -4,7 +4,7 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-04 10:55',
+  updated: '2026-12-04 00:20',
   start: '2026-12-01',
   weeks: 40,
 
@@ -23,7 +23,6 @@ window.SEDUHIN_GANTT = {
             { q: 'Go-live pilot: diputuskan setelah kalibrasi kecepatan nyata E1 (8 Des)', since: '2026-12-02' },
     { q: 'Beli domain seduhin.biz.id (Rp9.900) — boleh kapan saja, dilakukan pemilik; prioritas E2E lokal', since: '2026-12-02' },
     { q: 'Harga langganan & cara tagih (sebelum klien berbayar)', since: '2026-12-02' },
-    { q: 'Izin buka draft PR ke chore/ai-team-planning agar CI GitHub jalan (terlihat teman)', since: '2026-12-03' },
   ],
 
   phases: [
@@ -52,7 +51,7 @@ window.SEDUHIN_GANTT = {
             { name: 'CORE_POS-001 pajak & service charge', owner: 'Backend', plan: ['2026-12-02', '2026-12-03'], actual: ['2026-12-02', '2026-12-02'], status: 'review', progress: 90, stories: ['CORE_POS-001'], note: 'Merged (0df19ed). Done setelah uji keamanan QA' },
             { name: 'Kontrak API E1 + fixture (contract-first)', owner: 'Backend', plan: ['2026-12-02', '2026-12-03'], actual: ['2026-12-02', '2026-12-02'], status: 'done', progress: 100, stories: ['CORE_CATALOG-001'], note: 'APPROVED supervisor, merged 80a2f1e. Tindak lanjut: snapshot pajak respons non-strict (dikerjakan di PLATFORM-001)' },
             { name: 'PLATFORM-001 tenancy + RLS', owner: 'Backend', plan: ['2026-12-03', '2026-12-03'], actual: ['2026-12-03', '2026-12-03'], status: 'review', progress: 90, stories: ['PLATFORM-001'], note: '994444d: 3 test pagar ditambah, 10/10 mutan RLS tertangkap, 21/21 test integrasi (diverifikasi orchestrator). Merge menunggu CI hijau (perlu izin PR pemilik). Seed pindah ke PLATFORM-004' },
-            { name: 'PLATFORM-002 schema catalog/pos/shift', owner: 'Backend', plan: ['2026-12-04', '2026-12-04'], actual: ['2026-12-03', '2026-12-04'], status: 'review', progress: 98, stories: ['PLATFORM-002'], note: 'APPROVED; syarat merge selesai (c34def3, pushed): FK 3 kolom shift → business_day, 43/43 test. Tinggal merge: menunggu CI (izin PR pemilik) + urutan migrasi' },
+            { name: 'PLATFORM-002 schema catalog/pos/shift', owner: 'Backend', plan: ['2026-12-04', '2026-12-04'], actual: ['2026-12-03', '2026-12-04'], status: 'review', progress: 98, stories: ['PLATFORM-002'], note: 'APPROVED; syarat merge selesai (c34def3). Draft PR #1 (berisi PLATFORM-001+002) dibuka untuk CI. Merge setelah CI hijau + urutan migrasi' },
             { name: 'PLATFORM-004 provisioning + seed E1 (syarat E2E)', owner: 'Backend', plan: ['2026-12-03', '2026-12-04'], actual: ['2026-12-03', '2026-12-04'], status: 'review', progress: 90, stories: ['PLATFORM-004'], note: 'bf80b03 + 1a75f5b (pushed): fungsi provision_tenant (sys_fn), CLI, seed E1 bagian 1 + db:seed:e1; 39/39 test. ±850 baris (di atas batas 400). Review supervisor + rencana urutan merge migrasi berjalan' },
             { name: 'PLATFORM-003 idempotensi', owner: 'Backend', plan: ['2026-12-04', '2026-12-04'], actual: ['2026-12-03', '2026-12-04'], status: 'review', progress: 90, stories: ['PLATFORM-003'], note: 'APPROVED inti (819b2b5); probe supervisor: lintas tenant & COMMIT gagal aman. Done setelah adapter Nest + 4 minor di PR 0 CORE_IAM-001' },
             { name: 'Bootstrap API Nest + Fastify (PR 0 CORE_IAM-001)', owner: 'Backend', plan: ['2026-12-04', '2026-12-04'], actual: ['2026-12-04', null], status: 'active', progress: 5, stories: ['CORE_IAM-001'], note: 'Celah ditemukan 4 Des: belum ada server HTTP & Nest belum di catalog. Diputuskan orchestrator: jadi PR 0 sebelum IAM' },
@@ -60,7 +59,8 @@ window.SEDUHIN_GANTT = {
             { name: 'CORE_CATALOG-001 katalog + RupiahCodec', owner: 'Backend', plan: ['2026-12-05', '2026-12-05'], status: 'todo', progress: 0, stories: ['CORE_CATALOG-001'] },
             { name: 'CORE_SHIFT-001 buka shift', owner: 'Backend + Frontend', plan: ['2026-12-05', '2026-12-05'], status: 'todo', progress: 0, stories: ['CORE_SHIFT-001'] },
             { name: 'CORE_POS-002 order + bayar tunai', owner: 'Backend', plan: ['2026-12-05', '2026-12-06'], status: 'todo', progress: 0, stories: ['CORE_POS-002'] },
-            { name: 'UI staff E1: login PIN, buka shift, layar kasir (MSW)', owner: 'Frontend', plan: ['2026-12-03', '2026-12-06'], actual: ['2026-12-02', null], status: 'review', progress: 90, stories: ['CORE_IAM-001 (FE)', 'CORE_SHIFT-001 (FE)', 'CORE_POS-003'], note: 'Branch feat/E1-staff-ui (5 commit): login PIN, buka shift, kasir + nota; vitest 24/24, Playwright Android 3/3 (WebKit lokal bermasalah). Perbaikan teks terpotong di keranjang; lalu persetujuan pemilik + review supervisor' },
+            { name: 'UI staff E1: login PIN, buka shift, layar kasir (MSW)', owner: 'Frontend', plan: ['2026-12-03', '2026-12-06'], actual: ['2026-12-02', null], status: 'review', progress: 90, stories: ['CORE_IAM-001 (FE)', 'CORE_SHIFT-001 (FE)', 'CORE_POS-003'], note: 'a3b23de: teks tidak terpotong. Review supervisor berjalan di sesi akun kedua. Pemilik mendelegasikan keputusan (4 Des 00:13): lanjut tanpa menunggu persetujuan UI' },
+            { name: 'Sesi akun kedua: review FE, dokumen ERD/ADR tertunda, rencana SIT-00 + test keamanan', owner: 'Orchestrator (akun 2)', plan: ['2026-12-04', '2026-12-05'], actual: ['2026-12-04', null], status: 'active', progress: 0, note: 'Headless, token akun kedua; branch docs/akun2-erd-adr, test/sit-00' },
           ],
         },
         {
