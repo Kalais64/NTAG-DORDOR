@@ -4,15 +4,12 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-02',
+  updated: '2026-12-03 00:30',
   start: '2026-12-01',
   weeks: 40,
 
-  bands: [
-    { label: 'Natal & Tahun Baru', from: '2026-12-24', to: '2027-01-01' },
-    { label: 'Ramadan (perkiraan)', from: '2027-02-08', to: '2027-03-09' },
-    { label: 'Idulfitri', from: '2027-03-09', to: '2027-03-12' },
-  ],
+  // Tanpa hari libur: tim AI bekerja terus sampai kuota token habis.
+  bands: [],
 
   milestones: [
     { label: 'E2E lokal E1', date: '2026-12-06', status: 'todo' },
@@ -46,21 +43,21 @@ window.SEDUHIN_GANTT = {
             { name: 'Story E1 (9 story + seed)', owner: 'BA', plan: ['2026-12-03', '2026-12-04'], actual: ['2026-12-02', '2026-12-02'], status: 'done', progress: 100, stories: ['PLATFORM-001..003', 'CORE_IAM-001', 'CORE_CATALOG-001', 'CORE_SHIFT-001', 'CORE_POS-001..003'] },
             { name: 'ROADMAP, ADR-001, ADR-002', owner: 'PM + Supervisor', plan: ['2026-12-02', '2026-12-03'], actual: ['2026-12-02', '2026-12-02'], status: 'done', progress: 100, note: 'Adendum 1 diralat (advisory lock, SET ROLE, ON CONFLICT); pangkas U1–U5 final; hitung ulang ±48 story' },
             { name: 'Perbaikan UI responsif prototipe', owner: 'Frontend + QA', plan: ['2026-12-02', '2026-12-03'], actual: ['2026-12-02', '2026-12-02'], status: 'done', progress: 100, note: 'Major 130 → 0; disetujui pemilik ("UI ok"), merged 456da89' },
-            { name: 'Database lokal Postgres 16 (port 5433, tanpa Docker)', owner: 'DevOps', plan: ['2026-12-02', '2026-12-03'], actual: ['2026-12-02', null], status: 'active', progress: 20, note: 'Keputusan pemilik: Postgres Homebrew; cluster terpisah dari 5432 milik pemilik' },
+            { name: 'Database lokal Postgres 16 (port 5433, tanpa Docker)', owner: 'DevOps', plan: ['2026-12-02', '2026-12-03'], actual: ['2026-12-02', '2026-12-03'], status: 'done', progress: 100, note: 'Keputusan pemilik: Postgres Homebrew; cluster terpisah dari 5432 milik pemilik' },
           ],
         },
         {
           id: 'W0.3', name: 'E1 — fitur tipis (target E2E lokal 6 Des)', tasks: [
             { name: 'CORE_POS-001 pajak & service charge', owner: 'Backend', plan: ['2026-12-02', '2026-12-03'], actual: ['2026-12-02', '2026-12-02'], status: 'review', progress: 90, stories: ['CORE_POS-001'], note: 'Merged (0df19ed). Done setelah uji keamanan QA' },
-            { name: 'Kontrak API E1 + fixture (contract-first)', owner: 'Backend', plan: ['2026-12-02', '2026-12-03'], actual: ['2026-12-02', null], status: 'active', progress: 20, stories: ['CORE_CATALOG-001'], note: 'Agar frontend mulai paralel dengan MSW' },
-            { name: 'PLATFORM-001 tenancy + RLS', owner: 'Backend', plan: ['2026-12-03', '2026-12-03'], status: 'todo', progress: 0, stories: ['PLATFORM-001'] },
+            { name: 'Kontrak API E1 + fixture (contract-first)', owner: 'Backend', plan: ['2026-12-02', '2026-12-03'], actual: ['2026-12-02', '2026-12-02'], status: 'done', progress: 100, stories: ['CORE_CATALOG-001'], note: 'APPROVED supervisor, merged 80a2f1e. Tindak lanjut: snapshot pajak respons non-strict (dikerjakan di PLATFORM-001)' },
+            { name: 'PLATFORM-001 tenancy + RLS', owner: 'Backend', plan: ['2026-12-03', '2026-12-03'], actual: ['2026-12-03', null], status: 'active', progress: 5, stories: ['PLATFORM-001'], note: 'Dimulai di DB lokal 5433; bisa terhenti oleh batas token (reset 04:20 WIB)' },
             { name: 'PLATFORM-002 schema catalog/pos/shift', owner: 'Backend', plan: ['2026-12-04', '2026-12-04'], status: 'todo', progress: 0, stories: ['PLATFORM-002'] },
             { name: 'PLATFORM-003 idempotensi', owner: 'Backend', plan: ['2026-12-04', '2026-12-04'], status: 'todo', progress: 0, stories: ['PLATFORM-003'] },
             { name: 'CORE_IAM-001 login PIN + token perangkat', owner: 'Backend + Frontend', plan: ['2026-12-04', '2026-12-05'], status: 'todo', progress: 0, stories: ['CORE_IAM-001'] },
             { name: 'CORE_CATALOG-001 katalog + RupiahCodec', owner: 'Backend', plan: ['2026-12-05', '2026-12-05'], status: 'todo', progress: 0, stories: ['CORE_CATALOG-001'] },
             { name: 'CORE_SHIFT-001 buka shift', owner: 'Backend + Frontend', plan: ['2026-12-05', '2026-12-05'], status: 'todo', progress: 0, stories: ['CORE_SHIFT-001'] },
             { name: 'CORE_POS-002 order + bayar tunai', owner: 'Backend', plan: ['2026-12-05', '2026-12-06'], status: 'todo', progress: 0, stories: ['CORE_POS-002'] },
-            { name: 'CORE_POS-003 layar kasir Android/iPad', owner: 'Frontend', plan: ['2026-12-03', '2026-12-06'], status: 'todo', progress: 0, stories: ['CORE_POS-003'], note: 'Mulai dengan MSW, lalu ke API nyata' },
+            { name: 'UI staff E1: login PIN, buka shift, layar kasir (MSW)', owner: 'Frontend', plan: ['2026-12-03', '2026-12-06'], actual: ['2026-12-02', null], status: 'waiting', progress: 5, stories: ['CORE_IAM-001 (FE)', 'CORE_SHIFT-001 (FE)', 'CORE_POS-003'], note: 'Terhenti: batas pemakaian token (reset 04:20 WIB); dilanjutkan otomatis setelah reset' },
           ],
         },
         {
