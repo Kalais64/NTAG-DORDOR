@@ -1,4 +1,4 @@
-import { timestamp, uuid } from 'drizzle-orm/pg-core';
+import { bigint, numeric, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 import { uuidv7 } from './uuidv7.js';
 
@@ -13,3 +13,8 @@ export const timestamps = () => ({
   createdAt: at('created_at').notNull().defaultNow(),
   updatedAt: at('updated_at').notNull().defaultNow(),
 });
+
+/** `Rupiah` (ERD §1): bigint rupiah utuh, dibaca sebagai `bigint` JS. */
+export const rupiah = (name: string) => bigint(name, { mode: 'bigint' });
+/** `Qty` (ERD §1): numeric(14,4), dibaca sebagai string desimal (tanpa float). */
+export const qty = (name: string) => numeric(name, { precision: 14, scale: 4 });
