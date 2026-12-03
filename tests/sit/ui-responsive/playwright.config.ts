@@ -2,10 +2,10 @@
  * Suite responsif prototipe (index.html + pos.html) — milik qa-security-engineer.
  *
  * Variabel lingkungan:
- *   PROTO_ROOT   folder berisi server.js yang diuji (default: root repo ini). Untuk menguji branch lain,
+ *   PROTO_ROOT   folder berisi server.cjs/server.js yang diuji (default: root repo ini). Untuk menguji branch lain,
  *                arahkan ke worktree branch tersebut, mis. PROTO_ROOT=/path/worktree-fix-ui.
  *   BASE_URL     pakai server yang sudah berjalan (webServer tidak dinyalakan). Default http://127.0.0.1:8765.
- *   UI_PORT      port server.js yang dinyalakan suite (default 8765; ganti bila port sedang dipakai).
+ *   UI_PORT      port server prototipe yang dinyalakan suite (default 8765; ganti bila port sedang dipakai).
  *   UI_OUT       folder keluaran screenshot + temuan JSON (default: ./.artifacts di folder ini).
  */
 import { defineConfig, devices } from '@playwright/test';
@@ -66,7 +66,7 @@ export default defineConfig({
     ? {}
     : {
         webServer: {
-          // server.js dijalankan lewat launcher CJS (root package.json bisa "type": "module").
+          // server.cjs/server.js dijalankan lewat launcher CJS (root package.json bisa "type": "module").
           command: `"${process.execPath}" "${path.join(here, 'serve-prototype.ts')}" "${protoRoot}"`,
           cwd: protoRoot,
           url: `${baseURL}/api/health`,
