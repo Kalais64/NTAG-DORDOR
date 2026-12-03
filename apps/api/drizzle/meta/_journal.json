@@ -29,6 +29,20 @@
       "when": 1796317993164,
       "tag": "0003_catalog_pos_shift_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796325308873,
+      "tag": "0004_provisioning_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796325317117,
+      "tag": "0005_provision_tenant_fn",
+      "breakpoints": true
     }
   ]
 }

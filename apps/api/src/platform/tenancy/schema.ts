@@ -1,4 +1,14 @@
-import { integer, jsonb, pgSchema, text, unique, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  integer,
+  jsonb,
+  pgSchema,
+  text,
+  unique,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 import { at, idColumn, tenantIdColumn, timestamps } from '../db/columns.js';
 
@@ -12,14 +22,48 @@ export const tenantStatus = platformSchema.enum('tenant_status', [
   'closed',
 ]);
 
-/** Allowlist tanpa `tenant_id`. `code` hanya label, tidak pernah memberi akses. */
-export const tenant = platformSchema.table('tenant', {
-  id: idColumn(),
-  code: text('code').notNull().unique('tenant_code_uq'),
-  name: text('name').notNull(),
-  status: tenantStatus('status').notNull().default('trial'),
-  ...timestamps(),
-});
+/**
+ * Allowlist tanpa `tenant_id`. `code` hanya label, tidak pernah memberi akses; unik tanpa beda huruf besar/kecil
+ * (PLATFORM-004: `SINAR` bentrok dengan `sinar`, ditangkap `ON CONFLICT DO NOTHING` di fungsi provisioning).
+ */
+export const tenant = platformSchema.table(
+  'tenant',
+  {
+    id: idColumn(),
+    code: text('code').notNull(),
+    name: text('name').notNull(),
+    status: tenantStatus('status').notNull().default('trial'),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex('tenant_code_ci_uq').on(sql`upper(${t.code})`)],
+);
+
+export const subscriptionStatus = platformSchema.enum('subscription_status', [
+  'trial',
+  'active',
+  'past_due',
+  'cancelled',
+]);
+
+/** Riwayat langganan; satu baris tidak `cancelled` per tenant. Ditulis fungsi provisioning (`sys_fn`). */
+export const subscription = platformSchema.table(
+  'subscription',
+  {
+    id: idColumn(),
+    tenantId: tenantIdColumn().references(() => tenant.id),
+    status: subscriptionStatus('status').notNull().default('trial'),
+    outletQuota: integer('outlet_quota').notNull().default(1),
+    startedAt: at('started_at').notNull().defaultNow(),
+    endedAt: at('ended_at'),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('subscription_current_uq')
+      .on(t.tenantId)
+      .where(sql`${t.status} <> 'cancelled'`),
+    check('subscription_outlet_quota_ck', sql`${t.outletQuota} >= 1`),
+  ],
+);
 
 /** Allowlist tanpa `tenant_id`; satu baris per kunci (ERD §5), dibaca semua tenant. */
 export const platformSetting = platformSchema.table('platform_setting', {
