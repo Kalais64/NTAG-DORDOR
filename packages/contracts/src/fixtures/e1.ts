@@ -36,6 +36,8 @@ export const E1_IDS = {
     medium: v7('b0e001'),
     large: v7('b0e002'),
   },
+  /** Metode bayar `cash` "Tunai" per outlet (seed PLATFORM-002). */
+  paymentMethod: { A_SNP: v7('a1ca51'), A_KMG: v7('a2ca51'), B_SNP: v7('b1ca51') },
   shift: { A_SNP_K1: v7('a15001') },
   order: { A_SNP: v7('a10a01'), B_SNP: v7('b10a01') },
   payment: { A_SNP: v7('a10b01'), B_SNP: v7('b10b01') },

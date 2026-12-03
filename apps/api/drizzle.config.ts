@@ -7,5 +7,5 @@ export default defineConfig({
   dialect: 'postgresql',
   out: './drizzle',
   schema: ['./src/platform/*/schema.ts', './src/modules/*/infra/schema.ts'],
-  schemaFilter: ['platform', 'iam', 'device'],
+  schemaFilter: ['platform', 'iam', 'device', 'catalog', 'pos', 'shift'],
 });
