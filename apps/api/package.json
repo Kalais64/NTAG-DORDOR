@@ -12,6 +12,7 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsc -p tsconfig.build.json && node dist/platform/db/migrate-cli.js",
+    "db:seed:e1": "tsc -p tsconfig.build.json && node dist/seed/e1-cli.js",
     "start": "node dist/index.js"
   },
   "dependencies": {
