@@ -79,7 +79,7 @@ window.SEDUHIN_GANTT = {
       ],
     },
     {
-      id: 'p1', name: 'Fase 1 · MVP + onboarding pilot (51 story, 50 sebelum go-live; pangkas QR → 45/44; ROADMAP §2b, seleksi fitur 4 Des)',
+      id: 'p1', name: 'Fase 1 · MVP + onboarding pilot (53 story, 52 sebelum go-live; pangkas QR → 47/46; ROADMAP §2b, BACKLOG)',
       waves: [
         {
           id: 'W1.1', name: 'Platform lanjutan & provisioning', tasks: [

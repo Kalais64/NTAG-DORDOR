@@ -24,7 +24,8 @@ referensi UX dan seed data. Jangan dikembangkan lebih lanjut; kode baru masuk ke
 - Backend: **NestJS** (Fastify), satu Nest module per modul ERP; schema Drizzle tinggal di modul pemiliknya.
 - DB: **PostgreSQL 16** + **Drizzle** (versi exact). Satu Postgres schema per modul.
   RLS + `FORCE RLS`, satu pintu `withTenant` (`set_config(...,true)` per transaksi),
-  role `migrator` (owner) / `app` / `sys_relay` (keduanya NOBYPASSRLS, bukan owner).
+  role `migrator` (owner) / `app` / `sys_relay` / `sys_fn` (pemilik fungsi SECURITY DEFINER, NOLOGIN, ADR-002) /
+  `sys_boss` (worker pg-boss, ADR-001 Amandemen 1) — semua selain `migrator` NOBYPASSRLS, bukan owner.
 - Events: **outbox minimal** (event lintas modul) + **pg-boss** di proses API. `@nestjs/event-emitter`
   hanya untuk notifikasi post-commit, bukan bus antar modul.
 - Realtime: **SSE** + heartbeat + catch-up `?since=<seq>` (nomor urut dari relay outbox, ADR-001).
