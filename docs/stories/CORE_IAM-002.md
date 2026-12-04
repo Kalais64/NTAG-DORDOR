@@ -31,7 +31,8 @@ tercatat, dan tablet kasir menunda login bila banyak PIN salah, agar tablet yang
 - **Audit** (`platform.audit_log`, transaksi yang sama): `auth.pin_blocked` (aktor = target, perangkat), `auth.pin_unlocked` (aktor = pembuka,
   `entity` = target, `before` status PIN, `reason`), `auth.pin_device_throttled` (aktor = perangkat). Tanpa outbox (tidak ada pendengar).
 - **Pemulihan bila Owner satu-satunya terblokir** (tidak ada pemegang `iam.pin.unlock` lain): Owner login kata sandi di backoffice lalu
-  reset PIN dirinya (G1-2/G1-6; reset mengosongkan empat kolom PIN), atau operator memakai CLI G1-9 (resolve `--tenant-code` + audit).
+  reset PIN dirinya (G1-6; reset mengosongkan empat kolom PIN). Bila kata sandi juga hilang: operator CLI G1-9 reset kata sandi
+  (resolve `--tenant-code` + audit) → Owner login backoffice → reset PIN (G1-6). G1-9 tidak mereset PIN.
 - **Offline (untuk story PIN offline, BR-03-12):** batas yang sama dihitung lokal; staf `blocked` tidak ikut snapshot PIN offline.
 
 ## Acceptance criteria
