@@ -1,4 +1,8 @@
-import { ProvisionTenantArgsSchema, TENANT_PROVISIONED } from '@seduhin/contracts';
+import {
+  ProvisionRejectCodeSchema,
+  ProvisionTenantArgsSchema,
+  TENANT_PROVISIONED,
+} from '@seduhin/contracts';
 import type {
   ProvisionRejectCode,
   ProvisionTenantResult,
@@ -26,8 +30,8 @@ function asFnResult(v: unknown): FnResult {
   const r = v as Partial<{ ok: boolean; code: string; accountId: string; accountCreated: boolean }>;
   if (r.ok === true && typeof r.accountId === 'string' && typeof r.accountCreated === 'boolean')
     return { ok: true, accountId: r.accountId, accountCreated: r.accountCreated };
-  if (r.ok === false && typeof r.code === 'string')
-    return { ok: false, code: r.code as ProvisionRejectCode };
+  // Kode penolakan divalidasi terhadap enum kontrak: kode SQL yang tidak dikenal = galat teknis (rollback).
+  if (r.ok === false) return { ok: false, code: ProvisionRejectCodeSchema.parse(r.code) };
   throw new Error('provision_tenant: keluaran tidak dikenal');
 }
 

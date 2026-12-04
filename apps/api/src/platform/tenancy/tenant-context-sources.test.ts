@@ -40,6 +40,20 @@ describe('sumber TenantContext', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('forProvisioning hanya dipanggil platform/provisioning/provision-tenant.ts (ADR-002 Adendum 1 §4)', () => {
+    const callers = prodFiles
+      .filter((f) => /\bforProvisioning\s*\(/.test(f.text))
+      .map((f) => f.path);
+    // Cegah lulus kosong: pemanggil sah benar-benar ada.
+    expect(callers).toContain('platform/provisioning/provision-tenant.ts');
+    const offenders = callers.filter(
+      (p) =>
+        p !== 'platform/provisioning/provision-tenant.ts' &&
+        p !== 'platform/provisioning/for-provisioning.ts',
+    );
+    expect(offenders).toEqual([]);
+  });
+
   it('mintTenantContext hanya dipakai sumber sah', () => {
     const offenders = prodFiles
       .filter((f) => f.text.includes('mintTenantContext'))
