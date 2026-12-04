@@ -368,6 +368,78 @@ describe('AC4 pin-login.tenant-outlet-isolation + outlet-clock.facade', () => {
   });
 });
 
+describe('asumsi keamanan (review CORE_IAM-001 M1)', () => {
+  const ids = (res: { json(): unknown }) =>
+    StaffListResponseSchema.parse(res.json()).staff.map((s) => s.id);
+
+  it('user disabled → 401 INVALID_CREDENTIALS tanpa menghitung, tidak tampil di /pos/staff', async () => {
+    const k1 = dev.A_SNP_K1 ?? '';
+    const before = await userRow(I.user.Sari);
+    await admin.query(`update iam."user" set status = 'disabled' where id = $1`, [I.user.Sari]);
+    try {
+      expect(ids(await staff(`Device ${k1}`))).not.toContain(I.user.Sari);
+      for (const pin of ['111111', '000000']) {
+        const res = await login(k1, I.user.Sari, pin);
+        expect([res.statusCode, err(res).code]).toEqual([401, 'INVALID_CREDENTIALS']);
+      }
+      expect(await userRow(I.user.Sari)).toEqual({ ...before, n: 0 }); // hitungan & kunci tidak berubah
+    } finally {
+      await admin.query(`update iam."user" set status = 'active' where id = $1`, [I.user.Sari]);
+    }
+    expect(ids(await staff(`Device ${k1}`))).toContain(I.user.Sari);
+  });
+
+  it('user tanpa pin_hash tidak tampil di /pos/staff dan tidak bisa login', async () => {
+    const k1 = dev.A_SNP_K1 ?? '';
+    const { rows } = await admin.query<{ h: string }>(
+      'select pin_hash as h from iam."user" where id = $1',
+      [I.user.Sari],
+    );
+    await admin.query(`update iam."user" set pin_hash = null where id = $1`, [I.user.Sari]);
+    try {
+      expect(ids(await staff(`Device ${k1}`))).toEqual(
+        E1_STAFF.A_SNP.staff.map((s) => s.id).filter((id) => id !== I.user.Sari),
+      );
+      const res = await login(k1, I.user.Sari, '111111');
+      expect([res.statusCode, err(res).code]).toEqual([401, 'INVALID_CREDENTIALS']);
+    } finally {
+      await admin.query(
+        `update iam."user" set pin_hash = $2, pin_failed_count = 0, pin_locked_until = null where id = $1`,
+        [I.user.Sari, rows[0]?.h],
+      );
+    }
+    expect(ids(await staff(`Device ${k1}`))).toContain(I.user.Sari);
+  });
+
+  it('perangkat pending / pindah outlet → 401 DEVICE_INVALID (staf & login), tanpa menghitung', async () => {
+    const k2 = I.device.A_SNP_K2;
+    await admin.query(`update device.device set token_version = 1 where id = $1`, [k2]);
+    expect((await staff(`Device ${dev.A_SNP_K2 ?? ''}`)).statusCode).toBe(200);
+    const changes: [string, string[]][] = [
+      [`update device.device set status = 'pending' where id = $1`, [k2]], // belum dipasangkan
+      [`update device.device set outlet_id = $2 where id = $1`, [k2, I.outlet.A_KMG]], // pindah outlet
+    ];
+    for (const [q, params] of changes) {
+      await admin.query(q, params);
+      try {
+        for (const res of [
+          await staff(`Device ${dev.A_SNP_K2 ?? ''}`),
+          await login(dev.A_SNP_K2 ?? '', I.user.Sari, '000000'),
+        ]) {
+          expect([res.statusCode, err(res).code]).toEqual([401, 'DEVICE_INVALID']);
+        }
+      } finally {
+        await admin.query(
+          `update device.device set status = 'active', outlet_id = $2 where id = $1`,
+          [k2, I.outlet.A_SNP],
+        );
+      }
+    }
+    expect((await userRow(I.user.Sari))?.n).toBe(0);
+    expect((await staff(`Device ${dev.A_SNP_K2 ?? ''}`)).statusCode).toBe(200);
+  });
+});
+
 describe('startup', () => {
   it('AuthGuard tanpa DeviceStatusPort terdaftar → app gagal start', async () => {
     await expect(
