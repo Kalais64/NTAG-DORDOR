@@ -10,6 +10,7 @@ import { hashArgon2id } from '../platform/crypto/argon2id.js';
 import { uuidv7 } from '../platform/db/uuidv7.js';
 import { forSeed } from '../platform/tenancy/for-seed.js';
 import type { Db, TenantDb, Tx } from '../platform/tenancy/with-tenant.js';
+import type { SeedDevice } from './device-tokens.js';
 
 export type E1TenantKey = 'A' | 'B';
 
@@ -133,6 +134,23 @@ export const E1_TENANTS: Record<E1TenantKey, TenantSeed> = {
     ],
   },
 };
+
+/** Perangkat seed E1 sebagai masukan `deviceTokenLines`; label `KOTA·SNP·K1`, perangkat dicabut diberi ` (revoked)`. */
+export function e1SeedDevices(): SeedDevice[] {
+  return Object.values(E1_TENANTS).flatMap((t) =>
+    t.devices.map((d) => {
+      const outletCode = t.outlets.find((o) => o.id === d.outletId)?.code ?? d.outletId;
+      const status = d.status === 'active' ? '' : ` (${d.status})`;
+      return {
+        label: `${t.code}·${outletCode}·${d.code}${status}`,
+        tenantId: t.id,
+        outletId: d.outletId,
+        deviceId: d.id,
+        tokenVersion: d.tokenVersion,
+      };
+    }),
+  );
+}
 
 async function seedPlatform(migrator: Db): Promise<void> {
   for (const [key, value] of Object.entries(E1_PLATFORM_SETTINGS)) {

@@ -14,10 +14,11 @@ import { CoreIam, OutletNotFoundError } from '../src/modules/core-iam/index.js';
 import { TokenService, parseKeyring } from '../src/platform/auth/index.js';
 import { createApp } from '../src/platform/http/create-app.js';
 import { deviceTokenLines } from '../src/seed/device-tokens.js';
+import { E1_TENANTS, e1SeedDevices } from '../src/seed/e1.js';
 import { PlatformModule } from '../src/platform/platform.module.js';
 import { forSeed } from '../src/platform/tenancy/for-seed.js';
 import { testConfig, testKeyEntry } from './auth-support.js';
-import { IAM_SEED, seedIam } from './iam-support.js';
+import { seedIam } from './iam-support.js';
 import { startHarness } from './support.js';
 import type { Harness } from './support.js';
 
@@ -104,16 +105,8 @@ beforeAll(async () => {
   await seedIam(h, h.tenantDb);
   admin = await h.db.connect('admin');
   tokens = app.get(TokenService);
-  // Token perangkat lewat helper seed (dipakai `db:seed:e1` setelah PLATFORM-004), klaim dari baris seed.
-  const devices = Object.values(IAM_SEED).flatMap((t) =>
-    t.devices.map((d) => ({
-      label: `${t.code}-${d.outletId}-${d.code}`,
-      tenantId: t.id,
-      outletId: d.outletId,
-      deviceId: d.id,
-      tokenVersion: d.ver,
-    })),
-  );
+  // Token perangkat lewat helper yang sama dengan `db:seed:e1`, klaim dari baris seed.
+  const devices = e1SeedDevices();
   const lines = await deviceTokenLines(tokens, devices);
   const byId = new Map(devices.map((d, i) => [d.deviceId, lines[i]?.split('\t')[1] ?? '']));
   dev.A_SNP_K1 = byId.get(I.device.A_SNP_K1) ?? '';
@@ -371,7 +364,7 @@ describe('AC4 pin-login.tenant-outlet-isolation + outlet-clock.facade', () => {
         CoreIam.outletClock(tx, I.outlet.A_SNP),
       ),
     ).toEqual({ timezone: 'Asia/Jakarta', dayCutoff: '05:00' });
-    expect(IAM_SEED.B.outlets[0]?.code).toBe('SNP');
+    expect(E1_TENANTS.B.outlets[0]?.code).toBe('SNP');
   });
 });
 
