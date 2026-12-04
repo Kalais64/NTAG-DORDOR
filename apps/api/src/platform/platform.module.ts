@@ -1,0 +1,76 @@
+import { Global, Inject, Module } from '@nestjs/common';
+import type { DynamicModule, OnApplicationShutdown } from '@nestjs/common';
+import { APP_GUARD, APP_INTERCEPTOR, DiscoveryModule } from '@nestjs/core';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import pg from 'pg';
+
+import { AuthGuard } from './auth/auth.guard.js';
+import { TokenService } from './auth/tokens.js';
+import { CLOCK, systemClock } from './clock/clock.js';
+import type { Clock } from './clock/clock.js';
+import { API_CONFIG } from './config/api-config.js';
+import type { ApiConfig } from './config/api-config.js';
+import { HealthController } from './http/health.controller.js';
+import { IdempotencyInterceptor } from './idempotency/idempotency.interceptor.js';
+import { IdempotencyNestInterceptor } from './idempotency/idempotency.nest.js';
+import { PlatformSettings } from './settings/platform-settings.js';
+import { TenantDb } from './tenancy/with-tenant.js';
+
+export const PG_POOL = Symbol('PG_POOL');
+
+export interface PlatformOptions {
+  /** Test: jam palsu. */
+  clock?: Clock;
+  /** Modul yang dirangkai akar komposisi (`app.module.ts`), mis. CoreDeviceModule penyedia `DeviceStatusPort`. */
+  imports?: NonNullable<DynamicModule['imports']>;
+}
+
+/**
+ * Fondasi bersama (global) sekaligus modul akar: pool role `app`, `TenantDb` (satu-satunya pintu data tenant),
+ * jam, setelan platform, token, AuthGuard global, idempotensi, health. Tidak mengimpor modul ERP sendiri
+ * (dependency-cruiser `platform-not-to-modules`); modul ERP dirangkai lewat `options.imports` oleh `app.module.ts`.
+ * AuthGuard butuh `DEVICE_STATUS_PORT`: tanpa modul penyedianya, app gagal saat startup.
+ */
+@Global()
+@Module({})
+export class PlatformModule implements OnApplicationShutdown {
+  constructor(@Inject(PG_POOL) private readonly pool: pg.Pool) {}
+
+  static forRoot(config: ApiConfig, options: PlatformOptions = {}): DynamicModule {
+    const clock = options.clock ?? systemClock;
+    return {
+      module: PlatformModule,
+      imports: [DiscoveryModule, ...(options.imports ?? [])],
+      controllers: [HealthController],
+      providers: [
+        { provide: API_CONFIG, useValue: config },
+        { provide: CLOCK, useValue: clock },
+        {
+          provide: PG_POOL,
+          useFactory: () => new pg.Pool({ connectionString: config.databaseUrl }),
+        },
+        {
+          provide: TenantDb,
+          useFactory: (pool: pg.Pool) => new TenantDb(drizzle({ client: pool })),
+          inject: [PG_POOL],
+        },
+        { provide: PlatformSettings, useValue: new PlatformSettings(clock) },
+        { provide: TokenService, useValue: new TokenService(config.keyring, clock) },
+        {
+          provide: IdempotencyInterceptor,
+          useFactory: (db: TenantDb) =>
+            new IdempotencyInterceptor(db, { lockTimeoutMs: config.idempotencyLockTimeoutMs }),
+          inject: [TenantDb],
+        },
+        IdempotencyNestInterceptor,
+        { provide: APP_INTERCEPTOR, useExisting: IdempotencyNestInterceptor },
+        { provide: APP_GUARD, useClass: AuthGuard },
+      ],
+      exports: [API_CONFIG, CLOCK, PG_POOL, TenantDb, PlatformSettings, TokenService],
+    };
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    await this.pool.end();
+  }
+}

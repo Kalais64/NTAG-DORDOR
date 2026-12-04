@@ -10,6 +10,10 @@ catalog:
   '@eslint/js': 10.0.1
   '@fontsource/bai-jamjuree': 5.3.0
   '@fontsource/oxanium': 5.3.0
+  # NestJS 12 (ESM) + adapter Fastify; fastify disamakan dengan versi yang dipin @nestjs/platform-fastify.
+  '@nestjs/common': 12.6.3
+  '@nestjs/core': 12.6.3
+  '@nestjs/platform-fastify': 12.6.3
   # Revisi browser sama dengan 1.65.2 (chromium 1255, webkit 2388).
   '@playwright/test': 1.65.1
   '@tailwindcss/vite': 4.3.5
@@ -25,20 +29,29 @@ catalog:
   '@types/react-dom': 19.3.0
   '@vitejs/plugin-react': 6.3.0
   '@vitest/eslint-plugin': 1.6.28
+  argon2: 0.45.2
   class-variance-authority: 0.7.1
   clsx: 2.1.1
   dependency-cruiser: 18.9.0
   dexie: 4.4.7
+  drizzle-kit: 0.31.11
+  drizzle-orm: 0.45.4
   eslint: 10.16.0
   eslint-config-prettier: 10.1.9
   fake-indexeddb: 6.2.8
+  fastify: 5.12.8
   globals: 17.14.0
+  # JWT (CORE_IAM-001): tanpa dependensi, EdDSA lewat node:crypto.
+  jose: 6.2.19
   jsdom: 31.0.1
   msw: 3.0.8
   pg: 8.23.1
+  pg-boss: 12.40.1
   prettier: 3.10.1
   react: 19.3.1
   react-dom: 19.3.1
+  reflect-metadata: 0.2.2
+  rxjs: 7.8.2
   tailwind-merge: 3.7.2
   tailwindcss: 4.3.5
   testcontainers: 12.2.2
@@ -58,7 +71,13 @@ minimumReleaseAge: 1440
 # Skrip install dependensi diblokir kecuali di-review di sini (strictDepBuilds default true).
 # Tiga paket di bawah datang dari testcontainers → docker-modem → ssh2; build native-nya opsional
 # (fallback JS) dan protobufjs hanya cek versi. Tidak ada yang perlu dijalankan.
+# esbuild (dari drizzle-kit, dev saja): biner datang lewat optionalDependencies @esbuild/<platform>;
+# postinstall hanya memvalidasi biner, tidak perlu dijalankan.
+# argon2 (PLATFORM-004): biner N-API prebuilt ikut di paket (prebuilds/<platform>), dimuat node-gyp-build saat
+# runtime; skrip install hanya fallback kompilasi node-gyp, tidak perlu dijalankan.
 allowBuilds:
+  argon2: false
   cpu-features: false
+  esbuild: false
   protobufjs: false
   ssh2: false

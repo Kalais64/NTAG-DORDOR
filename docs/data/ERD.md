@@ -97,9 +97,9 @@ erDiagram
 ```
 | Entitas | Level | Siklus status / integritas |
 |---|---|---|
-| outlet | tenant (akar level outlet) | `setup → active ⇄ temporarily_closed → closed`; kode unik per tenant |
+| outlet | tenant (akar level outlet) | `setup → active ⇄ temporarily_closed → closed`; kode unik per tenant; `setup → active` hanya oleh core-iam (BR-01-2), `active` tidak turun otomatis |
 | user | tenant | profil staf di tenant: `active ⇄ disabled`; `account_id` kosong untuk staf PIN saja |
-| role | tenant | peran bawaan (`is_system`) tidak bisa dihapus; menyimpan batas diskon manual peran |
+| role | tenant | lima peran bawaan BR-01-6 (`is_system`) tidak bisa dihapus; peran baru belum ada di Fase 1; menyimpan batas diskon manual dan `defaults_version` (sync izin bawaan) |
 | role_permission | tenant | unik (role, permission) |
 | user_outlet_role | outlet | `outlet_id` kosong = semua outlet; unik (user, outlet) `NULLS NOT DISTINCT` |
 | auth_session | tenant | `active → rotated / revoked / expired`; satu family per login |
@@ -131,7 +131,7 @@ erDiagram
 ```
 | Entitas | Level | Siklus status / integritas |
 |---|---|---|
-| category, product, variant, modifier_group, modifier_option | tenant | `active → archived` (tidak dihapus bila pernah terjual); produk punya ≥1 varian |
+| category, product, variant, modifier_group, modifier_option | tenant | `active → archived` (tidak dihapus bila pernah terjual); produk punya ≥1 varian; varian punya `sku` unik per tenant = kunci upsert impor CSV (BR-02-13) |
 | product_modifier_group | tenant | unik (product, group); urutan tampil |
 | outlet_price | outlet | ketersediaan `available ⇄ sold_out`, `hidden`; `sold_out_until` `day_close/manual`; harga kosong = harga dasar; unik (outlet, variant) |
 | catalog_version | outlet | unik (outlet); `version` integer naik 1 dalam transaksi setiap perubahan katalog yang berlaku di outlet. Baris dibuat **lazy** oleh core-catalog lewat upsert (bukan core-iam saat outlet dibuat, agar tidak ada tepi IAM→CATALOG); perubahan level tenant = satu `UPDATE … WHERE tenant_id`. Hanya core-catalog yang menulis; core-pos hanya membaca lewat facade. Kunci snapshot POS offline = (`catalog_version.version`, `outlet_tax_settings.version`) (BR-02-11) |
@@ -305,15 +305,15 @@ Semua entitas di bawah juga punya `id`, `tenant_id`, `created_at`, `updated_at` 
 | platform.user_tenant_membership | `account_id` · `tenant_id` · `user_id` (iam.user) · `status` · unik (account, tenant) |
 | platform.platform_setting | `key` text unik · `value` json (tervalidasi skema per kunci, §5) · `updated_by` (admin Seduhin) · `updated_at`. Tanpa `tenant_id` |
 | platform.pairing_code | `tenant_id`, `outlet_id` · `code_hash` · `device_kind` · `expires_at` (dibuat + `pairing.code_ttl_minutes`) · `used_at`?, `used_by_device_id`? · `failed_attempts` int · `created_by` |
-| iam.outlet | `code` text 2–6 huruf kapital unik per tenant (prefiks nota) · `name` · `timezone` enum(Asia/Jakarta, Asia/Makassar, Asia/Jayapura) · `day_cutoff` time 00:00–12:00 (04:00) · `npwpd` text? · `receipt_header`/`receipt_footer` text · `status` |
+| iam.outlet | `code` text 2–6 huruf kapital unik per tenant (prefiks nota) · `name` · `timezone` enum(Asia/Jakarta, Asia/Makassar, Asia/Jayapura) · `day_cutoff` time 00:00–12:00 (04:00) · `npwpd` text? · `receipt_header`/`receipt_footer` text · `status` · `first_pos_paired_at` Waktu? (diisi lewat `CoreIam.recordPosDevicePaired`) |
 | iam.user | `account_id`? · `display_name` · `pin_hash` text? (argon2id, 6 digit) · `pin_failed_count` int · `pin_locked_until` Waktu? · `status` |
-| iam.role / role_permission | `code`, `name`, `is_system` bool, `manual_discount_limit_bp` Bp 0–10000 (Owner/Manager 10000, lainnya 0) / (`role_id`, `permission` text, mis. `pos.order.create`, `pos.payment.cash`, `shift.open`) |
+| iam.role / role_permission | `code`, `name`, `is_system` bool, `manual_discount_limit_bp` Bp 0–10000 (Owner/Manager 10000, lainnya 0), `defaults_version` int (0; versi izin bawaan terakhir yang disinkron) / (`role_id`, `permission` text, mis. `pos.order.create`, `pos.payment.cash`, `shift.open`) |
 | iam.user_outlet_role | `user_id`, `role_id`, `outlet_id`? · unik (user, outlet) `NULLS NOT DISTINCT` |
 | iam.auth_session | `user_id` · `device_id`? · `kind` enum(backoffice, pos_pin) · `family_id` uuid · `refresh_token_hash` · `expires_at`, `revoked_at`? |
 | device.device | `outlet_id` · `code` text unik per outlet (bagian nomor nota) · `kind` enum · `platform` enum · `status` · `paired_at`, `revoked_at`?, `last_seen_at` (ditulis paling cepat tiap 60 dtk) · `token_version` int (1, naik saat token perangkat dicabut/diterbitkan ulang; klaim `ver` token harus sama) · `last_receipt_seq` int (dikirim saat login) · `pending_offline_count` int |
 | shift.outlet_shift_settings | `outlet_id` (unik) · `default_opening_float` Rupiah (0) · `cash_variance_tolerance` Rupiah (10.000) · `cash_out_approval_limit` Rupiah (100.000) · `blind_close` bool (true) · `day_auto_close_delay_minutes` int 0–360 (60) |
 | catalog.category / product | `name`, `sort_order`, `status` / `category_id`, `name`, `taxable` bool (true), `requires_preparation` bool (true), `status` |
-| catalog.variant | `product_id` · `name` · `base_price` Rupiah ≥0 · `is_default` bool · `status` |
+| catalog.variant | `product_id` · `sku` text 1–40 unik per tenant (kunci stabil impor CSV; dibuat otomatis bila kosong) · `name` · `base_price` Rupiah ≥0 · `is_default` bool · `status` |
 | catalog.outlet_price | `outlet_id`, `variant_id` (unik) · `price` Rupiah? · `availability` enum · `sold_out_until` enum(day_close, manual)? (day_close saat ditandai habis) |
 | pos.outlet_tax_settings | `outlet_id` (unik) · `price_includes_tax` bool (false) · `tax_bp` Bp 0–1000 (1000) · `sc_bp` Bp 0–10000 (0) · `sc_base` enum(after_discount, before_discount) (after_discount) · `tax_on_service_charge` bool (true) · `cash_rounding_mode` enum(none, down) (none) · `cash_rounding_unit` int ∈ {100,500,1000} (100) · `version` int |
 | pos.outlet_payment_method | `outlet_id` · `kind` enum(cash, qris_static, edc, qris_dynamic, aggregator, transfer) · `label` · `provider` enum(manual, midtrans) · `credential_id`? · `is_active` · `requires_reference` bool (true; qris_static/edc) · `qris_expiry_minutes` int 15–60 (15; qris_dynamic) |
@@ -324,7 +324,7 @@ Semua entitas di bawah juga punya `id`, `tenant_id`, `created_at`, `updated_at` 
 | shift.shift | `outlet_id`, `device_id`, `business_day_id` (diisi server) · `opened_by`, `opened_at`, `opening_float` Rupiah · `opened_offline` bool · `flags` set (`shift_overlap`) · `status` · `closed_by`?, `closed_at`?, `counted_cash` Rupiah?, `counted_denominations` json?, `expected_cash` Rupiah?, `variance` Rupiah?, `variance_reason`?, `variance_approved_by`?, `force_closed` bool |
 | platform.idempotency_record | (`tenant_id`, `key` uuid) unik · `scope` text · `request_hash` text · `status` · `response_status` int · `response_body` json · `expires_at` Waktu |
 | platform.outbox_event | `id` UUIDv7 (kunci idempotensi handler) · `tenant_id` · `outlet_id`? · `type` · `version` int (versi skema event) · `payload` json · `occurred_at`, `published_at`? · `seq` bigint? unik, kosong sampai relay mempublikasikan lalu diisi urut naik = kursor SSE `?since=<seq>` |
-| platform.audit_log | `outlet_id`? · `actor_user_id`?, `actor_device_id`? · `action` text · `entity_type`, `entity_id` · `before`/`after` json · `reason`? · `approved_by`? · `occurred_at` |
+| platform.audit_log | `tenant_id` (tanpa FK; untuk `tenant.provision` = ID tenant baru, juga saat ditolak) · `outlet_id`? · `actor_user_id`?, `actor_device_id`?, `actor_label`? (mis. `platform-cli`) · `action` text · `result` enum(ok, rejected) (ok) · `entity_type`, `entity_id` · `before`/`after` json · `reason`? · `approved_by`? · `occurred_at` |
 
 **Invarian E1** (diuji di `packages/contracts/src/pos/pricing`): `net_total = gross_total − discount_total = Σ order_line.net_amount`;
 `grand_total = net_total + service_charge + (tax_total` bila exclude, atau PB1 atas SC bila include`) + rounding_total`
@@ -349,8 +349,8 @@ Audit "ya" = perubahan masuk `audit_log` (nilai lama/baru). Setelan pajak hanya 
 | Masa berlaku kode pairing (01-10) | platform.platform_setting `pairing.code_ttl_minutes` | platform | 10 mnt | 5–30 | Admin Seduhin | ya |
 | Batas provisioning tenant per jam (PLATFORM-004) | platform.platform_setting `provisioning.max_per_hour` | platform | 5 | 1–50 | Admin Seduhin | ya |
 | Batas percobaan pairing (01-10) | platform.platform_setting `pairing.max_attempts` | platform | 5 | 3–10 | Admin Seduhin | ya |
-| Izin per peran, termasuk `crm.redeem` (01-6, 08-11) | iam.role_permission | tenant | matriks bawaan BR-01-6; `crm.redeem` Owner/Manager/Kasir | daftar izin | Owner | ya |
-| Batas diskon manual (04-5) | iam.role.manual_discount_limit_bp | tenant (per peran) | Owner/Manager 100%, lainnya 0% | 0–100% | Owner | ya |
+| Izin per peran, termasuk `crm.redeem` (01-6, 08-11) | iam.role_permission | tenant | matriks bawaan BR-01-6; `crm.redeem` Owner/Manager/Kasir | daftar izin | Fase 1: operator Seduhin lewat CLI teraudit atas permintaan Owner (editor peran ditunda) | ya |
+| Batas diskon manual (04-5) | iam.role.manual_discount_limit_bp | tenant (per peran) | Owner/Manager 100%, lainnya 0% | 0–100% | Fase 1: operator Seduhin lewat CLI teraudit atas permintaan Owner | ya |
 | Produk kena PB1 (02-6) | catalog.product.taxable | tenant (per produk) | ya | ya/tidak | Owner/Manager | ya |
 | Harga include PB1 (01-7) | pos.outlet_tax_settings.price_includes_tax | outlet | tidak (exclude) | ya/tidak | Owner | ya |
 | Tarif PB1 (01-7) | pos.outlet_tax_settings.tax_bp | outlet | 10% | 0–10% (UU 1/2022) | Owner | ya |

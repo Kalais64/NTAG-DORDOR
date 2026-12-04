@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config';
 
-// Butuh Docker (Testcontainers). Dijalankan di CI job `integration` dan lokal via
-// `pnpm test:integration` bila Docker tersedia.
+// Postgres asli lewat testing/test-database.ts: cluster lokal bila TEST_DATABASE_URL terisi
+// (`pnpm test:integration:local`), selain itu Testcontainers (CI job `integration`, butuh Docker).
 export default defineConfig({
   test: {
     include: ['test/**/*.int.test.ts'],

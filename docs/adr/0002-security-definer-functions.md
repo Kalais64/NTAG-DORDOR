@@ -19,8 +19,8 @@ ADR-001, PLATFORM-001, PLATFORM-004, story pairing CORE_DEVICE_
 3. **Pola wajib setiap fungsi:**
    - `SECURITY DEFINER` + `SET search_path = pg_catalog, <schema>` (pg_temp terakhir/tidak ada); nama objek dikualifikasi schema.
    - `REVOKE EXECUTE … FROM PUBLIC`; `GRANT EXECUTE` hanya ke `app`.
-   - **Audit:** setiap pemanggilan (berhasil/gagal) menulis `audit_log` di dalam fungsi.
-   - **Rate-limit:** per kunci (IP/perangkat/aktor) di dalam fungsi, selain rate limit di API.
+   - **Audit:** setiap pemanggilan (berhasil/ditolak) menulis `audit_log` di dalam fungsi; penolakan bisnis lewat nilai kembali (Adendum 1).
+   - **Rate-limit:** per kunci (IP/perangkat/aktor) di dalam fungsi, dihitung dari `audit_log` (Adendum 1), selain rate limit di API.
    - Input divalidasi di fungsi; keluaran minimal (id/token, bukan baris penuh).
 4. **Pemakai:** provisioning tenant (PLATFORM-004) dan penebusan `pairing_code` (story pairing CORE_DEVICE). Akses
    `platform.account` (login global) memakai pola yang sama.
@@ -41,6 +41,28 @@ ADR-001, PLATFORM-001, PLATFORM-004, story pairing CORE_DEVICE_
 - Tindak lanjut: devops (role `sys_fn` di bootstrap), BA (PLATFORM-004, AC katalog fungsi di PLATFORM-001, story pairing),
   BE (fungsi + test).
 
+## Adendum 1 — 2026-12-02 (review PLATFORM-004 oleh supervisor, disetujui orchestrator)
+Berlaku untuk provisioning (PLATFORM-004) dan pairing.
+1. **Tolak lewat nilai kembali, bukan `RAISE`.** Penolakan bisnis (kode dipakai, kuota habis, kode pairing salah) menulis
+   audit `result=rejected` lalu mengembalikan `{ok:false, code}`. `RAISE` membatalkan transaksi beserta audit-nya, sehingga
+   rate-limit tidak bisa menghitung kegagalan (dibuktikan supervisor di PG16). `RAISE` hanya untuk galat tak terduga.
+2. **Rate-limit dari `audit_log`:** policy `TO sys_fn` FOR SELECT per `action` milik fungsi itu, dengan GRANT SELECT kolom
+   terbatas (`action`, `occurred_at`, ditambah kunci rate-limit bila perlu). Tidak ada tabel penghitung terpisah.
+   Fungsi **wajib** memanggil `pg_advisory_xact_lock(<kunci per action>)` di awal, sebelum menghitung. Tanpa lock ini, 3 sesi
+   paralel lolos bersamaan (dibuktikan supervisor di PG16, ronde 2).
+3. **Urutan migrasi kepemilikan fungsi:** `REVOKE EXECUTE … FROM PUBLIC` + `GRANT EXECUTE … TO app` → `GRANT CREATE ON
+   SCHEMA … TO sys_fn` → `ALTER FUNCTION … OWNER TO sys_fn` → `REVOKE CREATE … FROM sys_fn`. *Ralat ronde 2:* setelah
+   ALTER OWNER, `migrator` (`INHERIT FALSE`) tidak mewarisi hak owner [4], jadi GRANT/REVOKE berikutnya dijalankan lewat
+   `SET ROLE sys_fn … RESET ROLE`. Mengubah isi fungsi = ulangi urutan `GRANT CREATE` → `SET ROLE sys_fn` +
+   `CREATE OR REPLACE FUNCTION` → `RESET ROLE` → `REVOKE CREATE`.
+4. **Sumber `TenantContext` ketiga: CLI operator.** Selain token dan payload job, konteks boleh dibuat oleh factory di
+   `platform/provisioning` untuk perintah CLI di server (tenant id dibuat CLI, bukan diambil dari input bebas). Tidak ada
+   endpoint HTTP untuk provisioning.
+5. **Pemicu UI admin Seduhin:** lebih dari 10 tenant **atau** ada operator kedua. Sebelum itu cukup CLI.
+6. **Konflik unik** (kode tenant, email, kode pairing): `INSERT … ON CONFLICT DO NOTHING` lalu periksa `ROW_COUNT`
+   (`GET DIAGNOSTICS`). Bila 0 → audit `rejected` + `{ok:false, code}`. Tidak ada SELECT lebih dulu, karena celah antara cek
+   dan tulis bisa dibalap sesi lain.
+
 ## Sumber
 1. PostgreSQL 16, Row Security Policies (`FORCE ROW LEVEL SECURITY` untuk owner; `BYPASSRLS`):
    https://www.postgresql.org/docs/16/ddl-rowsecurity.html
@@ -48,3 +70,5 @@ ADR-001, PLATFORM-001, PLATFORM-004, story pairing CORE_DEVICE_
    https://www.postgresql.org/docs/16/sql-createfunction.html#SQL-CREATEFUNCTION-SECURITY
 3. AWS RDS, master user & role (tanpa superuser penuh):
    https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Appendix.PostgreSQL.CommonDBATasks.Roles.html
+4. PostgreSQL 16, ALTER FUNCTION (ganti owner butuh `SET ROLE` ke owner baru + CREATE di schema):
+   https://www.postgresql.org/docs/16/sql-alterfunction.html

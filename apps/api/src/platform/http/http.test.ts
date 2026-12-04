@@ -1,0 +1,171 @@
+// Bootstrap HTTP (PR 0) tanpa DB: prefix, health, filter galat kontrak, validasi Zod strict, codec, CORS, DI eksplisit.
+import { Body, Controller, Get, Inject, Injectable, Module, Post } from '@nestjs/common';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { ApiErrorSchema, RupiahCodec } from '@seduhin/contracts';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
+import { ApiException } from './api-exception.js';
+import { createApp } from './create-app.js';
+import { HealthController } from './health.controller.js';
+import { ZodBody, encodeResponse } from './zod.js';
+
+const Req = z.strictObject({ name: z.string().min(1), price: RupiahCodec });
+const Res = z.object({ name: z.string(), price: RupiahCodec, doubled: RupiahCodec });
+
+@Controller('t')
+class TestController {
+  @Post('echo')
+  echo(@Body(new ZodBody(Req)) body: z.output<typeof Req>) {
+    return encodeResponse(Res, { ...body, doubled: body.price * 2n });
+  }
+  @Get('boom')
+  boom(): never {
+    throw new Error('rahasia internal: koneksi db');
+  }
+  @Get('locked')
+  locked(): never {
+    throw new ApiException('PIN_LOCKED', 'PIN terkunci', {
+      lockedUntil: '2026-12-04T10:00:00.000Z',
+    });
+  }
+}
+
+@Module({ controllers: [HealthController, TestController] })
+// eslint-disable-next-line @typescript-eslint/no-extraneous-class -- kelas @Module Nest memang kosong (lihat Usulan allowWithDecorator)
+class TestModule {}
+
+let app: NestFastifyApplication;
+
+beforeAll(async () => {
+  app = await createApp(TestModule, { corsOrigins: ['http://localhost:5173'], logger: false });
+});
+afterAll(async () => {
+  await app.close();
+});
+
+const call = (o: {
+  method: 'GET' | 'POST' | 'OPTIONS';
+  url: string;
+  payload?: unknown;
+  headers?: Record<string, string>;
+}) =>
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .inject(o as never);
+
+describe('bootstrap HTTP', () => {
+  it('GET /health di luar prefix; /api/health → 404 NOT_FOUND', async () => {
+    const ok = await call({ method: 'GET', url: '/health' });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toEqual({ status: 'ok' });
+    const nf = await call({ method: 'GET', url: '/api/health' });
+    expect(nf.statusCode).toBe(404);
+    expect(ApiErrorSchema.parse(nf.json()).code).toBe('NOT_FOUND');
+  });
+
+  it('body valid → codec Rupiah decode (bigint) lalu encode ke JSON number', async () => {
+    const res = await call({
+      method: 'POST',
+      url: '/api/t/echo',
+      payload: { name: 'Latte', price: 32_000 },
+    });
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toEqual({ name: 'Latte', price: 32_000, doubled: 64_000 });
+  });
+
+  it('skema strict: field asing (tenantId) dan tipe salah → 400 VALIDATION dengan path', async () => {
+    const extra = await call({
+      method: 'POST',
+      url: '/api/t/echo',
+      payload: { name: 'x', price: 1, tenantId: 'a' },
+    });
+    expect(extra.statusCode).toBe(400);
+    expect(ApiErrorSchema.parse(extra.json()).code).toBe('VALIDATION');
+    const wrong = await call({
+      method: 'POST',
+      url: '/api/t/echo',
+      payload: { name: 'x', price: 1.5 },
+    });
+    const body = ApiErrorSchema.parse(wrong.json());
+    expect(body.code === 'VALIDATION' && body.details.issues.map((i) => i.path)).toEqual(['price']);
+  });
+
+  it('JSON rusak → 400 VALIDATION', async () => {
+    const res = await call({
+      method: 'POST',
+      url: '/api/t/echo',
+      payload: '{"name":',
+      headers: { 'content-type': 'application/json' },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(ApiErrorSchema.parse(res.json()).code).toBe('VALIDATION');
+  });
+
+  it('galat tak dikenal → 500 INTERNAL tanpa membocorkan pesan; ApiException → kode + details', async () => {
+    const boom = await call({ method: 'GET', url: '/api/t/boom' });
+    expect(boom.statusCode).toBe(500);
+    expect(boom.json()).toEqual({ code: 'INTERNAL', message: 'Terjadi galat di server' });
+    const locked = await call({ method: 'GET', url: '/api/t/locked' });
+    expect(locked.statusCode).toBe(423);
+    expect(ApiErrorSchema.parse(locked.json())).toEqual({
+      code: 'PIN_LOCKED',
+      message: 'PIN terkunci',
+      details: { lockedUntil: '2026-12-04T10:00:00.000Z' },
+    });
+  });
+
+  it('CORS: origin Vite dev diizinkan (Idempotency-Key, expose Idempotent-Replayed); origin lain tidak', async () => {
+    const pre = await call({
+      method: 'OPTIONS',
+      url: '/api/t/echo',
+      headers: {
+        origin: 'http://localhost:5173',
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'idempotency-key,content-type,authorization',
+      },
+    });
+    expect(pre.headers['access-control-allow-origin']).toBe('http://localhost:5173');
+    expect(String(pre.headers['access-control-allow-headers'])).toContain('Idempotency-Key');
+    const get = await call({
+      method: 'GET',
+      url: '/health',
+      headers: { origin: 'http://localhost:5173' },
+    });
+    expect(get.headers['access-control-expose-headers']).toBe('Idempotent-Replayed');
+    const evil = await call({
+      method: 'GET',
+      url: '/health',
+      headers: { origin: 'https://evil.example' },
+    });
+    expect(evil.headers['access-control-allow-origin']).toBeUndefined();
+  });
+});
+
+describe('DI eksplisit (tanpa emitDecoratorMetadata)', () => {
+  it('parameter konstruktor tanpa @Inject(token) → startup gagal', async () => {
+    @Injectable()
+    // eslint-disable-next-line @typescript-eslint/no-extraneous-class -- kelas @Module Nest memang kosong (lihat Usulan allowWithDecorator)
+    class Dep {}
+    @Injectable()
+    class Lupa {
+      constructor(readonly dep: Dep) {}
+    }
+    @Module({ providers: [Dep, Lupa] })
+    // eslint-disable-next-line @typescript-eslint/no-extraneous-class -- kelas @Module Nest memang kosong (lihat Usulan allowWithDecorator)
+    class Broken {}
+    await expect(createApp(Broken, { corsOrigins: [], logger: false })).rejects.toThrow(/Lupa#0/);
+
+    @Injectable()
+    class Benar {
+      constructor(@Inject(Dep) readonly dep: Dep) {}
+    }
+    @Module({ providers: [Dep, Benar] })
+    // eslint-disable-next-line @typescript-eslint/no-extraneous-class -- kelas @Module Nest memang kosong (lihat Usulan allowWithDecorator)
+    class Fine {}
+    const ok = await createApp(Fine, { corsOrigins: [], logger: false });
+    expect(ok.get(Benar).dep).toBeInstanceOf(Dep);
+    await ok.close();
+  });
+});

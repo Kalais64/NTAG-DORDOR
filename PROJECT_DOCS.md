@@ -13,7 +13,7 @@
 
 1. **Aplikasi Pemesanan Pelanggan (`index.html`)** — Aplikasi web responsif bergaya **iOS Liquid Glass** dengan tema ganda (**Fresh White & Matcha Green** dan **Dark Obsidian**), 5 tab navigasi utama, halaman peluncuran produk musiman (*Event Launch Sheet*), halaman kustomisasi minuman adaptif per produk (*Product Detail Sheet*), keranjang & checkout vertikal lengkap, serta pelacakan pesanan *real-time* 4 tahap.
 2. **Terminal Live Barista, Cashier & Stock POS (`pos.html`)** — Dashboard operasional 4 workspace (*Kitchen Kanban*, *Counter Cashier*, *Menu & Stock 86*, dan *Sales & QR*) yang tersinkronisasi langsung dengan seluruh perangkat pelanggan.
-3. **Hybrid Real-Time Sync Engine (`server.js` + `pos-bridge.js`)** — Backend Node.js murni (HTTP + REST API + Server-Sent Events `/api/events` + penyimpanan atomik `data/store.json`) yang secara otomatis melakukan *fallback* mulus ke `localStorage` + `BroadcastChannel` ketika dibuka langsung secara lokal (`file://`) atau di-hosting secara statis.
+3. **Hybrid Real-Time Sync Engine (`server.cjs` + `pos-bridge.js`)** — Backend Node.js murni (HTTP + REST API + Server-Sent Events `/api/events` + penyimpanan atomik `data/store.json`) yang secara otomatis melakukan *fallback* mulus ke `localStorage` + `BroadcastChannel` ketika dibuka langsung secara lokal (`file://`) atau di-hosting secara statis.
 
 ### Karakteristik Teknis Utama
 - **Zero Dependencies**: Tidak memerlukan `npm install`, bundler, atau framework eksternal (HTML5, CSS3, Vanilla ES6+, Node.js built-in modules).
@@ -33,7 +33,7 @@ flowchart TD
     POS["Barista Live POS (pos.html + pos.js)"]
     Cat["Shared Catalog (menu-data.js)"]
     Bridge["Hybrid Sync Bridge (pos-bridge.js)"]
-    Server["Node.js REST & SSE Server (server.js :8765)"]
+    Server["Node.js REST & SSE Server (server.cjs :8765)"]
     Store["Atomic Persistence (data/store.json)"]
     Fallback["Static / file:// Fallback (localStorage + BroadcastChannel)"]
 
@@ -53,7 +53,7 @@ flowchart TD
 sequenceDiagram
     participant C as Customer App (index.html)
     participant B as Hybrid Bridge (pos-bridge.js)
-    participant S as Node Server (server.js)
+    participant S as Node Server (server.cjs)
     participant P as Barista POS (pos.html)
 
     C->>B: createOrder(cart, outlet, mode, voucher, payment)
@@ -88,7 +88,7 @@ Total baris kode inti (9 file utama): **16.350 baris**.
 | [pos.html](file:///Users/Kalais/.gemini/antigravity/scratch/good-girl-matcha/pos.html) | 259 | ~12 KB | Antarmuka Terminal Live Barista POS dengan 4 tab workspace, 6 KPI live ribbon, dan modal inspektor JSON payload. |
 | [pos.css](file:///Users/Kalais/.gemini/antigravity/scratch/good-girl-matcha/pos.css) | 917 | ~26 KB | Styling Liquid Glass untuk POS Barista (mendukung tema Fresh White & Dark Glass tersinkronisasi). |
 | [pos.js](file:///Users/Kalais/.gemini/antigravity/scratch/good-girl-matcha/pos.js) | 658 | ~27 KB | Controller POS: 4-stage Kanban board, Counter Cashier walk-in register, kontrol Stock 86 real-time, analitik penjualan, Wi-Fi QR link, dan simulasi order web. |
-| [server.js](file:///Users/Kalais/.gemini/antigravity/scratch/good-girl-matcha/server.js) | 1.149 | ~39 KB | Server HTTP + REST API + SSE zero-dependency Node.js (default port `8765`), penyimpanan atomik `data/store.json`, serta serving file statis dengan header cache yang tepat. *(Memiliki modifikasi lokal uncommitted)* |
+| [server.cjs](file:///Users/Kalais/.gemini/antigravity/scratch/good-girl-matcha/server.cjs) | 1.149 | ~39 KB | Server HTTP + REST API + SSE zero-dependency Node.js (default port `8765`), penyimpanan atomik `data/store.json`, serta serving file statis dengan header cache yang tepat. *(Memiliki modifikasi lokal uncommitted)* |
 | [README.md](file:///Users/Kalais/.gemini/antigravity/scratch/good-girl-matcha/README.md) | 58 | ~6 KB | Ringkasan awal repo (masih merujuk nama lama *GOOD GIRL* & 23 item sebelum remake KOTA COFFEE v4). |
 | [assets/](file:///Users/Kalais/.gemini/antigravity/scratch/good-girl-matcha/assets) | 26 file | ~29 MB | 26 gambar produk PNG transparan RGBA (`800×800`), termasuk 3 aset musiman seri *Cheesecake Berrylicious*. |
 | [data/](file:///Users/Kalais/.gemini/antigravity/scratch/good-girl-matcha/data) | 1 file | ~62 KB | `store.json` — penyimpanan persisten runtime server (orders, stock, member, theme). |
@@ -273,7 +273,7 @@ Terdiri dari **6 KPI Live Ribbon** (`Active Queue`, `Ready to Serve`, `Served To
 
 ## 7. Referensi Backend REST API, SSE & Bridge
 
-### 7.1 Endpoint REST & SSE (`server.js`, Default Port `8765`)
+### 7.1 Endpoint REST & SSE (`server.cjs`, Default Port `8765`)
 
 | Method | Endpoint | Fungsi |
 | :--- | :--- | :--- |
@@ -331,7 +331,7 @@ Sinkronisasi antar tab berjalan otomatis via `localStorage` + `BroadcastChannel`
 ### Mode 2: Full-Stack Multi-Device Wi-Fi (Node.js v18+)
 ```bash
 cd /Users/Kalais/.gemini/antigravity/scratch/good-girl-matcha
-node server.js
+node server.cjs
 ```
 - **Customer App**: `http://127.0.0.1:8765/`
 - **QR Table Shortcut**: `http://127.0.0.1:8765/?table=07&outlet=senopati`
@@ -357,6 +357,6 @@ node server.js
 > [!NOTE]
 > **Status Working Tree Lokal (Uncommitted)**:  
 > File UI utama (`index.html`, `styles.css`, `app.js`, `menu-data.js`, `pos.html`, `pos.css`, `pos.js`) berada dalam kondisi bersih sesuai commit `a2aade7`. Terdapat perubahan parsial yang **belum di-commit** dari sesi Teamwork sebelumnya yang dibatalkan:
-> - Dimodifikasi: [pos-bridge.js](file:///Users/Kalais/.gemini/antigravity/scratch/good-girl-matcha/pos-bridge.js), [server.js](file:///Users/Kalais/.gemini/antigravity/scratch/good-girl-matcha/server.js)
+> - Dimodifikasi: [pos-bridge.js](file:///Users/Kalais/.gemini/antigravity/scratch/good-girl-matcha/pos-bridge.js), [server.cjs](file:///Users/Kalais/.gemini/antigravity/scratch/good-girl-matcha/server.cjs)
 > - Untracked: [tests/](file:///Users/Kalais/.gemini/antigravity/scratch/good-girl-matcha/tests) (`tier1-features.test.js`, `tier2-boundaries.test.js`, `tier3-integration.test.js`, `tests/lib/`)
 > - Catatan: [README.md](file:///Users/Kalais/.gemini/antigravity/scratch/good-girl-matcha/README.md) lama di root repo masih memakai nama lama *GOOD GIRL* & 23 item dan dapat diganti dengan dokumen ini bila diinginkan.

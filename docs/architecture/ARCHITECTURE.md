@@ -76,7 +76,10 @@ Modul CRUD sederhana (core-iam, core-catalog) boleh tanpa `domain/`. Modul berlo
 
 - RLS = dinding antar brand (tidak bisa ditembus bug query). Akses antar outlet dalam satu brand = aturan RBAC di aplikasi, karena owner/area manager memang boleh lintas outlet.
 - Aktivasi modul **per outlet**: `platform.outlet_module(outlet_id, module, enabled, config jsonb)`; mematikan modul induk ditolak bila turunannya aktif. `config` hanya untuk setelan tingkat modul; entitas yang dirujuk data lain (mis. `kds.station`) menjadi tabel milik modulnya.
-- **Identitas:** akun login **global** (email unik di platform) + keanggotaan tenant (`user_tenant_membership`). Token hanya memuat tenant yang keanggotaannya terverifikasi; tenant tidak pernah diambil dari input pengguna. Satu owner bisa mengelola beberapa brand dengan satu akun.
+- **Identitas:** akun login **global** (email unik di platform) + keanggotaan tenant (`user_tenant_membership`). Token hanya memuat tenant yang keanggotaannya terverifikasi; tenant tidak pernah diambil dari input pengguna.
+  Sumber `TenantContext` di produksi hanya tiga: token, payload job, dan factory CLI operator `platform/provisioning`
+  (tenantId baru dibuat server; ADR-002 Adendum 1). Seed & test memakai `forSeed()`, yang hanya boleh diimpor `src/seed`
+  dan test (aturan wajib `CLAUDE.md`). Satu owner bisa mengelola beberapa brand dengan satu akun.
 - **Pairing perangkat:** kode sekali pakai berumur pendek dibuat dari backoffice, di-resolve server lewat fungsi `SECURITY DEFINER` dengan rate limit. `tenant.code` sendiri tidak memberi akses. Konteks QR pelanggan berasal dari token meja yang ditandatangani server.
 - **Transaksi tidak bisa dihapus:** role `app` tanpa GRANT DELETE pada order*, payment, refund*, shift, ledger, audit; koreksi lewat void/jurnal balik.
 
