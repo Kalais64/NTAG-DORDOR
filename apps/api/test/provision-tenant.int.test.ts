@@ -22,7 +22,7 @@ import {
   setMaxPerHour,
   validArgs,
 } from './provisioning-support.js';
-import { adminInsert, startHarness } from './support.js';
+import { adminInsert, sqlState, startHarness } from './support.js';
 import type { Harness } from './support.js';
 
 const A = E1_IDS.tenant.A;
@@ -241,7 +241,7 @@ describe('provision-tenant.tenant-isolation (AC3)', () => {
     expect(await audits(ctx, 'rejected')).toBe(1);
   });
 
-  it('(c) kode milik B (beda huruf besar/kecil) untuk tenant baru → TENANT_CONFLICT tanpa unique_violation', async () => {
+  it('(c) kode milik B untuk tenant baru → TENANT_CONFLICT tanpa unique_violation', async () => {
     const before = await snapshot();
     const ctx = uuidv7();
     expect(await callFn(h.tenantDb, ctx, { tenantId: ctx, code: 'SINAR' })).toEqual({
@@ -250,6 +250,21 @@ describe('provision-tenant.tenant-isolation (AC3)', () => {
     });
     expect(await snapshot()).toEqual(before);
     expect(await audits(ctx, 'rejected')).toBe(1);
+  });
+
+  it('kode tenant kanonik huruf besar: CHECK menolak huruf kecil, UNIQUE menolak duplikat', async () => {
+    const migrator = await h.db.connect('migrator');
+    try {
+      const insert = (code: string) =>
+        migrator.query(
+          `insert into platform.tenant (id, code, name, status) values ($1, $2, 'x', 'active')`,
+          [uuidv7(), code],
+        );
+      expect(await sqlState(insert('sinar'))).toBe('23514');
+      expect(await sqlState(insert('SINAR'))).toBe('23505');
+    } finally {
+      await migrator.end();
+    }
   });
 
   it('sebagai sys_fn: audit hanya action tenant.provision + kolom action/occurred_at; tabel lain ditolak', async () => {

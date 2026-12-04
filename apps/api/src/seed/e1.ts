@@ -76,7 +76,7 @@ const device = (id: string, outletId: string, code: string, platform: 'android' 
 export const E1_TENANTS: Record<E1TenantKey, TenantSeed> = {
   A: {
     id: I.tenant.A,
-    code: 'kota',
+    code: 'KOTA',
     name: 'KOTA Coffee',
     outlets: [
       {
@@ -108,7 +108,7 @@ export const E1_TENANTS: Record<E1TenantKey, TenantSeed> = {
   },
   B: {
     id: I.tenant.B,
-    code: 'sinar',
+    code: 'SINAR',
     name: 'Sinar Pagi Kopi',
     outlets: [
       {

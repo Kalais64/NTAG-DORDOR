@@ -274,8 +274,8 @@ export async function startHarness({ seed = true } = {}): Promise<Harness> {
     const migrator = await db.connect('migrator');
     const admin = await db.connect('admin');
     for (const [t, code] of [
-      [A, 'kota'],
-      [B, 'sinar'],
+      [A, 'KOTA'],
+      [B, 'SINAR'],
     ] as const) {
       await migrator.query(
         `insert into platform.tenant (id, code, name, status) values ($1, $2, $2, 'active')`,
@@ -283,7 +283,7 @@ export async function startHarness({ seed = true } = {}): Promise<Harness> {
       );
       await adminInsert(admin, 'platform.account', {
         id: t.account,
-        email: `owner-${code}@contoh.id`,
+        email: `owner-${code.toLowerCase()}@contoh.id`,
         password_hash: '$argon2id$fixture',
       });
       await tenantDb.withTenant(forSeed(t.tenant), async (tx) => {

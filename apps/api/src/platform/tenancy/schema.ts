@@ -23,8 +23,9 @@ export const tenantStatus = platformSchema.enum('tenant_status', [
 ]);
 
 /**
- * Allowlist tanpa `tenant_id`. `code` hanya label, tidak pernah memberi akses; unik tanpa beda huruf besar/kecil
- * (PLATFORM-004: `SINAR` bentrok dengan `sinar`, ditangkap `ON CONFLICT DO NOTHING` di fungsi provisioning).
+ * Allowlist tanpa `tenant_id`. `code` hanya label, tidak pernah memberi akses. Bentuk kanonik huruf besar
+ * (`TENANT_CODE_PATTERN` di kontrak, dicek CHECK) sehingga UNIQUE biasa sudah tanpa beda huruf besar/kecil;
+ * bentrok kode ditangkap `ON CONFLICT DO NOTHING` di fungsi provisioning (PLATFORM-004).
  */
 export const tenant = platformSchema.table(
   'tenant',
@@ -35,7 +36,10 @@ export const tenant = platformSchema.table(
     status: tenantStatus('status').notNull().default('trial'),
     ...timestamps(),
   },
-  (t) => [uniqueIndex('tenant_code_ci_uq').on(sql`upper(${t.code})`)],
+  (t) => [
+    unique('tenant_code_uq').on(t.code),
+    check('tenant_code_ck', sql`${t.code} ~ '^[A-Z0-9]{2,12}$'`),
+  ],
 );
 
 export const subscriptionStatus = platformSchema.enum('subscription_status', [

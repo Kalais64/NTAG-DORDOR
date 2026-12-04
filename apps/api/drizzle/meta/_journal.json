@@ -43,6 +43,13 @@
       "when": 1796325317117,
       "tag": "0005_provision_tenant_fn",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796334220796,
+      "tag": "0006_tenant_code_canonical",
+      "breakpoints": true
     }
   ]
 }

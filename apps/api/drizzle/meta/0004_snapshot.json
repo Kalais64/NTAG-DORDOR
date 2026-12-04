@@ -63,9 +63,7 @@
         "account_email_uq": {
           "name": "account_email_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         }
       },
       "policies": {},
@@ -135,12 +133,8 @@
           "tableFrom": "user_tenant_membership",
           "tableTo": "tenant",
           "schemaTo": "platform",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["tenant_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -149,12 +143,8 @@
           "tableFrom": "user_tenant_membership",
           "tableTo": "account",
           "schemaTo": "platform",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -164,10 +154,7 @@
         "user_tenant_membership_uq": {
           "name": "user_tenant_membership_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "account_id",
-            "tenant_id"
-          ]
+          "columns": ["account_id", "tenant_id"]
         }
       },
       "policies": {},
@@ -462,12 +449,8 @@
           "tableFrom": "outbox_event",
           "tableTo": "tenant",
           "schemaTo": "platform",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["tenant_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -477,9 +460,7 @@
         "outbox_event_seq_uq": {
           "name": "outbox_event_seq_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "seq"
-          ]
+          "columns": ["seq"]
         }
       },
       "policies": {},
@@ -568,12 +549,8 @@
           "tableFrom": "idempotency_record",
           "tableTo": "tenant",
           "schemaTo": "platform",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["tenant_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -583,10 +560,7 @@
         "idempotency_record_tenant_key_uq": {
           "name": "idempotency_record_tenant_key_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "key"
-          ]
+          "columns": ["tenant_id", "key"]
         }
       },
       "policies": {},
@@ -721,12 +695,8 @@
           "tableFrom": "subscription",
           "tableTo": "tenant",
           "schemaTo": "platform",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["tenant_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -862,10 +832,7 @@
         "catalog_version_outlet_uq": {
           "name": "catalog_version_outlet_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "outlet_id"
-          ]
+          "columns": ["tenant_id", "outlet_id"]
         }
       },
       "policies": {},
@@ -936,10 +903,7 @@
         "category_tenant_id_uq": {
           "name": "category_tenant_id_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "id"
-          ]
+          "columns": ["tenant_id", "id"]
         }
       },
       "policies": {},
@@ -1018,14 +982,8 @@
           "tableFrom": "product",
           "tableTo": "category",
           "schemaTo": "catalog",
-          "columnsFrom": [
-            "tenant_id",
-            "category_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
+          "columnsFrom": ["tenant_id", "category_id"],
+          "columnsTo": ["tenant_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1035,10 +993,7 @@
         "product_tenant_id_uq": {
           "name": "product_tenant_id_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "id"
-          ]
+          "columns": ["tenant_id", "id"]
         }
       },
       "policies": {},
@@ -1122,14 +1077,8 @@
           "tableFrom": "variant",
           "tableTo": "product",
           "schemaTo": "catalog",
-          "columnsFrom": [
-            "tenant_id",
-            "product_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
+          "columnsFrom": ["tenant_id", "product_id"],
+          "columnsTo": ["tenant_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1139,18 +1088,12 @@
         "variant_tenant_id_uq": {
           "name": "variant_tenant_id_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "id"
-          ]
+          "columns": ["tenant_id", "id"]
         },
         "variant_tenant_sku_uq": {
           "name": "variant_tenant_sku_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "sku"
-          ]
+          "columns": ["tenant_id", "sku"]
         }
       },
       "policies": {},
@@ -1293,11 +1236,7 @@
         "device_outlet_code_uq": {
           "name": "device_outlet_code_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "outlet_id",
-            "code"
-          ]
+          "columns": ["tenant_id", "outlet_id", "code"]
         }
       },
       "policies": {},
@@ -1403,18 +1342,12 @@
         "outlet_tenant_id_uq": {
           "name": "outlet_tenant_id_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "id"
-          ]
+          "columns": ["tenant_id", "id"]
         },
         "outlet_tenant_code_uq": {
           "name": "outlet_tenant_code_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "code"
-          ]
+          "columns": ["tenant_id", "code"]
         }
       },
       "policies": {},
@@ -1501,18 +1434,12 @@
         "role_tenant_id_uq": {
           "name": "role_tenant_id_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "id"
-          ]
+          "columns": ["tenant_id", "id"]
         },
         "role_tenant_code_uq": {
           "name": "role_tenant_code_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "code"
-          ]
+          "columns": ["tenant_id", "code"]
         }
       },
       "policies": {},
@@ -1574,14 +1501,8 @@
           "tableFrom": "role_permission",
           "tableTo": "role",
           "schemaTo": "iam",
-          "columnsFrom": [
-            "tenant_id",
-            "role_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
+          "columnsFrom": ["tenant_id", "role_id"],
+          "columnsTo": ["tenant_id", "id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1591,11 +1512,7 @@
         "role_permission_uq": {
           "name": "role_permission_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "role_id",
-            "permission"
-          ]
+          "columns": ["tenant_id", "role_id", "permission"]
         }
       },
       "policies": {},
@@ -1679,10 +1596,7 @@
         "user_tenant_id_uq": {
           "name": "user_tenant_id_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "id"
-          ]
+          "columns": ["tenant_id", "id"]
         }
       },
       "policies": {},
@@ -1745,14 +1659,8 @@
           "tableFrom": "user_outlet_role",
           "tableTo": "user",
           "schemaTo": "iam",
-          "columnsFrom": [
-            "tenant_id",
-            "user_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
+          "columnsFrom": ["tenant_id", "user_id"],
+          "columnsTo": ["tenant_id", "id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1761,14 +1669,8 @@
           "tableFrom": "user_outlet_role",
           "tableTo": "role",
           "schemaTo": "iam",
-          "columnsFrom": [
-            "tenant_id",
-            "role_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
+          "columnsFrom": ["tenant_id", "role_id"],
+          "columnsTo": ["tenant_id", "id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1777,14 +1679,8 @@
           "tableFrom": "user_outlet_role",
           "tableTo": "outlet",
           "schemaTo": "iam",
-          "columnsFrom": [
-            "tenant_id",
-            "outlet_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
+          "columnsFrom": ["tenant_id", "outlet_id"],
+          "columnsTo": ["tenant_id", "id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1794,11 +1690,7 @@
         "user_outlet_role_uq": {
           "name": "user_outlet_role_uq",
           "nullsNotDistinct": true,
-          "columns": [
-            "tenant_id",
-            "user_id",
-            "outlet_id"
-          ]
+          "columns": ["tenant_id", "user_id", "outlet_id"]
         }
       },
       "policies": {},
@@ -2097,20 +1989,12 @@
         "order_outlet_id_uq": {
           "name": "order_outlet_id_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "outlet_id",
-            "id"
-          ]
+          "columns": ["tenant_id", "outlet_id", "id"]
         },
         "order_receipt_no_uq": {
           "name": "order_receipt_no_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "outlet_id",
-            "receipt_no"
-          ]
+          "columns": ["tenant_id", "outlet_id", "receipt_no"]
         }
       },
       "policies": {},
@@ -2292,16 +2176,8 @@
           "tableFrom": "order_line",
           "tableTo": "order",
           "schemaTo": "pos",
-          "columnsFrom": [
-            "tenant_id",
-            "outlet_id",
-            "order_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "outlet_id",
-            "id"
-          ],
+          "columnsFrom": ["tenant_id", "outlet_id", "order_id"],
+          "columnsTo": ["tenant_id", "outlet_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2311,11 +2187,7 @@
         "order_line_no_uq": {
           "name": "order_line_no_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "order_id",
-            "line_no"
-          ]
+          "columns": ["tenant_id", "order_id", "line_no"]
         }
       },
       "policies": {},
@@ -2445,11 +2317,7 @@
         "outlet_payment_method_outlet_id_uq": {
           "name": "outlet_payment_method_outlet_id_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "outlet_id",
-            "id"
-          ]
+          "columns": ["tenant_id", "outlet_id", "id"]
         }
       },
       "policies": {},
@@ -2563,10 +2431,7 @@
         "outlet_tax_settings_outlet_uq": {
           "name": "outlet_tax_settings_outlet_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "outlet_id"
-          ]
+          "columns": ["tenant_id", "outlet_id"]
         }
       },
       "policies": {},
@@ -2739,16 +2604,8 @@
           "tableFrom": "payment",
           "tableTo": "order",
           "schemaTo": "pos",
-          "columnsFrom": [
-            "tenant_id",
-            "outlet_id",
-            "order_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "outlet_id",
-            "id"
-          ],
+          "columnsFrom": ["tenant_id", "outlet_id", "order_id"],
+          "columnsTo": ["tenant_id", "outlet_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2757,16 +2614,8 @@
           "tableFrom": "payment",
           "tableTo": "outlet_payment_method",
           "schemaTo": "pos",
-          "columnsFrom": [
-            "tenant_id",
-            "outlet_id",
-            "payment_method_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "outlet_id",
-            "id"
-          ],
+          "columnsFrom": ["tenant_id", "outlet_id", "payment_method_id"],
+          "columnsTo": ["tenant_id", "outlet_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2852,20 +2701,12 @@
         "business_day_outlet_id_uq": {
           "name": "business_day_outlet_id_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "outlet_id",
-            "id"
-          ]
+          "columns": ["tenant_id", "outlet_id", "id"]
         },
         "business_day_outlet_date_uq": {
           "name": "business_day_outlet_date_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "outlet_id",
-            "business_date"
-          ]
+          "columns": ["tenant_id", "outlet_id", "business_date"]
         }
       },
       "policies": {},
@@ -2951,10 +2792,7 @@
         "outlet_shift_settings_outlet_uq": {
           "name": "outlet_shift_settings_outlet_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "outlet_id"
-          ]
+          "columns": ["tenant_id", "outlet_id"]
         }
       },
       "policies": {},
@@ -3141,16 +2979,8 @@
           "tableFrom": "shift",
           "tableTo": "business_day",
           "schemaTo": "shift",
-          "columnsFrom": [
-            "tenant_id",
-            "outlet_id",
-            "business_day_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "outlet_id",
-            "id"
-          ],
+          "columnsFrom": ["tenant_id", "outlet_id", "business_day_id"],
+          "columnsTo": ["tenant_id", "outlet_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3171,143 +3001,82 @@
     "platform.account_status": {
       "name": "account_status",
       "schema": "platform",
-      "values": [
-        "active",
-        "disabled"
-      ]
+      "values": ["active", "disabled"]
     },
     "platform.membership_status": {
       "name": "membership_status",
       "schema": "platform",
-      "values": [
-        "invited",
-        "active",
-        "revoked"
-      ]
+      "values": ["invited", "active", "revoked"]
     },
     "platform.audit_result": {
       "name": "audit_result",
       "schema": "platform",
-      "values": [
-        "ok",
-        "rejected"
-      ]
+      "values": ["ok", "rejected"]
     },
     "platform.idempotency_status": {
       "name": "idempotency_status",
       "schema": "platform",
-      "values": [
-        "in_progress",
-        "completed"
-      ]
+      "values": ["in_progress", "completed"]
     },
     "platform.subscription_status": {
       "name": "subscription_status",
       "schema": "platform",
-      "values": [
-        "trial",
-        "active",
-        "past_due",
-        "cancelled"
-      ]
+      "values": ["trial", "active", "past_due", "cancelled"]
     },
     "platform.tenant_status": {
       "name": "tenant_status",
       "schema": "platform",
-      "values": [
-        "trial",
-        "active",
-        "suspended",
-        "closed"
-      ]
+      "values": ["trial", "active", "suspended", "closed"]
     },
     "catalog.item_status": {
       "name": "item_status",
       "schema": "catalog",
-      "values": [
-        "active",
-        "archived"
-      ]
+      "values": ["active", "archived"]
     },
     "device.device_kind": {
       "name": "device_kind",
       "schema": "device",
-      "values": [
-        "pos",
-        "kds",
-        "print_station"
-      ]
+      "values": ["pos", "kds", "print_station"]
     },
     "device.device_platform": {
       "name": "device_platform",
       "schema": "device",
-      "values": [
-        "android",
-        "ipad"
-      ]
+      "values": ["android", "ipad"]
     },
     "device.device_status": {
       "name": "device_status",
       "schema": "device",
-      "values": [
-        "pending",
-        "active",
-        "revoked"
-      ]
+      "values": ["pending", "active", "revoked"]
     },
     "iam.outlet_status": {
       "name": "outlet_status",
       "schema": "iam",
-      "values": [
-        "setup",
-        "active",
-        "temporarily_closed",
-        "closed"
-      ]
+      "values": ["setup", "active", "temporarily_closed", "closed"]
     },
     "iam.outlet_timezone": {
       "name": "outlet_timezone",
       "schema": "iam",
-      "values": [
-        "Asia/Jakarta",
-        "Asia/Makassar",
-        "Asia/Jayapura"
-      ]
+      "values": ["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"]
     },
     "iam.user_status": {
       "name": "user_status",
       "schema": "iam",
-      "values": [
-        "active",
-        "disabled"
-      ]
+      "values": ["active", "disabled"]
     },
     "pos.cash_rounding_mode": {
       "name": "cash_rounding_mode",
       "schema": "pos",
-      "values": [
-        "none",
-        "down"
-      ]
+      "values": ["none", "down"]
     },
     "pos.fulfillment_status": {
       "name": "fulfillment_status",
       "schema": "pos",
-      "values": [
-        "pending",
-        "ready",
-        "served"
-      ]
+      "values": ["pending", "ready", "served"]
     },
     "pos.order_channel": {
       "name": "order_channel",
       "schema": "pos",
-      "values": [
-        "pos",
-        "table",
-        "qr",
-        "aggregator"
-      ]
+      "values": ["pos", "table", "qr", "aggregator"]
     },
     "pos.order_flag": {
       "name": "order_flag",
@@ -3324,102 +3093,57 @@
     "pos.order_line_status": {
       "name": "order_line_status",
       "schema": "pos",
-      "values": [
-        "active",
-        "voided"
-      ]
+      "values": ["active", "voided"]
     },
     "pos.order_status": {
       "name": "order_status",
       "schema": "pos",
-      "values": [
-        "pending_acceptance",
-        "open",
-        "paid",
-        "rejected",
-        "voided"
-      ]
+      "values": ["pending_acceptance", "open", "paid", "rejected", "voided"]
     },
     "pos.payment_method_kind": {
       "name": "payment_method_kind",
       "schema": "pos",
-      "values": [
-        "cash",
-        "qris_static",
-        "edc",
-        "qris_dynamic",
-        "aggregator",
-        "transfer"
-      ]
+      "values": ["cash", "qris_static", "edc", "qris_dynamic", "aggregator", "transfer"]
     },
     "pos.payment_provider": {
       "name": "payment_provider",
       "schema": "pos",
-      "values": [
-        "manual",
-        "midtrans"
-      ]
+      "values": ["manual", "midtrans"]
     },
     "pos.payment_status": {
       "name": "payment_status",
       "schema": "pos",
-      "values": [
-        "pending",
-        "succeeded",
-        "failed",
-        "expired",
-        "cancelled"
-      ]
+      "values": ["pending", "succeeded", "failed", "expired", "cancelled"]
     },
     "pos.refund_status": {
       "name": "refund_status",
       "schema": "pos",
-      "values": [
-        "none",
-        "partial",
-        "full"
-      ]
+      "values": ["none", "partial", "full"]
     },
     "pos.sc_base": {
       "name": "sc_base",
       "schema": "pos",
-      "values": [
-        "after_discount",
-        "before_discount"
-      ]
+      "values": ["after_discount", "before_discount"]
     },
     "pos.service_type": {
       "name": "service_type",
       "schema": "pos",
-      "values": [
-        "dine_in",
-        "take_away",
-        "delivery"
-      ]
+      "values": ["dine_in", "take_away", "delivery"]
     },
     "shift.business_day_status": {
       "name": "business_day_status",
       "schema": "shift",
-      "values": [
-        "open",
-        "close_pending",
-        "closed"
-      ]
+      "values": ["open", "close_pending", "closed"]
     },
     "shift.shift_flag": {
       "name": "shift_flag",
       "schema": "shift",
-      "values": [
-        "shift_overlap"
-      ]
+      "values": ["shift_overlap"]
     },
     "shift.shift_status": {
       "name": "shift_status",
       "schema": "shift",
-      "values": [
-        "open",
-        "closed"
-      ]
+      "values": ["open", "closed"]
     }
   },
   "schemas": {
