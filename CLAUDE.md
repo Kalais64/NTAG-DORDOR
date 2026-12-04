@@ -122,7 +122,8 @@ sketsa kontrak API/event, dampak data (tabel, tenant/outlet scope), pembagian tu
 
 - Setiap tabel bisnis punya `tenant_id` (dan `outlet_id` bila datanya level outlet) + policy RLS.
   Tenant context hanya dari token / payload job / factory CLI `platform/provisioning` (tenantId baru dibuat server,
-  ADR-002); seed & test lewat `forSeed()` yang hanya boleh diimpor `src/seed` dan test. Tidak pernah dari input pengguna.
+  ADR-002; CLI operator untuk tenant yang ada me-resolve `--tenant-code` di server + audit, Adendum 2); seed & test lewat
+  `forSeed()` yang hanya boleh diimpor `src/seed` dan test. Tidak pernah dari input pengguna.
 - Dependensi modul = **DAG berakar di core** (ADR-001): modul hanya memanggil facade / mendengar event modul yang
   tertulis sebagai tepi di dependency matrix ("butuh aktif" atau "mendengar bila aktif"). Menulis ke modul lain hanya
   lewat facade dalam transaksi yang sama; event untuk reaksi, bukan untuk menulis data milik modul lain. Tanpa import
