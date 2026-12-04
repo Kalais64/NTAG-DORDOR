@@ -4,7 +4,7 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-04 13:50',
+  updated: '2026-12-04 14:03',
   start: '2026-12-01',
   weeks: 40,
 
@@ -54,7 +54,7 @@ window.SEDUHIN_GANTT = {
             { name: 'PLATFORM-002 schema catalog/pos/shift', owner: 'Backend', plan: ['2026-12-04', '2026-12-04'], actual: ['2026-12-03', '2026-12-04'], status: 'review', progress: 98, stories: ['PLATFORM-002'], note: 'APPROVED; syarat merge selesai (c34def3). Draft PR #1 (berisi PLATFORM-001+002) dibuka untuk CI. Merge setelah CI hijau + urutan migrasi' },
             { name: 'PLATFORM-004 provisioning + seed E1 (syarat E2E)', owner: 'Backend', plan: ['2026-12-03', '2026-12-04'], actual: ['2026-12-03', '2026-12-04'], status: 'review', progress: 95, stories: ['PLATFORM-004'], note: 'APPROVED isi (851 baris diterima sebagai pengecualian fondasi). Blocker integrasi F1 (depcruise seed) → orchestrator setuju pengecualian sempit seed → infra/schema. Follow-up: CLI ke Nest, ledger izin peran (sebelum modul opsional pertama)' },
             { name: 'Integrasi platform E1 (001→003→002→004, migrasi 0004–0006) + seed bagian 1+2', owner: 'Backend', plan: ['2026-12-04', '2026-12-04'], actual: ['2026-12-04', '2026-12-04'], status: 'review', progress: 95, note: 'int/E1-platform ca17944, draft PR #3: seed E1 idempoten (2× sama), kode tenant KOTA/SINAR kanonik, 77/77 integrasi. CI merah hanya karena masalah base yang diperbaiki PR #2' },
-            { name: 'Gabung stack E1: IAM → katalog → shift → order + perbaikan review', owner: 'Backend', plan: ['2026-12-04', '2026-12-05'], actual: ['2026-12-04', null], status: 'active', progress: 0, note: 'Branch int/E1-stack + PR; termasuk test keamanan PIN, token perangkat dari seed, test balapan shift' },
+            { name: 'Gabung stack E1: IAM → katalog → shift → order + perbaikan review', owner: 'Backend', plan: ['2026-12-04', '2026-12-05'], actual: ['2026-12-04', '2026-12-04'], status: 'review', progress: 95, note: 'PR #4 int/E1-stack (8e89a80) CI hijau semua: 152/152 integrasi, seed mencetak token perangkat, smoke API OK (token dicabut → 401). Verifikasi supervisor berjalan, lalu merge ke chore' },
             { name: 'Perbaiki CI: depcruise contracts + gitleaks', owner: 'DevOps', plan: ['2026-12-04', '2026-12-04'], actual: ['2026-12-04', '2026-12-04'], status: 'done', progress: 100, note: 'APPROVED supervisor; PR #2 di-merge ke chore (c47c58b). Kode pertama yang masuk chore' },
             { name: 'Seleksi fitur per interface (POS, KDS, backoffice, QR, CLI)', owner: 'BA + PM + Supervisor', plan: ['2026-12-04', '2026-12-05'], actual: ['2026-12-04', null], status: 'review', progress: 80, note: 'dea1e9d (docs/feature-selection): POS 20 wajib, KDS 8, backoffice 9, QR 6 (bergantung pangkas QR), CLI 4. Target: 3 item + uang pas ≤5 ketuk; KDS siap 1 ketuk. Dampak: ±48 → ±51 story (+2 sebelum go-live), batas atas go-live mundur ±1 mg. Menunggu review supervisor' },
             { name: 'PLATFORM-003 idempotensi', owner: 'Backend', plan: ['2026-12-04', '2026-12-04'], actual: ['2026-12-03', '2026-12-04'], status: 'review', progress: 90, stories: ['PLATFORM-003'], note: 'APPROVED inti (819b2b5); probe supervisor: lintas tenant & COMMIT gagal aman. Done setelah adapter Nest + 4 minor di PR 0 CORE_IAM-001' },
@@ -69,7 +69,7 @@ window.SEDUHIN_GANTT = {
         },
         {
           id: 'W0.4', name: 'Validasi metode', tasks: [
-            { name: 'E2E lokal: PIN → buka shift → order tunai, 2 kafe', owner: 'QA + Pemilik', plan: ['2026-12-06', '2026-12-06'], status: 'todo', progress: 0, note: 'Target pemilik 6 Des' },
+            { name: 'E2E lokal: PIN → buka shift → order tunai, 2 kafe', owner: 'QA + Pemilik', plan: ['2026-12-06', '2026-12-06'], actual: ['2026-12-04', null], status: 'active', progress: 10, note: 'Dimulai 4 Des (lebih awal dari target 6 Des): QA menjalankan E2E UI + API nyata untuk KOTA & SINAR di Android Chrome + iPad Safari (WebKit), plus uji idempotensi, IDOR lintas kafe, token dicabut, lockout PIN' },
             { name: 'SIT-00 + uji keamanan E1', owner: 'QA', plan: ['2026-12-06', '2026-12-07'], status: 'todo', progress: 0 },
             { name: 'E3 sisipkan pelanggaran RLS', owner: 'Supervisor + DevOps + QA', plan: ['2026-12-07', '2026-12-07'], status: 'todo', progress: 0 },
             { name: 'E2 eksperimen metode', owner: 'Orchestrator', plan: ['2026-12-07', '2026-12-08'], status: 'todo', progress: 0 },
