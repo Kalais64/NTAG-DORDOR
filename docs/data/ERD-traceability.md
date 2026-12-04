@@ -9,7 +9,7 @@ Tulisan ke entitas modul lain selalu lewat facade pemiliknya dalam transaksi yan
 | BP-01.S1 | tenant, subscription, account, user_tenant_membership, user, role, role_permission, user_outlet_role, audit_log, outbox_event | account, tenant, platform_setting |
 | BP-01.S2 | outlet, outbox_event; handler core-pos: outlet_tax_settings, outlet_payment_method; handler core-shift: outlet_shift_settings; processed_event | tenant, subscription, processed_event |
 | BP-01.S3 | outlet_tax_settings, outlet_shift_settings, audit_log, outbox_event | outlet, outlet_tax_settings, outlet_shift_settings |
-| BP-01.S4 | outlet_module, audit_log, area, dining_table, station, aggregator_connection, gl_account, posting_rule, fiscal_period | outlet_module, outlet, gl_account |
+| BP-01.S4 | outlet_module, audit_log, outbox_event (`OutletModuleEnabled/Disabled`); handler mod-kds: station (bawaan), processed_event; area, dining_table, station, aggregator_connection, gl_account, posting_rule, fiscal_period | outlet_module, outlet, gl_account, station |
 | BP-01.S5 | account, user_tenant_membership, user, role, role_permission, user_outlet_role, audit_log | account, outlet, role |
 | BP-01.S6 | pairing_code, device, printer, print_route, outbox_event; via facade core-iam: outlet (`setup → active`), auth_session (cabut) | pairing_code, platform_setting, outlet, device |
 | BP-01.S7 | outlet_payment_method, payment_credential, audit_log | outlet, payment_credential |
@@ -35,7 +35,7 @@ Tulisan ke entitas modul lain selalu lewat facade pemiliknya dalam transaksi yan
 | BP-04.S3 | order_line, outbox_event | order, order_line |
 | BP-04.S4 | order, order_discount, audit_log; mod-crm: promotion_redemption, point_ledger (lalu via facade core-pos: order_discount) | order_line, role, role_permission; mod-crm: promotion, voucher, reward, point_ledger, customer, loyalty_program |
 | BP-04.S5 | payment, payment_webhook_event, idempotency_record | order, outlet_payment_method, payment_credential, shift, payment_webhook_event, idempotency_record |
-| BP-04.S6 | order, print_job, outbox_event; handler mod-table-qr: table_session, processed_event | payment, print_route, printer, outlet |
+| BP-04.S6 | order, outbox_event; via facade core-device: print_job (bila `print_route.auto_print`, atau ketukan "Cetak"); handler mod-table-qr: table_session, processed_event | payment, print_route, printer, outlet |
 | BP-04.S7 | order, order_line, audit_log; mod-table-qr: table_session, table_session_table | order, dining_table, table_session, table_session_table |
 | BP-04.S8 | order, order_line, audit_log, outbox_event | order_line, role_permission |
 | BP-04.S9 | refund, refund_line, audit_log, outbox_event | payment, refund, order_line, payment_credential, shift |
@@ -44,7 +44,7 @@ Tulisan ke entitas modul lain selalu lewat facade pemiliknya dalam transaksi yan
 | BP-05.S1 | kds_ticket (+flag `late_sync`), kds_ticket_item, processed_event | station, station_route, outlet_module, processed_event |
 | BP-05.S2 | print_job, outbox_event | station, kds_ticket, kds_ticket_item, print_route, printer, outbox_event |
 | BP-05.S3 | kds_ticket, kds_ticket_item | kds_ticket, kds_ticket_item |
-| BP-05.S4 | kds_ticket, kds_ticket_item; via facade core-pos: order, order_line, outbox_event | kds_ticket_item |
+| BP-05.S4 | kds_ticket, kds_ticket_item; via facade core-pos: order, order_line, outbox_event; handler `OrderReady` (stasiun `ticket`): kds_ticket, kds_ticket_item, processed_event | kds_ticket_item, station |
 | BP-05.S5 | kds_ticket; via facade core-pos: order, order_line, outbox_event | kds_ticket |
 | BP-05.S6 | kds_ticket_item, print_job, processed_event | kds_ticket_item, print_route |
 | BP-05.S7 | kds_ticket, print_job | kds_ticket, print_job, printer |
@@ -96,7 +96,7 @@ Diturunkan dari §1 (dua langkah pertama per kolom); setiap entitas di §2 muncu
 | `shift` | outlet_shift_settings (01.S2, 01.S3 · 01.S3, 03.S2) · business_day (03.S2, 09.S1 · 03.S2, 09.S1) · shift (03.S2, 03.S6 · 03.S3, 03.S4) · cash_movement (03.S4, 03.S5 · 03.S7, 09.S3) |
 | `report` | daily_outlet_summary (09.S3, 09.S4 · 09.S4, 09.S5) · daily_item_sales (09.S3, 09.S5 · 09.S6) |
 | `table_qr` | area (01.S4 · 04.S1) · dining_table (01.S4 · 04.S1, 04.S7) · table_session (04.S1, 04.S6 · 04.S7) · table_session_table (04.S1, 04.S7 · 04.S7) |
-| `kds` | station (01.S4 · 02.S6, 05.S1) · station_route (02.S6 · 05.S1) · kds_ticket (05.S1, 05.S3 · 05.S2, 05.S3) · kds_ticket_item (05.S1, 05.S3 · 05.S2, 05.S3) |
+| `kds` | station (01.S4 · 01.S4, 02.S6, 05.S1, 05.S4) · station_route (02.S6 · 05.S1) · kds_ticket (05.S1, 05.S3 · 05.S2, 05.S3) · kds_ticket_item (05.S1, 05.S3 · 05.S2, 05.S3) |
 | `inventory` | ingredient (02.S4 · 02.S4, 06.S4) · unit_conversion (02.S4 · 02.S4, 06.S3) · recipe (02.S4 · 06.S1, 06.S4) · recipe_line (02.S4 · 06.S1, 06.S4) · stock_balance (06.S1, 06.S2 · 06.S1, 06.S2) · stock_movement (06.S1, 06.S2 · 06.S2, 09.S8) · production_batch (06.S4 · 06.S4) · waste_record (06.S5, 06.S6 · 06.S5) · stock_transfer (06.S6 · 06.S6) · stock_transfer_line (06.S6 · 06.S6) · stock_count (06.S7 · 06.S7) · stock_count_line (06.S7 · 06.S7) |
 | `procurement` | supplier (07.S1 · 07.S1, 07.S4) · supplier_item (07.S1, 07.S5 · 07.S2, 07.S4) · purchase_request (07.S2, 07.S3 · 07.S3) · purchase_request_line (07.S2 · 07.S3, 07.S4) · purchase_order (07.S4, 07.S5 · 07.S5) · purchase_order_line (07.S4 · 07.S5, 07.S6) · goods_receipt (07.S5, 07.S8 · 07.S6) · goods_receipt_line (07.S5, 07.S8 · 07.S6) · supplier_bill (07.S6, 07.S7 · 07.S7, 09.S8) · supplier_payment (07.S7 · 09.S8) |
 | `crm` | customer (08.S1, 08.S4 · 04.S4, 08.S1) · loyalty_program (08.S7 · 08.S4, 08.S6) · membership_tier (08.S7 · 08.S3, 08.S4) · point_ledger (04.S4, 08.S3 · 04.S4, 08.S3) · reward (08.S7 · 04.S4, 08.S3) · promotion (08.S7 · 04.S4, 08.S3) · voucher (08.S4, 08.S5 · 04.S4, 08.S3) · promotion_redemption (04.S4, 08.S3 · 08.S3, 08.S4) |

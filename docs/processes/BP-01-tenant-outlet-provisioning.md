@@ -16,10 +16,10 @@ flowchart LR
 | BP-01.S1 | Operator membuat tenant, langganan trial, akun global owner + keanggotaan tenant (fungsi teraudit `SECURITY DEFINER` milik `sys_fn`, ADR-002, dengan batas per jam), peran bawaan (facade core-iam), dalam satu transaksi | platform, core-iam |
 | BP-01.S2 | Owner membuat outlet (alamat, zona waktu, jam tutup hari, NPWPD, header/footer struk) → `OutletCreated` | core-iam |
 | BP-01.S3 | Owner meninjau setelan outlet yang terisi default (ERD §5): pajak & SC (BR-01-7), setelan shift & hari usaha (kas awal, toleransi selisih, batas kas keluar, hitung buta, tutup hari otomatis). Semua field `outlet_tax_settings` dalam satu form | core-pos, core-shift |
-| BP-01.S4 | Owner mengaktifkan/menonaktifkan modul opsional per outlet (cek matrix) dan mengisi konfigurasinya: setelan modul (`outlet_module.config`), denah area & meja + QR, stasiun KDS, koneksi aggregator, bagan akun & aturan posting akuntansi | platform, mod-* |
+| BP-01.S4 | Aktivasi modul opsional per outlet (Fase 1: operator lewat CLI teraudit atas permintaan Owner; toggle backoffice ditunda) menulis `platform.outlet_module`, dicek terhadap matrix di `packages/contracts` (satu sumber, BR-01-3), diaudit, dan memancarkan outbox `OutletModuleEnabled`/`OutletModuleDisabled` dalam transaksi yang sama; modul pendengar menyiapkan data awalnya secara idempoten (mod-kds: stasiun bawaan, BR-05-1). Owner lalu mengisi konfigurasinya: setelan modul (`outlet_module.config`), denah area & meja + QR, stasiun KDS, koneksi aggregator, bagan akun & aturan posting akuntansi | platform, mod-* |
 | BP-01.S5 | Owner/manager mengundang staf (akun global bila perlu backoffice), peran, izin, PIN, penugasan outlet | core-iam, platform |
 | BP-01.S6 | Manager membuat kode pairing sekali pakai; perangkat (POS, layar KDS, Print Station) menukarnya; daftar printer & rute cetak. Pairing POS memanggil `CoreIam.recordPosDevicePaired(tx)` (BR-01-2) | core-device (+core-iam via facade), platform |
-| BP-01.S7 | Owner mengatur metode bayar outlet; mengisi & memverifikasi kunci Midtrans (BYO) | core-pos |
+| BP-01.S7 | Owner meninjau metode bayar outlet (bawaan terisi idempoten saat `OutletCreated`: Tunai, QRIS statis, EDC aktif; GoFood/GrabFood/ShopeeFood nonaktif; ERD §4) dan mengaktifkan yang dipakai; mengisi & memverifikasi kunci Midtrans (BYO) | core-pos |
 | BP-01.S8 | Operator mengubah status tenant/langganan (aktif, menunggak, ditangguhkan, ditutup), kuota outlet, dan setelan platform (BR-01-9/10/13) | platform |
 
 ## Aturan bisnis
@@ -27,15 +27,17 @@ flowchart LR
 - **BR-01-2** Jumlah outlet aktif ≤ kuota langganan tenant (`subscription.outlet_quota`, default 1, diatur admin Seduhin per tenant). Outlet baru berstatus `setup` sampai ada ≥1 perangkat POS dan ≥1 kasir.
   Transisi `setup → active` hanya dilakukan core-iam: core-device memanggil facade `CoreIam.recordPosDevicePaired(tx)` di transaksi pairing
   POS (mengisi `outlet.first_pos_paired_at`), dan penugasan kasir di core-iam memeriksa ulang syarat yang sama. `active` tidak turun otomatis.
-- **BR-01-3** Modul inti selalu aktif. Modul opsional mengikuti Module Dependency Matrix; menonaktifkan modul induk ditolak selama turunannya aktif.
+- **BR-01-3** Modul inti selalu aktif. Modul opsional mengikuti Module Dependency Matrix (satu sumber: `packages/contracts`): mengaktifkan
+  ditolak bila tujuan tepi kerasnya belum aktif; menonaktifkan modul induk ditolak selama turunannya aktif. Setiap perubahan
+  `outlet_module` diaudit dan memancarkan `OutletModuleEnabled`/`OutletModuleDisabled` (outbox, transaksi yang sama).
 - **BR-01-4** Menonaktifkan modul menyembunyikan UI/endpoint, data tetap disimpan; mengaktifkan lagi tidak memproses ulang event selama nonaktif.
 - **BR-01-5** Setiap tenant punya ≥1 owner aktif; owner tidak bisa mencabut peran owner terakhir.
 - **BR-01-6** Peran bawaan: Owner, Manager, Kasir, Barista/Dapur, Pelayan. Izin per peran (`role_permission`) default sesuai matriks
   bawaan (satu sumber `defaultRoles`; sync hanya menambah izin bawaan baru, tidak mengembalikan izin yang dicabut). Fase 1: editor peran
   ditunda dan belum ada peran baru; perubahan izin/batas diskon per kafe dilakukan operator Seduhin lewat CLI teraudit atas permintaan
   Owner. Izin modul opsional didaftarkan modulnya sendiri. Default izin sensitif (void, refund, diskon manual di atas
-  batas, ubah harga, buka laci tanpa transaksi, setujui selisih kas/kas keluar, ubah pajak/setelan, ubah hak akses, penyesuaian poin manual)
-  hanya Owner/Manager. Tukar poin (`crm.redeem`) default Owner, Manager, Kasir.
+  batas, ubah harga, buka laci tanpa transaksi, setujui selisih kas/kas keluar, ubah pajak/setelan, ubah hak akses, penyesuaian poin manual,
+  buka kunci PIN staf `iam.pin.unlock`) hanya Owner/Manager. Tukar poin (`crm.redeem`) default Owner, Manager, Kasir.
 - **BR-01-7** Setelan pajak: default exclude, PB1 10%, SC 0%, dasar SC setelah diskon [S1], SC kena PB1, pembulatan tunai nonaktif
   (kelipatan 100); dapat diatur Owner per outlet. Rentang: include/exclude; PB1 0–10% (batas UU 1/2022 [S2]); SC 0–100%; dasar SC
   setelah/sebelum diskon; SC kena PB1 ya/tidak; pembulatan nonaktif/ke bawah, kelipatan 100/500/1.000.
@@ -45,8 +47,8 @@ flowchart LR
 - **BR-01-9** Identitas login = **akun global** (email + kata sandi) yang punya keanggotaan di satu atau lebih tenant. Setelah login,
   pengguna memilih tenant dari keanggotaannya; token hanya memuat tenant yang keanggotaannya terverifikasi server.
   Staf POS boleh tanpa akun global: pilih nama + PIN 6 digit (aturan sistem) di perangkat terpasang. Salah PIN
-  sebanyak batas percobaan (default 5, rentang 3–10) → PIN terkunci selama durasi kunci (default 15 menit, rentang 5–60) atau dibuka
-  manager; keduanya setelan platform yang diatur admin Seduhin (parameter keamanan, sama untuk semua kafe).
+  sebanyak batas percobaan (default 5, rentang 3–10) → PIN terkunci selama durasi kunci (default 15 menit, rentang 5–60) atau dibuka lebih awal
+  oleh pemegang izin `iam.pin.unlock` (BR-01-6, teraudit); batas dan durasi = setelan platform `auth.pin_*` yang diatur admin Seduhin (parameter keamanan, sama untuk semua kafe).
 - **BR-01-10** Pairing: manager membuat kode sekali pakai (aturan sistem) untuk outlet tertentu; masa berlaku default 10 menit
   (rentang 5–30) dan batas percobaan default 5 (rentang 3–10), setelan platform yang diatur admin Seduhin. Server menukarnya lewat
   fungsi teraudit. Kode tenant/outlet saja tidak pernah memberi akses.
@@ -67,7 +69,7 @@ flowchart LR
 - Modul dinonaktifkan saat ada tiket KDS/aktivitas terbuka → tiket dibiarkan selesai, tidak ada tiket baru.
 
 ## Domain event
-`TenantProvisioned`, `OutletCreated`, `OutletModuleChanged`, `TaxSettingsChanged`, `DevicePaired`, `DeviceRevoked`.
+`TenantProvisioned`, `OutletCreated`, `OutletModuleEnabled`, `OutletModuleDisabled`, `TaxSettingsChanged`, `DevicePaired`, `DeviceRevoked`.
 
 ## Modul opsional nonaktif
 MOD_KDS nonaktif → tidak ada stasiun; rute cetak hanya struk. MOD_TABLE_QR nonaktif → tidak ada denah meja/QR.

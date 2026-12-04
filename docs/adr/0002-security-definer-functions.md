@@ -63,6 +63,30 @@ Berlaku untuk provisioning (PLATFORM-004) dan pairing.
    (`GET DIAGNOSTICS`). Bila 0 → audit `rejected` + `{ok:false, code}`. Tidak ada SELECT lebih dulu, karena celah antara cek
    dan tulis bisa dibalap sesi lain.
 
+## Adendum 2 — 2026-12-04 (seleksi fitur F5, usulan supervisor, disetujui orchestrator)
+Berlaku untuk perintah CLI operator pada tenant yang **sudah ada**: reset kata sandi (G1-9), izin & batas diskon per peran dan
+aktif/nonaktif modul per outlet (G1-11, C4). Daftar story: `docs/BACKLOG.md`.
+1. **Tenant dicari server dari `--tenant-code`.** Operator tidak pernah memasukkan `tenant_id`. Factory `platform/provisioning`
+   me-resolve kode lewat fungsi `sys_fn` (pola ADR-002: `search_path` terkunci, `REVOKE … FROM PUBLIC`), lalu membangun
+   `TenantContext` dari id hasil server. Kode tidak ditemukan → keluar dengan galat, tanpa perubahan. Outlet dipilih lewat kode
+   outlet yang di-resolve di dalam `withTenant` (RLS), jadi tidak bisa menunjuk outlet tenant lain.
+2. **`--note` wajib** (alasan/permintaan Owner); kosong → ditolak sebelum transaksi dibuka.
+3. **Audit** dalam transaksi yang sama: `actor_label=platform-cli`, `reason` = note, `before`/`after`, `result`. Penolakan bisnis
+   (mis. aktivasi melanggar matrix BR-01-3) mengikuti Adendum 1 butir 1 (audit `rejected` + `{ok:false, code}`).
+4. **Batas tetap:** hanya dari shell server (tanpa endpoint HTTP); tenant context tetap tidak pernah dari input pengguna aplikasi.
+   CLI tetap sumber `TenantContext` ketiga (Adendum 1 butir 4); pemicu UI admin tetap Adendum 1 butir 5.
+5. **Hak & pemanggil resolver kode → id.** `EXECUTE` fungsi resolver hanya `GRANT … TO app`; `PUBLIC`, `sys_relay`, dan role lain
+   tidak punya (test katalog butir 5 Keputusan diperluas: resolver hanya boleh di-EXECUTE `app`). Karena API dan CLI sama-sama login sebagai `app`, batas pemanggil ditegakkan di
+   kode: hanya file di `platform/provisioning/` yang boleh memanggil resolver, dibuktikan test sumber dengan daftar izin eksplisit
+   (pola `MINT_ALLOWED` di `platform/tenancy/tenant-context-sources.test.ts`, test gagal bila daftar kosong atau ada pemanggil
+   lain). Fungsi hanya mengembalikan id (bukan baris), mengaudit setiap panggilan, dan memakai rate-limit Adendum 1 butir 2, jadi
+   modul aplikasi tidak bisa mengenumerasi kode tenant. *Alternatif ditolak:* role login khusus CLI (pagar di DB lebih kuat, tetapi
+   kredensial dan bootstrap baru); ditinjau ulang bersama pemicu UI admin (Adendum 1 butir 5).
+6. **Advisory lock per tenant.** Setiap perintah CLI mengambil `pg_advisory_xact_lock(<kunci 'platform-cli' + tenant_id>)` di awal
+   transaksi, setelah resolve dan sebelum membaca state. Dua perintah paralel pada tenant yang sama (mis. mematikan modul induk
+   sambil mengaktifkan turunannya, atau dua reset kata sandi) berjalan berurutan, sehingga cek matrix BR-01-3 dan audit
+   `before`/`after` tidak dibalap. Rate-limit di dalam fungsi `sys_fn` tetap memakai lock per `action` (Adendum 1 butir 2).
+
 ## Sumber
 1. PostgreSQL 16, Row Security Policies (`FORCE ROW LEVEL SECURITY` untuk owner; `BYPASSRLS`):
    https://www.postgresql.org/docs/16/ddl-rowsecurity.html

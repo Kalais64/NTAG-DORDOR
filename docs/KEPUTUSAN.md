@@ -1,5 +1,5 @@
 # Keputusan Final — Seduhin (Modular Multi-Tenant Cafe ERP)
-_Berlaku per 2026-12-01, diperbarui 2026-12-02 (ADR-001, model cetak). Hanya berisi keputusan yang sudah fix. Draf riset dan anggaran yang sudah tidak berlaku
+_Berlaku per 2026-12-01, diperbarui 2026-12-02 (ADR-001, model cetak), 2026-12-04 (koreksi fakta cetak iPad §3). Hanya berisi keputusan yang sudah fix. Draf riset dan anggaran yang sudah tidak berlaku
 dihapus dari folder (masih ada di riwayat git branch `chore/ai-team-planning`). Detail arsitektur: `docs/architecture/ARCHITECTURE.md`._
 
 ## 1. Batasan bisnis
@@ -26,14 +26,14 @@ dihapus dari folder (masih ada di riwayat git branch `chore/ai-team-planning`). 
 |---|---|---|
 | Kasir, KDS, backoffice | Ya | Ya |
 | Offline order + tunai | Ya | Ya, **wajib dipasang ke Home Screen** (storage tidak dihapus Safari) |
-| Cetak struk/tiket | Langsung ke printer ESC/POS via Web Bluetooth/WebUSB | iOS tidak punya Web Bluetooth/USB → cetak lewat **Print Station** (perangkat Android di outlet yang menerima job dari server), atau AirPrint bila printernya mendukung |
+| Cetak struk/tiket | Langsung ke printer ESC/POS via Web Bluetooth/WebUSB | iOS tidak punya Web Bluetooth/USB → cetak otomatis/tanpa ketukan (struk otomatis, tiket stasiun, laporan shift) lewat **Print Station** (perangkat Android di outlet yang menerima job dari server). AirPrint hanya untuk cetak yang diketuk di iPad itu: tombol "Cetak" setelah lunas + dialog Safari. Safari memblokir cetak otomatis; panggil `window.print()` sinkron di handler ketukan (blokir cetak otomatis: [Apple Developer Forums 87624](https://developer.apple.com/forums/thread/87624); gestur hilang setelah kerja async: [WebKit bug 225559](https://bugs.webkit.org/show_bug.cgi?id=225559)); diuji di iPad nyata (AC G1-10) |
 | App native iOS | Tidak perlu | Ditunda sampai ada klien berbayar (Apple Developer Program berbayar) |
 
 Syarat pilot dengan iPad: outlet punya minimal 1 perangkat Android (tablet/HP lama) sebagai Print Station.
 
 Catatan cetak: Print Station Bluetooth perlu **1 ketukan "Hubungkan"** setiap halaman dimuat ulang, atau pakai printer
 USB lewat kabel OTG. Saat internet/server mati, POS mencetak langsung ke printer yang tersambung (Android BT/USB, iPad
-AirPrint); **iPad tanpa printer AirPrint tidak bisa mencetak saat offline**. Detail: ARCHITECTURE §7b.
+AirPrint lewat ketukan "Bayar"); **iPad tanpa printer AirPrint tidak bisa mencetak saat offline**. Detail: ARCHITECTURE §7b.
 
 ## 4. Aturan fitur
 - **KDS**: bagian dari modul `MOD_KDS`. Tiap stasiun (bar/dapur) dikonfigurasi per outlet: **layar**, **tiket cetak**, atau **keduanya**.

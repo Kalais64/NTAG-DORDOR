@@ -36,8 +36,10 @@ tujuan bila tujuan aktif di outlet itu, tanpa mensyaratkan aktivasi.
 | MOD_ACCOUNTING | MOD_INVENTORY | MOD_PROCUREMENT | HPP butuh biaya konsumsi stok; mendengar `StockAdjusted`, `StockReceived`; jurnal hutang hanya bila Procurement aktif |
 
 **Tepi antar modul inti** juga dicatat di matrix (`packages/contracts`) dan ikut test bebas siklus, walau tidak memengaruhi
-aktivasi: core-pos → core-catalog (`variantsForSale`), core-shift (`currentShift`), core-device (`nextReceiptSeq`); core-shift →
-core-iam (`outletClock`); core-device → core-iam (`recordPosDevicePaired`, `revokeDeviceSessions`). Lapisan `platform/` tidak mengimpor
+aktivasi: core-pos → core-catalog (`variantsForSale`), core-shift (`currentShift`), core-device (`nextReceiptSeq`, `enqueuePrint(tx, renderPayload)`); core-shift →
+core-iam (`outletClock`), core-device (`enqueuePrint`, laporan shift); facade cetak `enqueuePrint` menerima seluruh data cetak
+(struk/salinan/laporan) dari pemanggil lewat `renderPayload`, sehingga core-device hanya membaca tabel `device.*` (rute, printer,
+`auto_print`) dan tidak pernah membaca `pos.*`/`shift.*`; core-device → core-iam (`recordPosDevicePaired`, `revokeDeviceSessions`). Lapisan `platform/` tidak mengimpor
 modul: kebutuhan platform ke modul lewat port + adapter (`DeviceStatusPort`, `TenantDefaultsPort`). core-shift tidak bergantung pada core-pos: rekap tender lewat `ShiftTenderPort` (port milik core-shift,
 diimplementasikan core-pos lewat DI; BR-03-13).
 
@@ -51,13 +53,14 @@ facade dalam transaksi yang sama**, searah tepi keras (satu-satunya antar modul 
 | Event | Pemancar | Pendengar |
 |---|---|---|
 | `TenantProvisioned`, `OutletCreated` | platform / core-iam | core-pos (setelan pajak & metode bayar default), core-shift (setelan shift default) |
-| `OutletModuleChanged`, `TaxSettingsChanged` | platform / core-pos | cache ModuleGuard, POS (snapshot), audit |
+| `OutletModuleEnabled`, `OutletModuleDisabled` | platform (aktivasi `outlet_module`, dicek matrix `packages/contracts`, BR-01-3) | cache ModuleGuard, POS (snapshot), modul yang bersangkutan menyiapkan data awal idempoten (mod-kds: stasiun bawaan, BR-05-1) |
+| `TaxSettingsChanged` | core-pos | POS (snapshot) |
 | `DevicePaired`, `DeviceRevoked` | core-device | core-pos (flag sinkron). core-iam tidak mendengar: status outlet & cabut sesi lewat facade `CoreIam.recordPosDevicePaired` / `revokeDeviceSessions` di transaksi yang sama (hindari siklus core-device ↔ core-iam) |
 | `CatalogChanged` | core-catalog | POS offline snapshot, mod-delivery, mod-table-qr |
 | `ShiftOpened`, `ShiftClosed`, `CashMovementRecorded` | core-shift | core-report, mod-accounting |
 | `OrderSubmitted`, `OrderLineVoided`, `OrderVoided` | core-pos | mod-kds, mod-crm (lepas promo), mod-table-qr |
 | `OrderPaid`, `OrderRefunded` | core-pos | mod-kds, mod-inventory, mod-crm, mod-accounting, mod-table-qr, core-report |
-| `OrderReady`, `OrderServed` | core-pos | mod-table-qr (status pesanan QR), mod-delivery (siap diambil driver) |
+| `OrderReady`, `OrderServed` | core-pos | mod-table-qr (status pesanan QR), mod-delivery (siap diambil driver), mod-kds (`OrderReady` → tiket stasiun `ticket` jadi `ready`, BR-05-5) |
 | `PrintJobCreated` | core-device | perangkat (SSE) |
 | `GoodsReceived`, `SupplierBillRecorded`, `SupplierPaid` | mod-procurement | mod-accounting (tepi lunak ⇢). Stok masuk **bukan** lewat event: facade `Inventory.receiveStock(tx)` |
 | `StockAdjusted`, `StockReceived` (hanya `source=direct`, penerimaan tanpa PO) | mod-inventory | mod-accounting (tepi ACC→INV) |
