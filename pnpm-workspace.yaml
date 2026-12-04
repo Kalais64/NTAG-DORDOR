@@ -8,29 +8,52 @@ packages:
 catalogMode: strict
 catalog:
   '@eslint/js': 10.0.1
+  '@fontsource/bai-jamjuree': 5.3.0
+  '@fontsource/oxanium': 5.3.0
   # NestJS 12 (ESM) + adapter Fastify; fastify disamakan dengan versi yang dipin @nestjs/platform-fastify.
   '@nestjs/common': 12.6.3
   '@nestjs/core': 12.6.3
   '@nestjs/platform-fastify': 12.6.3
+  # Revisi browser sama dengan 1.65.2 (chromium 1255, webkit 2388).
+  '@playwright/test': 1.65.1
+  '@tailwindcss/vite': 4.3.5
+  '@tanstack/react-query': 5.108.4
+  '@tanstack/react-router': 1.170.46
   '@testcontainers/postgresql': 12.2.2
+  '@testing-library/dom': 10.4.2
+  '@testing-library/react': 16.3.3
+  '@testing-library/user-event': 14.6.13
   '@types/node': 22.20.7
   '@types/pg': 8.23.1
-  argon2: 0.45.2
+  '@types/react': 19.3.3
+  '@types/react-dom': 19.3.0
+  '@vitejs/plugin-react': 6.3.0
   '@vitest/eslint-plugin': 1.6.28
+  argon2: 0.45.2
+  class-variance-authority: 0.7.1
+  clsx: 2.1.1
   dependency-cruiser: 18.9.0
+  dexie: 4.4.7
   drizzle-kit: 0.31.11
   drizzle-orm: 0.45.4
   eslint: 10.16.0
   eslint-config-prettier: 10.1.9
+  fake-indexeddb: 6.2.8
   fastify: 5.12.8
   globals: 17.14.0
   # JWT (CORE_IAM-001): tanpa dependensi, EdDSA lewat node:crypto.
   jose: 6.2.19
+  jsdom: 31.0.1
+  msw: 3.0.8
   pg: 8.23.1
   pg-boss: 12.40.1
   prettier: 3.10.1
+  react: 19.3.1
+  react-dom: 19.3.1
   reflect-metadata: 0.2.2
   rxjs: 7.8.2
+  tailwind-merge: 3.7.2
+  tailwindcss: 4.3.5
   testcontainers: 12.2.2
   turbo: 2.11.13
   # typescript-eslint 8.x mendukung TypeScript <6.1; TS 7 (native) belum didukung.
