@@ -1,6 +1,6 @@
 # Log perubahan & log run
 _Dikelola project-manager; diperbarui setiap orchestrator push. Sumber: `git log`, data run dari orchestrator._
-_Pembaruan terakhir: 2026-12-02 (setelah 7996eee; review supervisor ronde 2, pangkas U1–U5 final, Gantt)._
+_Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat autopilot malam; PM merapikan di siklus berikutnya)._
 
 ## 1. Branch aktif
 | Branch | Tujuan | Basis | Status | PR |
@@ -43,6 +43,17 @@ _Pembaruan terakhir: 2026-12-02 (setelah 7996eee; review supervisor ronde 2, pan
 | 2026-12-02 | test/ui-responsive | a126bd4 | QA | Hit-test target sentuh; verifikasi fix responsif, Major 130→0 | pushed |
 | 2026-12-02 | chore/ai-team-planning | 7996eee | plan | Gantt hidup (fase → wave → task, target vs realisasi) | pushed |
 | 2026-12-02 | chore/ai-team-planning | (belum commit) | PLATFORM-004, adr, plan | Story provisioning (BA), ADR-002 Adendum 1 + ralat r2, ROADMAP G1 + pangkas final, Gantt Fase 1 | menunggu commit orchestrator |
+| 2026-12-03 | feat/PLATFORM-001-tenancy-rls | 89fb7b7, 42d95c6, 994444d | PLATFORM-001 | Tenancy, RLS + FORCE, withTenant, role/GRANT, test pagar; 21/21 | APPROVED, belum merge |
+| 2026-12-03 | feat/E1-staff-ui | 99320d2..a3b23de | CORE_IAM-001/SHIFT-001 FE, CORE_POS-003 | UI staff E1 (PIN, buka shift, kasir) dengan MSW; teks tidak terpotong | pushed, review supervisor tertunda |
+| 2026-12-04 | feat/PLATFORM-002-schemas | 3435788, c5a2d66, c34def3 | PLATFORM-002 | Schema catalog/pos/shift + RLS, FK 3 kolom outlet, indeks shift_overlap; 43/43 | APPROVED; draft PR #1 (CI merah: depcruise contracts, gitleaks) |
+| 2026-12-04 | feat/PLATFORM-003-idempotency | 819b2b5 | PLATFORM-003 | Interceptor idempotensi (in_progress dalam withTenant, 2xx saja, 422/409); 34/34 | APPROVED inti; adapter Nest di CORE_IAM-001 |
+| 2026-12-04 | feat/PLATFORM-004-provisioning | bf80b03, 1a75f5b | PLATFORM-004 | Provisioning tenant via sys_fn, CLI, seed E1 bagian 1; 39/39; 851 baris (pengecualian fondasi) | APPROVED isi; integrasi berjalan |
+| 2026-12-04 | int/E1-platform | 8f1fe81, a56cdbc, d8e8060, 3ed996f | integrasi | 001→003→002→004, migrasi 004 → 0004/0005, pengecualian depcruise seed → infra/schema (keputusan orchestrator) | berjalan |
+| 2026-12-04 | feat/CORE_IAM-001-pin-login | e998979, 197b4c2, 9625b32 | CORE_IAM-001 | Bootstrap Nest+Fastify, AuthGuard EdDSA, login PIN + lockout, /pos/staff; 58 test; ukuran PR pengecualian fondasi | APPROVED dgn syarat (M1–M4) |
+| 2026-12-04 | feat/CORE_CATALOG-001-catalog | c366943, 052056d | CORE_CATALOG-001 | GET /api/pos/catalog + facade CoreCatalog; 90 test | APPROVED dgn syarat; verifikasi ulang test berjalan |
+| 2026-12-04 | feat/CORE_SHIFT-001-open-shift | 05434b4, ad48037, acd4057 | CORE_SHIFT-001 | Buka shift online + hari usaha oleh server, CoreIam.hasPermission, event ShiftOpened | review berjalan |
+| 2026-12-04 | docs/feature-selection | dea1e9d | seleksi fitur | FEATURES.md: wajib/nanti/buang per interface, target ketuk, dampak ±48→±51 story | menunggu review supervisor |
+| 2026-12-04 | chore/ai-team-planning | 3998399..86bfb22 | plan | Gantt diperbarui tiap langkah (autopilot malam, 2 akun) | pushed |
 
 ## 3. Log run agen
 | Tanggal | Story/tugas | Peran | Token | Durasi | Siklus review | Hasil | Catatan |
