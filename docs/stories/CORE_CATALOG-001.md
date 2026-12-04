@@ -22,7 +22,7 @@ pratinjau total sesuai dengan yang akan dihitung server, tanpa pernah melihat me
 | AC1 | **Given** Sari login di A·SNP·K1 **When** `GET /pos/catalog` **Then** 200 berisi kategori Kopi › Aren Palm Latte dengan varian Medium 32.000 (`isDefault`) dan Large 38.000, `taxable=true`, dan `taxSettings` A·SNP (exclude, `taxBp` 1000, `scBp` 500, `after_discount`, kena PB1, `down`/500, `version`) | `pos-catalog.content` |
 | AC2 | **Given** perangkat B·SNP **When** `GET /pos/catalog` **Then** hanya kategori/produk/varian tenant B (Iced Americano 28.000/33.000) dan `taxSettings` B·SNP (include, 10%, SC 0); tidak ada ID atau setelan A; perangkat A·KMG menerima `taxSettings` default KMG, bukan SNP | `pos-catalog.tenant-isolation` |
 | AC3 | **Given** varian Large A diarsipkan **When** `GET /pos/catalog` **Then** Large tidak muncul; **When** `CoreCatalog.variantsForSale(tx A, [Medium A, Large A, Medium B])` **Then** Medium A dikembalikan, `missing = [Large A, Medium B]` | `catalog-facade.variants-for-sale` |
-| AC4 | **Given** tanpa access token, atau token perangkat saja (tanpa login PIN) **When** `GET /pos/catalog` **Then** 401 | `pos-catalog.auth` |
+| AC4 | **Given** tanpa access token, atau token perangkat saja (tanpa login PIN) **When** `GET /pos/catalog` **Then** 401 `UNAUTHENTICATED` (kode umum CORE_IAM-001) | `pos-catalog.auth` |
 | AC5 | **Given** `RupiahCodec` **When** decode `32000` → `32000n`, encode `80500n` → `80500` **Then** berhasil; decode `1.5`, `-1`, `"32000"`, `RUPIAH_MAX + 1` → galat Zod; encode `RUPIAH_MAX + 1n` → galat; decode JSON `-350` lewat `SignedRupiahCodec` → `-350n`, decode `-(RUPIAH_MAX + 1)` → galat; `RUPIAH_MAX < Number.MAX_SAFE_INTEGER` | `rupiah-codec` |
 
 ## Sketsa kontrak (`packages/contracts/src/catalog/`)

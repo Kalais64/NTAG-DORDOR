@@ -30,6 +30,7 @@ ubah), agar laci perangkat ini siap menerima pembayaran dan semua transaksinya m
 |---|---|---|
 | `GET /shifts/current` | — | `{ shift: Shift \| null, defaultOpeningFloat: Rupiah }` |
 | `POST /shifts/open` · izin `shift.open` | `{ id: uuidv7, openingFloat?: Rupiah }` (`RupiahCodec`, CORE_CATALOG-001) | 201/200 `Shift` · 403 · 409 `SHIFT_ALREADY_OPEN` / `BUSINESS_DAY_CLOSED` / `ID_CONFLICT` |
+Kedua endpoint juga memakai kode umum CORE_IAM-001: 400 `VALIDATION`, 401 `UNAUTHENTICATED` / `DEVICE_REVOKED` / `DEVICE_INVALID`, 500 `INTERNAL`.
 `Shift = { id, outletId, deviceId, businessDate: 'YYYY-MM-DD', openingFloat, openedBy, openedAt, openedOffline, status }`.
 Event `ShiftOpened` v1: `{ shiftId, outletId, deviceId, businessDayId, businessDate, openingFloat, openedBy, openedAt }`.
 

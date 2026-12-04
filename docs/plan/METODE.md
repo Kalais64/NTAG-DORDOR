@@ -31,6 +31,7 @@ DORA 2025, METR 2025). Perubahan metode hanya lewat evaluasi sprint dan persetuj
 | | Story auth/tenant/pembayaran/uang/offline: uji keamanan QA LULUS |
 | | Sprint: SIT + regresi QA LULUS (Kamis), tanpa Blocker terbuka |
 | | Migrasi DB: jalan sebagai `migrator` (bukan superuser), hanya ekstensi trusted di RDS, tanpa `ALTER SYSTEM`/`CREATE ROLE` |
+| | Migrasi yang sudah di `main` atau sudah dijalankan di DB bersama tidak diubah; perubahan lewat migrasi baru (dicek supervisor) |
 
 ## Metrik "on the right way" (dicek tiap Jumat)
 | Metrik | Hijau | Merah |
@@ -42,6 +43,9 @@ DORA 2025, METR 2025). Perubahan metode hanya lewat evaluasi sprint dan persetuj
 | AC berubah setelah implementasi mulai | ≤20% story | >40% |
 | Throughput vs rencana | ≥70% | <50% dua sprint |
 | Kontradiksi CLAUDE.md / KEPUTUSAN / definisi agen | 0 | ≥3 |
+
+_Pengecualian fondasi:_ PR CORE_IAM-001 dan PLATFORM-004 melewati batas ±400 baris (Prinsip 4); dihitung di metrik sebagai deviasi,
+bukan pelanggaran, dan tidak menjadi preseden.
 
 **Pertanyaan evaluasi:** (1) Agen membangun yang dimaksud spec? (2) Rework lahir di spec, kontrak, kode, atau test?
 (3) Pagar mana yang meloloskan bug → jadikan hook/CI. (4) Handoff mana yang hanya menambah biaya? (5) Instruksi mana

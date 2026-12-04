@@ -31,7 +31,9 @@ flowchart LR
 | BP-04.S11 | Tandai item siap/diserahkan: dari mod-kds via facade `CorePos.markLinesReady/Served`, atau tombol "Siap" kasir per order bila KDS nonaktif atau stasiunnya mode `ticket` → `OrderReady` (tiket stasiun `ticket` ikut `ready`, BR-05-5), `OrderServed` | core-pos |
 
 ## Aturan bisnis
-- **BR-04-1** Order milik outlet, mencatat perangkat, kasir, kanal, tipe layanan, dan tanggal usaha; pembayaran mencatat shift.
+- **BR-04-1** Order milik outlet, mencatat kanal, tipe layanan, dan tanggal usaha; order kanal POS wajib mencatat perangkat dan kasir
+  (kanal lain, mis. pesanan QR atau aggregator, boleh tanpa keduanya). Pembayaran yang diterima kasir di POS mencatat shift aktif perangkat dan penerimanya;
+  pembayaran yang lunas tanpa kasir (QRIS dinamis pesanan QR bayar online) tanpa shift dan masuk rekap hari usaha.
 - **BR-04-2** Order menyimpan salinan nama/harga item dan setelan pajak outlet saat order dibuat (BR-01-8, BR-02-4).
 - **BR-04-3** Hitung per nota: baris = (harga varian + Σ opsi) × qty; diskon item, lalu diskon order dialokasikan pro-rata ke baris.
   B = bruto, B_kena = bruto baris kena PB1, G = net setelah diskon, G_kena = net baris kena PB1. Diskon selalu mengurangi DPP PB1.
@@ -47,7 +49,7 @@ flowchart LR
     [Square API](https://developer.squareup.com/docs/orders-api/service-charges)); pada harga include, PB1 dikeluarkan dulu dari dasar SC
     ([Eats365](https://support.eats365pos.com/service-charge/set-up-service-charge)).
 - **BR-04-4** Pembulatan tunai: default nonaktif, dapat diatur Owner per outlet (nonaktif/ke bawah, kelipatan 100/500/1.000, default 100).
-  Hanya untuk pembayaran tunai, dicatat terpisah, dan tidak mengubah PB1/SC.
+  Hanya untuk pembayaran tunai, dicatat terpisah, dan tidak mengubah PB1/SC. Lihat BR-04-16 untuk total di bawah kelipatan.
 - **BR-04-5** Batas diskon manual per peran (`role.manual_discount_limit_bp`): default Owner & Manager 100%, peran lain 0%; dapat diatur
   Owner per peran (tenant), rentang 0–100%. Di atas batas butuh PIN pemegang izin `pos.discount.override` (default Manager/Owner)
   + alasan. Komplimen = diskon 100% + alasan.
@@ -92,6 +94,10 @@ flowchart LR
   **Saat sinkron:** server mencatat `print_job` `origin=offline_local` berstatus `printed` dalam transaksi order yang sama, tanpa
   mencetak ulang. iPad offline tanpa printer AirPrint di LAN tidak bisa mencetak: struk hanya tampil di layar dan bisa dicetak ulang
   setelah online (job `server` biasa).
+- **BR-04-16** Pembulatan tunai tidak pernah menghasilkan tagihan 0: bila kelipatan ke
+  bawah dari total = 0 (total > 0 tetapi < kelipatan), total tidak dibulatkan (pembulatan 0, ditagih = total). Contoh: kelipatan 1.000,
+  total Rp800 → ditagih Rp800, bukan Rp0. Alasan: item murah (air mineral, topping) tetap bisa dibayar, pendapatan & PB1 tidak hilang, dan
+  `payment.amount > 0` (ERD §4). Aturan sistem, bukan setelan; berlaku sama di server dan POS (`applyCashRounding`, CORE_POS-001).
 
 ## Pengecualian
 - QRIS kedaluwarsa/gagal → order tetap `open`, kasir pilih metode lain; saldo terpotong tapi `expire` → cek Status API, lalu refund manual.

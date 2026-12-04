@@ -4,7 +4,7 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-04 14:32',
+  updated: '2026-12-05 03:02',
   start: '2026-12-01',
   weeks: 40,
 
@@ -64,7 +64,8 @@ window.SEDUHIN_GANTT = {
             { name: 'CORE_SHIFT-001 buka shift', owner: 'Backend + Frontend', plan: ['2026-12-05', '2026-12-05'], actual: ['2026-12-04', '2026-12-04'], status: 'done', progress: 100, stories: ['CORE_SHIFT-001'], note: 'BE + FE merged (PR #4, #5); test balapan ditambah; E2E lulus' },
             { name: 'CORE_POS-002 order + bayar tunai', owner: 'Backend', plan: ['2026-12-05', '2026-12-06'], actual: ['2026-12-04', '2026-12-04'], status: 'done', progress: 100, stories: ['CORE_POS-002'], note: 'APPROVED supervisor (ebb5bb2): 125 test integrasi, galat PAYMENT_METHOD_INACTIVE 422, total C-1 Rp80.500. Semua backend E1 selesai; tinggal digabung ke int/E1-platform' },
             { name: 'UI staff E1: login PIN, buka shift, layar kasir', owner: 'Frontend', plan: ['2026-12-03', '2026-12-06'], actual: ['2026-12-02', '2026-12-04'], status: 'done', progress: 100, stories: ['CORE_IAM-001 (FE)', 'CORE_SHIFT-001 (FE)', 'CORE_POS-003'], note: 'APPROVED supervisor, PR #5 MERGED (48f7170): API nyata, 4 profil tablet (portrait + landscape), Uang pas + Bayar terlihat tanpa gulir, Playwright 20/20. Sebelum pilot: auto-scroll ke item baru + ringkas rincian pajak di layar pendek' },
-            { name: 'Sesi akun kedua: review FE, dokumen ERD/ADR tertunda, rencana SIT-00 + test keamanan', owner: 'Orchestrator (akun 2)', plan: ['2026-12-04', '2026-12-05'], actual: ['2026-12-04', null], status: 'active', progress: 0, note: 'Headless, token akun kedua; branch docs/akun2-erd-adr, test/sit-00' },
+            { name: 'Dokumen tertunda E1: ERD aktor POS, CORE_IAM-002 lockout PIN, ADR-001 Amandemen 1, migrasi immutable, runbook kid JWT', owner: 'BA + PM (akun 2)', plan: ['2026-12-04', '2026-12-05'], actual: ['2026-12-04', '2026-12-05'], status: 'done', progress: 100, note: 'PR #7 MERGED (b3f1258) setelah APPROVED supervisor. SIT-00 menyusul di akun kedua' },
+            { name: 'Perbaiki balapan buka shift ID sama serentak (ditemukan CI)', owner: 'Backend', plan: ['2026-12-05', '2026-12-05'], actual: ['2026-12-05', null], status: 'active', progress: 0, stories: ['CORE_SHIFT-001'], note: 'Test balapan supervisor menangkap 409 alih-alih replay 200 (jarang). Branch fix/CORE_SHIFT-001-same-id-race' },
           ],
         },
         {
