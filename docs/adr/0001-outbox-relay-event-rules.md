@@ -58,8 +58,8 @@ _2026-12-02 · Status: **Diterima** (dikoreksi supervisor, disetujui orchestrato
   migrasi), devops (DoD migrasi tanpa superuser).
 
 ## Amandemen 1 — 2026-12-04: hak schema `pgboss` per role (least-privilege)
-_Usulan PM atas arahan orchestrator. Butir 1–2 dan 4–5 berlaku. Butir 3 (role baru) **perlu konfirmasi supervisor** dan devops
-(bootstrap) sebelum diterapkan. Dasar: `platform/db/migrate.ts` (`PGBOSS_RELAY_GRANTS`), test M4 `rls-catalog.int.test.ts`,
+_Usulan PM atas arahan orchestrator. Butir 1–5 berlaku (butir 3 diterima supervisor dengan ubahan, role `sys_boss` dikonfirmasi
+orchestrator 2026-12-04; bootstrap oleh devops). Dasar: `platform/db/migrate.ts` (`PGBOSS_RELAY_GRANTS`), test M4 `rls-catalog.int.test.ts`,
 kode `pg-boss@12.40.1` (`dist/plans.js`), versi exact di catalog `pnpm-workspace.yaml`._
 
 | Role | Peran pg-boss | Hak di schema `pgboss` (selain ini tidak ada) |
@@ -76,13 +76,20 @@ kode `pg-boss@12.40.1` (`dist/plans.js`), versi exact di catalog `pnpm-workspace
    pg-boss tidak membuat fungsi `SECURITY DEFINER`, jadi EXECUTE bawaan PUBLIC tidak menambah hak: `create_queue`/`job_table_run*`
    berjalan dengan hak pemanggil, dan `app` tidak punya CREATE. Payload job hanya id (§8), jadi baris job lintas tenant tidak membuka
    data bisnis. Schema `pgboss` tetap dikecualikan dari katalog RLS. Opsi instance `app` dan `sys_relay`: `migrate: false`,
-   `supervise: false`, `schedule: false`, `registerInstance: false`.
-3. **Pemeliharaan dan penjadwal berjalan sebagai pemilik schema** _(perlu konfirmasi supervisor)_. Pemeliharaan pg-boss membuat partisi
-   `queue_stats` (DDL, butuh CREATE di schema) dan menjalankan REINDEX (butuh pemilik [5]). Penjadwal menulis `schedule` dan
-   `version.cron_on`. Keputusan: role login **`sys_boss`** (NOBYPASSRLS, tanpa hak di schema lain) memiliki schema `pgboss`. Role ini
-   dibuat bootstrap devops (pola `sys_fn`, ADR-002). `migrator` menjadi anggota `sys_boss` (`INHERIT FALSE`), lalu memasang/upgrade
-   pg-boss dan memberi GRANT butir 1–2 lewat `SET ROLE sys_boss`. Di proses API berjalan satu instance pg-boss ber-koneksi
-   `sys_boss` dengan `supervise: true`, `schedule: true`, dan tanpa `work`.
+   `supervise: false`, `schedule: false`, `registerInstance: false`, `persistQueueStats: false`.
+3. **Pemeliharaan dan penjadwal berjalan sebagai pemilik schema** (berlaku). Yang butuh pemilik hanya REINDEX pemeliharaan (opsi
+   `reindex`, bawaan true; REINDEX hanya oleh pemilik [5]) dan penjadwal (menulis `schedule` dan `version.cron_on`). Partisi
+   `queue_stats` hanya dibuat bila `persistQueueStats: true` (bawaan mati, `boss.js`); semua instance menyetel `persistQueueStats: false`
+   eksplisit. Keputusan: role login **`sys_boss`** (NOBYPASSRLS, tanpa hak di schema lain) memiliki schema `pgboss`, dibuat bootstrap
+   devops (pola `sys_fn`, ADR-002).
+   - **Keanggotaan (PG16):** `GRANT sys_boss TO migrator WITH INHERIT FALSE, SET TRUE`. `migrator` memasang/upgrade pg-boss dan
+     memberi GRANT butir 1–2 lewat `SET ROLE sys_boss`.
+   - **Migrasi instalasi yang ada** (kini dimiliki `migrator`): `ALTER SCHEMA pgboss OWNER TO sys_boss`, lalu `ALTER TABLE|SEQUENCE|
+     FUNCTION|TYPE … OWNER TO sys_boss` per objek di schema `pgboss` (enumerasi `pg_class`/`pg_proc`/`pg_type`), idempoten. Bukan
+     `REASSIGN OWNED BY migrator`, karena berlaku ke seluruh DB (ikut memindahkan tabel bisnis).
+   - **Runtime:** satu instance pg-boss di proses API ber-koneksi `sys_boss` (login sendiri, atau koneksi `migrator` dengan
+     `options=-c role=sys_boss`) dengan `supervise: true`, `schedule: true`, tanpa `work`. Kredensial `sys_boss` di env/secret
+     terpisah dari `app`/`sys_relay`/`migrator`.
    _Alternatif ditolak:_ `app` sebagai pemilik `pgboss` (melanggar "app bukan owner"; `app` bisa DROP tabel job) · `migrator` di runtime
    (kredensial pemilik semua tabel bisnis ada di proses API) · pemeliharaan dimatikan + cron eksternal (job aktif milik worker yang crash
    tidak pernah kedaluwarsa, tabel job terus tumbuh, dan penjadwal tetap butuh hak tulis).
