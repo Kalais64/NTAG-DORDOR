@@ -5,8 +5,13 @@ import { OutletTaxSettingsSchema } from '../pos/tax-settings.js';
 
 // CORE_CATALOG-001 · `GET /pos/catalog` (Bearer PIN, outlet dari token). Hanya item `active`, urut server.
 
-/** Setelan pajak outlet + `version` (`outlet_tax_settings.version`, disalin ke order). */
-export const TaxSettingsSnapshotSchema = OutletTaxSettingsSchema.extend({
+/**
+ * Setelan pajak outlet + `version` (`outlet_tax_settings.version`, disalin ke order).
+ * Skema RESPONS: `z.object` (strip), bukan strict, agar klien lama tidak gagal decode saat server menambah
+ * field setelan baru. Input pricing tetap memakai `OutletTaxSettingsSchema` yang strict.
+ */
+export const TaxSettingsSnapshotSchema = z.object({
+  ...OutletTaxSettingsSchema.shape,
   version: z.int().positive(),
 });
 

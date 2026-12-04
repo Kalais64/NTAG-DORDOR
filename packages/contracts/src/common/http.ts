@@ -1,5 +1,14 @@
 import { z } from 'zod';
 
+import { PaymentMethodKindSchema } from '../pos/payment-method.js';
+import { RupiahCodec } from './rupiah.js';
+
+/**
+ * Prefix semua endpoint API: FE memanggil `/api/<path>` (dev: Vite mem-proxy `/api` ke API). Path di story/kontrak
+ * ditulis tanpa prefix (`POST /auth/pin` = `POST /api/auth/pin`). `GET /health` berada di luar prefix.
+ */
+export const API_PREFIX = '/api';
+
 /** UUIDv7 dibuat klien: kunci idempotensi dan ID shift (PLATFORM-003, CORE_SHIFT-001). */
 export const UuidV7Schema = z.uuid({ version: 'v7' });
 export const IdempotencyKeySchema = UuidV7Schema;
@@ -21,6 +30,7 @@ export const ERROR_STATUS = {
   DEVICE_INVALID: 401,
   FORBIDDEN: 403,
   USER_NOT_IN_OUTLET: 403,
+  NOT_FOUND: 404,
   SHIFT_ALREADY_OPEN: 409,
   BUSINESS_DAY_CLOSED: 409,
   ID_CONFLICT: 409,
@@ -28,6 +38,7 @@ export const ERROR_STATUS = {
   IDEMPOTENCY_IN_PROGRESS: 409,
   VARIANT_NOT_FOUND: 422,
   INSUFFICIENT_TENDER: 422,
+  PAYMENT_METHOD_INACTIVE: 422,
   IDEMPOTENCY_KEY_REUSED: 422,
   PIN_LOCKED: 423,
   INTERNAL: 500,
@@ -46,6 +57,8 @@ const DETAIL_CODES = [
   'PIN_LOCKED',
   'SHIFT_ALREADY_OPEN',
   'VARIANT_NOT_FOUND',
+  'INSUFFICIENT_TENDER',
+  'PAYMENT_METHOD_INACTIVE',
 ] as const satisfies readonly ApiErrorCode[];
 type PlainCode = Exclude<ApiErrorCode, (typeof DETAIL_CODES)[number]>;
 const PLAIN_CODES = ERROR_CODES.filter(
@@ -65,6 +78,10 @@ export const ApiErrorSchema = z.discriminatedUnion('code', [
   err('PIN_LOCKED', z.object({ lockedUntil: TimestampSchema })),
   err('SHIFT_ALREADY_OPEN', z.object({ shiftId: z.uuid() })),
   err('VARIANT_NOT_FOUND', z.object({ variantIds: z.array(z.uuid()).min(1) })),
+  /** `payable` = total yang ditagih setelah pembulatan tunai (CORE_POS-002); UI menampilkan kekurangannya. */
+  err('INSUFFICIENT_TENDER', z.object({ payable: RupiahCodec })),
+  /** Outlet tidak punya metode bayar aktif berjenis `kind` (mis. Tunai dinonaktifkan pemilik). */
+  err('PAYMENT_METHOD_INACTIVE', z.object({ kind: PaymentMethodKindSchema })),
   z.object({ code: z.enum(PLAIN_CODES), message: z.string() }),
 ]);
 

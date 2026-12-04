@@ -39,6 +39,18 @@ describe('iam contracts (CORE_IAM-001)', () => {
     for (const b of bad) expect(PinLoginRequestSchema.safeParse(b).success).toBe(false);
   });
 
+  it('GET /pos/staff: identitas outlet wajib (zona untuk jam buka kunci), zona di luar WIB/WITA/WIT ditolak', () => {
+    const ok = E1_STAFF.B_SNP;
+    expect(StaffListResponseSchema.parse(ok).outlet.timezone).toBe('Asia/Makassar');
+    expect(StaffListResponseSchema.safeParse({ staff: ok.staff }).success).toBe(false);
+    expect(
+      StaffListResponseSchema.safeParse({
+        ...ok,
+        outlet: { ...ok.outlet, timezone: 'Asia/Singapore' },
+      }).success,
+    ).toBe(false);
+  });
+
   it('respons login: expiresIn 900, izin berupa string', () => {
     const r = { ...E1_PIN_LOGIN_SARI };
     expect(PinLoginResponseSchema.safeParse({ ...r, expiresIn: 3600 }).success).toBe(false);

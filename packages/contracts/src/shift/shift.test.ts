@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { E1_IDS, E1_SHIFT } from '../fixtures/e1.js';
-import { CurrentShiftResponseSchema, OpenShiftRequestSchema } from './index.js';
+import {
+  CurrentShiftResponseSchema,
+  OpenShiftRequestSchema,
+  ShiftOpenedV1Schema,
+} from './index.js';
 
 describe('shift contracts (CORE_SHIFT-001)', () => {
   it('GET /shifts/current: tanpa shift dan dengan shift, round-trip', () => {
@@ -39,5 +43,23 @@ describe('shift contracts (CORE_SHIFT-001)', () => {
       { ...E1_SHIFT.currentOpen, shift: { ...shift, openedAt: 'kemarin' } },
     ];
     for (const b of bad) expect(z.safeDecode(S, b as z.input<typeof S>).success).toBe(false);
+  });
+
+  it('ShiftOpened v1: Rupiah bigint ↔ angka, round-trip', () => {
+    const wire = {
+      shiftId: E1_IDS.shift.A_SNP_K1,
+      outletId: E1_IDS.outlet.A_SNP,
+      deviceId: E1_IDS.device.A_SNP_K1,
+      businessDayId: E1_IDS.shift.A_SNP_K1,
+      businessDate: '2026-12-03',
+      openingFloat: 200000,
+      openedBy: E1_IDS.user.Sari,
+      openedAt: '2026-12-02T22:00:00.000Z',
+    };
+    const e = z.decode(ShiftOpenedV1Schema, wire);
+    expect(e.openingFloat).toBe(200000n);
+    expect(z.encode(ShiftOpenedV1Schema, e)).toEqual(wire);
+    const bad = { ...wire, openingFloat: -1 };
+    expect(z.safeDecode(ShiftOpenedV1Schema, bad).success).toBe(false);
   });
 });

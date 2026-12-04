@@ -1,0 +1,44 @@
+import { SetMetadata, createParamDecorator } from '@nestjs/common';
+import type { ExecutionContext } from '@nestjs/common';
+
+import type { TenantContext } from '../tenancy/tenant-context.js';
+
+export type AuthScheme = 'device' | 'bearer';
+
+/** Identitas request yang lolos AuthGuard (dari token, tidak pernah dari input). */
+export interface AuthPrincipal {
+  scheme: AuthScheme;
+  ctx: TenantContext;
+  tenantId: string;
+  outletId: string;
+  deviceId: string;
+  /** `token_version` perangkat saat token diterbitkan. */
+  ver: number;
+  /** Hanya untuk access token PIN. */
+  userId?: string;
+}
+
+export const AUTH_SCHEMES = 'seduhin:auth-schemes';
+export const PUBLIC_ROUTE = 'seduhin:public';
+
+/** Skema `Authorization` yang diterima route. Default tanpa dekorator: `Bearer` (access token PIN) saja. */
+export const AuthSchemes = (...schemes: [AuthScheme, ...AuthScheme[]]) =>
+  SetMetadata(AUTH_SCHEMES, schemes);
+
+/** Route tanpa autentikasi (mis. `/health`). */
+export const Public = () => SetMetadata(PUBLIC_ROUTE, true);
+
+const principals = new WeakMap<object, AuthPrincipal>();
+
+export function setPrincipal(req: object, p: AuthPrincipal): void {
+  principals.set(req, p);
+}
+
+/** Principal request ini; route tanpa AuthGuard (Public) → galat konfigurasi. */
+export const CurrentAuth = createParamDecorator(
+  (_: unknown, ctx: ExecutionContext): AuthPrincipal => {
+    const p = principals.get(ctx.switchToHttp().getRequest<object>());
+    if (!p) throw new Error('@CurrentAuth dipakai di route tanpa autentikasi');
+    return p;
+  },
+);

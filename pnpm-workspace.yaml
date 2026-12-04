@@ -8,16 +8,29 @@ packages:
 catalogMode: strict
 catalog:
   '@eslint/js': 10.0.1
+  # NestJS 12 (ESM) + adapter Fastify; fastify disamakan dengan versi yang dipin @nestjs/platform-fastify.
+  '@nestjs/common': 12.6.3
+  '@nestjs/core': 12.6.3
+  '@nestjs/platform-fastify': 12.6.3
   '@testcontainers/postgresql': 12.2.2
   '@types/node': 22.20.7
   '@types/pg': 8.23.1
+  argon2: 0.45.2
   '@vitest/eslint-plugin': 1.6.28
   dependency-cruiser: 18.9.0
+  drizzle-kit: 0.31.11
+  drizzle-orm: 0.45.4
   eslint: 10.16.0
   eslint-config-prettier: 10.1.9
+  fastify: 5.12.8
   globals: 17.14.0
+  # JWT (CORE_IAM-001): tanpa dependensi, EdDSA lewat node:crypto.
+  jose: 6.2.19
   pg: 8.23.1
+  pg-boss: 12.40.1
   prettier: 3.10.1
+  reflect-metadata: 0.2.2
+  rxjs: 7.8.2
   testcontainers: 12.2.2
   turbo: 2.11.13
   # typescript-eslint 8.x mendukung TypeScript <6.1; TS 7 (native) belum didukung.
@@ -35,7 +48,13 @@ minimumReleaseAge: 1440
 # Skrip install dependensi diblokir kecuali di-review di sini (strictDepBuilds default true).
 # Tiga paket di bawah datang dari testcontainers → docker-modem → ssh2; build native-nya opsional
 # (fallback JS) dan protobufjs hanya cek versi. Tidak ada yang perlu dijalankan.
+# esbuild (dari drizzle-kit, dev saja): biner datang lewat optionalDependencies @esbuild/<platform>;
+# postinstall hanya memvalidasi biner, tidak perlu dijalankan.
+# argon2 (PLATFORM-004): biner N-API prebuilt ikut di paket (prebuilds/<platform>), dimuat node-gyp-build saat
+# runtime; skrip install hanya fallback kompilasi node-gyp, tidak perlu dijalankan.
 allowBuilds:
+  argon2: false
   cpu-features: false
+  esbuild: false
   protobufjs: false
   ssh2: false
