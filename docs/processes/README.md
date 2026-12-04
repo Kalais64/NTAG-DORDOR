@@ -36,8 +36,10 @@ tujuan bila tujuan aktif di outlet itu, tanpa mensyaratkan aktivasi.
 | MOD_ACCOUNTING | MOD_INVENTORY | MOD_PROCUREMENT | HPP butuh biaya konsumsi stok; mendengar `StockAdjusted`, `StockReceived`; jurnal hutang hanya bila Procurement aktif |
 
 **Tepi antar modul inti** juga dicatat di matrix (`packages/contracts`) dan ikut test bebas siklus, walau tidak memengaruhi
-aktivasi: core-pos → core-catalog (`variantsForSale`), core-shift (`currentShift`), core-device (`nextReceiptSeq`); core-shift →
-core-iam (`outletClock`); core-device → core-iam (`recordPosDevicePaired`, `revokeDeviceSessions`). Lapisan `platform/` tidak mengimpor
+aktivasi: core-pos → core-catalog (`variantsForSale`), core-shift (`currentShift`), core-device (`nextReceiptSeq`, `enqueuePrint(tx, renderPayload)`); core-shift →
+core-iam (`outletClock`), core-device (`enqueuePrint`, laporan shift); facade cetak `enqueuePrint` menerima seluruh data cetak
+(struk/salinan/laporan) dari pemanggil lewat `renderPayload`, sehingga core-device hanya membaca tabel `device.*` (rute, printer,
+`auto_print`) dan tidak pernah membaca `pos.*`/`shift.*`; core-device → core-iam (`recordPosDevicePaired`, `revokeDeviceSessions`). Lapisan `platform/` tidak mengimpor
 modul: kebutuhan platform ke modul lewat port + adapter (`DeviceStatusPort`, `TenantDefaultsPort`). core-shift tidak bergantung pada core-pos: rekap tender lewat `ShiftTenderPort` (port milik core-shift,
 diimplementasikan core-pos lewat DI; BR-03-13).
 

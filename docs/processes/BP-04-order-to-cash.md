@@ -77,13 +77,15 @@ flowchart LR
   pesanan dan routing stasiun di luar G1, tetapi memakai jalur yang sama (`PrinterAdapter`, render murni, `print_job`). Tiket KDS tetap (BR-05-2). **Online:** server sumber kebenaran; struk dan salinan pesanan menjadi `print_job`
   (`origin=server`) yang diarahkan `print_route` ke printer, lalu diambil perangkat host printer lewat SSE.
   **Cetak otomatis** = setelan `print_route.auto_print` per rute (default ya untuk `receipt`, `order_copy`, `shift_report`; ERD §5):
-  `ya` → dalam transaksi `OrderPaid` core-pos memanggil facade core-device, yang membuat `print_job` rute itu; `tidak` → tidak ada job
+  `ya` → dalam transaksi `OrderPaid` core-pos memanggil facade `CoreDevice.enqueuePrint(tx, renderPayload)` (data struk dikirim lewat
+  payload; core-device tidak membaca `pos.*`), yang membuat `print_job` rute itu; `tidak` → tidak ada job
   sampai kasir mengetuk "Cetak" (juga untuk cetak ulang). Salinan pesanan hanya dibuat bila rute `order_copy` dipasang (lazim saat
   MOD_KDS nonaktif; bila aktif, tiket stasiun menggantikannya).
   **iPad/AirPrint:** Safari iOS memblokir cetak tanpa gestur pengguna ([Apple Developer Forums](https://developer.apple.com/forums/thread/87624)),
   jadi printer `airprint` hanya untuk job yang dipicu ketukan di iPad itu sendiri: `window.print()` dipanggil sinkron di handler ketukan
   ("Bayar" saat offline, atau "Cetak"), lalu dialog cetak (+1–2 ketuk); struk dan salinan pesanan digabung dalam satu dokumen. Pada iPad,
-  `auto_print=ya` berarti tombol "Cetak" langsung tampil setelah lunas. Rute tanpa operator (tiket stasiun, struk dari perangkat lain)
+  `auto_print=ya` berarti tombol "Cetak" langsung tampil setelah lunas; `auto_print=tidak` berarti tombol itu tidak muncul otomatis
+  setelah lunas dan cetak hanya tersedia dari daftar nota shift. Rute tanpa operator (tiket stasiun, struk dari perangkat lain)
   wajib ke printer Bluetooth/USB di Android/Print Station; core-device menolak rute `station:<id>` ke printer `airprint`.
   **Offline:** POS mencetak struk (mengikuti `auto_print` di snapshot) dan salinan pesanan (otomatis bila outlet punya rute `order_copy` atau
   stasiun KDS, aturan sistem, karena tiket stasiun tidak terkirim) langsung ke printer yang tersambung ke perangkat itu (Android Bluetooth/USB; iPad AirPrint di LAN lewat ketukan "Bayar").
