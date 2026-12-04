@@ -4,7 +4,7 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-04 14:05',
+  updated: '2026-12-04 14:14',
   start: '2026-12-01',
   weeks: 40,
 
@@ -12,7 +12,7 @@ window.SEDUHIN_GANTT = {
   bands: [],
 
   milestones: [
-    { label: 'E2E lokal E1', date: '2026-12-06', status: 'todo' },
+    { label: 'E2E lokal E1 (tercapai 4 Des)', date: '2026-12-04', status: 'done' },
     { label: 'Gerbang metode', date: '2026-12-08', status: 'todo' },
     { label: 'Gerbang scope', date: '2026-12-28', status: 'todo' },
     { label: 'Go-live pilot (tentatif, mg 12; skenario pangkas QR)', date: '2027-02-16', status: 'waiting' },
@@ -69,7 +69,7 @@ window.SEDUHIN_GANTT = {
         },
         {
           id: 'W0.4', name: 'Validasi metode', tasks: [
-            { name: 'E2E lokal: PIN → buka shift → order tunai, 2 kafe', owner: 'QA + Pemilik', plan: ['2026-12-06', '2026-12-06'], actual: ['2026-12-04', null], status: 'active', progress: 10, note: 'Dimulai 4 Des (lebih awal dari target 6 Des): QA menjalankan E2E UI + API nyata untuk KOTA & SINAR di Android Chrome + iPad Safari (WebKit), plus uji idempotensi, IDOR lintas kafe, token dicabut, lockout PIN' },
+            { name: 'E2E lokal: PIN → buka shift → order tunai, 2 kafe', owner: 'QA + Pemilik', plan: ['2026-12-06', '2026-12-06'], actual: ['2026-12-04', '2026-12-04'], status: 'done', progress: 100, note: 'LULUS 4 Des (2 hari lebih awal): KOTA & SINAR, Chromium tablet Android + WebKit iPad; C-1 Rp80.500, SINAR Rp89.000; 18/18 uji API/keamanan. 0 Blocker/Major, 2 Minor (header keamanan, info ID_CONFLICT). docs/qa/E2E-E1.md + 9 tangkapan layar. Belum: perangkat nyata' },
             { name: 'SIT-00 + uji keamanan E1', owner: 'QA', plan: ['2026-12-06', '2026-12-07'], status: 'todo', progress: 0 },
             { name: 'E3 sisipkan pelanggaran RLS', owner: 'Supervisor + DevOps + QA', plan: ['2026-12-07', '2026-12-07'], status: 'todo', progress: 0 },
             { name: 'E2 eksperimen metode', owner: 'Orchestrator', plan: ['2026-12-07', '2026-12-08'], status: 'todo', progress: 0 },
