@@ -10,8 +10,19 @@ export const PERMISSION = {
   posPaymentCash: 'pos.payment.cash',
 } as const;
 
-/** `GET /pos/staff`: staf aktif yang ditugaskan ke outlet perangkat. */
+/** Zona waktu outlet (ERD `iam.outlet.timezone`): WIB/WITA/WIT. */
+export const OutletTimezoneSchema = z.enum(['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura']);
+
+/**
+ * `GET /pos/staff`: staf aktif ber-PIN yang ditugaskan ke outlet perangkat, plus identitas outlet perangkat
+ * (`timezone` untuk menampilkan jam buka kunci PIN dalam zona outlet, AC5).
+ */
 export const StaffListResponseSchema = z.object({
+  outlet: z.object({
+    code: z.string().min(1),
+    name: z.string().min(1),
+    timezone: OutletTimezoneSchema,
+  }),
   staff: z.array(z.object({ id: z.uuid(), displayName: z.string().min(1) })),
 });
 
@@ -59,6 +70,7 @@ export const AccessTokenClaimsSchema = z.object({
   ...JwtTimes,
 });
 
+export type OutletTimezone = z.output<typeof OutletTimezoneSchema>;
 export type StaffListResponse = z.output<typeof StaffListResponseSchema>;
 export type PinLoginRequest = z.output<typeof PinLoginRequestSchema>;
 export type PinLoginResponse = z.output<typeof PinLoginResponseSchema>;

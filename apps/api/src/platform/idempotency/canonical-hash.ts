@@ -31,9 +31,16 @@ export function canonicalJson(value: unknown): string {
   throw new TypeError(`nilai ${typeof value} bukan JSON`);
 }
 
-/** `request_hash` = SHA-256 hex dari scope + body kanonik (PLATFORM-003). */
-export function requestHash(scope: string, body: unknown): string {
+/**
+ * `request_hash` = SHA-256 hex dari scope + parameter path + body kanonik (PLATFORM-003). Parameter path ikut agar
+ * kunci yang dipakai ulang di `/orders/:id/pay` dengan `id` lain tidak menerima replay order sebelumnya.
+ */
+export function requestHash(
+  scope: string,
+  params: Readonly<Record<string, string>>,
+  body: unknown,
+): string {
   return createHash('sha256')
-    .update(`${scope}\n${canonicalJson(body)}`)
+    .update(`${scope}\n${canonicalJson(params)}\n${canonicalJson(body)}`)
     .digest('hex');
 }

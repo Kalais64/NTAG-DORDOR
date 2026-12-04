@@ -27,6 +27,8 @@ const MESSAGES: Record<IdempotencyCode, string> = {
 export interface IdempotentRequest {
   /** Header request (nama huruf kecil, seperti Node/Fastify). */
   headers: Readonly<Record<string, string | string[] | undefined>>;
+  /** Parameter path route (mis. `{ id }` pada `/orders/:id/pay`); ikut di-hash. */
+  params?: Readonly<Record<string, string>>;
   body: unknown;
 }
 /** Hasil handler: `body` harus bisa di-JSON-kan (uang sudah di-encode lewat codec kontrak). */
@@ -79,7 +81,7 @@ export class IdempotencyInterceptor {
     const header = req.headers[KEY_HEADER];
     const key = IdempotencyKeySchema.safeParse(header);
     if (!key.success) return fail('IDEMPOTENCY_KEY_INVALID').response;
-    const hash = requestHash(scope, req.body);
+    const hash = requestHash(scope, req.params ?? {}, req.body);
 
     try {
       return await this.tenantDb.withTenant(ctx, async (tx) => {
@@ -106,13 +108,30 @@ export class IdempotencyInterceptor {
       });
     } catch (err) {
       if (err instanceof Outcome) return err.response;
-      if (sqlState(err) === LOCK_NOT_AVAILABLE) return fail('IDEMPOTENCY_IN_PROGRESS').response;
+      throw err; // termasuk galat lock dari handler: bukan urusan kunci idempotensi → 5xx
+    }
+  }
+
+  /**
+   * Klaim kunci untuk transaksi ini. Mengembalikan respons replay bila kunci sudah selesai. Hanya di fase ini
+   * `lock_not_available` (menunggu transaksi lain berkunci sama melewati `lockTimeoutMs`) berarti 409.
+   */
+  private async claim(
+    tx: Tx,
+    ctx: TenantContext,
+    key: string,
+    scope: string,
+    hash: string,
+  ): Promise<IdempotentResponse | undefined> {
+    try {
+      return await this.claimOrReplay(tx, ctx, key, scope, hash);
+    } catch (err) {
+      if (sqlState(err) === LOCK_NOT_AVAILABLE) throw fail('IDEMPOTENCY_IN_PROGRESS');
       throw err;
     }
   }
 
-  /** Klaim kunci untuk transaksi ini. Mengembalikan respons replay bila kunci sudah selesai. */
-  private async claim(
+  private async claimOrReplay(
     tx: Tx,
     ctx: TenantContext,
     key: string,

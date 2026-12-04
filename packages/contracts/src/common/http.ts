@@ -1,5 +1,11 @@
 import { z } from 'zod';
 
+/**
+ * Prefix semua endpoint API: FE memanggil `/api/<path>` (dev: Vite mem-proxy `/api` ke API). Path di story/kontrak
+ * ditulis tanpa prefix (`POST /auth/pin` = `POST /api/auth/pin`). `GET /health` berada di luar prefix.
+ */
+export const API_PREFIX = '/api';
+
 /** UUIDv7 dibuat klien: kunci idempotensi dan ID shift (PLATFORM-003, CORE_SHIFT-001). */
 export const UuidV7Schema = z.uuid({ version: 'v7' });
 export const IdempotencyKeySchema = UuidV7Schema;
@@ -21,6 +27,7 @@ export const ERROR_STATUS = {
   DEVICE_INVALID: 401,
   FORBIDDEN: 403,
   USER_NOT_IN_OUTLET: 403,
+  NOT_FOUND: 404,
   SHIFT_ALREADY_OPEN: 409,
   BUSINESS_DAY_CLOSED: 409,
   ID_CONFLICT: 409,

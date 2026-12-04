@@ -12,3 +12,4 @@ export {
   IdempotencyConfigError,
   idempotencyScopeOf,
 } from './idempotent.decorator.js';
+export { IdempotencyNestInterceptor, IdempotencyTx } from './idempotency.nest.js';
