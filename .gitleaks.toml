@@ -1,0 +1,13 @@
+# Konfigurasi gitleaks (dibaca otomatis dari root repo oleh `gitleaks git .` di CI).
+# Aturan bawaan tetap berlaku penuh; pengecualian di bawah harus sempit (rule + path + nilai persis)
+# dan disertai alasan. Jangan menambah pengecualian berbasis path saja.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "False positive: referensi identifier TS `E1_IDS.idempotencyKey` di komentar fixture, bukan secret"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^packages/contracts/src/fixtures/e1\.ts$''']
+regexTarget = "secret"
+regexes = ['''^E1_IDS\.idempotencyKey$''']

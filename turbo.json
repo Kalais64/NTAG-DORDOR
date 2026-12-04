@@ -19,7 +19,8 @@
     },
     "test": {
       "dependsOn": ["^build"],
-      "outputs": []
+      "outputs": [],
+      "passThroughEnv": ["AUTH_JWT_KEYS"]
     },
     "test:integration": {
       "dependsOn": ["^build"],
@@ -33,7 +34,8 @@
         "DB_MIGRATOR_PASSWORD",
         "DB_APP_PASSWORD",
         "DB_SYS_RELAY_PASSWORD",
-        "SEDUHIN_PG_BIN"
+        "SEDUHIN_PG_BIN",
+        "AUTH_JWT_KEYS"
       ]
     },
     "db:migrate": {
