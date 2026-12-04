@@ -4,7 +4,7 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-05 03:02',
+  updated: '2026-12-05 06:15',
   start: '2026-12-01',
   weeks: 40,
 
@@ -65,13 +65,13 @@ window.SEDUHIN_GANTT = {
             { name: 'CORE_POS-002 order + bayar tunai', owner: 'Backend', plan: ['2026-12-05', '2026-12-06'], actual: ['2026-12-04', '2026-12-04'], status: 'done', progress: 100, stories: ['CORE_POS-002'], note: 'APPROVED supervisor (ebb5bb2): 125 test integrasi, galat PAYMENT_METHOD_INACTIVE 422, total C-1 Rp80.500. Semua backend E1 selesai; tinggal digabung ke int/E1-platform' },
             { name: 'UI staff E1: login PIN, buka shift, layar kasir', owner: 'Frontend', plan: ['2026-12-03', '2026-12-06'], actual: ['2026-12-02', '2026-12-04'], status: 'done', progress: 100, stories: ['CORE_IAM-001 (FE)', 'CORE_SHIFT-001 (FE)', 'CORE_POS-003'], note: 'APPROVED supervisor, PR #5 MERGED (48f7170): API nyata, 4 profil tablet (portrait + landscape), Uang pas + Bayar terlihat tanpa gulir, Playwright 20/20. Sebelum pilot: auto-scroll ke item baru + ringkas rincian pajak di layar pendek' },
             { name: 'Dokumen tertunda E1: ERD aktor POS, CORE_IAM-002 lockout PIN, ADR-001 Amandemen 1, migrasi immutable, runbook kid JWT', owner: 'BA + PM (akun 2)', plan: ['2026-12-04', '2026-12-05'], actual: ['2026-12-04', '2026-12-05'], status: 'done', progress: 100, note: 'PR #7 MERGED (b3f1258) setelah APPROVED supervisor. SIT-00 menyusul di akun kedua' },
-            { name: 'Perbaiki balapan buka shift ID sama serentak (ditemukan CI)', owner: 'Backend', plan: ['2026-12-05', '2026-12-05'], actual: ['2026-12-05', null], status: 'active', progress: 0, stories: ['CORE_SHIFT-001'], note: 'Test balapan supervisor menangkap 409 alih-alih replay 200 (jarang). Branch fix/CORE_SHIFT-001-same-id-race' },
+            { name: 'Perbaiki balapan buka shift ID sama serentak (ditemukan CI)', owner: 'Backend', plan: ['2026-12-05', '2026-12-05'], actual: ['2026-12-05', '2026-12-05'], status: 'done', progress: 100, stories: ['CORE_SHIFT-001'], note: 'PR #9 MERGED (64c7a35): 1 baris + unit test deterministik; 300/300 lulus. Lanjutan: test kunci GET dibuat stabil + header keamanan + ID_CONFLICT generik' },
           ],
         },
         {
           id: 'W0.4', name: 'Validasi metode', tasks: [
             { name: 'E2E lokal: PIN → buka shift → order tunai, 2 kafe', owner: 'QA + Pemilik', plan: ['2026-12-06', '2026-12-06'], actual: ['2026-12-04', '2026-12-04'], status: 'done', progress: 100, note: 'LULUS 4 Des (2 hari lebih awal): KOTA & SINAR, Chromium tablet Android + WebKit iPad; C-1 Rp80.500, SINAR Rp89.000; 18/18 uji API/keamanan. 0 Blocker/Major, 2 Minor (header keamanan, info ID_CONFLICT). docs/qa/E2E-E1.md + 9 tangkapan layar. Belum: perangkat nyata' },
-            { name: 'SIT-00 + uji keamanan E1', owner: 'QA', plan: ['2026-12-06', '2026-12-07'], status: 'todo', progress: 0 },
+            { name: 'SIT-00 + uji keamanan E1', owner: 'QA', plan: ['2026-12-06', '2026-12-07'], actual: ['2026-12-05', '2026-12-05'], status: 'done', progress: 100, note: 'PR #8 MERGED (1477fdb): lulus bersyarat 44/47; 3 gagal = QA-E1-01 header + QA-E1-02 oracle ID_CONFLICT (perbaikan BE berjalan, branch fix/e1-hardening). Rekomendasi CSP' },
             { name: 'E3 sisipkan pelanggaran RLS', owner: 'Supervisor + DevOps + QA', plan: ['2026-12-07', '2026-12-07'], status: 'todo', progress: 0 },
             { name: 'E2 eksperimen metode', owner: 'Orchestrator', plan: ['2026-12-07', '2026-12-08'], status: 'todo', progress: 0 },
             { name: 'Evaluasi Sprint 0 + kalibrasi ulang roadmap dari kecepatan nyata', owner: 'PM + Pemilik', plan: ['2026-12-08', '2026-12-08'], status: 'todo', progress: 0 },

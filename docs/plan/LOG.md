@@ -58,6 +58,9 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-04 | chore/ai-team-planning | 28c3aa0 (#4) | PLATFORM-001..004, CORE_IAM-001, CORE_CATALOG-001, CORE_SHIFT-001, CORE_POS-002 | Backend E1 lengkap; 152 test integrasi; seed mencetak token perangkat | merged |
 | 2026-12-04 | chore/ai-team-planning | 8863188 (#6) | seleksi fitur, ROADMAP, BACKLOG, ARCH v1.3, ADR-002 Add.2 | 51 story Fase 1 (50 sebelum go-live) | merged |
 | 2026-12-04 | chore/ai-team-planning | 48f7170 (#5) | CORE_POS-003 + FE IAM/SHIFT, QA | UI staff ke API nyata; E2E E1 LULUS (KOTA & SINAR, Chromium + WebKit), 18/18 uji keamanan | merged |
+| 2026-12-05 | chore/ai-team-planning | b3f1258 (#7) | ERD, CORE_IAM-002, ADR-001 Am.1, METODE | Dokumen tertunda E1 (aktor POS, lockout PIN, sys_boss, migrasi immutable, runbook kid) | merged |
+| 2026-12-05 | chore/ai-team-planning | 64c7a35 (#9) | CORE_SHIFT-001 | Fix balapan buka shift ID sama serentak (ditemukan CI oleh test balapan supervisor) | merged |
+| 2026-12-05 | chore/ai-team-planning | 1477fdb (#8) | QA SIT-00 | SIT-00 lulus bersyarat 44/47 (3 gagal = QA-E1-01/02), rekomendasi CSP | merged |
 
 ## 3. Log run agen
 | Tanggal | Story/tugas | Peran | Token | Durasi | Siklus review | Hasil | Catatan |
