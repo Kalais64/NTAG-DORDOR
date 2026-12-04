@@ -15,7 +15,7 @@ import { businessDateFor } from '../domain/business-date.js';
 import {
   defaultOpeningFloat,
   ensureBusinessDay,
-  findOpenShift,
+  findOpenShiftForShare,
   findShiftById,
   insertShift,
 } from '../infra/shift.repository.js';
@@ -113,7 +113,7 @@ export class OpenShift {
       if (same.deviceId === deviceId) return same;
       throw idConflict();
     }
-    const open = await findOpenShift(tx, deviceId);
+    const open = await findOpenShiftForShare(tx, deviceId);
     if (open) {
       throw new ApiException('SHIFT_ALREADY_OPEN', 'Perangkat ini sudah punya shift terbuka', {
         shiftId: open.id,

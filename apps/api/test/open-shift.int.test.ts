@@ -318,3 +318,72 @@ describe('AC4 open-shift.tenant-isolation', () => {
     expect(viaA).toMatchObject({ id: X, openingFloat: 200_000n, businessDate: '2026-12-08' });
   });
 });
+
+describe('balapan & kunci (review CORE_SHIFT-001)', () => {
+  beforeEach(closeAll);
+
+  it('ID sama dari perangkat sama serentak → satu baris + satu event (201 + 200)', async () => {
+    setClock('2026-12-09T03:00:00Z');
+    const id = uuidv7();
+    const [r1, r2] = await Promise.all([open(SARI_K1, { id }), open(SARI_K1, { id })]);
+    expect([r1.statusCode, r2.statusCode].sort()).toEqual([200, 201]);
+    expect(r1.json()).toEqual(r2.json());
+    expect((await shiftRows(id)).rows).toHaveLength(1);
+    expect((await events(id)).rows).toHaveLength(1);
+  });
+
+  it('2 ID berbeda dari perangkat sama serentak → 201 + 409 SHIFT_ALREADY_OPEN, satu shift open', async () => {
+    setClock('2026-12-09T04:00:00Z');
+    const ids = [uuidv7(), uuidv7()];
+    const res = await Promise.all(ids.map((id) => open(SARI_K1, { id })));
+    expect(res.map((r) => r.statusCode).sort()).toEqual([201, 409]);
+    const won = res.find((r) => r.statusCode === 201)?.json<ShiftWire>().id;
+    const lost = res.find((r) => r.statusCode === 409);
+    expect(lost && err(lost)).toMatchObject({
+      code: 'SHIFT_ALREADY_OPEN',
+      details: { shiftId: won },
+    });
+    const { rows } = await admin.query<{ id: string }>(
+      `select id from shift.shift where device_id = $1 and status = 'open'`,
+      [I.device.A_SNP_K1],
+    );
+    expect(rows.map((r) => r.id)).toEqual([won]);
+    const loser = ids.find((id) => id !== won) ?? '';
+    expect((await shiftRows(loser)).rows).toHaveLength(0);
+    expect((await events(loser)).rows).toHaveLength(0);
+  });
+
+  it('GET /shifts/current tanpa kunci: tidak menunggu UPDATE shift yang belum commit; facade tulis menunggu', async () => {
+    setClock('2026-12-09T05:00:00Z');
+    const id = uuidv7();
+    expect((await open(SARI_K1, { id })).statusCode).toBe(201);
+    const holder = await h.db.connect('admin');
+    const TIMEOUT = Symbol('timeout');
+    const within = <T>(p: Promise<T>, ms: number) =>
+      Promise.race([
+        p,
+        new Promise<typeof TIMEOUT>((r) => {
+          setTimeout(() => {
+            r(TIMEOUT);
+          }, ms);
+        }),
+      ]);
+    try {
+      await holder.query('begin');
+      await holder.query('update shift.shift set updated_at = now() where id = $1', [id]);
+      const read = await within(current(SARI_K1), 2_000);
+      expect(read).not.toBe(TIMEOUT);
+      expect(read !== TIMEOUT && read.json<{ shift: { id: string } }>().shift.id).toBe(id);
+
+      const locked = h.tenantDb.withTenant(forSeed(I.tenant.A), (tx) =>
+        CoreShift.currentShift(tx, I.device.A_SNP_K1),
+      );
+      expect(await within(locked, 500)).toBe(TIMEOUT);
+      await holder.query('rollback');
+      expect(await locked).toMatchObject({ id });
+    } finally {
+      await holder.query('rollback').catch(() => undefined);
+      await holder.end();
+    }
+  });
+});

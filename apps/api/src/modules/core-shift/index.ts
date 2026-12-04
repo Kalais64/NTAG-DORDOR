@@ -1,6 +1,6 @@
 // Facade publik core-shift. core-pos (BR-03-13), seed, dan akar komposisi hanya mengimpor dari sini.
 import type { Tx } from '../../platform/tenancy/index.js';
-import { findOpenShift } from './infra/shift.repository.js';
+import { findOpenShiftForShare } from './infra/shift.repository.js';
 import type { ShiftRecord } from './infra/shift.repository.js';
 
 export { CoreShiftModule } from './core-shift.module.js';
@@ -13,6 +13,6 @@ export const CoreShift = {
    * sampai transaksi pemanggil selesai (CORE_POS-002: pembayaran tidak masuk shift yang sedang ditutup).
    */
   async currentShift(tx: Tx, deviceId: string): Promise<ShiftRecord | null> {
-    return (await findOpenShift(tx, deviceId)) ?? null;
+    return (await findOpenShiftForShare(tx, deviceId)) ?? null;
   },
 } as const;

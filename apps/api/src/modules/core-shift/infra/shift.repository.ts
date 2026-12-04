@@ -54,21 +54,32 @@ export async function findShiftById(tx: Tx, id: string): Promise<ShiftRecord | u
   return row;
 }
 
-/**
- * Shift `open` perangkat (bukan `shift_overlap`). `FOR SHARE` (baris shift + hari usahanya): tutup shift/hari paralel
- * (UPDATE) menunggu transaksi pemanggil (mis. bayar order CORE_POS-002) selesai, jadi pembayaran tidak masuk shift yang
- * sedang ditutup. Tanpa `OF`: Drizzle menulis nama bertanda schema, sedangkan Postgres hanya menerima nama tanpa schema.
- */
+const openShiftOf = (tx: Tx, deviceId: string) =>
+  selectShift(tx).where(
+    and(
+      eq(shift.deviceId, deviceId),
+      eq(shift.status, 'open'),
+      sql`not ('shift_overlap' = any(${shift.flags}))`,
+    ),
+  );
+
+/** Shift `open` perangkat (bukan `shift_overlap`) tanpa kunci: hanya untuk baca (`GET /shifts/current`). */
 export async function findOpenShift(tx: Tx, deviceId: string): Promise<ShiftRecord | undefined> {
-  const [row] = await selectShift(tx)
-    .where(
-      and(
-        eq(shift.deviceId, deviceId),
-        eq(shift.status, 'open'),
-        sql`not ('shift_overlap' = any(${shift.flags}))`,
-      ),
-    )
-    .for('share');
+  const [row] = await openShiftOf(tx, deviceId);
+  return row;
+}
+
+/**
+ * Seperti `findOpenShift`, dengan `FOR SHARE` (baris shift + hari usahanya) untuk facade/use case tulis: tutup
+ * shift/hari paralel (UPDATE) menunggu transaksi pemanggil (mis. bayar order CORE_POS-002) selesai, jadi pembayaran
+ * tidak masuk shift yang sedang ditutup. Tanpa `OF`: Drizzle menulis nama bertanda schema, sedangkan Postgres hanya
+ * menerima nama tanpa schema.
+ */
+export async function findOpenShiftForShare(
+  tx: Tx,
+  deviceId: string,
+): Promise<ShiftRecord | undefined> {
+  const [row] = await openShiftOf(tx, deviceId).for('share');
   return row;
 }
 
