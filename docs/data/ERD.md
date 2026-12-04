@@ -359,7 +359,7 @@ Audit "ya" = perubahan masuk `audit_log` (nilai lama/baru). Setelan pajak hanya 
 | Perilaku `suspended` (01-13) | platform.platform_setting `billing.suspended_pos_mode` | platform | `finish_open_shift` | `finish_open_shift` / `block_all` | Admin Seduhin | ya |
 | Batas salah PIN (01-9) | platform.platform_setting `auth.pin_max_attempts` | platform | 5 | 3–10 | Admin Seduhin | ya |
 | Lama kunci PIN (01-9) | platform.platform_setting `auth.pin_lock_minutes` | platform | 15 mnt | 5–60; juga panjang jendela & lama tunda throttle perangkat | Admin Seduhin | ya |
-| Batas gagal PIN beruntun → blokir (01-9, CORE_IAM-002) | platform.platform_setting `auth.pin_max_consecutive_failures` | platform | 10 | 3–10 dan ≥ `auth.pin_max_attempts` (PIN = memorized secret, NIST SP 800-63B §5.2.2 / rev4 §5.1.1: ≤100; default 10 lebih ketat) | Admin Seduhin | ya |
+| Batas gagal PIN beruntun → blokir (01-9, CORE_IAM-002) | platform.platform_setting `auth.pin_max_consecutive_failures` | platform | 10 | 3–10 dan ≥ `auth.pin_max_attempts` (PIN = memorized secret, NIST SP 800-63B §5.2.2 / rev4 §3.2.2: ≤100; default 10 lebih ketat) | Admin Seduhin | ya |
 | Batas gagal PIN per perangkat (01-9, CORE_IAM-002) | platform.platform_setting `auth.pin_device_max_failures` | platform | 20 per `auth.pin_lock_minutes` | 10–100 | Admin Seduhin | ya |
 | Jendela login PIN offline (03-12) | platform.platform_setting `auth.offline_pin_window_hours` | platform | 24 jam | 1–72 | Admin Seduhin | ya |
 | Masa berlaku kode pairing (01-10) | platform.platform_setting `pairing.code_ttl_minutes` | platform | 10 mnt | 5–30 | Admin Seduhin | ya |

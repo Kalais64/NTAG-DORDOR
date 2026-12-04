@@ -87,8 +87,8 @@ kode `pg-boss@12.40.1` (`dist/plans.js`), versi exact di catalog `pnpm-workspace
    - **Migrasi instalasi yang ada** (kini dimiliki `migrator`): `ALTER SCHEMA pgboss OWNER TO sys_boss`, lalu `ALTER TABLE|SEQUENCE|
      FUNCTION|TYPE … OWNER TO sys_boss` per objek di schema `pgboss` (enumerasi `pg_class`/`pg_proc`/`pg_type`), idempoten. Bukan
      `REASSIGN OWNED BY migrator`, karena berlaku ke seluruh DB (ikut memindahkan tabel bisnis).
-   - **Runtime:** satu instance pg-boss di proses API ber-koneksi `sys_boss` (login sendiri, atau koneksi `migrator` dengan
-     `options=-c role=sys_boss`) dengan `supervise: true`, `schedule: true`, tanpa `work`. Kredensial `sys_boss` di env/secret
+   - **Runtime:** satu instance pg-boss di proses API ber-koneksi login `sys_boss` sendiri (bukan koneksi `migrator` +
+     `SET ROLE`/`options=-c role=…`) dengan `supervise: true`, `schedule: true`, tanpa `work`. Kredensial `sys_boss` di env/secret
      terpisah dari `app`/`sys_relay`/`migrator`.
    _Alternatif ditolak:_ `app` sebagai pemilik `pgboss` (melanggar "app bukan owner"; `app` bisa DROP tabel job) · `migrator` di runtime
    (kredensial pemilik semua tabel bisnis ada di proses API) · pemeliharaan dimatikan + cron eksternal (job aktif milik worker yang crash

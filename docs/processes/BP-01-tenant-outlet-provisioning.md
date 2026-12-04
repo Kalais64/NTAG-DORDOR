@@ -51,7 +51,7 @@ flowchart LR
   oleh pemegang izin `iam.pin.unlock` (BR-01-6, teraudit); batas dan durasi = setelan platform `auth.pin_*` yang diatur admin Seduhin (parameter keamanan, sama untuk semua kafe).
   Gagal PIN **beruntun** seorang staf (tidak direset oleh kunci sementara, hanya oleh login sukses staf itu, buka kunci, atau reset PIN)
   mencapai batas blokir (default 10, rentang 3–10 dan ≥ batas percobaan; PIN diverifikasi server = *memorized secret*,
-  [NIST SP 800-63B §5.2.2 / rev4 §5.1.1](https://pages.nist.gov/800-63-3/sp800-63b.html) membatasi ≤100; default 10 lebih ketat) → PIN **diblokir** sampai dibuka pemegang `iam.pin.unlock` (bukan diri sendiri) atau PIN direset.
+  [NIST SP 800-63B §5.2.2 / rev4 §3.2.2](https://pages.nist.gov/800-63-3/sp800-63b.html) membatasi ≤100; default 10 lebih ketat) → PIN **diblokir** sampai dibuka pemegang `iam.pin.unlock` (bukan diri sendiri) atau PIN direset.
   Gagal PIN semua staf di satu perangkat mencapai batas perangkat (default 20 per jendela `auth.pin_lock_minutes`, rentang 10–100) → semua
   login PIN di perangkat itu ditunda sampai jendela berakhir (cegah tebak PIN bergiliran antar nama). Ketiganya teraudit (CORE_IAM-002).
   Staf yang dinonaktifkan atau dicabut dari outlet ditolak pada request berikutnya walau token masih berlaku (CORE_IAM-003).

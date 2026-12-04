@@ -8,7 +8,7 @@
 tercatat, dan tablet kasir menunda login bila banyak PIN salah, agar tablet yang tertinggal di meja kasir tidak bisa dipakai menebak PIN.
 
 ## Aturan
-- **Dasar:** PIN kasir diverifikasi server, jadi tergolong *memorized secret* (NIST SP 800-63B §5.2.2 / rev4 §5.1.1): gagal beruntun
+- **Dasar:** PIN kasir diverifikasi server, jadi tergolong *memorized secret* (NIST SP 800-63B §5.2.2 / rev4 §3.2.2): gagal beruntun
   wajib dibatasi **≤100** ([NIST](https://pages.nist.gov/800-63-3/sp800-63b.html)). Default 10 dipakai sebagai pilihan lebih ketat
   (PIN 6 digit, perangkat kasir dipakai bersama). POS sejenis (Shopify POS, Square, Atlas)
   menyerahkan reset PIN staf ke pemilik/manajer ([Shopify](https://help.shopify.com/en/manual/sell-in-person/shopify-pos/manage-your-shopify-pos-pin),

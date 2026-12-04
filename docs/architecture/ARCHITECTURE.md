@@ -54,8 +54,8 @@ flowchart TB
   syarat aktivasi). Tepi `==>` = core-report membaca view `reporting.*` milik modul sumber (bukan facade, bukan join).
   Gabungan tepi tidak boleh bersiklus. Core **tidak pernah** memanggil modul opsional.
 - **Tepi antar modul inti** (core selalu aktif, jadi tepinya = izin memanggil facade, tidak memengaruhi aktivasi):
-  core-catalog → core-iam; core-shift → core-iam (`outletClock`), core-device (`enqueuePrint`); core-pos → core-iam (`hasPermission`, `outletCode`),
-  core-catalog (`variantsForSale`), core-shift (`currentShift`, implementasi `ShiftTenderPort`), core-device (`nextReceiptSeq`,
+  core-catalog → core-iam; core-shift → core-iam (`outletClock`, `hasPermission`), core-device (`enqueuePrint`); core-pos → core-iam (`hasPermission`, `outletCode`),
+  core-catalog (`variantsForSale`, `posMenu`), core-shift (`currentShift`, implementasi `ShiftTenderPort`), core-device (`nextReceiptSeq`,
   `enqueuePrint`); core-device → core-iam (`CoreIam.recordPosDevicePaired` / `revokeDeviceSessions` di transaksi pairing,
   BP-01.S6, story G1-3). Rincian: `docs/processes/README.md`.
 - **core-iam adalah akar; tidak memanggil modul lain kecuali lewat port di `platform/`** (port + adapter yang didaftarkan
