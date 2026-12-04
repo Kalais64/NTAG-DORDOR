@@ -47,6 +47,15 @@ export default defineConfig(
     },
   },
 
+  // NestJS (apps/api saja): class @Module()/@Controller() boleh tanpa member. Di luar API aturan
+  // strict tetap penuh (class kosong tanpa decorator tetap error). Keputusan supervisor.
+  {
+    files: ['apps/api/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-extraneous-class': ['error', { allowWithDecorator: true }],
+    },
+  },
+
   // Test: larang .only / .skip agar test tidak bisa "dilewati" diam-diam.
   {
     files: ['**/*.test.ts', '**/*.test.tsx', '**/*.spec.ts', '**/*.spec.tsx'],
