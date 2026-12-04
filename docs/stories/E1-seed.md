@@ -1,9 +1,13 @@
 # E1 — Data seed bersama
-_Dipakai semua story E1 (`PLATFORM-001..003`, `CORE_IAM-001`, `CORE_SHIFT-001`, `CORE_CATALOG-001`, `CORE_POS-001..003`). Data dev, bukan rahasia;
+_Dipakai semua story E1 (`PLATFORM-001..004`, `CORE_IAM-001`, `CORE_SHIFT-001`, `CORE_CATALOG-001`, `CORE_POS-001..003`). Data dev, bukan rahasia;
 tidak pernah dijalankan di lingkungan berisi data kafe nyata. ID memakai UUIDv7 tetap yang diekspor modul seed agar test deterministik._
 
-**Bagian:** 1 (`PLATFORM-001`) = tenant, outlet, `platform_setting`, peran & izin, staf, perangkat. 2 (`PLATFORM-002`) = setelan pajak &
-shift, metode bayar, katalog. Token perangkat dicetak oleh seed sejak `CORE_IAM-001`.
+**Bagian (pemilik = story yang membangun dan menguji seed-nya):**
+| Bagian | Pemilik | Isi | Catatan |
+|---|---|---|---|
+| 1 | **`PLATFORM-004`** | tenant, outlet, `platform_setting`, peran & izin, staf, perangkat | Tabel dari PLATFORM-001; peran & izin butuh `defaultRoles` + `syncSystemRoles` yang dibangun PLATFORM-004 (`apps/api/src/seed/e1.ts`) |
+| 2 | `PLATFORM-002` | setelan pajak & shift, metode bayar, katalog | Titik ekstensi `E1SeedExtension` (`seed/e1-part2.ts`) |
+| token | `CORE_IAM-001` | token perangkat dicetak ke konsol | `seed/device-tokens.ts` |
 **Cara jalan:** seed idempoten (jalan 2× = hasil sama). Baris level platform (`tenant`, `platform_setting`) ditulis role `migrator`;
 data tenant ditulis lewat `withTenant(forSeed(tenantId))` per tenant dengan role `app` (sekaligus membuktikan policy RLS mengizinkan tulis
 yang sah). `forSeed()` hanya boleh diimpor `src/seed` dan test (dependency-cruiser). Peran & izin diambil dari `defaultRoles` +

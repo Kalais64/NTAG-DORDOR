@@ -29,13 +29,14 @@ pernah bisa membocorkan data antar kafe.
 | platform | idempotency_record, outbox_event, audit_log | tenant | (`tenant_id`, `key`) unik; audit append-only; `outbox_event.seq` bigint unik, kosong sampai diisi relay saat publish (kursor SSE `?since=<seq>`; `id` tetap kunci idempotensi) |
 | iam | outlet, user, role, role_permission, user_outlet_role | tenant (outlet: akar) | `outlet.code` unik per tenant; (user, outlet) `NULLS NOT DISTINCT` |
 | device | device | outlet | `code` unik per outlet; `token_version` int (1) |
-Seed bagian 1 (`E1-seed.md`): tenant, outlet, `platform_setting`, peran & izin, staf ber-PIN, perangkat. Idempoten.
+Tabel untuk seed bagian 1 (`E1-seed.md`: tenant, outlet, `platform_setting`, peran & izin, staf ber-PIN, perangkat). Seed bagian 1
+sendiri dimiliki **PLATFORM-004** (butuh `defaultRoles` + `syncSystemRoles`).
 Tabel platform berikutnya (`subscription`, `outlet_module`, `user_tenant_membership`, `pairing_code`) punya `tenant_id` dan tidak masuk allowlist (`ERD.md` §1).
 
 ## Pembagian tugas
 | Peran | Tugas | Area file |
 |---|---|---|
-| BE | Schema Drizzle platform/iam/device, migrasi + policy RLS (+ policy/GRANT `sys_relay`), `withTenant` + `TenantContext`, seed bagian 1, 4 test | `apps/api/src/platform/tenancy/` (+ schema tenant, platform_setting, idempotency_record), `apps/api/src/platform/outbox/`, `apps/api/src/platform/audit/` (schema masing-masing), `apps/api/src/modules/core-iam/infra/`, `apps/api/src/modules/core-device/infra/`, `apps/api/drizzle/`, `apps/api/src/seed/` |
+| BE | Schema Drizzle platform/iam/device, migrasi + policy RLS (+ policy/GRANT `sys_relay`), `withTenant` + `TenantContext`, 4 test (seed bagian 1 dibangun PLATFORM-004) | `apps/api/src/platform/tenancy/` (+ schema tenant, platform_setting, idempotency_record), `apps/api/src/platform/outbox/`, `apps/api/src/platform/audit/` (schema masing-masing), `apps/api/src/modules/core-iam/infra/`, `apps/api/src/modules/core-device/infra/`, `apps/api/drizzle/`, `apps/api/src/seed/` |
 | FE | — | — |
 | DevOps | Skrip `db:migrate` (role `migrator`, juga memasang schema `pgboss`) dan `db:seed:e1`; role `sys_fn` di bootstrap (ADR-002); job CI integrasi menjalankan test sebagai `app`/`sys_relay` di Testcontainers | root `package.json`, `turbo.json`, `.github/workflows/` |
 

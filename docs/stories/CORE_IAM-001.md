@@ -32,9 +32,21 @@ email/kata sandi, sementara tenant dan outlet ditentukan oleh perangkat, bukan o
 ## Sketsa kontrak (`packages/contracts/src/iam/`)
 | Endpoint | Request (Zod, strict) | Respons |
 |---|---|---|
-| `GET /pos/staff` · header `Authorization: Device <token>` | — | `{ staff: [{ id: uuid, displayName }] }` staf aktif yang ditugaskan ke outlet perangkat |
-| `POST /auth/pin` · header sama | `{ userId: uuid, pin: string /^\d{6}$/ }` | 200 `{ accessToken, expiresIn: 900, user: { id, displayName, roleCode, permissions: string[] } }` · 401 `INVALID_CREDENTIALS` `{attemptsLeft}` · 401 `DEVICE_REVOKED`/`DEVICE_INVALID` · 403 `USER_NOT_IN_OUTLET` · 423 `PIN_LOCKED` `{lockedUntil}` |
-Galat memakai satu bentuk `{ code, message, details? }` (dipakai semua story E1).
+Semua path ditulis tanpa prefix; URL nyata = `API_PREFIX` (`'/api'`, `common/http.ts`) + path, mis. `GET /api/pos/staff`. `GET /health` di luar prefix.
+
+| Endpoint | Request (Zod, strict) | Respons |
+|---|---|---|
+| `GET /pos/staff` · header `Authorization: Device <token>` atau `Bearer <accessToken>` | — | 200 `{ outlet: { code, name, timezone: 'Asia/Jakarta'\|'Asia/Makassar'\|'Asia/Jayapura' }, staff: [{ id: uuid, displayName }] }` — outlet perangkat (dari token) + hanya staf `status = active` yang **punya PIN** (`pin_hash` terisi) dan ditugaskan ke outlet itu atau semua outlet, urut nama · 401 `UNAUTHENTICATED` / `DEVICE_REVOKED` / `DEVICE_INVALID` · 500 `INTERNAL` bila outlet perangkat tidak ada (data rusak, gagal tertutup) |
+| `POST /auth/pin` · header `Device` | `{ userId: uuid, pin: string /^\d{6}$/ }` | 200 `{ accessToken, expiresIn: 900, user: { id, displayName, roleCode, permissions: string[] } }` · 401 `INVALID_CREDENTIALS` `{attemptsLeft}` · 401 `UNAUTHENTICATED`/`DEVICE_REVOKED`/`DEVICE_INVALID` · 403 `USER_NOT_IN_OUTLET` · 423 `PIN_LOCKED` `{lockedUntil}` |
+
+Galat memakai satu bentuk `{ code, message, details? }`; daftar tunggal kode + status = `ERROR_STATUS` di `packages/contracts/src/common/http.ts`
+(dipakai semua story E1). Kode umum yang berlaku di **setiap** endpoint ber-auth, selain kode khusus endpoint:
+| Kode | HTTP | Kapan |
+|---|---|---|
+| `UNAUTHENTICATED` | 401 | Header `Authorization` tidak ada, skema tidak diizinkan endpoint (mis. token perangkat ke endpoint khusus Bearer), atau access token tidak sah/kedaluwarsa → FE meminta PIN ulang |
+| `NOT_FOUND` | 404 | Path tidak ada (mis. tanpa prefix `/api`) |
+| `VALIDATION` | 400 | Body/query tidak lolos Zod, JSON rusak, media type salah |
+| `INTERNAL` | 500 | Galat tak terduga; pesan asli hanya di log server, klien menerima pesan umum |
 Facade publik `apps/api/src/modules/core-iam/index.ts`: `CoreIam.outletClock(tx, outletId) → { timezone, dayCutoff: 'HH:MM' }` (dipakai
 CORE_SHIFT-001). Port `platform/auth`: `DeviceStatusPort.check(ctx, deviceId, ver) → 'active' | 'revoked' | 'stale'` (token DI),
 diimplementasikan `core-device` (`DeviceStatusAdapter`: baca `status` + `token_version` dalam `withTenant`, tulis `last_seen_at` ≥60 dtk
@@ -57,5 +69,6 @@ sekali) dan didaftarkan di `core-device.module.ts`; AuthGuard gagal saat startup
 | DevOps | Variabel keyring token (kunci aktif + `kid`) di `.env.example` + secret CI; job CI menjalankan Playwright dari config FE | `.env.example`, `.github/` |
 PR BE dan PR FE terpisah (METODE §Prinsip 4); PR FE mulai dari kontrak PR 1 dengan MSW. Bila salah satu PR melewati ±400 baris, story dipecah.
 
-**Di luar scope:** refresh token & `auth_session` (story berikut; E1 meminta PIN ulang saat 401), buka kunci oleh manager, PIN offline,
+**Di luar scope:** refresh token & `auth_session` (story berikut; E1 meminta PIN ulang saat 401), buka kunci oleh manager + blokir gagal beruntun + throttle perangkat (CORE_IAM-002),
+tolak token staf nonaktif (CORE_IAM-003), PIN offline,
 UI pairing & endpoint cabut perangkat, login backoffice email.

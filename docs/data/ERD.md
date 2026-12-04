@@ -1,13 +1,20 @@
 # ERD Konseptual — Seduhin (semua modul, Fase 1–3)
 _2026-12-02 · business-analyst · proses: `docs/processes/` · traceability: `ERD-traceability.md`. Skema fisik, indeks, dan
-policy RLS diturunkan backend-engineer. Atribut detail ditulis just-in-time; saat ini slice E1 + sebagian G1 (§4, rev. 2026-12-04). Semua setelan kebijakan: §5._
+policy RLS diturunkan backend-engineer. Atribut detail ditulis just-in-time; saat ini slice E1 + sebagian G1 + CORE_IAM-002/003 (§4, rev. 2026-12-04,
+dicocokkan dengan migrasi `apps/api/drizzle/0000–0006`). Semua setelan kebijakan: §5._
 
 ## 1. Konvensi
 - **Level:** `platform` (lintas tenant) · `tenant` (= brand, kolom `tenant_id`) · `outlet` (`tenant_id` + `outlet_id`).
 - Setiap entitas bisnis: `id` UUIDv7, `tenant_id`, `created_at`, `updated_at`; entitas level outlet menambah `outlet_id`.
+  `id` dibuat aplikasi; fungsi SQL yang menulis baris (mis. `platform.provision_tenant`) memakai `platform.uuid_v7()` (PG16 belum punya
+  `uuidv7()`; `EXECUTE` hanya `sys_fn`).
   Hanya tiga tabel tanpa `tenant_id` (allowlist PLATFORM-001): `platform.tenant`, `platform.platform_setting`, `platform.account`.
   Semua tabel lain di schema `platform` (termasuk `subscription`, `outlet_module`, `user_tenant_membership`, `pairing_code`) punya `tenant_id`.
-- **Relasi dalam satu modul** = foreign key. **Relasi lintas modul** = hanya simpan ID (tanpa FK, tanpa join); integritas dijaga
+- **Relasi dalam satu modul** = foreign key **yang menyertakan cakupan** (aturan data): anak level outlet menunjuk induk lewat FK komposit
+  3 kolom `(tenant_id, outlet_id, <induk>_id)` ke `UNIQUE(tenant_id, outlet_id, id)` induk, sehingga anak tidak bisa menunjuk induk di
+  outlet/tenant lain walau ID-nya diketahui (`order_line`/`payment` → `order`, `payment` → `outlet_payment_method`, `shift` → `business_day`);
+  anak level tenant memakai `(tenant_id, <induk>_id)` ke `UNIQUE(tenant_id, id)` (`product` → `category`, `role_permission` → `role`).
+  **Relasi lintas modul** = hanya simpan ID (tanpa FK, tanpa join); integritas dijaga
   lewat facade pemilik saat menulis dan event saat data sumber berubah. Laporan lintas modul lewat view `reporting.*` milik modul sumber.
 - Tipe logis: `Rupiah` = bigint rupiah utuh · `Qty` = desimal (14,4) · `UnitCost` = desimal (18,4) rupiah per satuan dasar
   (hanya biaya rata-rata/harga satuan bahan; hasil qty × UnitCost selalu dibulatkan ke `Rupiah`) · `Bp` = integer basis poin
@@ -21,7 +28,7 @@ policy RLS diturunkan backend-engineer. Atribut detail ditulis just-in-time; saa
 | Schema (modul) | Entitas | Jml | Fase |
 |---|---|---|---|
 | `platform` (lapisan platform) | tenant, subscription, platform_setting, account, user_tenant_membership, pairing_code, outlet_module, outbox_event, processed_event, idempotency_record, audit_log | 11 | 1 |
-| `iam` (core-iam) | outlet, user, role, role_permission, user_outlet_role, auth_session | 6 | 1 |
+| `iam` (core-iam) | outlet, user, role, role_permission, user_outlet_role, auth_session, pin_device_throttle | 7 | 1 |
 | `device` (core-device) | device, printer, print_route, print_job | 4 | 1 |
 | `catalog` (core-catalog) | category, product, variant, modifier_group, modifier_option, product_modifier_group, outlet_price, catalog_version | 8 | 1 |
 | `pos` (core-pos) | outlet_tax_settings, outlet_payment_method, payment_credential, receipt_counter, order, order_line, order_line_modifier, order_discount, payment, payment_webhook_event, refund, refund_line | 12 | 1 |
@@ -34,7 +41,7 @@ policy RLS diturunkan backend-engineer. Atribut detail ditulis just-in-time; saa
 | `crm` (mod-crm) | customer, loyalty_program, membership_tier, point_ledger, reward, promotion, voucher, promotion_redemption | 8 | 2 |
 | `delivery` (mod-delivery) | aggregator_connection, aggregator_menu_mapping, aggregator_order | 3 | 3 |
 | `accounting` (mod-accounting) | gl_account, posting_rule, fiscal_period, journal_entry, journal_line, expense | 6 | 3 |
-| **Total** | | **94** | |
+| **Total** | | **95** | |
 
 ```mermaid
 flowchart LR
@@ -80,7 +87,7 @@ erDiagram
 | account | platform | identitas login global; `active ⇄ disabled`; email unik global; tanpa `tenant_id`; role `app` tidak punya SELECT/tulis, diakses lewat fungsi SECURITY DEFINER |
 | user_tenant_membership | tenant | `invited → active → revoked`; unik (account, tenant); menunjuk `iam.user` tenant itu; dibaca lintas tenant saat login lewat fungsi teraudit |
 | pairing_code | outlet | `issued → used / expired`; sekali pakai, masa berlaku & batas percobaan dari `platform_setting`, disimpan sebagai hash; ditebus lewat fungsi teraudit (perangkat belum punya konteks tenant) |
-| outlet_module | outlet | `enabled` true/false + `config` setelan modul tervalidasi skema per modul (MOD_TABLE_QR, §5); unik (outlet, modul); punya `tenant_id`. Diubah hanya oleh platform (BP-01.S4), dicek terhadap matrix di `packages/contracts` (satu sumber): aktifkan ditolak bila tujuan tepi keras belum aktif, nonaktifkan ditolak selama turunan aktif (BR-01-3); setiap perubahan diaudit dan memancarkan outbox `OutletModuleEnabled` / `OutletModuleDisabled` dalam transaksi yang sama |
+| outlet_module | outlet | `enabled` true/false + `config` setelan modul tervalidasi skema per modul (MOD_TABLE_QR, §5); unik (outlet, modul); punya `tenant_id`. Diubah hanya oleh platform (BP-01.S4), dicek terhadap matrix di `packages/contracts` (satu sumber; direncanakan di F1-PLT-5, belum ada di kode): aktifkan ditolak bila tujuan tepi keras belum aktif, nonaktifkan ditolak selama turunan aktif (BR-01-3); setiap perubahan diaudit dan memancarkan outbox `OutletModuleEnabled` / `OutletModuleDisabled` dalam transaksi yang sama |
 | outbox_event | tenant | `pending → published`; `seq` bigint unik diisi relay saat publish = kursor SSE `?since=<seq>`; `id` UUIDv7 = kunci idempotensi handler (`processed_event`) |
 | processed_event | tenant | unik (event_id, handler); ditulis sekali |
 | idempotency_record | tenant | `in_progress → completed`; unik (tenant_id, key); simpan 30 hari (aturan sistem) |
@@ -94,11 +101,13 @@ erDiagram
   ROLE ||--o{ USER_OUTLET_ROLE : ""
   ROLE ||--|{ ROLE_PERMISSION : ""
   USER ||--o{ AUTH_SESSION : ""
+  OUTLET ||--o{ PIN_DEVICE_THROTTLE : "per perangkat (device_id)"
 ```
 | Entitas | Level | Siklus status / integritas |
 |---|---|---|
 | outlet | tenant (akar level outlet) | `setup → active ⇄ temporarily_closed → closed`; kode unik per tenant; `setup → active` hanya oleh core-iam (BR-01-2), `active` tidak turun otomatis |
-| user | tenant | profil staf di tenant: `active ⇄ disabled`; `account_id` kosong untuk staf PIN saja |
+| user | tenant | profil staf di tenant: `active ⇄ disabled`; `disabled` berlaku pada request berikutnya, token yang masih hidup ditolak (CORE_IAM-003); `account_id` kosong untuk staf PIN saja. PIN (BR-01-9): `normal → locked` (`pin_locked_until`, lepas otomatis atau dibuka `iam.pin.unlock`) · `normal/locked → blocked` (`pin_blocked_at`, gagal beruntun mencapai batas) · `blocked → normal` hanya lewat buka kunci `iam.pin.unlock` (audit) atau reset PIN |
+| pin_device_throttle | outlet | satu baris per perangkat, unik (tenant, `device_id`); jendela tetap: hitung gagal PIN semua staf di perangkat itu, mencapai batas → `blocked_until`; ditulis hanya core-iam (`device_id` = ID core-device, tanpa FK, agar tidak ada tepi core-iam → core-device) |
 | role | tenant | lima peran bawaan BR-01-6 (`is_system`) tidak bisa dihapus; peran baru belum ada di Fase 1; menyimpan batas diskon manual dan `defaults_version` (sync izin bawaan) |
 | role_permission | tenant | unik (role, permission) |
 | user_outlet_role | outlet | `outlet_id` kosong = semua outlet; unik (user, outlet) `NULLS NOT DISTINCT` |
@@ -157,10 +166,10 @@ erDiagram
 | outlet_payment_method | outlet | aktif/nonaktif; `code` unik per outlet (kunci seed idempoten); `qris_dynamic` hanya bila credential `active`; setelan per metode (wajib referensi, kedaluwarsa QRIS) |
 | payment_credential | outlet | `unverified → active → disabled`; rahasia terenkripsi |
 | receipt_counter | outlet | nomor nota order buatan server (QR, aggregator); naik monoton per (outlet, seri) |
-| order | outlet | `pending_acceptance → open → paid`; `pending_acceptance → rejected`; `open → voided`; `refund_status none/partial/full`; `fulfillment_status pending → ready → served` |
+| order | outlet | `(baru) → paid` (order tunai kasir: dibuat dan dibayar dalam satu transaksi, CORE_POS-002); `(baru) → open` / `pending_acceptance`; `pending_acceptance → open → paid`; `pending_acceptance → rejected`; `open → voided`; `refund_status none/partial/full`; `fulfillment_status pending → ready → served` |
 | order_line, order_line_modifier | outlet | baris `active → voided`; salinan nama/harga; `ready_at`/`served_at` diisi lewat facade atau kasir |
 | order_discount | outlet | sumber `manual/promotion/voucher/reward`; non-manual hanya lewat facade `CorePos.applyDiscount`; `source_id` ke crm |
-| payment | outlet | `pending → succeeded`, `pending → failed / expired / cancelled` |
+| payment | outlet | `(baru) → succeeded` (tunai: dicatat lunas saat diterima kasir, satu transaksi dengan order); `(baru) → pending → succeeded`, `pending → failed / expired / cancelled` (non-tunai) |
 | payment_webhook_event | outlet | `received → processed / rejected`; unik (provider, provider_event_id) |
 | refund, refund_line | outlet | `pending → succeeded / failed`; total refund ≤ total dibayar |
 
@@ -306,7 +315,8 @@ Semua entitas di bawah juga punya `id`, `tenant_id`, `created_at`, `updated_at` 
 | platform.platform_setting | `key` text unik · `value` json (tervalidasi skema per kunci, §5) · `updated_by` (admin Seduhin) · `updated_at`. Tanpa `tenant_id` |
 | platform.pairing_code | `tenant_id`, `outlet_id` · `code_hash` · `device_kind` · `expires_at` (dibuat + `pairing.code_ttl_minutes`) · `used_at`?, `used_by_device_id`? · `failed_attempts` int · `created_by` |
 | iam.outlet | `code` text 2–6 huruf kapital unik per tenant (prefiks nota) · `name` · `timezone` enum(Asia/Jakarta, Asia/Makassar, Asia/Jayapura) · `day_cutoff` time 00:00–12:00 (04:00) · `npwpd` text? · `receipt_header`/`receipt_footer` text · `status` · `first_pos_paired_at` Waktu? (diisi lewat `CoreIam.recordPosDevicePaired`) |
-| iam.user | `account_id`? · `display_name` · `pin_hash` text? (argon2id, 6 digit) · `pin_failed_count` int · `pin_locked_until` Waktu? · `status` |
+| iam.user | `account_id`? · `display_name` · `pin_hash` text? (argon2id, 6 digit) · `pin_failed_count` int (salah PIN sejak kunci terakhir; reset saat terkunci) · `pin_locked_until` Waktu? · `pin_consecutive_failures` int ≥0 (0; reset hanya oleh login sukses user itu, buka kunci, atau reset PIN; CORE_IAM-002) · `pin_blocked_at` Waktu? (diisi saat gagal beruntun mencapai batas; CORE_IAM-002) · `status` |
+| iam.pin_device_throttle | `outlet_id` · `device_id` (unik per tenant, ID core-device tanpa FK) · `window_started_at` Waktu · `failed_count` int ≥0 · `blocked_until` Waktu? · CORE_IAM-002; diubah dengan satu upsert atomik per percobaan gagal |
 | iam.role / role_permission | `code`, `name`, `is_system` bool, `manual_discount_limit_bp` Bp 0–10000 (Owner/Manager 10000, lainnya 0), `defaults_version` int (0; versi izin bawaan terakhir yang disinkron) / (`role_id`, `permission` text, mis. `pos.order.create`, `pos.payment.cash`, `shift.open`) |
 | iam.user_outlet_role | `user_id`, `role_id`, `outlet_id`? · unik (user, outlet) `NULLS NOT DISTINCT` |
 | iam.auth_session | `user_id` · `device_id`? · `kind` enum(backoffice, pos_pin) · `family_id` uuid · `refresh_token_hash` · `expires_at`, `revoked_at`? |
@@ -321,14 +331,14 @@ Semua entitas di bawah juga punya `id`, `tenant_id`, `created_at`, `updated_at` 
 | pos.outlet_tax_settings | `outlet_id` (unik) · `price_includes_tax` bool (false) · `tax_bp` Bp 0–1000 (1000) · `sc_bp` Bp 0–10000 (0) · `sc_base` enum(after_discount, before_discount) (after_discount) · `tax_on_service_charge` bool (true) · `cash_rounding_mode` enum(none, down) (none) · `cash_rounding_unit` int ∈ {100,500,1000} (100) · `version` int |
 | pos.outlet_payment_method | `outlet_id` · `code` text, unik (`tenant_id`, `outlet_id`, `code`) = kunci seed idempoten handler `OutletCreated` · `kind` enum(cash, qris_static, edc, qris_dynamic, aggregator, transfer) · `label` · `provider` enum(manual, midtrans) · `credential_id`? · `is_active` · `requires_reference` bool (true; qris_static/edc) · `qris_expiry_minutes` int 15–60 (15; qris_dynamic). Seed outlet baru (G1-4, `ON CONFLICT (tenant_id, outlet_id, code) DO NOTHING`): `cash` Tunai aktif · `qris_static` QRIS dan `edc` EDC aktif, `requires_reference` ya · `gofood`, `grabfood`, `shopeefood` kind `aggregator` nonaktif. Seed E1 (`E1-seed.md`) hanya `cash` |
 | device.print_route | `outlet_id` · `route_key` text (unik per outlet) · `printer_id` · `auto_print` bool (true). Rute perangkat ikut snapshot offline POS. `station:<id>` mengabaikan `auto_print` (selalu cetak) dan ditolak bila printernya `airprint` (BR-04-15) |
-| pos.order | `outlet_id` · `receipt_no` text unik per outlet (`OUTLET-DEVICE-urut`, sufiks bila bentrok) · `device_id` · `cashier_user_id` · `channel` enum(pos, table, qr, aggregator) · `service_type` enum(dine_in, take_away, delivery) · `status` · `fulfillment_status` · `business_date` date · `table_session_id`?, `customer_id`?, `label`? · salinan pajak: `price_includes_tax`, `tax_bp`, `sc_bp`, `sc_base`, `tax_on_service_charge`, `cash_rounding_mode`, `cash_rounding_unit`, `tax_settings_version` · uang (Rupiah): `gross_total`, `discount_total`, `net_total`, `taxable_net_total`, `service_charge`, `tax_total`, `rounding_total` (≤0), `grand_total`, `paid_total` · `refund_status` · `flags` set (`price_mismatch`, `shift_closed`, `shift_overlap`, `device_revoked`, `receipt_no_conflict`, `late_sync`) · `created_offline` bool · `client_created_at`, `paid_at` Waktu |
+| pos.order | `outlet_id` · `receipt_no` text unik per outlet (`OUTLET-DEVICE-urut`, sufiks bila bentrok) · `device_id`?, `cashier_user_id`? (wajib bila `channel = pos`, CHECK `order_pos_actor_ck`; boleh kosong untuk kanal selain `pos`, mis. pesanan QR atau aggregator) · `channel` enum(pos, table, qr, aggregator) · `service_type` enum(dine_in, take_away, delivery) · `status` · `fulfillment_status` · `business_date` date · `table_session_id`?, `customer_id`?, `label`? · salinan pajak: `price_includes_tax`, `tax_bp`, `sc_bp`, `sc_base`, `tax_on_service_charge`, `cash_rounding_mode`, `cash_rounding_unit`, `tax_settings_version` · uang (Rupiah): `gross_total`, `discount_total`, `net_total`, `taxable_net_total`, `service_charge`, `tax_total`, `rounding_total` (≤0), `grand_total`, `paid_total` · `refund_status` · `flags` set (`price_mismatch`, `shift_closed`, `shift_overlap`, `device_revoked`, `receipt_no_conflict`, `late_sync`) · `created_offline` bool · `client_created_at`, `paid_at` Waktu |
 | pos.order_line | `order_id` · `line_no` int · `variant_id`, `product_id` · `name_snapshot`, `variant_name_snapshot` · `unit_price`, `modifiers_total` Rupiah · `qty` Qty >0 · `taxable` bool · `gross_amount`, `discount_amount`, `net_amount` Rupiah · `status` · `void_reason`?, `voided_by`? · `submitted_at`, `ready_at`, `served_at` Waktu? |
-| pos.payment | `order_id` · `shift_id` · `payment_method_id` + salinan `kind` · `amount` Rupiah >0 (diterapkan ke order) · `tendered` Rupiah? · `change_amount` Rupiah (tunai) · `status` · `reference`? · `received_by` user · `paid_at` |
+| pos.payment | `order_id` · `shift_id`?, `received_by`? (user) — wajib bila pembayaran diterima kasir di POS (service mengisi dari `CoreShift.currentShift` perangkat dan user token; tunai E1: `received_by` = `order.cashier_user_id`); kosong hanya untuk pembayaran yang lunas tanpa kasir (webhook QRIS dinamis pesanan QR bayar online), yang masuk rekap hari usaha, bukan rekap shift · `payment_method_id` + salinan `kind` · `amount` Rupiah >0 (diterapkan ke order) · `tendered` Rupiah? · `change_amount` Rupiah ≥0 (tunai) · `status` · `reference`? · `paid_at` |
 | shift.business_day | `outlet_id` · `business_date` date (unik per outlet) · `status` · `closed_by`?, `closed_at`? |
 | shift.shift | `outlet_id`, `device_id`, `business_day_id` (diisi server) · `opened_by`, `opened_at`, `opening_float` Rupiah · `opened_offline` bool · `flags` set (`shift_overlap`) · `status` · `closed_by`?, `closed_at`?, `counted_cash` Rupiah?, `counted_denominations` json?, `expected_cash` Rupiah?, `variance` Rupiah?, `variance_reason`?, `variance_approved_by`?, `force_closed` bool |
 | platform.idempotency_record | (`tenant_id`, `key` uuid) unik · `scope` text · `request_hash` text · `status` · `response_status` int · `response_body` json · `expires_at` Waktu |
 | platform.outbox_event | `id` UUIDv7 (kunci idempotensi handler) · `tenant_id` · `outlet_id`? · `type` · `version` int (versi skema event) · `payload` json · `occurred_at`, `published_at`? · `seq` bigint? unik, kosong sampai relay mempublikasikan lalu diisi urut naik = kursor SSE `?since=<seq>` |
-| platform.audit_log | `tenant_id` (tanpa FK; untuk `tenant.provision` = ID tenant baru, juga saat ditolak) · `outlet_id`? · `actor_user_id`?, `actor_device_id`?, `actor_label`? (mis. `platform-cli`) · `action` text · `result` enum(ok, rejected) (ok) · `entity_type`, `entity_id` · `before`/`after` json · `reason`? · `approved_by`? · `occurred_at` |
+| platform.audit_log | `tenant_id` (tanpa FK; untuk `tenant.provision` = ID tenant baru, juga saat ditolak) · `outlet_id`? · `actor_user_id`?, `actor_device_id`?, `actor_label`? (mis. `platform-cli`) · `action` text · `result` enum(ok, rejected) (ok) · `entity_type`, `entity_id` · `before`/`after` json · `reason`? · `approved_by`? · `occurred_at`. Indeks: (`tenant_id`, `occurred_at`) untuk baca per tenant; (`action`, `occurred_at`) lintas tenant untuk rate-limit `tenant.provision` (dibaca `sys_fn`, hanya kolom `action`/`occurred_at`, PLATFORM-004) |
 
 **Invarian E1** (diuji di `packages/contracts/src/pos/pricing`): `net_total = gross_total − discount_total = Σ order_line.net_amount`;
 `grand_total = net_total + service_charge + (tax_total` bila exclude, atau PB1 atas SC bila include`) + rounding_total`
@@ -348,7 +358,9 @@ Audit "ya" = perubahan masuk `audit_log` (nilai lama/baru). Setelan pajak hanya 
 | Masa tenggang `past_due` (01-13) | platform.platform_setting `billing.past_due_grace_days` | platform | 7 hari | 0–30 | Admin Seduhin | ya |
 | Perilaku `suspended` (01-13) | platform.platform_setting `billing.suspended_pos_mode` | platform | `finish_open_shift` | `finish_open_shift` / `block_all` | Admin Seduhin | ya |
 | Batas salah PIN (01-9) | platform.platform_setting `auth.pin_max_attempts` | platform | 5 | 3–10 | Admin Seduhin | ya |
-| Lama kunci PIN (01-9) | platform.platform_setting `auth.pin_lock_minutes` | platform | 15 mnt | 5–60 | Admin Seduhin | ya |
+| Lama kunci PIN (01-9) | platform.platform_setting `auth.pin_lock_minutes` | platform | 15 mnt | 5–60; juga panjang jendela & lama tunda throttle perangkat | Admin Seduhin | ya |
+| Batas gagal PIN beruntun → blokir (01-9, CORE_IAM-002) | platform.platform_setting `auth.pin_max_consecutive_failures` | platform | 10 | 3–10 dan ≥ `auth.pin_max_attempts` (NIST SP 800-63B-4 §3.2.10: rahasia aktivasi/PIN ≤10) | Admin Seduhin | ya |
+| Batas gagal PIN per perangkat (01-9, CORE_IAM-002) | platform.platform_setting `auth.pin_device_max_failures` | platform | 20 per `auth.pin_lock_minutes` | 10–100 | Admin Seduhin | ya |
 | Jendela login PIN offline (03-12) | platform.platform_setting `auth.offline_pin_window_hours` | platform | 24 jam | 1–72 | Admin Seduhin | ya |
 | Masa berlaku kode pairing (01-10) | platform.platform_setting `pairing.code_ttl_minutes` | platform | 10 mnt | 5–30 | Admin Seduhin | ya |
 | Batas provisioning tenant per jam (PLATFORM-004) | platform.platform_setting `provisioning.max_per_hour` | platform | 5 | 1–50 | Admin Seduhin | ya |
@@ -361,7 +373,7 @@ Audit "ya" = perubahan masuk `audit_log` (nilai lama/baru). Setelan pajak hanya 
 | Tarif SC (01-7) | pos.outlet_tax_settings.sc_bp | outlet | 0% | 0–100% | Owner | ya |
 | Dasar SC (01-7) | pos.outlet_tax_settings.sc_base | outlet | setelah diskon | setelah/sebelum diskon | Owner | ya |
 | SC kena PB1 (01-7) | pos.outlet_tax_settings.tax_on_service_charge | outlet | ya | ya/tidak | Owner | ya |
-| Pembulatan tunai (04-4) | pos.outlet_tax_settings.cash_rounding_mode / _unit | outlet | nonaktif / 100 | nonaktif, ke bawah / 100, 500, 1.000 | Owner | ya |
+| Pembulatan tunai (04-4, 04-16) | pos.outlet_tax_settings.cash_rounding_mode / _unit | outlet | nonaktif / 100 | nonaktif, ke bawah / 100, 500, 1.000; total < kelipatan tidak dibulatkan (BR-04-16, usulan BA) | Owner | ya |
 | Metode bayar aktif (04-7, G1-5b) | pos.outlet_payment_method.is_active | outlet (per metode) | Tunai, QRIS statis, EDC aktif; GoFood/GrabFood/ShopeeFood nonaktif | aktif/nonaktif; Tunai selalu aktif (aturan sistem, jalur offline); QRIS dinamis hanya bila kunci terverifikasi | Owner | ya |
 | Cetak otomatis (04-15) | device.print_route.auto_print | outlet (per route_key) | ya (`receipt`, `order_copy`, `shift_report`) | ya/tidak; `station:<id>` selalu ya (aturan sistem) | Owner/Manager | ya |
 | Wajib no. referensi QRIS statis/EDC (04-7) | pos.outlet_payment_method.requires_reference | outlet (per metode) | ya | ya/tidak | Owner | ya |

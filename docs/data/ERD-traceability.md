@@ -22,7 +22,7 @@ Tulisan ke entitas modul lain selalu lewat facade pemiliknya dalam transaksi yan
 | BP-02.S6 | station_route | station, category, product |
 | BP-02.S7 | catalog_version (core-catalog saja, upsert lazy), outbox_event; handler mod-delivery: aggregator_menu_mapping, processed_event | category, product, variant, modifier_group, modifier_option, product_modifier_group, outlet_price, catalog_version, outlet_tax_settings, aggregator_connection, outbox_event |
 | BP-02.S8 | outlet_price, catalog_version, outbox_event | variant, outlet_price |
-| BP-03.S1 | auth_session, user | user, auth_session, user_outlet_role, role, role_permission, device, platform_setting |
+| BP-03.S1 | auth_session, user (hitung gagal/kunci/blokir PIN), pin_device_throttle, audit_log (`auth.pin_locked`/`pin_blocked`/`pin_unlocked`) | user, auth_session, user_outlet_role, role, role_permission, device, platform_setting, pin_device_throttle |
 | BP-03.S2 | shift, business_day, outbox_event | outlet_shift_settings, outlet, device, business_day, tenant |
 | BP-03.S3 | payment, refund (core-pos; `shift_id` dari facade `CoreShift.currentShift`) | shift (via facade core-shift) |
 | BP-03.S4 | cash_movement, audit_log, outbox_event | shift, outlet_shift_settings |
@@ -89,7 +89,7 @@ Diturunkan dari §1 (dua langkah pertama per kolom); setiap entitas di §2 muncu
 | Schema | Entitas (W · R) |
 |---|---|
 | `platform` | tenant (01.S1, 01.S8 · 01.S2, 01.S8) · subscription (01.S1, 01.S8 · 01.S2, 01.S8) · platform_setting (01.S8 · 01.S6, 03.S1) · account (01.S1, 01.S5 · 01.S1, 01.S5) · user_tenant_membership (01.S1, 01.S5 · 09.S6) · pairing_code (01.S6 · 01.S6) · outlet_module (01.S4 · 01.S4, 04.S1) · outbox_event (01.S1, 01.S2 · 02.S7, 05.S2) · processed_event (01.S2, 02.S7 · 01.S2, 05.S1) · idempotency_record (04.S1, 04.S5 · 04.S5, 04.S10) · audit_log (01.S1, 01.S3 · 09.S10) |
-| `iam` | outlet (01.S2 · 01.S3, 01.S4) · user (01.S1, 01.S5 · 03.S1) · role (01.S1, 01.S5 · 01.S5, 03.S1) · role_permission (01.S1, 01.S5 · 03.S1, 03.S8) · user_outlet_role (01.S1, 01.S5 · 03.S1, 03.S8) · auth_session (03.S1 · 03.S1) |
+| `iam` | outlet (01.S2 · 01.S3, 01.S4) · user (01.S1, 01.S5 · 03.S1) · role (01.S1, 01.S5 · 01.S5, 03.S1) · role_permission (01.S1, 01.S5 · 03.S1, 03.S8) · user_outlet_role (01.S1, 01.S5 · 03.S1, 03.S8) · auth_session (03.S1 · 03.S1) · pin_device_throttle (03.S1 · 03.S1) |
 | `device` | device (01.S6, 04.S10 · 01.S6, 03.S1) · printer (01.S6 · 03.S7, 04.S6) · print_route (01.S6 · 03.S7, 04.S6) · print_job (03.S7, 04.S6 · 05.S7) |
 | `catalog` | category (02.S1 · 02.S1, 02.S2) · product (02.S2 · 02.S3, 02.S6) · variant (02.S2 · 02.S4, 02.S5) · modifier_group (02.S3 · 02.S7, 04.S1) · modifier_option (02.S3 · 02.S4, 02.S7) · product_modifier_group (02.S3 · 02.S7, 04.S1) · outlet_price (02.S5, 02.S8 · 02.S7, 02.S8) · catalog_version (02.S7, 02.S8 · 02.S7) |
 | `pos` | outlet_tax_settings (01.S2, 01.S3 · 01.S3, 02.S7) · outlet_payment_method (01.S2, 01.S7 · 04.S5) · payment_credential (01.S7 · 01.S7, 04.S5) · receipt_counter (04.S1 · 04.S1) · order (04.S1, 04.S2 · 04.S2, 04.S3) · order_line (04.S1, 04.S3 · 04.S3, 04.S4) · order_line_modifier (04.S1, 04.S10 · 09.S3) · order_discount (04.S4, 08.S3 · 09.S3) · payment (03.S3, 04.S5 · 03.S7, 04.S6) · payment_webhook_event (04.S5 · 04.S5) · refund (03.S3, 04.S9 · 03.S7, 04.S9) · refund_line (04.S9 · 09.S3) |
@@ -103,4 +103,4 @@ Diturunkan dari §1 (dua langkah pertama per kolom); setiap entitas di §2 muncu
 | `delivery` | aggregator_connection (01.S4 · 02.S7, 04.S1) · aggregator_menu_mapping (02.S7 · 04.S1) · aggregator_order (04.S1, 04.S2 · 04.S2) |
 | `accounting` | gl_account (01.S4 · 01.S4, 09.S8) · posting_rule (01.S4 · 09.S8) · fiscal_period (01.S4, 09.S9 · 09.S8) · journal_entry (09.S8 · 09.S9) · journal_line (09.S8 · 09.S9) · expense (09.S8 · 09.S8) |
 
-**Hasil cek:** 76 langkah (BP-01..BP-09) semuanya punya ≥1 entitas; 94 entitas semuanya ditulis dan dibaca oleh ≥1 langkah. Tidak ada entitas yatim.
+**Hasil cek:** 76 langkah (BP-01..BP-09) semuanya punya ≥1 entitas; 95 entitas semuanya ditulis dan dibaca oleh ≥1 langkah. Tidak ada entitas yatim.
