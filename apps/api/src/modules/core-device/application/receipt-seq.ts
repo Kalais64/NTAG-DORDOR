@@ -1,11 +1,11 @@
 import { eq, sql } from 'drizzle-orm';
 
 import type { Tx } from '../../../platform/tenancy/index.js';
-import { CoreIam } from '../../core-iam/index.js';
 import { device } from '../infra/schema.js';
 
 export interface ReceiptSeq {
-  outletCode: string;
+  /** Outlet perangkat; pemanggil wajib mencocokkan dengan outlet token. Kode outlet = urusan core-iam. */
+  outletId: string;
   deviceCode: string;
   /** Urut nota perangkat setelah dinaikkan (1, 2, …). */
   seq: number;
@@ -36,6 +36,5 @@ export async function nextReceiptSeq(tx: Tx, deviceId: string): Promise<ReceiptS
       status: device.status,
     });
   if (row?.status !== 'active') throw new DeviceNotUsableError(deviceId);
-  const outletCode = await CoreIam.outletCode(tx, row.outletId);
-  return { outletCode, deviceCode: row.deviceCode, seq: row.seq };
+  return { outletId: row.outletId, deviceCode: row.deviceCode, seq: row.seq };
 }

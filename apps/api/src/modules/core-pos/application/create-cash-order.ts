@@ -25,14 +25,6 @@ import { findActiveCashMethodId, insertPaidCashOrder } from '../infra/order.repo
 import type { PaidOrderLineRow } from '../infra/order.repository.js';
 import { TaxSettingsRepository } from '../infra/tax-settings.repository.js';
 
-/** Outlet tanpa metode bayar `cash` aktif (provisioning/seed belum jalan): gagal tertutup → 500. */
-export class CashMethodNotFoundError extends Error {
-  override readonly name = 'CashMethodNotFoundError';
-  constructor(readonly outletId: string) {
-    super(`Metode bayar cash aktif untuk outlet ${outletId} tidak ada`);
-  }
-}
-
 /** `OUTLET-PERANGKAT-urut`, urut minimal 4 digit (`SNP-K1-0001`, setelah 9999 → `SNP-K1-10000`). */
 export const receiptNo = (outletCode: string, deviceCode: string, seq: number) =>
   `${outletCode}-${deviceCode}-${String(seq).padStart(4, '0')}`;
@@ -83,11 +75,18 @@ export class CreateCashOrder {
     const tax = await this.taxSettings.forOutlet(tx, outletId);
     const priced = this.price(sale, tax, req.payment.tendered);
     const paymentMethodId = await findActiveCashMethodId(tx, outletId);
-    if (paymentMethodId === undefined) throw new CashMethodNotFoundError(outletId);
+    if (paymentMethodId === undefined) {
+      throw new ApiException('PAYMENT_METHOD_INACTIVE', 'Metode bayar tunai tidak aktif', {
+        kind: 'cash',
+      });
+    }
 
     // ── tulisan
     const at = this.clock.now();
     const rs = await CoreDevice.nextReceiptSeq(tx, deviceId);
+    // AuthGuard sudah mencocokkan outlet perangkat; dicek ulang di transaksi ini (perangkat bisa dipindah).
+    if (rs.outletId !== outletId) throw new Error(`perangkat ${deviceId} bukan milik outlet token`);
+    const outletCode = await CoreIam.outletCode(tx, outletId);
     const lines: PaidOrderLineRow[] = sale.map((s, i) => {
       const p = priced.lines[i];
       if (p?.lineNo !== s.lineNo) throw new Error('urutan baris pricing tidak cocok');
@@ -104,7 +103,7 @@ export class CreateCashOrder {
     };
     const order = {
       id: orderId,
-      receiptNo: receiptNo(rs.outletCode, rs.deviceCode, rs.seq),
+      receiptNo: receiptNo(outletCode, rs.deviceCode, rs.seq),
       businessDate: shift.businessDate,
       serviceType: req.serviceType,
       label: req.label ?? null,

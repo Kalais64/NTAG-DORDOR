@@ -7,6 +7,7 @@ import { z } from 'zod';
 
 import { ApiException } from './api-exception.js';
 import { createApp } from './create-app.js';
+import { toApiError } from './error.filter.js';
 import { HealthController } from './health.controller.js';
 import { ZodBody, encodeResponse } from './zod.js';
 
@@ -114,6 +115,15 @@ describe('bootstrap HTTP', () => {
       message: 'PIN terkunci',
       details: { lockedUntil: '2026-12-04T10:00:00.000Z' },
     });
+  });
+
+  it('details ApiException tak lolos ApiErrorSchema → 500 INTERNAL + penyebab (issue Zod) untuk log', () => {
+    const bad = new ApiException('INSUFFICIENT_TENDER', 'x', { payable: -1n });
+    const r = toApiError(bad);
+    expect(r.status).toBe(500);
+    expect(r.body).toEqual({ code: 'INTERNAL', message: 'Terjadi galat di server' });
+    expect(r.cause).toBeInstanceOf(z.ZodError);
+    expect(toApiError(new ApiException('NO_OPEN_SHIFT', 'x')).cause).toBeUndefined();
   });
 
   it('CORS: origin Vite dev diizinkan (Idempotency-Key, expose Idempotent-Replayed); origin lain tidak', async () => {

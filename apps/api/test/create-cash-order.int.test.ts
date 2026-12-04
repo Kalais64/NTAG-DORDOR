@@ -305,6 +305,28 @@ describe('AC2 create-cash-order.rejections', () => {
     });
   });
 
+  it('metode Tunai outlet dinonaktifkan → 422 PAYMENT_METHOD_INACTIVE {kind: cash}, tanpa tulisan', async () => {
+    const deactivate = (active: boolean) =>
+      admin.query(`update pos.outlet_payment_method set is_active = $2 where id = $1`, [
+        I.paymentMethod.A_KMG,
+        active,
+      ]);
+    await deactivate(false);
+    try {
+      const before = await counts();
+      const res = await order(JOKO, { ...reqA, payment: { kind: 'cash', tendered: 77_000 } });
+      expect(res.statusCode).toBe(422);
+      expect(res.json()).toEqual({
+        code: 'PAYMENT_METHOD_INACTIVE',
+        message: 'Metode bayar tunai tidak aktif',
+        details: { kind: 'cash' },
+      });
+      expect(await counts()).toEqual(before);
+    } finally {
+      await deactivate(true);
+    }
+  });
+
   it('tanpa header Idempotency-Key → 400 IDEMPOTENCY_KEY_INVALID, tanpa tulisan', async () => {
     const before = await counts();
     const res = await call(SARI_K1, '/api/pos/orders', reqA);

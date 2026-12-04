@@ -40,6 +40,8 @@ describe('common/http', () => {
       { code: 'NO_OPEN_SHIFT' },
       { code: 'INSUFFICIENT_TENDER', message: 'x' },
       { code: 'INSUFFICIENT_TENDER', message: 'x', details: { payable: -1 } },
+      { code: 'PAYMENT_METHOD_INACTIVE', message: 'x' },
+      { code: 'PAYMENT_METHOD_INACTIVE', message: 'x', details: { kind: 'kupon' } },
     ];
     for (const b of bad) expect(ApiErrorSchema.safeParse(b).success).toBe(false);
   });

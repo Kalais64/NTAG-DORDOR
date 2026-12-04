@@ -12,13 +12,20 @@ function statusOf(err: unknown): number | undefined {
   return typeof s === 'number' ? s : undefined;
 }
 
-/** Galat apa pun → bentuk kontrak. Pesan galat internal (5xx) tidak pernah dikirim ke klien. */
-export function toApiError(err: unknown): { status: number; body: ApiErrorWire } {
+/**
+ * Galat apa pun → bentuk kontrak. Pesan galat internal (5xx) tidak pernah dikirim ke klien. `cause` = galat
+ * tambahan untuk log saja (mis. issue Zod saat `details` ApiException tidak lolos `ApiErrorSchema`).
+ */
+export function toApiError(err: unknown): { status: number; body: ApiErrorWire; cause?: unknown } {
   if (err instanceof ApiException) {
     try {
       return { status: err.status, body: err.toBody() };
-    } catch {
-      return { status: 500, body: { code: 'INTERNAL', message: 'Terjadi galat di server' } };
+    } catch (cause) {
+      return {
+        status: 500,
+        body: { code: 'INTERNAL', message: 'Terjadi galat di server' },
+        cause,
+      };
     }
   }
   const status = statusOf(err);
@@ -42,8 +49,15 @@ export class ApiErrorFilter implements ExceptionFilter {
   private readonly logger = new Logger('ApiErrorFilter');
 
   catch(err: unknown, host: ArgumentsHost): void {
-    const { status, body } = toApiError(err);
+    const { status, body, cause } = toApiError(err);
     if (status >= 500) this.logger.error(err instanceof Error ? (err.stack ?? err.message) : err);
+    if (cause !== undefined) {
+      // Penyebab encode gagal (mis. issue Zod pada `details`); tidak ditelan, tidak dikirim ke klien.
+      this.logger.error(
+        'ApiException gagal di-encode lewat ApiErrorSchema',
+        cause instanceof Error ? (cause.stack ?? cause.message) : cause,
+      );
+    }
     void host.switchToHttp().getResponse<FastifyReply>().status(status).send(body);
   }
 }

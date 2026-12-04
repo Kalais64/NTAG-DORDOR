@@ -2,19 +2,10 @@ import { z } from 'zod';
 
 import { BusinessDateSchema } from '../common/http.js';
 import { RupiahCodec, SignedRupiahCodec } from '../common/rupiah.js';
+import { PaymentMethodKindSchema } from './payment-method.js';
 
 // Event outbox core-pos v1 (ADR-001 §9: skema Zod per versi). Payload jsonb = bentuk wire (Rupiah angka).
 // Menambah field opsional = versi sama; mengubah/menghapus field = versi baru.
-
-/** Jenis metode bayar (`pos.payment_method_kind`). */
-export const PaymentMethodKindSchema = z.enum([
-  'cash',
-  'qris_static',
-  'edc',
-  'qris_dynamic',
-  'aggregator',
-  'transfer',
-]);
 
 /** Baris order dikirim ke dapur/bar (BP-05). Pendengar: mod-kds, mod-crm, mod-table-qr. */
 export const ORDER_SUBMITTED = { type: 'OrderSubmitted', version: 1 } as const;
@@ -50,6 +41,5 @@ export const OrderPaidV1Schema = z.object({
   payments: z.array(z.object({ kind: PaymentMethodKindSchema, amount: RupiahCodec })).min(1),
 });
 
-export type PaymentMethodKind = z.output<typeof PaymentMethodKindSchema>;
 export type OrderSubmittedV1 = z.output<typeof OrderSubmittedV1Schema>;
 export type OrderPaidV1 = z.output<typeof OrderPaidV1Schema>;

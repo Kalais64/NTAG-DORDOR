@@ -27,7 +27,7 @@ const submitted = {
   businessDate: '2026-12-02',
   lines: [
     {
-      orderLineId: I.order.B_SNP,
+      orderLineId: '01a22ee6-b000-7000-8000-0000a10a1001',
       productId: I.catalogA.arenLatte,
       variantId: I.catalogA.medium,
       qty: 1,
