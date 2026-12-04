@@ -1,6 +1,6 @@
 # CORE_IAM-003 — Tolak token staf yang dinonaktifkan atau dicabut dari outlet (cek per request)
 **Modul:** CORE_IAM (+ AuthGuard & port `UserStatusPort` di `platform/auth`) · **BP:** BP-01.S5, BP-03.S1; BR-01-9, BR-01-11
-· **Estimasi:** ≤0,5 hari agen · **Status:** Draf — menunggu review supervisor
+· **Estimasi:** ≤0,5 hari agen · **Status:** Ready (supervisor)
 **Dependensi:** CORE_IAM-001 (AuthGuard, `DeviceStatusPort`) · **Wajib di-merge paling lambat bersama** G1-6 (fitur nonaktifkan staf /
 ubah penugasan outlet) · **Konteks (≤5):** `CLAUDE.md`, `BP-01` (BR-01-9), `ERD.md` §3–4, `CORE_IAM-001.md`, `E1-seed.md`.
 

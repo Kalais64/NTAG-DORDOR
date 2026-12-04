@@ -1,6 +1,6 @@
 # CORE_IAM-002 — Blokir PIN gagal beruntun, buka kunci oleh Manager, throttle per perangkat
 **Modul:** CORE_IAM · **BP:** BP-03.S1, BP-01.S5; BR-01-6, BR-01-9, BR-03-12 · **Backlog:** F1-IAM-1 · **Estimasi:** ≤1 hari agen
-· **Status:** Draf — menunggu review supervisor
+· **Status:** Ready (supervisor)
 **Dependensi:** CORE_IAM-001 (login PIN + kunci sementara), PLATFORM-004 (`syncSystemRoles`) · **Dibutuhkan oleh:** pilot (syarat review CORE_IAM-001)
 **Konteks (≤5):** `CLAUDE.md`, `BP-01` (BR-01-9), `ERD.md` §3–5, `CORE_IAM-001.md`, `E1-seed.md`.
 
@@ -8,9 +8,9 @@
 tercatat, dan tablet kasir menunda login bila banyak PIN salah, agar tablet yang tertinggal di meja kasir tidak bisa dipakai menebak PIN.
 
 ## Aturan
-- **Dasar:** [NIST SP 800-63B-4 §3.2.10](https://pages.nist.gov/800-63-4/sp800-63b/authenticators): rahasia aktivasi boleh PIN numerik dan
-  gagal beruntunnya dibatasi **≤10** lalu autentikatornya dinonaktifkan; §3.2.2: batas umum ≤100, boleh lebih rendah. PIN kasir 6 digit di
-  perangkat terpasang = pola "sesuatu yang dimiliki (perangkat) + PIN", jadi dipakai batas 10. POS sejenis (Shopify POS, Square, Atlas)
+- **Dasar:** PIN kasir diverifikasi server, jadi tergolong *memorized secret* (NIST SP 800-63B §5.2.2 / rev4 §5.1.1): gagal beruntun
+  wajib dibatasi **≤100** ([NIST](https://pages.nist.gov/800-63-3/sp800-63b.html)). Default 10 dipakai sebagai pilihan lebih ketat
+  (PIN 6 digit, perangkat kasir dipakai bersama). POS sejenis (Shopify POS, Square, Atlas)
   menyerahkan reset PIN staf ke pemilik/manajer ([Shopify](https://help.shopify.com/en/manual/sell-in-person/shopify-pos/manage-your-shopify-pos-pin),
   [Atlas](https://help.atlas.kitchen/merchant-portal/reset-pin)).
 - **Tiga lapis** (setelan platform, ERD §5): kunci sementara CORE_IAM-001 (`auth.pin_max_attempts` 5 → `auth.pin_lock_minutes` 15) ·
@@ -30,6 +30,8 @@ tercatat, dan tablet kasir menunda login bila banyak PIN salah, agar tablet yang
   `pin_failed_count`, `pin_locked_until`, `pin_consecutive_failures`, `pin_blocked_at`. Target tidak terkunci → 200 tanpa perubahan & tanpa audit.
 - **Audit** (`platform.audit_log`, transaksi yang sama): `auth.pin_blocked` (aktor = target, perangkat), `auth.pin_unlocked` (aktor = pembuka,
   `entity` = target, `before` status PIN, `reason`), `auth.pin_device_throttled` (aktor = perangkat). Tanpa outbox (tidak ada pendengar).
+- **Pemulihan bila Owner satu-satunya terblokir** (tidak ada pemegang `iam.pin.unlock` lain): Owner login kata sandi di backoffice lalu
+  reset PIN dirinya (G1-2/G1-6; reset mengosongkan empat kolom PIN), atau operator memakai CLI G1-9 (resolve `--tenant-code` + audit).
 - **Offline (untuk story PIN offline, BR-03-12):** batas yang sama dihitung lokal; staf `blocked` tidak ikut snapshot PIN offline.
 
 ## Acceptance criteria

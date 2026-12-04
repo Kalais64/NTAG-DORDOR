@@ -373,7 +373,7 @@ Audit "ya" = perubahan masuk `audit_log` (nilai lama/baru). Setelan pajak hanya 
 | Tarif SC (01-7) | pos.outlet_tax_settings.sc_bp | outlet | 0% | 0–100% | Owner | ya |
 | Dasar SC (01-7) | pos.outlet_tax_settings.sc_base | outlet | setelah diskon | setelah/sebelum diskon | Owner | ya |
 | SC kena PB1 (01-7) | pos.outlet_tax_settings.tax_on_service_charge | outlet | ya | ya/tidak | Owner | ya |
-| Pembulatan tunai (04-4, 04-16) | pos.outlet_tax_settings.cash_rounding_mode / _unit | outlet | nonaktif / 100 | nonaktif, ke bawah / 100, 500, 1.000; total < kelipatan tidak dibulatkan (BR-04-16, usulan BA) | Owner | ya |
+| Pembulatan tunai (04-4, 04-16) | pos.outlet_tax_settings.cash_rounding_mode / _unit | outlet | nonaktif / 100 | nonaktif, ke bawah / 100, 500, 1.000; total < kelipatan tidak dibulatkan (BR-04-16) | Owner | ya |
 | Metode bayar aktif (04-7, G1-5b) | pos.outlet_payment_method.is_active | outlet (per metode) | Tunai, QRIS statis, EDC aktif; GoFood/GrabFood/ShopeeFood nonaktif | aktif/nonaktif; Tunai selalu aktif (aturan sistem, jalur offline); QRIS dinamis hanya bila kunci terverifikasi | Owner | ya |
 | Cetak otomatis (04-15) | device.print_route.auto_print | outlet (per route_key) | ya (`receipt`, `order_copy`, `shift_report`) | ya/tidak; `station:<id>` selalu ya (aturan sistem) | Owner/Manager | ya |
 | Wajib no. referensi QRIS statis/EDC (04-7) | pos.outlet_payment_method.requires_reference | outlet (per metode) | ya | ya/tidak | Owner | ya |

@@ -94,7 +94,7 @@ flowchart LR
   **Saat sinkron:** server mencatat `print_job` `origin=offline_local` berstatus `printed` dalam transaksi order yang sama, tanpa
   mencetak ulang. iPad offline tanpa printer AirPrint di LAN tidak bisa mencetak: struk hanya tampil di layar dan bisa dicetak ulang
   setelah online (job `server` biasa).
-- **BR-04-16** _(Usulan BA, menunggu keputusan PM/supervisor)_ Pembulatan tunai tidak pernah menghasilkan tagihan 0: bila kelipatan ke
+- **BR-04-16** Pembulatan tunai tidak pernah menghasilkan tagihan 0: bila kelipatan ke
   bawah dari total = 0 (total > 0 tetapi < kelipatan), total tidak dibulatkan (pembulatan 0, ditagih = total). Contoh: kelipatan 1.000,
   total Rp800 → ditagih Rp800, bukan Rp0. Alasan: item murah (air mineral, topping) tetap bisa dibayar, pendapatan & PB1 tidak hilang, dan
   `payment.amount > 0` (ERD §4). Aturan sistem, bukan setelan; berlaku sama di server dan POS (`applyCashRounding`, CORE_POS-001).

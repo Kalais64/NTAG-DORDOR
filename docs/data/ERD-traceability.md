@@ -22,7 +22,7 @@ Tulisan ke entitas modul lain selalu lewat facade pemiliknya dalam transaksi yan
 | BP-02.S6 | station_route | station, category, product |
 | BP-02.S7 | catalog_version (core-catalog saja, upsert lazy), outbox_event; handler mod-delivery: aggregator_menu_mapping, processed_event | category, product, variant, modifier_group, modifier_option, product_modifier_group, outlet_price, catalog_version, outlet_tax_settings, aggregator_connection, outbox_event |
 | BP-02.S8 | outlet_price, catalog_version, outbox_event | variant, outlet_price |
-| BP-03.S1 | auth_session, user (hitung gagal/kunci/blokir PIN), pin_device_throttle, audit_log (`auth.pin_locked`/`pin_blocked`/`pin_unlocked`) | user, auth_session, user_outlet_role, role, role_permission, device, platform_setting, pin_device_throttle |
+| BP-03.S1 | auth_session, user (hitung gagal/kunci/blokir PIN), pin_device_throttle, audit_log (`auth.pin_locked`/`pin_blocked`/`pin_unlocked`/`pin_device_throttled`) | user, auth_session, user_outlet_role, role, role_permission, device, platform_setting, pin_device_throttle |
 | BP-03.S2 | shift, business_day, outbox_event | outlet_shift_settings, outlet, device, business_day, tenant |
 | BP-03.S3 | payment, refund (core-pos; `shift_id` dari facade `CoreShift.currentShift`) | shift (via facade core-shift) |
 | BP-03.S4 | cash_movement, audit_log, outbox_event | shift, outlet_shift_settings |
