@@ -16,12 +16,12 @@ Legenda: **Frek** T = tiap transaksi, H = harian, M = mingguan, J = jarang · **
 | P3 | Grid tile teks + filter kategori (tanpa foto) | cari item cepat | T | W | CORE_POS-003 | W | [21] |
 | P4 | Sheet varian + modifier, varian/opsi default sudah terpilih | pesanan kopi berkustom | T | W,K | POS modifier ×1, CATALOG modifier ×2 | W | [20], F3 |
 | P5 | Catatan item (di balik 1 ketuk) + nama panggilan opsional (`order.label`) | permintaan khusus, memanggil pelanggan | H | K | dalam P4/CORE_POS-003 | W | BR-05-7 |
-| P6 | Ubah qty/hapus baris sebelum dikirim, tanpa PIN | salah ketuk | T | W | CORE_POS-003 | W | F6 |
+| P6 | Ubah qty/hapus baris yang belum di-submit/disimpan sebagai open bill, tanpa PIN | salah ketuk | T | W | CORE_POS-003 | W | BR-04-9, F6 |
 | P7 | Tipe layanan dine-in/take away (ingat pilihan terakhir perangkat) | PB1/laporan per tipe | T | K | +0 | W | BR-04-1 |
-| P8 | Tunai: tombol Uang pas + nominal cepat dinamis + kembalian besar | hitung kembalian, antre | T | U,W | CORE_POS-002/003 | W | [1][2][3][22], F8 |
+| P8 | Tunai: tombol Uang pas + nominal cepat dinamis (dari total setelah pembulatan tunai) + kembalian besar | hitung kembalian, antre | T | U,W | CORE_POS-002/003; nominal cepat di POS QRIS/EDC | W | [1][2][3][22], F8 |
 | P9 | QRIS statis/EDC dikonfirmasi kasir (+4 digit ref, setelan) | metode bayar dominan | T | U | POS QRIS/EDC ×1 | W | [18][S12] |
 | P10 | Metode "GoFood/GrabFood/ShopeeFood" (harga POS, terdaftar nonaktif) | catat order ojol tanpa modul DELIVERY | H | U | G1-4 (+0) | W | BP-04, F7 |
-| P11 | Struk tercetak otomatis + cetak ulang dari daftar nota shift | bukti bayar, printer macet | T | K | G1-10 ×2 | W | BR-04-15, F2 |
+| P11 | Struk tercetak otomatis (`auto_print`; iPad AirPrint: tombol Cetak + dialog) + cetak ulang dari daftar nota shift | bukti bayar, printer macet | T | K | G1-10 ×2 | W | BR-04-15, F2 |
 | P12 | Open bill: simpan (nama/no. meja teks), tambah item, lunasi | dine-in bayar belakangan | H | W | POS open bill ×2 | W | [17] |
 | P13 | Diskon manual per order (%/Rp) + komplimen baris; PIN di atas batas peran | promo, komplimen terkendali | H | U | POS diskon ×1 | W | BR-04-5 |
 | P14 | Void baris/order (alasan + PIN, online) | pesanan batal | H | U,K | POS void ×1 | W | [S6] |
@@ -33,7 +33,7 @@ Legenda: **Frek** T = tiap transaksi, H = harian, M = mingguan, J = jarang · **
 | P20 | Terima/tolak pesanan QR (bunyi + daftar) | pesanan QR masuk | H | W | ikut TABLE_QR | W* | BR-04-13 |
 | P21 | Split tender (tunai + QRIS dalam satu nota) | pelanggan kurang tunai | M | U | +1 | N | BR-04-6 |
 | P22 | Refund parsial; pisah/gabung bill; pindah meja | grup bayar sendiri-sendiri (counter: bayar per orang saat pesan) | M | W | +2–3 | N | [S10] |
-| P23 | Tandai siap/diserahkan manual (KDS nonaktif) | hanya berguna untuk status QR | H | — | ikut TABLE_QR | N | BP-04.S11 |
+| P23 | Tombol kasir "Siap" per order (KDS nonaktif atau stasiun mode `ticket`) | tanpa ini pelanggan QR tak pernah melihat "siap" (Q4) | H | W | ikut TABLE_QR (+0 di story TABLE_QR) | W* | BP-04.S11, BR-05-5 |
 | P24 | Buka laci tanpa transaksi; kalkulator per pecahan | tukar uang; hitung kas | H | U | +1 | N | BP-03.S5–S6 |
 | P25 | Cari menu (ketik); member/poin/voucher; struk WA/email; harga per kanal ojol | — | M | — | CRM F2, DELIVERY F3 | N | — |
 | P26 | Foto di tile; item harga terbuka (custom amount) | foto memperlambat pindai & membesarkan snapshot offline; harga terbuka melewati katalog & audit harga | — | K | — | B | BR-02-4 |
@@ -51,7 +51,7 @@ E. Ganti kasir **≤8** (Kunci + nama + 6 digit). F. Tandai habis **≤2**. Prat
 | K1 | Rute kategori → stasiun (bar/dapur) + stasiun bawaan | minuman ke bar, makanan ke dapur | T | K | KDS tiket ×1 | W | BR-05-1, BR-02-12 |
 | K2 | Tiket cetak per stasiun (default `ticket`) | kafe kecil tanpa tablet tambahan | T | W | KDS tiket | W | [8] |
 | K3 | Layar grid tiket FIFO, real-time + catch-up `since` | tiket hilang/basah | T | K | KDS layar ×2 | W | [8] |
-| K4 | **Bump 1 ketuk → siap**, urungkan 5 dtk | barista sibuk, tangan basah | T | W | dalam K3 | W | [4][5], F1 |
+| K4 | **Bump 1 ketuk → siap**, urungkan 5 dtk di klien (aturan sistem; Square 3 dtk [4]) | barista sibuk, tangan basah | T | W | dalam K3 | W | [4][5], BR-05-5, F1 |
 | K5 | Timer warna peringatan/terlambat + bunyi tiket baru | pesanan terlupa | T | W | dalam K3 (setelan ada) | W | [7] |
 | K6 | Item batal dicoret + slip BATAL | membuat minuman yang sudah dibatalkan | H | U | dalam K2/K3 | W | BR-05-6 |
 | K7 | Recall tiket selesai + cetak ulang | salah bump, kertas macet | H | K | dalam K3 | W | [4][6] |
@@ -102,8 +102,8 @@ E. Ganti kasir **≤8** (Kunci + nama + 6 digit). F. Tandai habis **≤2**. Prat
 |---|---|---|---|---|---|---|---|
 | C1 | `provision:tenant` | daftarkan kafe pilot | J | — | PLATFORM-004 | W | ADR-002 |
 | C2 | Reset kata sandi owner | owner lupa sandi | J | — | G1-9 | W | ADR-002 |
-| C3 | Ubah izin peran & batas diskon per peran | pengganti editor peran (U2) | J | U | **belum ada story** | W | BR-01-6, F5 |
-| C4 | Aktif/nonaktif modul per outlet (cek matrix) | pengganti toggle modul | J | — | **belum ada story** | W | BR-01-3, F5 |
+| C3 | Ubah izin peran & batas diskon per peran | pengganti editor peran (U2) | J | U | G1-11 | W | BR-01-6, F5 |
+| C4 | Aktif/nonaktif modul per outlet (cek matrix, `OutletModuleEnabled`) | pengganti toggle modul | J | — | story ModuleGuard (+0) | W | BR-01-3, F5 |
 | C5 | Kuota outlet, status langganan, setelan platform; daftar tenant/kesehatan | — | J | — | +1–2 | N | BR-01-2/13 |
 | C6 | UI admin web; masuk sebagai owner (impersonate) | — | — | — | — | B | ROADMAP §3 (>10 tenant); risiko akses lintas tenant |
 
@@ -112,27 +112,39 @@ E. Ganti kasir **≤8** (Kunci + nama + 6 digit). F. Tandai habis **≤2**. Prat
 ## 6. Ringkasan
 | Interface | Wajib | Nanti | Buang |
 |---|---|---|---|
-| POS kasir | 20 (P20 ikut QR) | 5 baris (±10 fitur) | 2 baris (6 fitur) |
+| POS kasir | 21 (P20, P23 ikut QR) | 4 baris (±9 fitur) | 2 baris (6 fitur) |
 | KDS | 8 | 2 baris (5 fitur) | 1 baris (3 fitur) |
 | Backoffice | 9 (B9 ikut modul) | 4 baris (±16 fitur) | 1 baris |
 | QR self-order | 6 (semua ikut keputusan pangkas QR) | 1 baris (6 fitur) | 1 baris (7 fitur) |
 | CLI operator | 4 | 1 baris | 1 baris |
 
-## 7. Usulan (butuh keputusan PM/supervisor sebelum berlaku)
-| # | Usulan | Bukti | Yang berubah bila diterima |
+## 7. Keputusan seleksi F1–F8 (isi final; berlaku setelah putusan PM + supervisor r2)
+| # | Isi final | Bukti | Diterapkan di |
 |---|---|---|---|
-| F1 | KDS: transisi `new → ready` langsung (bump 1 ketuk, urungkan 5 dtk = aturan sistem); timer tiket berhenti di `ready`; `in_progress` opsional; `served` hanya bila TABLE_QR/DELIVERY aktif atau diisi kasir | Square/Toast selesai 1 ketuk [4][5]; majoo ≥3 ketuk [7] | BR-05-5, BP-05.S3/S5, ERD siklus `kds_ticket` |
-| F2 | Setelan baru `device.print_route.auto_print`: default **ya** untuk `receipt`, **tidak** untuk `order_copy`; level outlet per rute; diubah Owner/Manager; ya/tidak; audit ya. **Usulan tambah ke Katalog setelan ERD** | Square menanyakan struk per transaksi (+1 ketuk) [2] | ERD §3 core-device, §5; G1-10 |
-| F3 | Atribut katalog `catalog.modifier_option.is_default` + kolom CSV; grup wajib tanpa default tetap meminta pilihan | Toast default modifier [20] | ERD §3 core-catalog, BR-02-3, story CATALOG modifier, G1-7 |
-| F4 | Tunda ke pasca-pilot: harga per outlet (−1 story), refund parsial, split tender, buka laci tanpa transaksi, kalkulator per pecahan, tombol Tutup Hari manual (job BR-09-2 tetap) | pilot 1 outlet (KEPUTUSAN §2); frekuensi M/J | ROADMAP §2b (PM) |
-| F5 | Tambah 1 story CLI: izin/batas diskon per peran + aktivasi modul per outlet (C3, C4); U2 dan modul KDS/QR tidak bisa dipakai tanpanya | U2, BR-01-3/6 | ROADMAP G1 (PM) |
-| F6 | Tegaskan di BR-04-9: baris yang belum dikirim/disimpan ke server dihapus bebas, bukan void | void = data tercatat | BR-04-9 |
-| F7 | Isi G1-4: metode bayar outlet baru = Tunai, QRIS statis, EDC aktif; GoFood/GrabFood/ShopeeFood terdaftar nonaktif | 94% responden memakai QRIS sebulan terakhir, terutama F&B [18] | G1-4, ERD §4 seed |
-| F8 | Nominal cepat tunai (aturan sistem): Uang pas + kelipatan berikutnya dari 10.000/20.000/50.000/100.000 yang > total, unik, maks 4 tombol selain Uang pas, + keypad; menggantikan tombol tetap 50.000/100.000 di CORE_POS-003 AC2 | tombol pecahan cepat mengurangi salah kembalian [22]; [1][2] | CORE_POS-003 AC2 |
+| F1 | KDS: bump 1 ketuk `new → ready`; urungkan 5 dtk di klien (aturan sistem, tanpa transisi server); timer berhenti di `ready`; `in_progress` opsional; recall `ready → in_progress`; `served` hanya bila ada yang menandai diserahkan; stasiun `ticket` jadi `ready` dari `OrderReady` (tombol "Siap" kasir, P23) | Square/Toast 1 ketuk [4][5]; majoo ≥3 ketuk [7] | BR-05-5/6, BP-05.S3–S5, ERD §3 `kds_ticket` |
+| F2 | Setelan `device.print_route.auto_print` per rute, default **ya** untuk `receipt`, `order_copy`, `shift_report`; `ya` = `print_job` dibuat saat `OrderPaid`, `tidak` = tombol "Cetak". Salinan pesanan hanya bila rute `order_copy` dipasang (KDS nonaktif); offline tetap tercetak otomatis. iPad AirPrint: hanya job dari ketukan di iPad itu (`window.print()` sinkron, dialog +1–2 ketuk); tiket stasiun & struk dari perangkat lain wajib ke Print Station Android | Square menanyakan struk per transaksi [2]; Safari iOS memblokir cetak otomatis ([Apple](https://developer.apple.com/forums/thread/87624)) | BR-04-15, ERD §3–§5 core-device, G1-10 |
+| F3 | `catalog.modifier_group` (`min_select`/`max_select`) + `modifier_option.is_default`; opsi default aktif ≤ `max_select`; grup wajib tanpa default tetap meminta pilihan; kolom CSV `modifier.csv` | Toast default modifier [20] | BR-02-3, BR-02-13, ERD §4, story CATALOG modifier, G1-7 |
+| F4 | Tunda ke pasca-pilot: jalur tulis harga per outlet (CSV/API), refund parsial, split tender, buka laci tanpa transaksi, kalkulator per pecahan, tombol Tutup Hari manual (job BR-09-2 tetap). `outlet_price.price` tetap kolom nullable, tanpa migrasi | pilot 1 outlet (KEPUTUSAN §2); frekuensi M/J | ROADMAP §2b (PM) |
+| F5 | C3 = story CLI G1-11; C4 = digabung ke story ModuleGuard (aktivasi `outlet_module` + cek matrix + `OutletModuleEnabled`) | U2, BR-01-3/6 | ROADMAP G1 (PM); addendum ADR-002 (PM) |
+| F6 | Baris belum di-submit/belum disimpan sebagai open bill dihapus bebas; order offline di antrean & baris `submitted_at` terisi wajib void | void = data tercatat | BR-04-9 |
+| F7 | Seed metode bayar outlet baru (kunci `code`): `cash`, `qris_static`, `edc` aktif (`requires_reference` ya); `gofood`/`grabfood`/`shopeefood` nonaktif; aktif/nonaktif = setelan Owner (G1-5b). Seed E1 tetap Tunai saja | 94% responden memakai QRIS sebulan terakhir, terutama F&B [18] | G1-4, ERD §4–§5 |
+| F8 | Nominal cepat tunai (aturan sistem), dihitung dari total **setelah pembulatan tunai** (`cash_rounding_*`): Uang pas + kelipatan berikutnya dari 10.000/20.000/50.000/100.000 yang > total, unik, maks 4 tombol selain Uang pas, + keypad | tombol pecahan cepat mengurangi salah kembalian [22]; [1][2] | AC story POS QRIS/EDC (layar bayar sama); AC2 CORE_POS-003 tidak dibuka ulang |
+
+**Putusan supervisor r2** (2026-12-04)
+| # | Putusan | Catatan |
+|---|---|---|
+| F1 | Terima, diubah | siklus final di ERD §3; P23 naik N → W* |
+| F2 | Terima, diubah | default `order_copy` = ya; perilaku iOS + rute tanpa operator ke Print Station |
+| F3 | Terima, diubah | atribut grup/opsi + aturan default di ERD §4; setiap perubahan menaikkan `catalog_version` |
+| F4 | Terima | hanya jalur tulis CSV/API harga outlet yang ditunda; tanpa migrasi |
+| F5 | Ubah | G1-11 + C4 digabung ke story ModuleGuard; perlu addendum ADR-002 untuk CLI pada tenant yang sudah ada (diajukan PM) |
+| F6 | Terima, diubah | rumusan BR-04-9 di atas |
+| F7 | Terima, diubah | kolom `code` + seed idempoten; aktif = setelan Owner |
+| F8 | Ubah | dari total setelah pembulatan tunai; masuk story POS QRIS/EDC |
 
 ## 8. Referensi
 [1] majoo, bayar tunai uang pas/custom: https://majoo.id/panduan-pengguna/detail/65 · [2] Square, Accept cash and other tender: https://squareup.com/help/ie/en/article/5177 ·
-[3] Square Community, exact cash amount on tablets: https://community.squareup.com/t5/Payments-Troubleshooting/Entering-exact-cash-amounts-on-cash-sales/td-p/116181 · [4] Square, Complete orders with Square KDS (1 ketuk, urungkan 3 dtk, recall): https://squareup.com/help/us/en/article/8171-complete-orders-with-square-kds ·
+[3] Square Community, exact cash amount on tablets: https://community.squareup.com/t5/Payments-Troubleshooting/Entering-exact-cash-amounts-on-cash-sales/td-p/116181 · [4] Square, Complete orders with Square KDS (1 ketuk, urungkan 3 dtk, recall; Seduhin memakai 5 dtk, BR-05-5): https://squareup.com/help/us/en/article/8171-complete-orders-with-square-kds ·
 [5] Toast, Item and Order Fulfillment on KDS: https://support.toasttab.com/en/article/Item-and-Order-Fulfillment-on-KDS · [6] Toast, Recall/unfulfill tickets: https://doc.toasttab.com/doc/platformguide/adminRedisplayingTickets.html ·
 [7] majoo, Kitchen Display (status, timer 3/5 mnt): https://majoo.id/panduan-pengguna/detail/259 · [8] TouchBistro, Kitchen printers vs KDS: https://www.touchbistro.com/blog/kitchen-printers-vs-kds ·
 [9] Bank Mandiri Livin' Merchant, QR Meja: https://bankmandiri.co.id/livin-merchant/cara-terima-pesanan/qr-meja · [10] majoo, Pesan di Tempat bayar di kasir: https://majoo.id/panduan-pengguna/detail/629 ·

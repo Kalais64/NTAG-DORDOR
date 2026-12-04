@@ -1,6 +1,6 @@
 # ERD Konseptual — Seduhin (semua modul, Fase 1–3)
 _2026-12-02 · business-analyst · proses: `docs/processes/` · traceability: `ERD-traceability.md`. Skema fisik, indeks, dan
-policy RLS diturunkan backend-engineer. Atribut detail ditulis just-in-time; saat ini hanya untuk slice E1 (§4). Semua setelan kebijakan: §5._
+policy RLS diturunkan backend-engineer. Atribut detail ditulis just-in-time; saat ini slice E1 + sebagian G1 (§4, rev. 2026-12-04). Semua setelan kebijakan: §5._
 
 ## 1. Konvensi
 - **Level:** `platform` (lintas tenant) · `tenant` (= brand, kolom `tenant_id`) · `outlet` (`tenant_id` + `outlet_id`).
@@ -80,7 +80,7 @@ erDiagram
 | account | platform | identitas login global; `active ⇄ disabled`; email unik global; tanpa `tenant_id`; role `app` tidak punya SELECT/tulis, diakses lewat fungsi SECURITY DEFINER |
 | user_tenant_membership | tenant | `invited → active → revoked`; unik (account, tenant); menunjuk `iam.user` tenant itu; dibaca lintas tenant saat login lewat fungsi teraudit |
 | pairing_code | outlet | `issued → used / expired`; sekali pakai, masa berlaku & batas percobaan dari `platform_setting`, disimpan sebagai hash; ditebus lewat fungsi teraudit (perangkat belum punya konteks tenant) |
-| outlet_module | outlet | `enabled` true/false + `config` setelan modul tervalidasi skema per modul (MOD_TABLE_QR, §5); unik (outlet, modul); patuh dependency matrix (tepi keras); punya `tenant_id` |
+| outlet_module | outlet | `enabled` true/false + `config` setelan modul tervalidasi skema per modul (MOD_TABLE_QR, §5); unik (outlet, modul); punya `tenant_id`. Diubah hanya oleh platform (BP-01.S4), dicek terhadap matrix di `packages/contracts` (satu sumber): aktifkan ditolak bila tujuan tepi keras belum aktif, nonaktifkan ditolak selama turunan aktif (BR-01-3); setiap perubahan diaudit dan memancarkan outbox `OutletModuleEnabled` / `OutletModuleDisabled` dalam transaksi yang sama |
 | outbox_event | tenant | `pending → published`; `seq` bigint unik diisi relay saat publish = kursor SSE `?since=<seq>`; `id` UUIDv7 = kunci idempotensi handler (`processed_event`) |
 | processed_event | tenant | unik (event_id, handler); ditulis sekali |
 | idempotency_record | tenant | `in_progress → completed`; unik (tenant_id, key); simpan 30 hari (aturan sistem) |
@@ -115,8 +115,8 @@ erDiagram
 | Entitas | Level | Siklus status / integritas |
 |---|---|---|
 | device | outlet | `pending → active → revoked`; jenis `pos/kds/print_station`; platform `android/ipad`; urutan nota terakhir disimpan server |
-| printer | outlet | aktif/nonaktif; koneksi `bluetooth/usb` (host Android) atau `airprint`; lebar 58/80 mm |
-| print_route | outlet | `route_key` (`receipt`, `order_copy`, `shift_report`, `station:<id>`) → printer; unik (outlet, route_key) |
+| printer | outlet | aktif/nonaktif; koneksi `bluetooth/usb` (host Android/Print Station) atau `airprint`; lebar 58/80 mm. Printer `airprint` hanya mencetak job yang dipicu ketukan di iPad itu sendiri (BR-04-15) |
+| print_route | outlet | `route_key` (`receipt`, `order_copy`, `shift_report`, `station:<id>`) → printer; unik (outlet, route_key); `auto_print` (§5) untuk rute ber-operator; `station:<id>` selalu otomatis dan wajib ke printer host Android (BR-04-15) |
 | print_job | outlet | `origin` enum(`server`, `offline_local`). `server`: `queued → claimed → printed`, `claimed → failed → queued` (ulang), `cancelled`. `offline_local`: dicatat saat sinkron order offline langsung `printed`, tidak pernah dikirim ke printer (BR-04-15) |
 
 ### core-catalog (`catalog`)
@@ -131,7 +131,7 @@ erDiagram
 ```
 | Entitas | Level | Siklus status / integritas |
 |---|---|---|
-| category, product, variant, modifier_group, modifier_option | tenant | `active → archived` (tidak dihapus bila pernah terjual); produk punya ≥1 varian; varian punya `sku` unik per tenant = kunci upsert impor CSV (BR-02-13) |
+| category, product, variant, modifier_group, modifier_option | tenant | `active → archived` (tidak dihapus bila pernah terjual); produk punya ≥1 varian; varian punya `sku` unik per tenant, grup & opsi modifier punya `code` = kunci upsert impor CSV (BR-02-13); grup `min_select ≤ max_select`; opsi default aktif per grup ≤ `max_select`, opsi `archived` bukan default (BR-02-3) |
 | product_modifier_group | tenant | unik (product, group); urutan tampil |
 | outlet_price | outlet | ketersediaan `available ⇄ sold_out`, `hidden`; `sold_out_until` `day_close/manual`; harga kosong = harga dasar; unik (outlet, variant) |
 | catalog_version | outlet | unik (outlet); `version` integer naik 1 dalam transaksi setiap perubahan katalog yang berlaku di outlet. Baris dibuat **lazy** oleh core-catalog lewat upsert (bukan core-iam saat outlet dibuat, agar tidak ada tepi IAM→CATALOG); perubahan level tenant = satu `UPDATE … WHERE tenant_id`. Hanya core-catalog yang menulis; core-pos hanya membaca lewat facade. Kunci snapshot POS offline = (`catalog_version.version`, `outlet_tax_settings.version`) (BR-02-11) |
@@ -154,7 +154,7 @@ erDiagram
 | Entitas | Level | Siklus status / integritas |
 |---|---|---|
 | outlet_tax_settings | outlet | satu per outlet; versi naik setiap ubah (audit) |
-| outlet_payment_method | outlet | aktif/nonaktif; `qris_dynamic` hanya bila credential `active`; setelan per metode (wajib referensi, kedaluwarsa QRIS) |
+| outlet_payment_method | outlet | aktif/nonaktif; `code` unik per outlet (kunci seed idempoten); `qris_dynamic` hanya bila credential `active`; setelan per metode (wajib referensi, kedaluwarsa QRIS) |
 | payment_credential | outlet | `unverified → active → disabled`; rahasia terenkripsi |
 | receipt_counter | outlet | nomor nota order buatan server (QR, aggregator); naik monoton per (outlet, seri) |
 | order | outlet | `pending_acceptance → open → paid`; `pending_acceptance → rejected`; `open → voided`; `refund_status none/partial/full`; `fulfillment_status pending → ready → served` |
@@ -196,9 +196,9 @@ erDiagram
 | area, dining_table | outlet | aktif/nonaktif; kode meja unik per outlet; token QR bisa dirotasi |
 | table_session | outlet | `open → bill_requested → closed`, `cancelled`; satu sesi terbuka per meja |
 | table_session_table | outlet | unik (session, table) |
-| station | outlet | aktif/nonaktif; `output_mode screen/ticket/both`; ambang peringatan/terlambat (menit); satu stasiun bawaan |
+| station | outlet | aktif/nonaktif; `output_mode screen/ticket/both`; ambang peringatan/terlambat (menit); tepat satu stasiun bawaan per outlet (unik), dibuat idempoten oleh handler mod-kds saat menerima `OutletModuleEnabled` MOD_KDS (BR-05-1) |
 | station_route | outlet | kategori atau produk → stasiun; rute produk mengalahkan rute kategori |
-| kds_ticket, kds_ticket_item | outlet | `new → in_progress ⇄ ready → served`, `cancelled`; tiket punya flag `late_sync` (order tersinkron setelah offline; tanpa `print_job` stasiun, BR-05-10) |
+| kds_ticket, kds_ticket_item | outlet | `new → ready` (bump 1 ketuk) · `new → in_progress → ready` (Mulai, opsional) · `ready → in_progress` (recall) · `ready → served` (opsional, hanya bila ada yang menandai diserahkan) · `cancelled` dari status mana pun sebelum `served`; `ready` boleh status akhir. Stasiun `output_mode=ticket` tidak di-bump: tiketnya menjadi `ready` saat menerima `OrderReady` core-pos untuk barisnya (idempoten). Urungkan bump hanya di klien (5 dtk, BR-05-5), tanpa transisi server. Flag `late_sync` (order tersinkron setelah offline; tanpa `print_job` stasiun, BR-05-10) |
 
 ### mod-inventory (`inventory`) [F2]
 ```mermaid
@@ -294,7 +294,7 @@ erDiagram
 | journal_entry, journal_line | tenant (+outlet dimensi) | append-only, seimbang; unik (event_id) agar tidak dijurnal ganda |
 | expense | outlet | `draft → approved → posted`, `rejected` |
 
-## 4. Atribut detail — slice E1 (login PIN → order tunai 2 item, PB1 kustom → total per nota, idempoten, isolasi tenant)
+## 4. Atribut detail — slice E1 (login PIN → order tunai 2 item, PB1 kustom → total per nota, idempoten, isolasi tenant) + G1 just-in-time (modifier, metode bayar, rute cetak)
 Semua entitas di bawah juga punya `id`, `tenant_id`, `created_at`, `updated_at` (kecuali disebut lain).
 
 | Entitas | Atribut kunci (tipe logis) · aturan |
@@ -313,10 +313,14 @@ Semua entitas di bawah juga punya `id`, `tenant_id`, `created_at`, `updated_at` 
 | device.device | `outlet_id` · `code` text unik per outlet (bagian nomor nota) · `kind` enum · `platform` enum · `status` · `paired_at`, `revoked_at`?, `last_seen_at` (ditulis paling cepat tiap 60 dtk) · `token_version` int (1, naik saat token perangkat dicabut/diterbitkan ulang; klaim `ver` token harus sama) · `last_receipt_seq` int (dikirim saat login) · `pending_offline_count` int |
 | shift.outlet_shift_settings | `outlet_id` (unik) · `default_opening_float` Rupiah (0) · `cash_variance_tolerance` Rupiah (10.000) · `cash_out_approval_limit` Rupiah (100.000) · `blind_close` bool (true) · `day_auto_close_delay_minutes` int 0–360 (60) |
 | catalog.category / product | `name`, `sort_order`, `status` / `category_id`, `name`, `taxable` bool (true), `requires_preparation` bool (true), `status` |
+| catalog.modifier_group | `code` text 1–40 unik per tenant (kunci CSV; dibuat otomatis bila kosong) · `name` · `min_select` int ≥0 (0) · `max_select` int ≥1 (1) · CHECK `min_select ≤ max_select` · `sort_order` int · `status` |
+| catalog.modifier_option | `group_id` · `code` text 1–40 unik per (tenant, group) (kunci CSV; otomatis bila kosong) · `name` · `price_delta` Rupiah ≥0 (0) · `is_default` bool (false) · `sort_order` int · `status`. Validasi service + impor CSV: opsi default `active` per grup ≤ `max_select`; opsi `archived` tidak boleh default (mengarsipkan mengosongkan `is_default`). Setiap perubahan grup/opsi/tautan menaikkan `catalog_version` (BR-02-11) |
+| catalog.product_modifier_group | `product_id`, `group_id` (unik) · `sort_order` int |
 | catalog.variant | `product_id` · `sku` text 1–40 unik per tenant (kunci stabil impor CSV; dibuat otomatis bila kosong) · `name` · `base_price` Rupiah ≥0 · `is_default` bool · `status` |
 | catalog.outlet_price | `outlet_id`, `variant_id` (unik) · `price` Rupiah? · `availability` enum · `sold_out_until` enum(day_close, manual)? (day_close saat ditandai habis) |
 | pos.outlet_tax_settings | `outlet_id` (unik) · `price_includes_tax` bool (false) · `tax_bp` Bp 0–1000 (1000) · `sc_bp` Bp 0–10000 (0) · `sc_base` enum(after_discount, before_discount) (after_discount) · `tax_on_service_charge` bool (true) · `cash_rounding_mode` enum(none, down) (none) · `cash_rounding_unit` int ∈ {100,500,1000} (100) · `version` int |
-| pos.outlet_payment_method | `outlet_id` · `kind` enum(cash, qris_static, edc, qris_dynamic, aggregator, transfer) · `label` · `provider` enum(manual, midtrans) · `credential_id`? · `is_active` · `requires_reference` bool (true; qris_static/edc) · `qris_expiry_minutes` int 15–60 (15; qris_dynamic) |
+| pos.outlet_payment_method | `outlet_id` · `code` text, unik (`tenant_id`, `outlet_id`, `code`) = kunci seed idempoten handler `OutletCreated` · `kind` enum(cash, qris_static, edc, qris_dynamic, aggregator, transfer) · `label` · `provider` enum(manual, midtrans) · `credential_id`? · `is_active` · `requires_reference` bool (true; qris_static/edc) · `qris_expiry_minutes` int 15–60 (15; qris_dynamic). Seed outlet baru (G1-4, `ON CONFLICT (tenant_id, outlet_id, code) DO NOTHING`): `cash` Tunai aktif · `qris_static` QRIS dan `edc` EDC aktif, `requires_reference` ya · `gofood`, `grabfood`, `shopeefood` kind `aggregator` nonaktif. Seed E1 (`E1-seed.md`) hanya `cash` |
+| device.print_route | `outlet_id` · `route_key` text (unik per outlet) · `printer_id` · `auto_print` bool (true). Rute perangkat ikut snapshot offline POS. `station:<id>` mengabaikan `auto_print` (selalu cetak) dan ditolak bila printernya `airprint` (BR-04-15) |
 | pos.order | `outlet_id` · `receipt_no` text unik per outlet (`OUTLET-DEVICE-urut`, sufiks bila bentrok) · `device_id` · `cashier_user_id` · `channel` enum(pos, table, qr, aggregator) · `service_type` enum(dine_in, take_away, delivery) · `status` · `fulfillment_status` · `business_date` date · `table_session_id`?, `customer_id`?, `label`? · salinan pajak: `price_includes_tax`, `tax_bp`, `sc_bp`, `sc_base`, `tax_on_service_charge`, `cash_rounding_mode`, `cash_rounding_unit`, `tax_settings_version` · uang (Rupiah): `gross_total`, `discount_total`, `net_total`, `taxable_net_total`, `service_charge`, `tax_total`, `rounding_total` (≤0), `grand_total`, `paid_total` · `refund_status` · `flags` set (`price_mismatch`, `shift_closed`, `shift_overlap`, `device_revoked`, `receipt_no_conflict`, `late_sync`) · `created_offline` bool · `client_created_at`, `paid_at` Waktu |
 | pos.order_line | `order_id` · `line_no` int · `variant_id`, `product_id` · `name_snapshot`, `variant_name_snapshot` · `unit_price`, `modifiers_total` Rupiah · `qty` Qty >0 · `taxable` bool · `gross_amount`, `discount_amount`, `net_amount` Rupiah · `status` · `void_reason`?, `voided_by`? · `submitted_at`, `ready_at`, `served_at` Waktu? |
 | pos.payment | `order_id` · `shift_id` · `payment_method_id` + salinan `kind` · `amount` Rupiah >0 (diterapkan ke order) · `tendered` Rupiah? · `change_amount` Rupiah (tunai) · `status` · `reference`? · `received_by` user · `paid_at` |
@@ -358,6 +362,8 @@ Audit "ya" = perubahan masuk `audit_log` (nilai lama/baru). Setelan pajak hanya 
 | Dasar SC (01-7) | pos.outlet_tax_settings.sc_base | outlet | setelah diskon | setelah/sebelum diskon | Owner | ya |
 | SC kena PB1 (01-7) | pos.outlet_tax_settings.tax_on_service_charge | outlet | ya | ya/tidak | Owner | ya |
 | Pembulatan tunai (04-4) | pos.outlet_tax_settings.cash_rounding_mode / _unit | outlet | nonaktif / 100 | nonaktif, ke bawah / 100, 500, 1.000 | Owner | ya |
+| Metode bayar aktif (04-7, G1-5b) | pos.outlet_payment_method.is_active | outlet (per metode) | Tunai, QRIS statis, EDC aktif; GoFood/GrabFood/ShopeeFood nonaktif | aktif/nonaktif; Tunai selalu aktif (aturan sistem, jalur offline); QRIS dinamis hanya bila kunci terverifikasi | Owner | ya |
+| Cetak otomatis (04-15) | device.print_route.auto_print | outlet (per route_key) | ya (`receipt`, `order_copy`, `shift_report`) | ya/tidak; `station:<id>` selalu ya (aturan sistem) | Owner/Manager | ya |
 | Wajib no. referensi QRIS statis/EDC (04-7) | pos.outlet_payment_method.requires_reference | outlet (per metode) | ya | ya/tidak | Owner | ya |
 | Kedaluwarsa QRIS dinamis (04-8) | pos.outlet_payment_method.qris_expiry_minutes | outlet (per metode) | 15 mnt | 15–60 | Owner | ya |
 | Kas awal default (03-3) | shift.outlet_shift_settings.default_opening_float | outlet | Rp0 | ≥Rp0 | Owner/Manager | ya |

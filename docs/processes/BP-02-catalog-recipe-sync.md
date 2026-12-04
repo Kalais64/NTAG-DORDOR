@@ -28,7 +28,10 @@ flowchart LR
 ## Aturan bisnis
 - **BR-02-1** Produk, varian, modifier dibuat di level tenant. Outlet hanya mengubah harga varian dan status `tersedia/habis/disembunyikan`.
 - **BR-02-2** Varian = unit yang dijual (mis. "Ice · Large"); produk tanpa pilihan punya satu varian bawaan. Harga Rupiah utuh ≥0.
-- **BR-02-3** Grup modifier punya min/maks pilihan (wajib bila min ≥1); opsi punya tambahan harga ≥Rp0.
+- **BR-02-3** Grup modifier punya `min_select` ≥0 dan `max_select` ≥1 dengan min ≤ maks (wajib bila min ≥1); opsi punya tambahan harga
+  ≥Rp0 dan boleh ditandai default (`is_default`) yang otomatis terpilih di POS/QR. Jumlah opsi default yang aktif per grup ≤ `max_select`;
+  opsi yang diarsipkan bukan default. Grup wajib tanpa default tetap meminta pilihan sebelum item masuk keranjang. Divalidasi di service
+  dan impor CSV; setiap perubahan grup/opsi/tautan produk menaikkan versi katalog (BR-02-11).
 - **BR-02-4** Order menyimpan salinan nama & harga saat dibuat; perubahan harga/nama hanya berlaku untuk order baru dan tercatat di audit.
 - **BR-02-5** Produk/varian/opsi yang pernah terjual hanya bisa diarsipkan, tidak dihapus.
 - **BR-02-6** Penanda "kena PB1" per produk: default ya, dapat diatur Owner/Manager per produk (tenant). Barang non-makanan/minuman (merchandise) boleh ditandai tidak kena PB1 [S3][S4].
@@ -48,6 +51,12 @@ flowchart LR
   stabil `variant.sku` (unik per tenant; kosong = varian baru, SKU dibuat sistem). Baris yang tidak ada di file **tidak pernah dihapus**;
   menghilangkan item hanya lewat kolom status `archived`. Ubah harga/nama tercatat di audit dan menaikkan versi katalog (BR-02-11).
   Impor memakai use case yang sama dengan UI katalog nanti; satu file = satu transaksi (semua baris valid atau ditolak dengan daftar galat).
+  Dua file (aturan sistem), diimpor modifier dulu: **`modifier.csv`** satu baris per opsi: `group_code`, `group_name`, `min_select`,
+  `max_select`, `group_sort`, `option_code`, `option_name`, `price_delta`, `is_default` (ya/tidak), `option_sort`, `status` (kunci
+  `group_code` + `option_code`; kosong = baru, kode dibuat sistem; nilai grup harus sama di semua barisnya). **`menu.csv`** satu baris per
+  varian: `sku`, `category`, `product`, `variant`, `base_price`, `is_default_variant`, `taxable`, `requires_preparation`,
+  `modifier_groups` (daftar `group_code` dipisah `|`, sama di semua varian satu produk), `sort_order`, `status`; `group_code` yang tidak
+  dikenal menolak file.
 
 ## Pengecualian
 - Varian ditandai habis saat sudah ada di keranjang → POS memperingatkan; order yang sudah dikirim tidak diubah.

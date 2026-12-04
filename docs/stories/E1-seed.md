@@ -17,7 +17,7 @@ yang sah). `forSeed()` hanya boleh diimpor `src/seed` dan test (dependency-cruis
 | B `sinar` "Sinar Pagi Kopi", `active` | `SNP` "Pettarani" (kode sama dengan A, sengaja) | **Asia/Makassar** · 04:00 | **include** · PB1 10% · SC 0% · after · ya · nonaktif/100 | semua default (Rp0) |
 
 `platform_setting` = default Katalog setelan (`auth.pin_max_attempts` 5, `auth.pin_lock_minutes` 15, lainnya default); test yang butuh
-nilai lain mengubahnya di fixture lalu mengembalikannya. Metode bayar: tiap outlet punya satu `cash` "Tunai" aktif.
+nilai lain mengubahnya di fixture lalu mengembalikannya. Metode bayar: tiap outlet punya satu `code`/`kind` `cash` "Tunai" aktif (seed G1-4 lengkap tidak dipakai di E1).
 
 ## Peran & izin (per tenant, `is_system`)
 | Peran | Izin E1 | `manual_discount_limit_bp` |

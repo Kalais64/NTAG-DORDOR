@@ -51,13 +51,14 @@ facade dalam transaksi yang sama**, searah tepi keras (satu-satunya antar modul 
 | Event | Pemancar | Pendengar |
 |---|---|---|
 | `TenantProvisioned`, `OutletCreated` | platform / core-iam | core-pos (setelan pajak & metode bayar default), core-shift (setelan shift default) |
-| `OutletModuleChanged`, `TaxSettingsChanged` | platform / core-pos | cache ModuleGuard, POS (snapshot), audit |
+| `OutletModuleEnabled`, `OutletModuleDisabled` | platform (aktivasi `outlet_module`, dicek matrix `packages/contracts`, BR-01-3) | cache ModuleGuard, POS (snapshot), modul yang bersangkutan menyiapkan data awal idempoten (mod-kds: stasiun bawaan, BR-05-1) |
+| `TaxSettingsChanged` | core-pos | POS (snapshot) |
 | `DevicePaired`, `DeviceRevoked` | core-device | core-pos (flag sinkron). core-iam tidak mendengar: status outlet & cabut sesi lewat facade `CoreIam.recordPosDevicePaired` / `revokeDeviceSessions` di transaksi yang sama (hindari siklus core-device ↔ core-iam) |
 | `CatalogChanged` | core-catalog | POS offline snapshot, mod-delivery, mod-table-qr |
 | `ShiftOpened`, `ShiftClosed`, `CashMovementRecorded` | core-shift | core-report, mod-accounting |
 | `OrderSubmitted`, `OrderLineVoided`, `OrderVoided` | core-pos | mod-kds, mod-crm (lepas promo), mod-table-qr |
 | `OrderPaid`, `OrderRefunded` | core-pos | mod-kds, mod-inventory, mod-crm, mod-accounting, mod-table-qr, core-report |
-| `OrderReady`, `OrderServed` | core-pos | mod-table-qr (status pesanan QR), mod-delivery (siap diambil driver) |
+| `OrderReady`, `OrderServed` | core-pos | mod-table-qr (status pesanan QR), mod-delivery (siap diambil driver), mod-kds (`OrderReady` → tiket stasiun `ticket` jadi `ready`, BR-05-5) |
 | `PrintJobCreated` | core-device | perangkat (SSE) |
 | `GoodsReceived`, `SupplierBillRecorded`, `SupplierPaid` | mod-procurement | mod-accounting (tepi lunak ⇢). Stok masuk **bukan** lewat event: facade `Inventory.receiveStock(tx)` |
 | `StockAdjusted`, `StockReceived` (hanya `source=direct`, penerimaan tanpa PO) | mod-inventory | mod-accounting (tepi ACC→INV) |

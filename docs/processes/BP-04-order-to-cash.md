@@ -28,7 +28,7 @@ flowchart LR
 | BP-04.S8 | Void item/order sebelum lunas (alasan + izin) → `OrderLineVoided` / `OrderVoided` | core-pos |
 | BP-04.S9 | Refund penuh/sebagian sesudah lunas (alasan + izin, online) → `OrderRefunded` | core-pos |
 | BP-04.S10 | Sinkron order tunai offline dengan Idempotency-Key, beserta catatan cetak lokalnya (`print_job` `offline_local`) | core-pos, core-device |
-| BP-04.S11 | Tandai item siap/diserahkan: dari mod-kds via facade `CorePos.markLinesReady/Served`, atau manual oleh kasir bila KDS nonaktif → `OrderReady`, `OrderServed` | core-pos |
+| BP-04.S11 | Tandai item siap/diserahkan: dari mod-kds via facade `CorePos.markLinesReady/Served`, atau tombol "Siap" kasir per order bila KDS nonaktif atau stasiunnya mode `ticket` → `OrderReady` (tiket stasiun `ticket` ikut `ready`, BR-05-5), `OrderServed` | core-pos |
 
 ## Aturan bisnis
 - **BR-04-1** Order milik outlet, mencatat perangkat, kasir, kanal, tipe layanan, dan tanggal usaha; pembayaran mencatat shift.
@@ -58,6 +58,9 @@ flowchart LR
 - **BR-04-8** QRIS dinamis: kedaluwarsa default 15 menit, dapat diatur Owner per outlet, rentang 15–60 menit [S11]; lunas hanya dari webhook terverifikasi atau Status API; status `settlement`
   menang atas `pending` yang datang belakangan; webhook diproses idempoten.
 - **BR-04-9** Void = sebelum lunas; refund = sesudah lunas. Keduanya butuh izin, alasan, tercatat di audit, dan tidak bisa offline [S6].
+  Baris keranjang yang belum di-submit dan belum disimpan sebagai open bill belum tercatat: boleh diubah qty/dihapus bebas tanpa izin.
+  Order offline yang sudah masuk antrean dan baris yang sudah dikirim ke produksi (`order_line.submitted_at` terisi) sudah tercatat:
+  pembatalannya wajib lewat void.
   Refund QRIS dinamis lewat API provider bila didukung; selain itu refund tunai dari laci (masuk shift) atau transfer manual.
 - **BR-04-10** Endpoint buat/bayar order idempoten: kunci UUIDv7 yang sama mengembalikan respons tersimpan, bukan order baru.
 - **BR-04-11** Offline: hanya order + tunai. Server tidak menolak order lunas dari antrean; beri flag `price_mismatch`,
@@ -72,8 +75,18 @@ flowchart LR
 - **BR-04-14** Pisah bill memindahkan baris ke order baru di sesi meja yang sama; gabung bill hanya untuk order belum lunas [S10].
 - **BR-04-15** Model cetak (aturan sistem). Pangkas U5 hanya membatasi scope story cetak onboarding (G1-10) ke struk kasir; salinan
   pesanan dan routing stasiun di luar G1, tetapi memakai jalur yang sama (`PrinterAdapter`, render murni, `print_job`). Tiket KDS tetap (BR-05-2). **Online:** server sumber kebenaran; struk dan salinan pesanan menjadi `print_job`
-  (`origin=server`) yang diarahkan `print_route` ke printer, lalu diambil perangkat host printer lewat SSE. **Offline:** POS mencetak struk
-  dan salinan pesanan langsung ke printer yang tersambung ke perangkat itu (Android Bluetooth/USB; iPad AirPrint di jaringan lokal).
+  (`origin=server`) yang diarahkan `print_route` ke printer, lalu diambil perangkat host printer lewat SSE.
+  **Cetak otomatis** = setelan `print_route.auto_print` per rute (default ya untuk `receipt`, `order_copy`, `shift_report`; ERD §5):
+  `ya` → dalam transaksi `OrderPaid` core-pos memanggil facade core-device, yang membuat `print_job` rute itu; `tidak` → tidak ada job
+  sampai kasir mengetuk "Cetak" (juga untuk cetak ulang). Salinan pesanan hanya dibuat bila rute `order_copy` dipasang (lazim saat
+  MOD_KDS nonaktif; bila aktif, tiket stasiun menggantikannya).
+  **iPad/AirPrint:** Safari iOS memblokir cetak tanpa gestur pengguna ([Apple Developer Forums](https://developer.apple.com/forums/thread/87624)),
+  jadi printer `airprint` hanya untuk job yang dipicu ketukan di iPad itu sendiri: `window.print()` dipanggil sinkron di handler ketukan
+  ("Bayar" saat offline, atau "Cetak"), lalu dialog cetak (+1–2 ketuk); struk dan salinan pesanan digabung dalam satu dokumen. Pada iPad,
+  `auto_print=ya` berarti tombol "Cetak" langsung tampil setelah lunas. Rute tanpa operator (tiket stasiun, struk dari perangkat lain)
+  wajib ke printer Bluetooth/USB di Android/Print Station; core-device menolak rute `station:<id>` ke printer `airprint`.
+  **Offline:** POS mencetak struk (mengikuti `auto_print` di snapshot) dan salinan pesanan (otomatis bila outlet punya rute `order_copy` atau
+  stasiun KDS, aturan sistem, karena tiket stasiun tidak terkirim) langsung ke printer yang tersambung ke perangkat itu (Android Bluetooth/USB; iPad AirPrint di LAN lewat ketukan "Bayar").
   **Saat sinkron:** server mencatat `print_job` `origin=offline_local` berstatus `printed` dalam transaksi order yang sama, tanpa
   mencetak ulang. iPad offline tanpa printer AirPrint di LAN tidak bisa mencetak: struk hanya tampil di layar dan bisa dicetak ulang
   setelah online (job `server` biasa).
@@ -91,5 +104,6 @@ poin, promo otomatis; diskon manual tetap ada. DELIVERY nonaktif → pesanan GoF
 aggregator dengan metode bayar "aggregator". KDS nonaktif → tanpa tiket; kasir menandai siap/diserahkan manual (S11).
 
 ## Android vs iPad
-Struk online: `print_job` server, dicetak Android host Bluetooth/USB (atau Print Station) atau iPad lewat AirPrint. Struk offline
+Struk online: `print_job` server, dicetak otomatis oleh Android host Bluetooth/USB (atau Print Station); iPad + AirPrint hanya lewat
+ketukan "Cetak" di iPad itu (BR-04-15). Struk offline
 (BR-04-15): Android ke printer Bluetooth/USB-nya; iPad hanya bila ada printer AirPrint di LAN. Offline tunai di keduanya; iPad hanya bila PWA di Home Screen.
