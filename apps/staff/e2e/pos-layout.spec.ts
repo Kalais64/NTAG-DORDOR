@@ -24,27 +24,86 @@ async function expectTabletLayout(page: Page) {
   expect(issues).toEqual([]);
 }
 
-// CORE_POS-003 AC5: tombol Bayar terlihat tanpa scroll di tablet (landscape & portrait), keranjang penuh sekalipun.
-test('layar kasir: Bayar terlihat tanpa scroll, tata letak tablet', async ({ page }, info) => {
+/** Isi keranjang tersimpan (IndexedDB) dengan `n` baris; katalog fixture hanya punya 2 varian. */
+async function seedCart(page: Page, n: number) {
+  const names = ['Es Kopi Susu Gula Aren Extra Shot Oat Milk', 'Americano', 'Croissant Butter'];
+  const lines = Array.from({ length: n }, (_, i) => ({
+    variantId: `0190f000-0000-7000-8000-${String(i).padStart(12, '0')}`,
+    productName: names[i % names.length] ?? 'Produk',
+    variantName: i % 2 ? 'Large' : 'Medium',
+    unitPrice: '25000',
+    taxable: true,
+    qty: 1,
+  }));
+  const data = JSON.stringify({
+    lines,
+    tendered: null,
+    serviceType: 'take_away',
+    label: '',
+    pending: null,
+  });
+  await page.evaluate(
+    (value) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('seduhin-staff');
+        open.onerror = () => {
+          reject(new Error('IndexedDB'));
+        };
+        open.onsuccess = () => {
+          const tx = open.result.transaction('cart', 'readwrite');
+          tx.objectStore('cart').put({ id: 'current', data: value });
+          tx.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+        };
+      }),
+    data,
+  );
+}
+
+/** Pasang perangkat, isi keranjang tersimpan `n` baris, muat ulang, lalu login + buka shift. */
+async function cashierWithLines(page: Page, n: number) {
   await pairMockDevice(page);
   await expectTabletLayout(page);
+  await seedCart(page, n);
+  await page.reload();
   await loginPin(page, 'Sari', '111111');
   await page.getByRole('button', { name: 'Buka Shift' }).click();
   await expect(page).toHaveURL(/\/pos$/);
+  await expect(page.getByRole('list', { name: 'Item' }).getByRole('listitem')).toHaveCount(n);
+}
 
-  const add = page.getByRole('button', { name: /^Tambah Aren Palm Latte/ });
-  for (let i = 0; i < 4; i += 1) await add.nth(i % 2).click();
-  await page.getByRole('button', { name: 'Uang pas', exact: true }).click();
-
-  // Dari posisi paling atas (tanpa scroll), Bayar + kembalian sudah terlihat penuh.
-  await page.evaluate(() => {
-    window.scrollTo(0, 0);
-  });
-  await expect(page.getByRole('button', { name: /^Bayar/ })).toBeInViewport({ ratio: 1 });
-  await expect(page.getByText('Kembalian')).toBeInViewport();
+// CORE_POS-003 AC5: tanpa menggulir, "Uang pas" dan Bayar terlihat penuh (≤5 ketuk); hanya daftar item yang
+// menggulir. Empat proyek: Galaxy Tab S4 / iPad gen 7, landscape + portrait.
+test('layar kasir 3 item: Uang pas + Bayar terlihat tanpa gulir', async ({ page }, info) => {
+  await cashierWithLines(page, 3);
+  const exact = page.getByRole('button', { name: 'Uang pas', exact: true });
+  const pay = page.getByRole('button', { name: /^Bayar/ });
+  await expect(exact).toBeInViewport({ ratio: 1 });
+  await expect(pay).toBeInViewport({ ratio: 1 });
+  await exact.click();
+  await expect(pay).toBeEnabled();
+  await expect(pay).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await expectTabletLayout(page);
 
   // Bukti untuk pemilik: E2E_EVIDENCE_DIR=<folder> menyimpan screenshot per proyek.
   const dir = process.env.E2E_EVIDENCE_DIR;
   if (dir) await page.screenshot({ path: `${dir}/${info.project.name}-kasir.jpg`, quality: 80 });
+});
+
+test('layar kasir 10 item: daftar menggulir, Uang pas + Bayar tetap terlihat', async ({ page }) => {
+  await cashierWithLines(page, 10);
+  const list = page.getByRole('list', { name: 'Item' });
+  expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  await list.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(page.getByRole('button', { name: 'Uang pas', exact: true })).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(page.getByRole('button', { name: /^Bayar/ })).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expectTabletLayout(page);
 });

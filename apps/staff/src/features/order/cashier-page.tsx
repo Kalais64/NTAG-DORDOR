@@ -23,14 +23,15 @@ export function CashierPage() {
   const loaded = useCartLoaded();
   const businessDate = useCurrentShift().data?.shift?.businessDate ?? '';
   return (
-    <Shell title="Kasir">
+    <Shell title="Kasir" fill>
       {catalog.isError && (
         <p role="alert" className="p-6 text-center font-semibold text-danger">
           Katalog gagal dimuat. Periksa koneksi lalu muat ulang.
         </p>
       )}
       {catalog.data && loaded.isSuccess && (
-        <div className="grid items-start gap-4 min-[681px]:grid-cols-[minmax(0,1fr)_300px] min-[961px]:grid-cols-[minmax(0,1fr)_370px]">
+        // Tablet: dua kolom setinggi layar; katalog dan daftar item menggulir sendiri-sendiri (pola Moka/Majoo).
+        <div className="grid items-start gap-4 min-[681px]:min-h-0 min-[681px]:flex-1 min-[681px]:grid-cols-[minmax(0,1fr)_300px] min-[681px]:grid-rows-[minmax(0,1fr)] min-[681px]:items-stretch min-[961px]:grid-cols-[minmax(0,1fr)_370px]">
           <CatalogPanel catalog={catalog.data} />
           <Register catalog={catalog.data} businessDate={businessDate} />
         </div>
@@ -48,7 +49,7 @@ function CatalogPanel({ catalog }: { catalog: PosCatalogResponse }) {
       active && 'bg-primary border-transparent font-bold text-on-primary',
     );
   return (
-    <section aria-label="Katalog">
+    <section aria-label="Katalog" className="min-[681px]:min-h-0 min-[681px]:overflow-y-auto">
       <div className="mb-3 flex flex-wrap gap-2" role="toolbar" aria-label="Kategori">
         <button
           type="button"
@@ -151,65 +152,76 @@ function Register({
   };
   const change = totals && cart.tendered !== null ? cart.tendered - totals.payable : null;
   const canPay = online && totals !== null && change !== null && change >= 0n && !pay.isPending;
+  const message = !online
+    ? 'Butuh koneksi untuk pembayaran.'
+    : pay.isError
+      ? payErrorText(pay.error)
+      : locked && !pay.isPending
+        ? 'Pembayaran belum selesai. Ketuk Bayar untuk melanjutkan.'
+        : null;
 
   return (
     <aside
-      className="glass-panel sticky top-4 flex flex-col gap-3 rounded-[28px] p-4"
+      className="glass-panel flex flex-col gap-2.5 rounded-[28px] p-4 min-[681px]:min-h-0"
       aria-label="Keranjang"
     >
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="font-display text-[10px] font-bold tracking-[0.11em] text-accent">
-            ORDER BARU · {businessDate}
-          </p>
-          <h2 className="text-lg font-bold">Keranjang</h2>
-        </div>
-        <Button
-          disabled={locked || cart.lines.length === 0}
-          onClick={() => {
-            edit((c) => ({ ...c, lines: [], tendered: null }));
-          }}
+      <div className="flex shrink-0 flex-col gap-2.5">
+        {/* Ringkas (tanpa judul besar) agar daftar item kebagian tinggi di tablet landscape. */}
+        <h2 className="font-display text-[10px] font-bold tracking-[0.11em] text-accent">
+          <span className="sr-only">Keranjang · </span>ORDER BARU · {businessDate}
+        </h2>
+        <div
+          className="grid grid-cols-2 gap-1 rounded-full bg-field p-1"
+          role="radiogroup"
+          aria-label="Jenis layanan"
         >
-          Kosongkan
-        </Button>
-      </div>
-      <div
-        className="grid grid-cols-2 gap-1 rounded-full bg-field p-1"
-        role="radiogroup"
-        aria-label="Jenis layanan"
-      >
-        {(['take_away', 'dine_in'] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="radio"
-            aria-checked={cart.serviceType === t}
+          {(['take_away', 'dine_in'] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              role="radio"
+              aria-checked={cart.serviceType === t}
+              disabled={locked}
+              className={cn(
+                'min-h-11 rounded-full text-sm font-bold text-ink-dim',
+                cart.serviceType === t && 'bg-card text-ink shadow-sm',
+              )}
+              onClick={() => {
+                edit((c) => ({ ...c, serviceType: t }));
+              }}
+            >
+              {t === 'take_away' ? 'Bawa pulang' : 'Makan di sini'}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          <input
+            aria-label="Nama pelanggan atau meja"
+            placeholder="Nama / meja"
+            maxLength={40}
             disabled={locked}
-            className={cn(
-              'min-h-11 rounded-full text-sm font-bold text-ink-dim',
-              cart.serviceType === t && 'bg-card text-ink shadow-sm',
-            )}
+            value={cart.label}
+            onChange={(e) => {
+              const label = e.target.value;
+              edit((c) => ({ ...c, label }));
+            }}
+            className="min-h-11 min-w-0 flex-1 rounded-2xl border border-field-line bg-field px-3 text-sm"
+          />
+          <Button
+            className="shrink-0"
+            disabled={locked || cart.lines.length === 0}
             onClick={() => {
-              edit((c) => ({ ...c, serviceType: t }));
+              edit((c) => ({ ...c, lines: [], tendered: null }));
             }}
           >
-            {t === 'take_away' ? 'Bawa pulang' : 'Makan di sini'}
-          </button>
-        ))}
+            Kosongkan
+          </Button>
+        </div>
       </div>
-      <input
-        aria-label="Nama pelanggan atau meja"
-        placeholder="Nama / meja (opsional)"
-        maxLength={40}
-        disabled={locked}
-        value={cart.label}
-        onChange={(e) => {
-          const label = e.target.value;
-          edit((c) => ({ ...c, label }));
-        }}
-        className="min-h-11 rounded-2xl border border-field-line bg-field px-3 text-sm"
-      />
-      <ul className="flex max-h-72 min-h-24 flex-col gap-2 overflow-y-auto" aria-label="Item">
+      <ul
+        className="flex max-h-72 min-h-14 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain min-[681px]:max-h-none"
+        aria-label="Item"
+      >
         {cart.lines.length === 0 && (
           <li className="py-6 text-center text-sm text-ink-muted">
             Ketuk menu untuk menambah item.
@@ -259,75 +271,81 @@ function Register({
           </li>
         ))}
       </ul>
-      {totals && (
-        <div className="flex flex-col gap-1 border-t border-panel-line pt-3" aria-label="Total">
-          <Row label="Subtotal" value={formatRupiah(totals.netTotal)} />
-          {totals.serviceCharge > 0n && (
-            <Row
-              label={`Service charge ${pct(tax.scBp)}`}
-              value={formatRupiah(totals.serviceCharge)}
-            />
-          )}
-          {tax.priceIncludesTax ? (
-            <Row label={`PB1 ${pct(tax.taxBp)} termasuk`} value={formatRupiah(totals.taxTotal)} />
-          ) : (
-            <Row label={`PB1 ${pct(tax.taxBp)}`} value={formatRupiah(totals.taxTotal)} />
-          )}
-          {totals.rounding !== 0n && (
-            <Row label="Pembulatan" value={formatRupiah(totals.rounding)} />
-          )}
-          <Row label="Total" value={formatRupiah(totals.payable)} strong />
-        </div>
-      )}
-      <div className="grid grid-cols-3 gap-2" role="group" aria-label="Uang tunai cepat">
-        <Button
-          className="px-2"
-          disabled={!totals || locked}
-          onClick={() => {
-            if (totals) edit((c) => ({ ...c, tendered: totals.payable }));
-          }}
-        >
-          Uang pas
-        </Button>
-        {NOTES.map((n) => (
+      <div className="flex shrink-0 flex-col gap-2.5">
+        {totals && (
+          <div
+            className="flex flex-col gap-0.5 border-t border-panel-line pt-2.5"
+            aria-label="Total"
+          >
+            <Row label="Subtotal" value={formatRupiah(totals.netTotal)} />
+            {totals.serviceCharge > 0n && (
+              <Row
+                label={`Service charge ${pct(tax.scBp)}`}
+                value={formatRupiah(totals.serviceCharge)}
+              />
+            )}
+            {tax.priceIncludesTax ? (
+              <Row label={`PB1 ${pct(tax.taxBp)} termasuk`} value={formatRupiah(totals.taxTotal)} />
+            ) : (
+              <Row label={`PB1 ${pct(tax.taxBp)}`} value={formatRupiah(totals.taxTotal)} />
+            )}
+            {totals.rounding !== 0n && (
+              <Row label="Pembulatan" value={formatRupiah(totals.rounding)} />
+            )}
+            <Row label="Total" value={formatRupiah(totals.payable)} strong />
+          </div>
+        )}
+        <div className="grid grid-cols-3 gap-2" role="group" aria-label="Uang tunai cepat">
           <Button
-            key={String(n)}
             className="px-2"
             disabled={!totals || locked}
             onClick={() => {
-              edit((c) => ({ ...c, tendered: n }));
+              if (totals) edit((c) => ({ ...c, tendered: totals.payable }));
             }}
           >
-            {formatRupiah(n).slice(2)}
+            Uang pas
           </Button>
-        ))}
-      </div>
-      <input
-        aria-label="Uang tunai"
-        inputMode="numeric"
-        placeholder="Nominal lain"
-        disabled={!totals || locked}
-        value={cart.tendered === null ? '' : formatRupiah(cart.tendered)}
-        onChange={(e) => {
-          const tendered = parseRupiahDigits(e.target.value);
-          edit((c) => ({ ...c, tendered }));
-        }}
-        className="min-h-11 rounded-2xl border border-field-line bg-field px-3 font-display text-lg"
-      />
-      {/* Kembalian + Bayar menempel di bawah layar: tetap terlihat tanpa scroll di tablet landscape (AC5). */}
-      <div className="sticky bottom-[max(12px,env(safe-area-inset-bottom))] z-[1] -mx-1 flex flex-col gap-2 rounded-3xl border border-panel-line bg-(--sd-body) p-2 shadow-lg">
-        {change !== null && (
-          <Row label="Kembalian" value={change >= 0n ? formatRupiah(change) : 'Uang kurang'} />
+          {NOTES.map((n) => (
+            <Button
+              key={String(n)}
+              className="px-2"
+              disabled={!totals || locked}
+              onClick={() => {
+                edit((c) => ({ ...c, tendered: n }));
+              }}
+            >
+              {formatRupiah(n).slice(2)}
+            </Button>
+          ))}
+        </div>
+        <div className="flex items-center gap-3">
+          <input
+            aria-label="Uang tunai"
+            inputMode="numeric"
+            placeholder="Nominal lain"
+            disabled={!totals || locked}
+            value={cart.tendered === null ? '' : formatRupiah(cart.tendered)}
+            onChange={(e) => {
+              const tendered = parseRupiahDigits(e.target.value);
+              edit((c) => ({ ...c, tendered }));
+            }}
+            className="min-h-11 min-w-0 flex-1 rounded-2xl border border-field-line bg-field px-3 font-display text-lg"
+          />
+          {change !== null && (
+            <div className="shrink-0 text-right">
+              <span className="block text-xs text-ink-dim">Kembalian</span>
+              <span className="block font-display font-bold text-accent tabular-nums">
+                {change >= 0n ? formatRupiah(change) : 'Uang kurang'}
+              </span>
+            </div>
+          )}
+        </div>
+        {/* Hanya dirender bila ada pesan, agar tidak memakan tinggi panel. */}
+        {message && (
+          <p role="alert" className="text-sm font-semibold text-danger">
+            {message}
+          </p>
         )}
-        <p role="alert" className="text-sm font-semibold text-danger">
-          {!online
-            ? 'Butuh koneksi untuk pembayaran.'
-            : pay.isError
-              ? payErrorText(pay.error)
-              : locked && !pay.isPending
-                ? 'Pembayaran belum selesai. Ketuk Bayar untuk melanjutkan.'
-                : ''}
-        </p>
         <Button
           variant="primary"
           size="lg"

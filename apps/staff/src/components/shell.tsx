@@ -43,13 +43,29 @@ const CupIcon = () => (
   </svg>
 );
 
-/** Kerangka layar POS: header kaca (merek, status koneksi, staf aktif, tema) + konten. */
-export function Shell({ title, children }: { title: string; children: ReactNode }) {
+/**
+ * Kerangka layar POS: header kaca (merek, status koneksi, staf aktif, tema) + konten. `fill`: di tablet (≥681px)
+ * tinggi = layar dan halaman tidak menggulir; konten mengatur area gulirnya sendiri (layar kasir).
+ */
+export function Shell({
+  title,
+  fill = false,
+  children,
+}: {
+  title: string;
+  fill?: boolean;
+  children: ReactNode;
+}) {
   const online = useOnline();
   const user = useSession()?.user;
   const outlet = useOutlet();
   return (
-    <div className="mx-auto flex min-h-dvh max-w-[1560px] flex-col gap-3.5 px-3 pt-[max(12px,env(safe-area-inset-top))] pb-6 sm:px-5">
+    <div
+      className={cn(
+        'mx-auto flex min-h-dvh max-w-[1560px] flex-col gap-3.5 px-3 pt-[max(12px,env(safe-area-inset-top))] pb-6 sm:px-5',
+        fill && 'min-[681px]:h-dvh min-[681px]:pb-[max(12px,env(safe-area-inset-bottom))]',
+      )}
+    >
       <header className="glass-panel flex flex-wrap items-center justify-between gap-2.5 rounded-[26px] px-4 py-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <div className="bg-badge flex size-11 shrink-0 items-center justify-center rounded-[15px]">
@@ -85,7 +101,7 @@ export function Shell({ title, children }: { title: string; children: ReactNode 
           )}
         </div>
       </header>
-      <main className="flex flex-1 flex-col">{children}</main>
+      <main className={cn('flex flex-1 flex-col', fill && 'min-h-0')}>{children}</main>
     </div>
   );
 }
