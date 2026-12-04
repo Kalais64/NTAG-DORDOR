@@ -1,0 +1,127 @@
+/*
+ * Token desain Seduhin (Tailwind v4). Diambil dari prototipe pos.css yang disetujui pemilik:
+ * "Fresh White & Matcha Green" (terang, default) dan "Dark Liquid Glass" (gelap).
+ * Pemakaian: `@import 'tailwindcss'; @import '@seduhin/ui/theme.css';` lalu `<html data-theme="dark">`.
+ */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+:root {
+  color-scheme: light;
+  --sd-ink: #102418;
+  --sd-ink-dim: #446450;
+  --sd-ink-muted: #5f7d6a;
+  --sd-accent: #1f7a31;
+  --sd-cyan: #187a6e;
+  --sd-amber: #b05e0c;
+  --sd-danger: #b3263f;
+  --sd-body: #f3f9f2;
+  --sd-backdrop:
+    radial-gradient(circle at 14% 12%, rgba(164, 234, 88, 0.34) 0%, transparent 46%),
+    radial-gradient(circle at 86% 24%, rgba(108, 212, 154, 0.28) 0%, transparent 48%),
+    linear-gradient(160deg, #f7fcf6 0%, #eaf4e8 55%, #f3faf5 100%);
+  --sd-panel: rgba(255, 255, 255, 0.84);
+  --sd-panel-line: rgba(42, 126, 58, 0.16);
+  --sd-panel-shadow: inset 0 1.5px 0 #ffffff, 0 14px 32px rgba(20, 66, 32, 0.08);
+  --sd-card: rgba(255, 255, 255, 0.92);
+  --sd-field: rgba(34, 110, 48, 0.06);
+  --sd-field-line: rgba(34, 110, 48, 0.16);
+  --sd-chip: rgba(255, 255, 255, 0.86);
+  --sd-primary: linear-gradient(135deg, #1f6d2e 0%, #44aa40 100%);
+  --sd-primary-shadow: 0 6px 16px rgba(34, 124, 48, 0.26);
+  --sd-on-primary: #ffffff;
+  --sd-badge: linear-gradient(145deg, #1a5828 0%, #2d843b 100%);
+  --sd-on-badge: #ebffd4;
+  --sd-focus: #1f7a31;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --sd-ink: #f5fbfb;
+  --sd-ink-dim: rgba(220, 238, 242, 0.78);
+  --sd-ink-muted: rgba(196, 222, 230, 0.62);
+  --sd-accent: #c9fb46;
+  --sd-cyan: #6be7ff;
+  --sd-amber: #ffbe66;
+  --sd-danger: #ff6b86;
+  --sd-body: #041018;
+  --sd-backdrop:
+    radial-gradient(circle at 14% 12%, rgba(164, 236, 56, 0.16) 0%, transparent 45%),
+    radial-gradient(circle at 86% 24%, rgba(36, 152, 222, 0.24) 0%, transparent 48%),
+    linear-gradient(160deg, #05131b 0%, #030c13 55%, #061b28 100%);
+  --sd-panel: rgba(7, 20, 30, 0.76);
+  --sd-panel-line: rgba(202, 242, 255, 0.18);
+  --sd-panel-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 16px 38px rgba(0, 0, 0, 0.36);
+  --sd-card: rgba(8, 22, 34, 0.6);
+  --sd-field: rgba(255, 255, 255, 0.07);
+  --sd-field-line: rgba(208, 242, 255, 0.18);
+  --sd-chip: rgba(255, 255, 255, 0.08);
+  --sd-primary: linear-gradient(135deg, #ddff44 0%, #86ec60 100%);
+  --sd-primary-shadow: 0 6px 18px rgba(176, 246, 76, 0.34);
+  --sd-on-primary: #071708;
+  --sd-badge: radial-gradient(circle at 30% 20%, rgba(108, 232, 255, 0.24) 0%, #05101a 76%);
+  --sd-on-badge: #9cf0ff;
+  --sd-focus: #c9fb46;
+}
+
+@theme inline {
+  --font-sans: 'Bai Jamjuree', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: 'Oxanium', 'Bai Jamjuree', sans-serif;
+  --color-ink: var(--sd-ink);
+  --color-ink-dim: var(--sd-ink-dim);
+  --color-ink-muted: var(--sd-ink-muted);
+  --color-accent: var(--sd-accent);
+  --color-cyan: var(--sd-cyan);
+  --color-amber: var(--sd-amber);
+  --color-danger: var(--sd-danger);
+  --color-panel: var(--sd-panel);
+  --color-panel-line: var(--sd-panel-line);
+  --color-card: var(--sd-card);
+  --color-field: var(--sd-field);
+  --color-field-line: var(--sd-field-line);
+  --color-chip: var(--sd-chip);
+  --color-on-primary: var(--sd-on-primary);
+  --color-on-badge: var(--sd-on-badge);
+  --ease-glass: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@utility glass-panel {
+  background: var(--sd-panel);
+  border: 1px solid var(--sd-panel-line);
+  box-shadow: var(--sd-panel-shadow);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+}
+
+@utility bg-primary {
+  background: var(--sd-primary);
+  color: var(--sd-on-primary);
+  box-shadow: var(--sd-primary-shadow);
+}
+
+@utility bg-badge {
+  background: var(--sd-badge);
+  color: var(--sd-on-badge);
+}
+
+@layer base {
+  body {
+    min-height: 100dvh;
+    background:
+      var(--sd-backdrop) fixed,
+      var(--sd-body);
+    color: var(--sd-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--sd-focus);
+    outline-offset: 2px;
+  }
+
+  button {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+}

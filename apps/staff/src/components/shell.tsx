@@ -1,0 +1,91 @@
+import { useState, type ReactNode } from 'react';
+
+import { tzLabel, useOutlet } from '../features/auth/use-outlet';
+import { cn } from '../lib/cn';
+import { useOnline } from '../lib/online';
+import { session, useSession } from '../lib/session';
+import { Button } from './button';
+
+const THEME_KEY = 'seduhin.theme';
+
+function ThemeToggle() {
+  const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark');
+  const toggle = () => {
+    const next = dark ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem(THEME_KEY, next);
+    setDark(!dark);
+  };
+  return (
+    <Button onClick={toggle} aria-pressed={dark} aria-label="Ganti tema">
+      {dark ? 'Gelap' : 'Terang'}
+    </Button>
+  );
+}
+
+const CupIcon = () => (
+  <svg viewBox="0 0 24 24" className="size-[62%]" aria-hidden="true">
+    <path
+      d="M5 9.5h11.5v5.2a5.8 5.8 0 0 1-5.8 5.8h-.1A5.8 5.8 0 0 1 4.8 14.7V9.5Z"
+      fill="currentColor"
+      fillOpacity="0.2"
+      stroke="currentColor"
+      strokeWidth="1.85"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M16.5 10.8h1.8a2.5 2.5 0 0 1 0 5h-2M8.4 6.4c0-1.3 1.1-1.9 1.1-3.2M12.2 6.4c0-1.3 1.1-1.9 1.1-3.2M3.5 20.5h14.5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.85"
+      strokeLinecap="round"
+    />
+  </svg>
+);
+
+/** Kerangka layar POS: header kaca (merek, status koneksi, staf aktif, tema) + konten. */
+export function Shell({ title, children }: { title: string; children: ReactNode }) {
+  const online = useOnline();
+  const user = useSession()?.user;
+  const outlet = useOutlet();
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-[1560px] flex-col gap-3.5 px-3 pt-[max(12px,env(safe-area-inset-top))] pb-6 sm:px-5">
+      <header className="glass-panel flex flex-wrap items-center justify-between gap-2.5 rounded-[26px] px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="bg-badge flex size-11 shrink-0 items-center justify-center rounded-[15px]">
+            <CupIcon />
+          </div>
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 font-display text-[10px] font-bold tracking-[0.11em] text-accent">
+              <span
+                className={cn('size-2 rounded-full', online ? 'bg-accent' : 'bg-amber')}
+                aria-hidden="true"
+              />
+              <span role="status">SEDUHIN POS · {online ? 'ONLINE' : 'OFFLINE'}</span>
+            </p>
+            <h1 className="text-base font-bold tracking-wide wrap-break-word uppercase">{title}</h1>
+            {outlet && (
+              <p className="text-xs font-semibold text-ink-dim" aria-label="Outlet">
+                {outlet.name} · {outlet.code} · {tzLabel(outlet.timezone)}
+              </p>
+            )}
+          </div>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <ThemeToggle />
+          {user && (
+            <Button
+              onClick={() => {
+                session.clear();
+              }}
+              aria-label={`Kunci layar (${user.displayName})`}
+            >
+              {user.displayName} · Kunci
+            </Button>
+          )}
+        </div>
+      </header>
+      <main className="flex flex-1 flex-col">{children}</main>
+    </div>
+  );
+}
