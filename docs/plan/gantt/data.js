@@ -4,7 +4,7 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-04 09:14',
+  updated: '2026-12-04 09:19',
   start: '2026-12-01',
   weeks: 40,
 
@@ -62,7 +62,7 @@ window.SEDUHIN_GANTT = {
             { name: 'CORE_CATALOG-001 katalog + RupiahCodec', owner: 'Backend', plan: ['2026-12-05', '2026-12-05'], actual: ['2026-12-04', '2026-12-04'], status: 'done', progress: 100, stories: ['CORE_CATALOG-001'], note: 'APPROVED supervisor (90/90 dijalankan ulang sendiri). Tinggal digabung ke int/E1-platform' },
             { name: 'CORE_SHIFT-001 buka shift', owner: 'Backend + Frontend', plan: ['2026-12-05', '2026-12-05'], actual: ['2026-12-04', null], status: 'review', progress: 90, stories: ['CORE_SHIFT-001'], note: 'BE APPROVED dengan syarat: +2 test balapan sebelum merge (kode sudah terbukti benar lewat probe). 106/106 test. FE (AC5) di branch UI E1' },
             { name: 'CORE_POS-002 order + bayar tunai', owner: 'Backend', plan: ['2026-12-05', '2026-12-06'], actual: ['2026-12-04', '2026-12-04'], status: 'done', progress: 100, stories: ['CORE_POS-002'], note: 'APPROVED supervisor (ebb5bb2): 125 test integrasi, galat PAYMENT_METHOD_INACTIVE 422, total C-1 Rp80.500. Semua backend E1 selesai; tinggal digabung ke int/E1-platform' },
-            { name: 'UI staff E1: login PIN, buka shift, layar kasir', owner: 'Frontend', plan: ['2026-12-03', '2026-12-06'], actual: ['2026-12-02', null], status: 'active', progress: 92, stories: ['CORE_IAM-001 (FE)', 'CORE_SHIFT-001 (FE)', 'CORE_POS-003'], note: 'UI selesai (a3b23de). Sekarang disambung ke API nyata (VITE_API_MOCK=0) di branch feat/E1-staff-ui-api; review supervisor UI dijadwalkan di akun kedua' },
+            { name: 'UI staff E1: login PIN, buka shift, layar kasir', owner: 'Frontend', plan: ['2026-12-03', '2026-12-06'], actual: ['2026-12-02', null], status: 'review', progress: 95, stories: ['CORE_IAM-001 (FE)', 'CORE_SHIFT-001 (FE)', 'CORE_POS-003'], note: 'Tersambung ke API nyata (a191458, feat/E1-staff-ui-api): klien HTTP + validasi kontrak, outlet di header, pesan galat kasir, layar token perangkat dev, E2E Playwright ke API (KOTA & SINAR). Vitest 34/34, Playwright MSW 6/6 Android + iPad. E2E nyata menunggu integrasi + seed' },
             { name: 'Sesi akun kedua: review FE, dokumen ERD/ADR tertunda, rencana SIT-00 + test keamanan', owner: 'Orchestrator (akun 2)', plan: ['2026-12-04', '2026-12-05'], actual: ['2026-12-04', null], status: 'active', progress: 0, note: 'Headless, token akun kedua; branch docs/akun2-erd-adr, test/sit-00' },
           ],
         },
