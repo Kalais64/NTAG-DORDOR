@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { E1_ERRORS, E1_IDS } from '../fixtures/e1.js';
 import { ApiErrorSchema, ERROR_CODES, ERROR_STATUS, IdempotencyKeySchema } from './http.js';
@@ -18,8 +19,15 @@ describe('common/http', () => {
     expect(ERROR_STATUS.VARIANT_NOT_FOUND).toBe(422);
   });
 
-  it('semua contoh galat E1 lolos ApiErrorSchema', () => {
-    for (const e of Object.values(E1_ERRORS)) expect(ApiErrorSchema.parse(e)).toEqual(e);
+  it('semua contoh galat E1 lolos ApiErrorSchema (round-trip wire ↔ domain)', () => {
+    for (const e of Object.values(E1_ERRORS)) {
+      expect(z.encode(ApiErrorSchema, z.decode(ApiErrorSchema, e))).toEqual(e);
+    }
+  });
+
+  it('INSUFFICIENT_TENDER membawa details.payable sebagai Rupiah (bigint)', () => {
+    const e = z.decode(ApiErrorSchema, E1_ERRORS.insufficientTender);
+    expect(e.code === 'INSUFFICIENT_TENDER' && e.details.payable).toBe(80_500n);
   });
 
   it('menolak kode tak dikenal dan details yang tidak cocok dengan kode', () => {
@@ -30,6 +38,8 @@ describe('common/http', () => {
       { code: 'INVALID_CREDENTIALS', message: 'x', details: { attemptsLeft: -1 } },
       { code: 'VARIANT_NOT_FOUND', message: 'x', details: { variantIds: [] } },
       { code: 'NO_OPEN_SHIFT' },
+      { code: 'INSUFFICIENT_TENDER', message: 'x' },
+      { code: 'INSUFFICIENT_TENDER', message: 'x', details: { payable: -1 } },
     ];
     for (const b of bad) expect(ApiErrorSchema.safeParse(b).success).toBe(false);
   });

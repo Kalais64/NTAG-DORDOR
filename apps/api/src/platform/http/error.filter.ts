@@ -1,9 +1,9 @@
 import { Catch, HttpException, Logger } from '@nestjs/common';
 import type { ArgumentsHost, ExceptionFilter } from '@nestjs/common';
-import type { ApiError } from '@seduhin/contracts';
 import type { FastifyReply } from 'fastify';
 
 import { ApiException } from './api-exception.js';
+import type { ApiErrorWire } from './api-exception.js';
 
 /** Galat Fastify/Nest berstatus (JSON rusak, media type, body terlalu besar, route tidak ada). */
 function statusOf(err: unknown): number | undefined {
@@ -13,8 +13,14 @@ function statusOf(err: unknown): number | undefined {
 }
 
 /** Galat apa pun → bentuk kontrak. Pesan galat internal (5xx) tidak pernah dikirim ke klien. */
-export function toApiError(err: unknown): { status: number; body: ApiError } {
-  if (err instanceof ApiException) return { status: err.status, body: err.toBody() };
+export function toApiError(err: unknown): { status: number; body: ApiErrorWire } {
+  if (err instanceof ApiException) {
+    try {
+      return { status: err.status, body: err.toBody() };
+    } catch {
+      return { status: 500, body: { code: 'INTERNAL', message: 'Terjadi galat di server' } };
+    }
+  }
   const status = statusOf(err);
   const message = err instanceof Error ? err.message : 'galat';
   if (status === 401) return { status, body: { code: 'UNAUTHENTICATED', message } };

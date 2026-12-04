@@ -296,6 +296,10 @@ export const E1_ERRORS = {
     message: 'Varian tidak tersedia',
     details: { variantIds: [I.catalogA.large] },
   },
-  insufficientTender: { code: 'INSUFFICIENT_TENDER', message: 'Uang tunai kurang' },
+  insufficientTender: {
+    code: 'INSUFFICIENT_TENDER',
+    message: 'Uang tunai kurang',
+    details: { payable: 80500 },
+  },
   idempotencyInProgress: { code: 'IDEMPOTENCY_IN_PROGRESS', message: 'Sedang diproses' },
 } satisfies Record<string, Wire<typeof ApiErrorSchema>>;
