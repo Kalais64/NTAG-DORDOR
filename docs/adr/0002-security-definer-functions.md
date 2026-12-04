@@ -63,6 +63,19 @@ Berlaku untuk provisioning (PLATFORM-004) dan pairing.
    (`GET DIAGNOSTICS`). Bila 0 → audit `rejected` + `{ok:false, code}`. Tidak ada SELECT lebih dulu, karena celah antara cek
    dan tulis bisa dibalap sesi lain.
 
+## Adendum 2 — 2026-12-04 (seleksi fitur F5, usulan supervisor, disetujui orchestrator)
+Berlaku untuk perintah CLI operator pada tenant yang **sudah ada**: reset kata sandi (G1-9), izin & batas diskon per peran dan
+aktif/nonaktif modul per outlet (G1-11, C4). Daftar story: `docs/BACKLOG.md`.
+1. **Tenant dicari server dari `--tenant-code`.** Operator tidak pernah memasukkan `tenant_id`. Factory `platform/provisioning`
+   me-resolve kode lewat fungsi `sys_fn` (pola ADR-002: `search_path` terkunci, `REVOKE … FROM PUBLIC`), lalu membangun
+   `TenantContext` dari id hasil server. Kode tidak ditemukan → keluar dengan galat, tanpa perubahan. Outlet dipilih lewat kode
+   outlet yang di-resolve di dalam `withTenant` (RLS), jadi tidak bisa menunjuk outlet tenant lain.
+2. **`--note` wajib** (alasan/permintaan Owner); kosong → ditolak sebelum transaksi dibuka.
+3. **Audit** dalam transaksi yang sama: `actor_label=platform-cli`, `reason` = note, `before`/`after`, `result`. Penolakan bisnis
+   (mis. aktivasi melanggar matrix BR-01-3) mengikuti Adendum 1 butir 1 (audit `rejected` + `{ok:false, code}`).
+4. **Batas tetap:** hanya dari shell server (tanpa endpoint HTTP); tenant context tetap tidak pernah dari input pengguna aplikasi.
+   CLI tetap sumber `TenantContext` ketiga (Adendum 1 butir 4); pemicu UI admin tetap Adendum 1 butir 5.
+
 ## Sumber
 1. PostgreSQL 16, Row Security Policies (`FORCE ROW LEVEL SECURITY` untuk owner; `BYPASSRLS`):
    https://www.postgresql.org/docs/16/ddl-rowsecurity.html

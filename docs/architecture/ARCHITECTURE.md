@@ -1,5 +1,5 @@
 # Arsitektur — Modular Multi-Tenant Cafe ERP
-_2026-12-02 · status: final v1.1 (ADR-001, model cetak K6) · ringkasan keputusan: `docs/KEPUTUSAN.md`. Hosting uji coba: server founder + Cloudflare Tunnel (§6 KEPUTUSAN); topologi aplikasi sama di VPS maupun AWS._
+_2026-12-02, diperbarui 2026-12-04 · status: final v1.2 (ADR-001, model cetak K6; v1.2: cetak iPad, tepi core-shift → core-device, event aktivasi modul) · ringkasan keputusan: `docs/KEPUTUSAN.md`. Hosting uji coba: server founder + Cloudflare Tunnel (§6 KEPUTUSAN); topologi aplikasi sama di VPS maupun AWS._
 
 ## 1. Gaya: Modular Monolith, 1 deployable
 Satu proses API (HTTP + SSE + worker) dan satu Postgres. Modul dipisah secara **kode dan skema DB**, bukan jaringan.
@@ -31,6 +31,7 @@ flowchart TB
     DEV[core-device]
   end
   POS --> DEV
+  SH --> DEV
   TQ[mod-table-qr] --> POS
   KDS[mod-kds] --> POS
   KDS --> DEV
@@ -75,10 +76,10 @@ Modul CRUD sederhana (core-iam, core-catalog) boleh tanpa `domain/`. Modul berlo
 | Override | `catalog.outlet_price` | `tenant_id`, `outlet_id` | sama dengan Outlet |
 
 - RLS = dinding antar brand (tidak bisa ditembus bug query). Akses antar outlet dalam satu brand = aturan RBAC di aplikasi, karena owner/area manager memang boleh lintas outlet.
-- Aktivasi modul **per outlet**: `platform.outlet_module(outlet_id, module, enabled, config jsonb)`; mematikan modul induk ditolak bila turunannya aktif. `config` hanya untuk setelan tingkat modul; entitas yang dirujuk data lain (mis. `kds.station`) menjadi tabel milik modulnya.
+- Aktivasi modul **per outlet**: `platform.outlet_module(outlet_id, module, enabled, config jsonb)`; mematikan modul induk ditolak bila turunannya aktif. Setiap perubahan diaudit dan memancarkan outbox `OutletModuleEnabled` / `OutletModuleDisabled` dalam transaksi yang sama (pendengar: cache ModuleGuard, snapshot POS, data awal modul secara idempoten); Fase 1 diubah operator lewat CLI (ADR-002 Adendum 2). `config` hanya untuk setelan tingkat modul; entitas yang dirujuk data lain (mis. `kds.station`) menjadi tabel milik modulnya.
 - **Identitas:** akun login **global** (email unik di platform) + keanggotaan tenant (`user_tenant_membership`). Token hanya memuat tenant yang keanggotaannya terverifikasi; tenant tidak pernah diambil dari input pengguna.
   Sumber `TenantContext` di produksi hanya tiga: token, payload job, dan factory CLI operator `platform/provisioning`
-  (tenantId baru dibuat server; ADR-002 Adendum 1). Seed & test memakai `forSeed()`, yang hanya boleh diimpor `src/seed`
+  (tenantId baru dibuat server, ADR-002 Adendum 1; tenant yang sudah ada di-resolve server dari `--tenant-code`, Adendum 2). Seed & test memakai `forSeed()`, yang hanya boleh diimpor `src/seed`
   dan test (aturan wajib `CLAUDE.md`). Satu owner bisa mengelola beberapa brand dengan satu akun.
 - **Pairing perangkat:** kode sekali pakai berumur pendek dibuat dari backoffice, di-resolve server lewat fungsi `SECURITY DEFINER` dengan rate limit. `tenant.code` sendiri tidak memberi akses. Konteks QR pelanggan berasal dari token meja yang ditandatangani server.
 - **Transaksi tidak bisa dihapus:** role `app` tanpa GRANT DELETE pada order*, payment, refund*, shift, ledger, audit; koreksi lewat void/jurnal balik.
@@ -87,7 +88,7 @@ Modul CRUD sederhana (core-iam, core-catalog) boleh tanpa `domain/`. Modul berlo
 ```
 Cloudflare → cloudflared (tunnel) → Fastify/Nest
   → AuthGuard        (JWT → ctx {tid, oid, role, did})
-  → ModuleGuard      (@RequiresModule: outlet_module, cache 60 dtk)
+  → ModuleGuard      (@RequiresModule: outlet_module, cache 60 dtk, dibatalkan OutletModuleEnabled/Disabled)
   → PermissionGuard  (CASL: role × outlet × aksi)
   → Controller (validasi Zod) → UseCase
       → withTenant(ctx, tx => { repo…; outbox.add(event) })   // satu transaksi
@@ -135,16 +136,23 @@ sequenceDiagram
   printer, dan **routing cetak** (struk → printer kasir; item kategori bar/dapur → printer stasiun).
 - **Model cetak (K6):** dokumen cetak (struk, salinan pesanan, tiket) dibuat **fungsi murni di `packages/contracts`**,
   lalu dicetak lewat `PrinterAdapter` di `apps/staff`: `WebBluetooth` / `WebUSB` (Android Chrome), `AirPrint`
-  (`window.print`, iPad), dan nanti `NativeBridge` (app iOS).
+  (`window.print`, iPad, hanya dari ketukan di iPad itu), dan nanti `NativeBridge` (app iOS).
   - **Online:** server = sumber kebenaran. `print_job` ditulis dalam transaksi + event outbox, di-routing `core-device`,
-    dikirim ke perangkat pencetak lewat SSE. iPad tanpa printer AirPrint menyerahkan job ke Print Station Android.
+    dikirim ke perangkat pencetak lewat SSE. Modul pemanggil (core-pos struk, core-shift laporan shift, mod-kds tiket) memakai
+    facade `CoreDevice.enqueuePrint(tx, renderPayload)` dalam transaksinya; seluruh data cetak ada di `renderPayload`, jadi
+    core-device hanya membaca `device.*` (rute, printer, `auto_print`) dan tidak pernah `pos.*`/`shift.*`.
+  - **iPad + AirPrint bukan host job server.** Safari iOS memblokir `window.print()` tanpa gestur pengguna
+    ([Apple Developer Forums](https://developer.apple.com/forums/thread/87624)), jadi cetak tanpa ketukan operator (struk
+    `auto_print`, tiket stasiun, laporan shift, job dari perangkat lain) wajib lewat **Print Station Android** (BT/USB).
+    Di iPad, `auto_print=ya` berarti tombol "Cetak" tampil setelah lunas lalu dialog AirPrint (+1–2 ketuk); core-device
+    menolak rute `station:<id>` ke printer `airprint` (BR-04-15).
   - **Offline:** POS mencetak struk + salinan pesanan ke printer yang tersambung langsung (Android BT/USB, iPad AirPrint
     di LAN). Saat sinkron, server mencatat `print_job` `origin=offline_local` berstatus `printed` (tidak dicetak ulang),
     dan tiket KDS order itu diberi flag `late_sync`. iPad offline tanpa printer AirPrint **tidak bisa mencetak**.
   - **Web Bluetooth:** izin perangkat tidak dipulihkan otomatis setelah reload, jadi Print Station BT butuh 1 ketukan
     "Hubungkan" setelah halaman dimuat ulang; alternatif: printer USB lewat OTG (WebUSB). Wajib diuji di perangkat nyata.
 - **`mod-kds`**: stasiun adalah entitas `kds.station` dengan `output_mode` = `screen` | `ticket` | `both`. Mode
-  `ticket` membuat `print_job` lewat facade `core-device`; mode `screen` memakai antrean SSE.
+  `ticket` membuat `print_job` lewat facade `CoreDevice.enqueuePrint`; mode `screen` memakai antrean SSE.
 - **Payment** di `core-pos`: interface `PaymentProvider` (`createCharge`, `verifyWebhook`, `getStatus`).
   Implementasi: `ManualProvider` (tunai, QRIS statis, EDC kafe — dikonfirmasi kasir), `MidtransProvider`;
   `XenditProvider` menyusul. Kredensial per outlet (BYO-keys) dienkripsi di DB, tidak pernah dikirim ke klien.

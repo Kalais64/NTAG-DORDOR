@@ -1,5 +1,5 @@
 # Seleksi Fitur per Interface — Seduhin
-_2026-12-04 · business-analyst (§1–8), project-manager (Dampak ke roadmap) · sumber: `KEPUTUSAN.md`, `plan/ROADMAP.md` §2b (U1–U5), BP-01..09, `data/ERD.md` §5, `stories/*`,
+_2026-12-04 · business-analyst · sumber: `KEPUTUSAN.md`, `BACKLOG.md` §B (U1–U5), BP-01..09, `data/ERD.md` §5, `stories/*`,
 prototipe branch `main` (`pos.html`, `index.html`), riset [1]–[22] + [S5][S6][S10][S12][S13] (`processes/README.md`). W* = wajib hanya bila modulnya (TABLE_QR/KDS) tidak dipangkas._
 
 **Prinsip seleksi.** (1) Fitur MVP harus dipakai tiap transaksi atau tiap hari oleh kafe pilot, atau mencegah salah uang/pajak.
@@ -68,10 +68,10 @@ E. Ganti kasir **≤8** (Kunci + nama + 6 digit). F. Tandai habis **≤2**. Prat
 | B1 | Login email + ganti sandi wajib; tenant/outlet terpilih otomatis bila satu | akses aman | H | — | G1-2 | W | BR-01-9 |
 | B2 | **Dasbor hari ini = halaman pertama**: net, jumlah nota, rata-rata, per metode, 5 item teratas, shift terbuka, `close_pending` | pemilik cek omzet dari HP | H | U | REPORT ×1 | W | [16] |
 | B3 | Rekap per tanggal (BR-09-4) + daftar nota, void/refund/diskon, selisih kas per kasir | kebocoran & kecurangan | H | U | REPORT ×1 | W | [S13][22] |
-| B4 | Ekspor CSV rentang tanggal (bahan SPTPD/PBJT) | lapor pajak bulanan | M | U | dalam REPORT | W | BP-09.S7 |
+| B4 | Ekspor CSV rentang tanggal (bahan SPTPD/PBJT) | lapor pajak bulanan | M | U | REPORT ×1 (F1-REP-3, selama pilot) | W | BP-09.S7 |
 | B5 | Katalog CSV ekspor → edit → impor (varian + modifier) | ubah menu/harga tanpa UI CRUD | M | W | G1-7, CATALOG modifier | W | U1 |
 | B6 | Staf + 5 peran bawaan + PIN | onboarding staf | M | K | G1-6 | W | U2 |
-| B7 | Setelan outlet satu halaman: profil & struk, pajak/SC, shift, metode bayar aktif, jam tutup hari | default perlu ditinjau sekali | J | U | G1-1, G1-5, +1 (bagian shift/metode) | W | U4 |
+| B7 | Setelan outlet satu halaman: profil & struk, pajak/SC, shift, metode bayar aktif, jam tutup hari | default perlu ditinjau sekali | J | U | G1-1, G1-5, G1-5b | W | U4 |
 | B8 | Perangkat: kode pairing, daftar, cabut; printer struk | onboarding perangkat | J | K | G1-3, G1-10 | W | BR-01-10/11 |
 | B9 | Stasiun KDS (mode, ambang) · meja + cetak QR | konfigurasi modul | J | — | ikut KDS / TABLE_QR | W* | BR-05-2 |
 | B10 | Harga per outlet | pilot 1 outlet memakai harga dasar | J | U | −1 story | N | F4 |
@@ -124,8 +124,8 @@ E. Ganti kasir **≤8** (Kunci + nama + 6 digit). F. Tandai habis **≤2**. Prat
 | F1 | KDS: bump 1 ketuk `new → ready`; urungkan 5 dtk di klien (aturan sistem, tanpa transisi server); timer berhenti di `ready`; `in_progress` opsional; recall `ready → in_progress`; `served` hanya bila ada yang menandai diserahkan; stasiun `ticket` jadi `ready` dari `OrderReady` (tombol "Siap" kasir, P23) | Square/Toast 1 ketuk [4][5]; majoo ≥3 ketuk [7] | BR-05-5/6, BP-05.S3–S5, ERD §3 `kds_ticket` |
 | F2 | Setelan `device.print_route.auto_print` per rute, default **ya** untuk `receipt`, `order_copy`, `shift_report`; `ya` = `print_job` dibuat saat `OrderPaid`, `tidak` = tombol "Cetak". Salinan pesanan hanya bila rute `order_copy` dipasang (KDS nonaktif); offline tetap tercetak otomatis. iPad AirPrint: hanya job dari ketukan di iPad itu (`window.print()` sinkron, dialog +1–2 ketuk); tiket stasiun & struk dari perangkat lain wajib ke Print Station Android | Square menanyakan struk per transaksi [2]; Safari iOS memblokir cetak otomatis ([Apple](https://developer.apple.com/forums/thread/87624)) | BR-04-15, ERD §3–§5 core-device, G1-10 |
 | F3 | `catalog.modifier_group` (`min_select`/`max_select`) + `modifier_option.is_default`; opsi default aktif ≤ `max_select`; grup wajib tanpa default tetap meminta pilihan; kolom CSV `modifier.csv` | Toast default modifier [20] | BR-02-3, BR-02-13, ERD §4, story CATALOG modifier, G1-7 |
-| F4 | Tunda ke pasca-pilot: jalur tulis harga per outlet (CSV/API), refund parsial, split tender, buka laci tanpa transaksi, kalkulator per pecahan, tombol Tutup Hari manual (job BR-09-2 tetap). `outlet_price.price` tetap kolom nullable, tanpa migrasi | pilot 1 outlet (KEPUTUSAN §2); frekuensi M/J | ROADMAP §2b (PM) |
-| F5 | C3 = story CLI G1-11; C4 = digabung ke story ModuleGuard (aktivasi `outlet_module` + cek matrix + `OutletModuleEnabled`) | U2, BR-01-3/6 | ROADMAP G1 (PM); addendum ADR-002 (PM) |
+| F4 | Tunda ke pasca-pilot: jalur tulis harga per outlet (CSV/API), refund parsial, split tender, buka laci tanpa transaksi, kalkulator per pecahan, tombol Tutup Hari manual (job BR-09-2 tetap). `outlet_price.price` tetap kolom nullable, tanpa migrasi | pilot 1 outlet (KEPUTUSAN §2); frekuensi M/J | `BACKLOG.md` §C/§E (PM) |
+| F5 | C3 = story CLI G1-11; C4 = digabung ke story ModuleGuard (aktivasi `outlet_module` + cek matrix + `OutletModuleEnabled`) | U2, BR-01-3/6 | `BACKLOG.md` G1-11 (PM); ADR-002 Adendum 2 (PM) |
 | F6 | Baris belum di-submit/belum disimpan sebagai open bill dihapus bebas; order offline di antrean & baris `submitted_at` terisi wajib void | void = data tercatat | BR-04-9 |
 | F7 | Seed metode bayar outlet baru (kunci `code`): `cash`, `qris_static`, `edc` aktif (`requires_reference` ya); `gofood`/`grabfood`/`shopeefood` nonaktif; aktif/nonaktif = setelan Owner (G1-5b). Seed E1 tetap Tunai saja | 94% responden memakai QRIS sebulan terakhir, terutama F&B [18] | G1-4, ERD §4–§5 |
 | F8 | Nominal cepat tunai (aturan sistem), dihitung dari total **setelah pembulatan tunai** (`cash_rounding_*`): Uang pas + kelipatan berikutnya dari 10.000/20.000/50.000/100.000 yang > total, unik, maks 4 tombol selain Uang pas, + keypad | tombol pecahan cepat mengurangi salah kembalian [22]; [1][2] | AC story POS QRIS/EDC (layar bayar sama); AC2 CORE_POS-003 tidak dibuka ulang |
@@ -156,51 +156,4 @@ E. Ganti kasir **≤8** (Kunci + nama + 6 digit). F. Tandai habis **≤2**. Prat
 [21] Toast, Quick Order screens: https://support.toasttab.com/en/article/New-POS-Experience-Ordering-Screens · [22] HashMicro, laporan tutup kasir (saran kembalian otomatis): https://www.hashmicro.com/id/blog/laporan-tutup-kasir/
 
 ## Dampak ke roadmap
-_2026-12-04 · project-manager · dasar: ROADMAP §2b (±48), KEPUTUSAN §7, Gantt `d458050`, git log 2–4 Des. ROADMAP/Gantt belum diubah (lihat usulan di bawah).
-S = melewati wilayah PM, berlaku setelah koreksi supervisor._
-
-| # | Putusan PM | Alasan / syarat | S |
-|---|---|---|---|
-| F1 | Terima | 1 ketuk sesuai riset; `in_progress` tetap ada di siklus (opsional), jadi metrik waktu saji Fase 2 tidak butuh migrasi | ya: siklus `kds_ticket`, BR-05-5 |
-| F2 | Terima | +0 di G1-10. Catatan: iPad + AirPrint tetap membuka dialog cetak Safari (+1 ketuk); otomatis penuh hanya lewat Print Station/`print_job`. Target ketuk A–D diukur per jalur cetak | ya: perilaku iOS, Katalog setelan |
-| F3 | Terima | +0: atribut + kolom CSV masuk CATALOG modifier dan G1-7; G1-7 dikerjakan setelah skema modifier | ya: ERD core-catalog |
-| F4 | Terima | Hanya harga per outlet yang terhitung di ±48 (−1); sisanya pagar scope (+0). Harga outlet = migrasi aditif sebelum outlet ke-2 | — |
-| F5 | Ubah | C3 (izin + batas diskon per peran) = story CLI baru **G1-11** (+1); PLATFORM-004 AC6 sudah mengandalkannya. C4 (aktivasi modul + cek matrix) digabung ke story ModuleGuard (+0): guard tanpa jalur aktivasi tak bisa diuji | ya: matrix lintas modul |
-| F6 | Ubah | Rumusan: baris keranjang yang belum di-submit/disimpan sebagai open bill dihapus bebas; order offline yang sudah masuk antrean = tercatat | — |
-| F7 | Terima | +0 di G1-4 (seed); ojol diaktifkan lewat setelan outlet G1-5b | ya: seed ERD §4 |
-| F8 | Ubah | Aturan diterima, tetapi AC2 CORE_POS-003 (E1, sedang review) tidak dibuka ulang sebelum E2E 6 Des; jadi AC story POS "QRIS statis/EDC" (layar bayar sama), +0 | — |
-
-| Aksi | Story/blok | Δ | Alasan |
-|---|---|---|---|
-| Pangkas | CATALOG harga per outlet (B10) | −1 | pilot 1 outlet (F4) |
-| Tambah | G1-11 CLI izin peran + batas diskon (C3) | +1 | U2 tanpa jalur ubah izin (F5) |
-| Tambah | G1-5b Setelan outlet: shift, metode bayar aktif, profil & struk (B7) | +1 | G1-5 hanya pajak (U4); ref QRIS/ojol diatur sebelum go-live. Bila tertinggal: turun ke CLI |
-| Tambah | IAM batas gagal PIN + buka kunci Manager (di luar seleksi ini) | +1 | syarat supervisor CORE_IAM-001 "sebelum pilot", belum ada di ±48 |
-| Tambah, geser | REPORT ekspor CSV + daftar nota (B4) | +1 | B2–B4 tak muat 2 story ≤1 hari; CSV baru perlu saat tutup bulan pertama → dikerjakan **selama pilot** |
-| Gabung | C4→ModuleGuard · F3→CATALOG modifier + G1-7 · F7→G1-4 · F2→G1-10 · F8→POS QRIS/EDC | 0 | tanpa story baru |
-| **Net** | | **+3** (+2 sebelum go-live) | |
-
-Rumus ROADMAP: Fase 1 mulai mg 3, +0,5 mg libur, +1 mg kesiapan → selesai mg ⌈2 + N/kapasitas + 1,5⌉; go-live = selesai + ≤1 mg.
-
-| Skenario | Story sebelum → sesudah (sebelum go-live) | Selesai @5–7/mg | Go-live |
-|---|---|---|---|
-| Tanpa pangkas | ±48 → ±51 (50) | mg 11–14 | mg 12–15 (Ramadan; mg 15 = pekan Lebaran ±10 Mar, tidak layak → ±mg 16) |
-| Pangkas ke-1 QR | ±42 → ±45 (44) | mg 10–13 | mg 11–14 (Ramadan) |
-| QR + KDS penuh | ±39 → ±42 (41) | mg 10–12 | mg 11–13; mg 10 hanya bila ≥7,5/mg |
-| Bila kalibrasi 8 Des membuktikan ≥10 Done/mg | 50 · 44 | mg 9 · mg 8 | mg 9–10 · mg 9 (sebelum Ramadan, tanpa pangkas KDS) |
-
-Velocity E1 (2–4 Des): 7 story APPROVED/review dalam 3 hari (±2/hari mentah), tetapi 0 Done (CI merah, integrasi, uji QA, limit akun).
-Kapasitas 5–7/mg tetap dipakai sampai kalibrasi 8 Des. Kesimpulan: seleksi fitur menambah ±2 story sebelum go-live (batas atas mundur ±1 mg),
-urutan pangkas KEPUTUSAN §7 tidak berubah; keputusan pangkas tetap di gerbang scope mg 4 (28 Des) dengan velocity nyata.
-
-**Urutan & paralel:** G1-11 setelah PLATFORM-004 (pola CLI + `sys_fn` sama) dan paralel dengan G1-9 · G1-5b setelah G1-4/G1-5 (halaman
-setelan yang sama; FE satu halaman, BE per modul pemilik setelan) · PIN lockout lanjutan paralel dengan G1-6 (BE IAM) · F3 sebelum G1-7.
-Target ketuk diukur Playwright Chromium + WebKit, lalu dikonfirmasi manual di tablet Android dan iPad nyata (WebKit ≠ Safari iPad).
-
-**Usulan perubahan ROADMAP (diterapkan sesi utama, bukan di sini):**
-1. §2b tabel G1: tambah G1-5b dan G1-11; isi minimum G1-4 + metode bayar (F7), G1-7 + kolom modifier/`is_default` (F3), G1-10 + `auto_print` (F2).
-2. §2b hitung ulang: Platform lanjutan 7→8 (+PIN lockout) · G1 10→12 · CATALOG 4→3 · REPORT 2→3 (1 selama pilot) · Total ±48→±51 (±50 sebelum go-live).
-3. §2b tabel skenario, §1 baris Tahap 1–2, §4 risiko Ramadan: pakai angka tabel di atas.
-4. Gantt: p1 "±42"→"±44"; W1.1 note "6 story"→"7 (+PIN lockout)"; W1.2 tambah G1-5b, G1-11; W1.4 CATALOG "4"→"3 (harga outlet ditunda)";
-   W1.5 REPORT "2"→"2 + 1 selama pilot"; W2.1 tambah "REPORT ekspor CSV (sebelum tutup bulan pertama)"; milestone go-live mg 12 tetap.
-5. LOG §4 baris proyeksi; KEPUTUSAN §7 "target pilot ±mg 8–10" diselaraskan setelah kalibrasi 8 Des. BA: F1/F6 ke BR-05-5/BR-04-9, F2/F3/F7 ke ERD setelah supervisor.
+Dipindah ke `docs/plan/ROADMAP.md` §2b (hitungan, skenario) dan `docs/BACKLOG.md` (story, urutan, dependensi).
