@@ -35,9 +35,13 @@ tujuan bila tujuan aktif di outlet itu, tanpa mensyaratkan aktivasi.
 | MOD_PROCUREMENT | MOD_INVENTORY | — | Memanggil facade `Inventory.receiveStock(tx)`; mendengar `StockLow` |
 | MOD_ACCOUNTING | MOD_INVENTORY | MOD_PROCUREMENT | HPP butuh biaya konsumsi stok; mendengar `StockAdjusted`, `StockReceived`; jurnal hutang hanya bila Procurement aktif |
 
-**Tepi antar modul inti** juga dicatat di matrix (`packages/contracts`) dan ikut test bebas siklus, walau tidak memengaruhi
-aktivasi: core-pos → core-catalog (`variantsForSale`), core-shift (`currentShift`), core-device (`nextReceiptSeq`, `enqueuePrint(tx, renderPayload)`); core-shift →
-core-iam (`outletClock`), core-device (`enqueuePrint`, laporan shift); facade cetak `enqueuePrint` menerima seluruh data cetak
+Matrix ini akan dikodekan di `packages/contracts` (satu sumber, beserta katalog event dan test bebas siklus) — **direncanakan di
+F1-PLT-5, belum ada di kode**; sampai saat itu tabel di atas adalah acuannya, dan dependency-cruiser hanya menjaga tanpa siklus,
+tanpa impor internal modul lain, serta inti tidak mengimpor modul opsional (`.dependency-cruiser.cjs`).
+**Tepi antar modul inti** juga dicatat di matrix tersebut dan ikut test bebas siklus, walau tidak memengaruhi
+aktivasi: core-pos → core-catalog (`variantsForSale`, `posMenu`), core-shift (`currentShift`), core-device (`nextReceiptSeq`, `enqueuePrint(tx, renderPayload)`),
+core-iam (`hasPermission`, `outletCode`); core-shift →
+core-iam (`outletClock`, `hasPermission`), core-device (`enqueuePrint`, laporan shift); facade cetak `enqueuePrint` menerima seluruh data cetak
 (struk/salinan/laporan) dari pemanggil lewat `renderPayload`, sehingga core-device hanya membaca tabel `device.*` (rute, printer,
 `auto_print`) dan tidak pernah membaca `pos.*`/`shift.*`; core-device → core-iam (`recordPosDevicePaired`, `revokeDeviceSessions`). Lapisan `platform/` tidak mengimpor
 modul: kebutuhan platform ke modul lewat port + adapter (`DeviceStatusPort`, `TenantDefaultsPort`). core-shift tidak bergantung pada core-pos: rekap tender lewat `ShiftTenderPort` (port milik core-shift,
@@ -53,7 +57,7 @@ facade dalam transaksi yang sama**, searah tepi keras (satu-satunya antar modul 
 | Event | Pemancar | Pendengar |
 |---|---|---|
 | `TenantProvisioned`, `OutletCreated` | platform / core-iam | core-pos (setelan pajak & metode bayar default), core-shift (setelan shift default) |
-| `OutletModuleEnabled`, `OutletModuleDisabled` | platform (aktivasi `outlet_module`, dicek matrix `packages/contracts`, BR-01-3) | cache ModuleGuard, POS (snapshot), modul yang bersangkutan menyiapkan data awal idempoten (mod-kds: stasiun bawaan, BR-05-1) |
+| `OutletModuleEnabled`, `OutletModuleDisabled` | platform (aktivasi `outlet_module`, dicek matrix `packages/contracts` — direncanakan F1-PLT-5, BR-01-3) | cache ModuleGuard, POS (snapshot), modul yang bersangkutan menyiapkan data awal idempoten (mod-kds: stasiun bawaan, BR-05-1) |
 | `TaxSettingsChanged` | core-pos | POS (snapshot) |
 | `DevicePaired`, `DeviceRevoked` | core-device | core-pos (flag sinkron). core-iam tidak mendengar: status outlet & cabut sesi lewat facade `CoreIam.recordPosDevicePaired` / `revokeDeviceSessions` di transaksi yang sama (hindari siklus core-device ↔ core-iam) |
 | `CatalogChanged` | core-catalog | POS offline snapshot, mod-delivery, mod-table-qr |

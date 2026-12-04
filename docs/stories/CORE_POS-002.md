@@ -31,8 +31,8 @@ kembalian yang dihitung server sesuai setelan outlet, tanpa order ganda bila per
 |---|---|
 | Request `POST /pos/orders` · Bearer PIN · izin `pos.order.create` + `pos.payment.cash` · header `Idempotency-Key: uuidv7` | `{ serviceType: 'dine_in'\|'take_away', label?: string 1–40, lines: [{ variantId: uuid, qty: int 1–999 }] (1–100), payment: { kind: 'cash', tendered: Rupiah } }` |
 | Respons 201 | `{ order: { id, receiptNo, receiptSeq, status: 'paid', businessDate, serviceType, label, lines: [{ lineNo, productName, variantName, unitPrice, qty, gross, discount, net }], totals: { gross, discount, net, taxableNet, serviceCharge, tax, rounding, grandTotal, paid }, taxSnapshot: OutletTaxSettings & { version }, payment: { id, amount, tendered, change }, createdAt } }` |
-| Galat | 400 `VALIDATION` · 403 `FORBIDDEN` · 409 `NO_OPEN_SHIFT` · 422 `VARIANT_NOT_FOUND` / `INSUFFICIENT_TENDER` · galat idempotensi PLATFORM-003 |
-| Facade `core-device/index.ts` | `CoreDevice.nextReceiptSeq(tx, deviceId) → { outletCode, deviceCode, seq }` |
+| Galat | 400 `VALIDATION` · 401 `UNAUTHENTICATED` / `DEVICE_REVOKED` / `DEVICE_INVALID` · 403 `FORBIDDEN` · 409 `NO_OPEN_SHIFT` · 422 `VARIANT_NOT_FOUND` / `INSUFFICIENT_TENDER {payable}` / `PAYMENT_METHOD_INACTIVE {kind}` (Tunai outlet nonaktif) · galat idempotensi PLATFORM-003 · 500 `INTERNAL` (mis. setelan pajak outlet hilang, perangkat tidak aktif saat mengambil nomor nota) |
+| Facade `core-device/index.ts` | `CoreDevice.nextReceiptSeq(tx, deviceId) → { outletId, deviceCode, seq }` — `UPDATE … RETURNING` atomik (mengunci baris perangkat sampai transaksi selesai; rollback ikut mengembalikan urut). Pemanggil wajib mencocokkan `outletId` dengan outlet token; kode outlet diambil terpisah lewat `CoreIam.outletCode(tx, outletId)` (kode outlet milik core-iam, bukan core-device). Perangkat tidak ada/tidak `active` → `DeviceNotUsableError` (500, tanpa nomor nota) |
 | Event v1 | `OrderSubmitted { orderId, outletId, businessDate, lines: [{ orderLineId, productId, variantId, qty }] }` · `OrderPaid { orderId, outletId, shiftId, businessDate, grandTotal, taxTotal, serviceCharge, rounding, payments: [{ kind, amount }] }` |
 Semua uang di JSON memakai `RupiahCodec`/`SignedRupiahCodec` dari CORE_CATALOG-001 (integer ≤ `RUPIAH_MAX` ↔ `bigint`; mis. `rounding` memakai `SignedRupiahCodec`); `bigint` di DB.
 
@@ -45,6 +45,7 @@ Semua uang di JSON memakai `RupiahCodec`/`SignedRupiahCodec` dari CORE_CATALOG-0
 | catalog.product, variant | baca lewat `CoreCatalog.variantsForSale` | tenant |
 | shift.shift, business_day | baca lewat `CoreShift.currentShift` | outlet |
 | device.device | tulis `last_receipt_seq` lewat `CoreDevice.nextReceiptSeq` | outlet |
+| iam.outlet, user_outlet_role, role_permission | baca `code` lewat `CoreIam.outletCode`; izin lewat `CoreIam.hasPermission` | tenant / outlet |
 
 ## Pembagian tugas
 | Peran | Tugas | Area file |
