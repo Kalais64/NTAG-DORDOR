@@ -1,5 +1,9 @@
-import { ERROR_STATUS } from '@seduhin/contracts';
+import { ApiErrorSchema, ERROR_STATUS } from '@seduhin/contracts';
 import type { ApiError, ApiErrorCode } from '@seduhin/contracts';
+import { z } from 'zod';
+
+/** Body galat dalam bentuk JSON wire (uang di `details` sudah angka lewat codec kontrak). */
+export type ApiErrorWire = z.input<typeof ApiErrorSchema>;
 
 type DetailsOf<C extends ApiErrorCode> =
   Extract<ApiError, { code: C }> extends { details: infer D } ? D : undefined;
@@ -21,8 +25,12 @@ export class ApiException<C extends ApiErrorCode = ApiErrorCode> extends Error {
     this.status = ERROR_STATUS[code];
   }
 
-  toBody(): ApiError {
+  /** Bentuk wire lewat `ApiErrorSchema` (mis. `details.payable` bigint → angka); details tak sah = bug server. */
+  toBody(): ApiErrorWire {
     const body = { code: this.code, message: this.message };
-    return (this.details === undefined ? body : { ...body, details: this.details }) as ApiError;
+    const error = (
+      this.details === undefined ? body : { ...body, details: this.details }
+    ) as ApiError;
+    return z.encode(ApiErrorSchema, error);
   }
 }

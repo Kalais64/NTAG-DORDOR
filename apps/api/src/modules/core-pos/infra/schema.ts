@@ -1,4 +1,4 @@
-import { OutletTaxSettingsSchema } from '@seduhin/contracts';
+import { OutletTaxSettingsSchema, PaymentMethodKindSchema } from '@seduhin/contracts';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -26,7 +26,7 @@ import {
 // variant) disimpan tanpa FK. order/order_line/payment: `app` tanpa DELETE, koreksi lewat status.
 export const posSchema = pgSchema('pos');
 
-// Nilai enum sc_base/cash_rounding_mode diambil dari OutletTaxSettingsSchema (satu sumber dengan kontrak).
+// Nilai enum sc_base/cash_rounding_mode/payment_method_kind diambil dari kontrak (satu sumber).
 // Zod mengetik `.options` sebagai array biasa; pgEnum butuh tuple tidak kosong.
 function enumValues<T extends string>(options: readonly T[]): [T, ...T[]] {
   const [first, ...rest] = options;
@@ -39,14 +39,10 @@ export const cashRoundingMode = posSchema.enum(
   'cash_rounding_mode',
   enumValues(taxShape.cashRoundingMode.options),
 );
-export const paymentMethodKind = posSchema.enum('payment_method_kind', [
-  'cash',
-  'qris_static',
-  'edc',
-  'qris_dynamic',
-  'aggregator',
-  'transfer',
-]);
+export const paymentMethodKind = posSchema.enum(
+  'payment_method_kind',
+  enumValues(PaymentMethodKindSchema.options),
+);
 export const paymentProvider = posSchema.enum('payment_provider', ['manual', 'midtrans']);
 export const orderChannel = posSchema.enum('order_channel', ['pos', 'table', 'qr', 'aggregator']);
 export const serviceType = posSchema.enum('service_type', ['dine_in', 'take_away', 'delivery']);
