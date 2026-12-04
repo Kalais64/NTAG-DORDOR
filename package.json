@@ -22,7 +22,8 @@
     "db:local:reset": "bash infra/local-pg/local-pg.sh reset",
     "db:local:env": "bash infra/local-pg/local-pg.sh env",
     "test:integration:local": "bash infra/local-pg/local-pg.sh test",
-    "depcruise": "depcruise apps packages infra --config .dependency-cruiser.cjs",
+    "build:libs": "turbo run build --filter='./packages/*' --filter='./apps/*^...'",
+    "depcruise": "pnpm build:libs && depcruise apps packages infra --config .dependency-cruiser.cjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "verify": "pnpm format:check && pnpm depcruise && turbo run lint typecheck test build"
