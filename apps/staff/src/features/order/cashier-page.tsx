@@ -314,28 +314,31 @@ function Register({
         }}
         className="min-h-11 rounded-2xl border border-field-line bg-field px-3 font-display text-lg"
       />
-      {change !== null && (
-        <Row label="Kembalian" value={change >= 0n ? formatRupiah(change) : 'Uang kurang'} />
-      )}
-      <p role="alert" className="min-h-5 text-sm font-semibold text-danger">
-        {!online
-          ? 'Butuh koneksi untuk pembayaran.'
-          : pay.isError
-            ? payErrorText(pay.error)
-            : locked && !pay.isPending
-              ? 'Pembayaran belum selesai. Ketuk Bayar untuk melanjutkan.'
-              : ''}
-      </p>
-      <Button
-        variant="primary"
-        size="lg"
-        disabled={!canPay}
-        onClick={() => {
-          pay.mutate();
-        }}
-      >
-        {pay.isPending ? 'Memproses…' : `Bayar ${totals ? formatRupiah(totals.payable) : ''}`}
-      </Button>
+      {/* Kembalian + Bayar menempel di bawah layar: tetap terlihat tanpa scroll di tablet landscape (AC5). */}
+      <div className="sticky bottom-[max(12px,env(safe-area-inset-bottom))] z-[1] -mx-1 flex flex-col gap-2 rounded-3xl border border-panel-line bg-(--sd-body) p-2 shadow-lg">
+        {change !== null && (
+          <Row label="Kembalian" value={change >= 0n ? formatRupiah(change) : 'Uang kurang'} />
+        )}
+        <p role="alert" className="text-sm font-semibold text-danger">
+          {!online
+            ? 'Butuh koneksi untuk pembayaran.'
+            : pay.isError
+              ? payErrorText(pay.error)
+              : locked && !pay.isPending
+                ? 'Pembayaran belum selesai. Ketuk Bayar untuk melanjutkan.'
+                : ''}
+        </p>
+        <Button
+          variant="primary"
+          size="lg"
+          disabled={!canPay}
+          onClick={() => {
+            pay.mutate();
+          }}
+        >
+          {pay.isPending ? 'Memproses…' : `Bayar ${totals ? formatRupiah(totals.payable) : ''}`}
+        </Button>
+      </div>
       {paid && (
         <ReceiptDialog
           order={paid}

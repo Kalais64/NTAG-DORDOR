@@ -31,11 +31,15 @@ describe('klien API [CORE_POS-003]', () => {
     vi.unstubAllEnvs();
   });
 
-  it('base URL: MSW = origin halaman; VITE_API_MOCK=0 = VITE_API_BASE_URL (default :3000)', () => {
+  it('base URL: MSW = origin halaman; VITE_API_MOCK=0 = VITE_API_BASE_URL (dev :3000, produksi origin)', () => {
     const origin = window.location.origin;
     expect(apiBaseUrl({ DEV: true })).toBe(origin);
     expect(apiBaseUrl({ DEV: true, VITE_API_MOCK: '0' })).toBe('http://localhost:3000');
-    expect(apiBaseUrl({ DEV: false })).toBe('http://localhost:3000');
+    // Produksi tanpa VITE_API_BASE_URL → origin halaman (`/api` relatif), bukan localhost.
+    expect(apiBaseUrl({ DEV: false })).toBe(origin);
+    expect(apiBaseUrl({ DEV: false, VITE_API_BASE_URL: 'https://api.kafe.id' })).toBe(
+      'https://api.kafe.id',
+    );
     expect(
       apiBaseUrl({ DEV: true, VITE_API_MOCK: '0', VITE_API_BASE_URL: 'http://10.0.0.5:3000/' }),
     ).toBe('http://10.0.0.5:3000');

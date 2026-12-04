@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// Smoke E1 di dua profil tablet (portrait). Default memakai MSW lewat dev server Vite (:5173).
+// Smoke E1 di dua tablet, landscape (AC5 CORE_POS-003) dan portrait. Default memakai MSW lewat dev server Vite (:5173).
 // E2E_API=1 → hanya `e2e/real-api/` terhadap API nyata: dev server terpisah (:5174, VITE_API_MOCK=0) agar
 // tidak memakai ulang server MSW, satu worker (DB bersama). E2E_BASE_URL = deployment lain tanpa dev server.
 const realApi = process.env.E2E_API === '1';
@@ -22,6 +22,14 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: { baseURL, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   projects: [
+    {
+      name: 'android-tablet-landscape',
+      use: { ...devices['Galaxy Tab S4 landscape'], ...tablet },
+    },
+    {
+      name: 'ipad-landscape',
+      use: { ...devices['iPad (gen 7) landscape'], ...tablet },
+    },
     {
       name: 'android-tablet-chrome',
       use: { ...devices['Galaxy Tab S4'], ...tablet, viewport: { width: 800, height: 1280 } },

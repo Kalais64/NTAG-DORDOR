@@ -14,6 +14,7 @@ import { api, ApiFailure, NetworkFailure } from '../../lib/api';
 import { cn } from '../../lib/cn';
 import type { DeviceRow } from '../../lib/device';
 import { commonErrorText } from '../../lib/error-text';
+import { DEV_DEVICE_ENABLED } from '../../lib/flags';
 import { session } from '../../lib/session';
 import { useDevice } from './use-device';
 import { formatOutletTime, staffQuery } from './use-outlet';
@@ -33,7 +34,19 @@ export function loginErrorText(e: unknown, tz: OutletTimezone = 'Asia/Jakarta'):
 export function LoginPage() {
   const device = useDevice();
   if (device.isPending) return null;
-  if (!device.data) return <Navigate to="/pos/dev-device" />;
+  if (!device.data)
+    return DEV_DEVICE_ENABLED ? (
+      <Navigate to="/pos/dev-device" />
+    ) : (
+      <Shell title="Perangkat belum dipasang">
+        <p
+          role="alert"
+          className="glass-panel mx-auto mt-4 max-w-xl rounded-[28px] p-5 font-semibold"
+        >
+          Tablet ini belum dipasangkan ke outlet. Hubungi pemilik untuk memasangkannya.
+        </p>
+      </Shell>
+    );
   return <LoginForm device={device.data} />;
 }
 

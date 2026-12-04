@@ -53,15 +53,16 @@ export const isMockMode = (env: ApiEnv = import.meta.env) => env.DEV && env.VITE
 // Ditulis langsung (bukan lewat isMockMode) agar build produksi membuang impor MSW di main.tsx.
 export const isMockApi = import.meta.env.DEV && import.meta.env.VITE_API_MOCK !== '0';
 
-export const DEFAULT_API_BASE_URL = 'http://localhost:3000';
+/** Default dev (`dev:api`): API lokal. Produksi tanpa `VITE_API_BASE_URL` = origin halaman (`/api` relatif). */
+export const DEV_API_BASE_URL = 'http://localhost:3000';
 
 /**
- * Origin API. Mock: origin halaman (diintersep MSW). Nyata: `VITE_API_BASE_URL` (default `:3000`);
- * nilai kosong = origin halaman, untuk tablet di LAN lewat proxy `/api` dev server Vite.
+ * Origin API. Mock: origin halaman (diintersep MSW). Nyata: `VITE_API_BASE_URL`; default dev `:3000`, default
+ * produksi origin halaman (API di belakang reverse proxy yang sama). Nilai kosong = origin halaman (proxy `/api`).
  */
 export function apiBaseUrl(env: ApiEnv = import.meta.env): string {
   if (isMockMode(env)) return window.location.origin;
-  const base = (env.VITE_API_BASE_URL ?? DEFAULT_API_BASE_URL).replace(/\/+$/, '');
+  const base = (env.VITE_API_BASE_URL ?? (env.DEV ? DEV_API_BASE_URL : '')).replace(/\/+$/, '');
   return base === '' ? window.location.origin : base;
 }
 

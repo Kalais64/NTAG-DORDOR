@@ -23,6 +23,7 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
-    sourcemap: true,
+    // Tanpa sourcemap di build produksi (kode sumber tidak ikut tersaji); debug lewat `pnpm dev`.
+    sourcemap: false,
   },
 });

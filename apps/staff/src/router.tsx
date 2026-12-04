@@ -3,6 +3,7 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   Navigate,
   Outlet,
   redirect,
@@ -10,7 +11,6 @@ import {
 } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
-import { DevicePage } from './features/auth/device-page';
 import { LoginPage } from './features/auth/login-page';
 import { CashierPage } from './features/order/cashier-page';
 import { OpenShiftPage } from './features/shift/open-shift-page';
@@ -43,7 +43,16 @@ const routes = [
       throw redirect({ to: '/pos' });
     },
   }),
-  createRoute({ getParentRoute: () => root, path: '/pos/dev-device', component: DevicePage }),
+  // Hanya dev / VITE_DEV_DEVICE=1; kondisi ditulis langsung agar build produksi membuang halaman ini.
+  ...(import.meta.env.DEV || import.meta.env.VITE_DEV_DEVICE === '1'
+    ? [
+        createRoute({
+          getParentRoute: () => root,
+          path: '/pos/dev-device',
+          component: lazyRouteComponent(() => import('./features/auth/device-page'), 'DevicePage'),
+        }),
+      ]
+    : []),
   createRoute({ getParentRoute: () => root, path: '/pos/login', component: LoginPage }),
   createRoute({
     getParentRoute: () => root,

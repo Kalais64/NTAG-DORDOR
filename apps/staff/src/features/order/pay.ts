@@ -15,15 +15,12 @@ import { cartStore } from './cart-store';
 export type PaidOrder = CreateCashOrderResponse['order'];
 
 /**
- * Tunai dinonaktifkan di outlet (422 `details.kind`). Belum ada di kontrak (diminta ke backend), jadi dicocokkan
- * dari kode mentah; ditolak pasti, bukan "coba lagi".
+ * Hasil belum pasti (kunci dipakai ulang): jaringan, timeout, 5xx, 401, IDEMPOTENCY_IN_PROGRESS.
+ * `PAYMENT_METHOD_INACTIVE` (tunai nonaktif di outlet) selalu ditolak pasti, bukan "coba lagi".
  */
-const PAYMENT_METHOD_INACTIVE = 'PAYMENT_METHOD_INACTIVE';
-
-/** Hasil belum pasti (kunci dipakai ulang): jaringan, timeout, 5xx, 401, IDEMPOTENCY_IN_PROGRESS. */
 export function outcomeOf(e: unknown): KeyState {
   if (!(e instanceof ApiFailure)) return 'uncertain';
-  if (e.code === PAYMENT_METHOD_INACTIVE) return 'rejected';
+  if (e.error?.code === 'PAYMENT_METHOD_INACTIVE') return 'rejected';
   if (e.status >= 500 || e.status === 401) return 'uncertain';
   return e.error?.code === 'IDEMPOTENCY_IN_PROGRESS' ? 'uncertain' : 'rejected';
 }
@@ -77,7 +74,7 @@ export function payErrorText(e: unknown): string {
     return 'Ada item yang tidak tersedia lagi. Hapus lalu coba lagi.';
   if (err?.code === 'NO_OPEN_SHIFT') return 'Shift belum dibuka. Buka shift dulu.';
   if (err?.code === 'FORBIDDEN') return 'Akun ini tidak punya izin menerima pembayaran.';
-  if (e instanceof ApiFailure && e.code === PAYMENT_METHOD_INACTIVE)
+  if (err?.code === 'PAYMENT_METHOD_INACTIVE')
     return 'Tunai dinonaktifkan di outlet ini. Hubungi pemilik.';
   if (err?.code === 'IDEMPOTENCY_KEY_REUSED')
     return 'Isi keranjang berubah saat pembayaran tertunda. Ketuk Bayar untuk kirim ulang.';
