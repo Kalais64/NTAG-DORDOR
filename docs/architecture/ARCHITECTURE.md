@@ -1,5 +1,5 @@
 # Arsitektur — Modular Multi-Tenant Cafe ERP
-_2026-12-02, diperbarui 2026-12-04 · status: final v1.3 (ADR-001, model cetak K6; v1.2: cetak iPad, tepi core-shift → core-device, event aktivasi modul; v1.3: tepi core berarah, core-iam akar, pola `hasPermission`) · ringkasan keputusan: `docs/KEPUTUSAN.md`. Hosting uji coba: server founder + Cloudflare Tunnel (§6 KEPUTUSAN); topologi aplikasi sama di VPS maupun AWS._
+_2026-12-02, diperbarui 2026-12-04 · status: final v1.4 (v1.4: runbook rotasi kunci JWT `kid` §5, hak `pgboss` per role ADR-001 Amandemen 1; ADR-001, model cetak K6; v1.2: cetak iPad, tepi core-shift → core-device, event aktivasi modul; v1.3: tepi core berarah, core-iam akar, pola `hasPermission`) · ringkasan keputusan: `docs/KEPUTUSAN.md`. Hosting uji coba: server founder + Cloudflare Tunnel (§6 KEPUTUSAN); topologi aplikasi sama di VPS maupun AWS._
 
 ## 1. Gaya: Modular Monolith, 1 deployable
 Satu proses API (HTTP + SSE + worker) dan satu Postgres. Modul dipisah secara **kode dan skema DB**, bukan jaringan.
@@ -115,6 +115,14 @@ Cloudflare → cloudflared (tunnel) → Fastify/Nest
   → setelah commit: emit in-process hanya membangunkan relay outbox
 relay (advisory lock): isi outbox_event.seq + published_at → job pg-boss per handler + push SSE
 ```
+
+**Runbook rotasi kunci JWT (`kid`):**
+- Setiap token ditandatangani dengan header `kid`; verifikasi memilih kunci menurut `kid`, `kid` tak dikenal ditolak.
+- Kunci di env/secret manager (`JWT_KEYS` aktif + sebelumnya), tidak pernah di repo atau image.
+- **Terjadwal:** tambah kunci baru sebagai aktif; kunci lama tetap diterima untuk verifikasi selama ≥ TTL access token (15 mnt)
+  + jendela refresh, lalu dihapus. Tanpa logout massal.
+- **Darurat (kunci bocor):** terbitkan kunci baru, cabut `kid` lama seketika (access token-nya ditolak → klien
+  dipaksa refresh); bila sesi ikut diragukan, cabut semua refresh token → login ulang. Catat di audit dan LOG insiden.
 
 ## 6. Event & job
 ```mermaid

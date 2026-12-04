@@ -1,6 +1,6 @@
 # ADR-001 — Outbox, relay & aturan event antar modul
 _2026-12-02 · Status: **Diterima** (dikoreksi supervisor, disetujui orchestrator) · Menutup K5, K12 (ROADMAP §5)
-· Terkait: KEPUTUSAN §5, ARCHITECTURE §2/§5/§6/§7, PLATFORM-001_
+· Terkait: KEPUTUSAN §5, ARCHITECTURE §2/§5/§6/§7, PLATFORM-001 · Amandemen 1 (2026-12-04): hak schema `pgboss` per role_
 
 ## Konteks
 - ARCH §2 melarang event mod→mod, tetapi katalog event BP (`processes/README.md`) memakai `GoodsReceived`→INVENTORY,
@@ -57,6 +57,43 @@ _2026-12-02 · Status: **Diterima** (dikoreksi supervisor, disetujui orchestrato
 - Tindak lanjut: BA (README event, ERD `outbox_event.seq` + `version` katalog, PLATFORM-001 policy relay), BE (test matrix,
   migrasi), devops (DoD migrasi tanpa superuser).
 
+## Amandemen 1 — 2026-12-04: hak schema `pgboss` per role (least-privilege)
+_Usulan PM atas arahan orchestrator. Butir 1–2 dan 4–5 berlaku. Butir 3 (role baru) **perlu konfirmasi supervisor** dan devops
+(bootstrap) sebelum diterapkan. Dasar: `platform/db/migrate.ts` (`PGBOSS_RELAY_GRANTS`), test M4 `rls-catalog.int.test.ts`,
+kode `pg-boss@12.40.1` (`dist/plans.js`), versi exact di catalog `pnpm-workspace.yaml`._
+
+| Role | Peran pg-boss | Hak di schema `pgboss` (selain ini tidak ada) |
+|---|---|---|
+| `sys_relay` | pengirim: `send(…, { db })` di transaksi relay | USAGE schema · SELECT `version`, `queue` · INSERT + SELECT(`id`) pada `job`, `job_common` (**berlaku**, diuji M4) |
+| `app` | worker: `work`/`fetch`, `complete`, `fail`, retry, dead letter, heartbeat | USAGE schema · SELECT `version`, `queue` · SELECT, INSERT, UPDATE, DELETE pada `job`, `job_common` |
+| pemilik schema (`sys_boss`, butir 3) | pasang/upgrade, `createQueue`, pemeliharaan (`supervise`), penjadwal (`schedule`) | pemilik |
+
+1. **`sys_relay` tetap seperti sekarang.** `send` = `INSERT … RETURNING id`, jadi relay tidak bisa mengubah atau menghapus job yang ada.
+2. **`app` sebagai worker.** `fetch`, `complete`, dan heartbeat memakai `UPDATE … RETURNING`. `fail`/retry/dead letter di pg-boss 12
+   memakai `DELETE` lalu `INSERT` ulang dalam satu statement, jadi INSERT dan DELETE wajib ada. Tanpa TRUNCATE, REFERENCES, TRIGGER,
+   dan CREATE di schema. Tanpa hak di `schedule`, `subscription`, `queue_stats`, `bam`, `instance`, `warning`, `job_dependency` (flow dan
+   dependensi job tidak dipakai). **EXECUTE:** satu-satunya fungsi yang dipanggil worker adalah `pgboss.job_now()` (bawaan PUBLIC).
+   pg-boss tidak membuat fungsi `SECURITY DEFINER`, jadi EXECUTE bawaan PUBLIC tidak menambah hak: `create_queue`/`job_table_run*`
+   berjalan dengan hak pemanggil, dan `app` tidak punya CREATE. Payload job hanya id (§8), jadi baris job lintas tenant tidak membuka
+   data bisnis. Schema `pgboss` tetap dikecualikan dari katalog RLS. Opsi instance `app` dan `sys_relay`: `migrate: false`,
+   `supervise: false`, `schedule: false`, `registerInstance: false`.
+3. **Pemeliharaan dan penjadwal berjalan sebagai pemilik schema** _(perlu konfirmasi supervisor)_. Pemeliharaan pg-boss membuat partisi
+   `queue_stats` (DDL, butuh CREATE di schema) dan menjalankan REINDEX (butuh pemilik [5]). Penjadwal menulis `schedule` dan
+   `version.cron_on`. Keputusan: role login **`sys_boss`** (NOBYPASSRLS, tanpa hak di schema lain) memiliki schema `pgboss`. Role ini
+   dibuat bootstrap devops (pola `sys_fn`, ADR-002). `migrator` menjadi anggota `sys_boss` (`INHERIT FALSE`), lalu memasang/upgrade
+   pg-boss dan memberi GRANT butir 1–2 lewat `SET ROLE sys_boss`. Di proses API berjalan satu instance pg-boss ber-koneksi
+   `sys_boss` dengan `supervise: true`, `schedule: true`, dan tanpa `work`.
+   _Alternatif ditolak:_ `app` sebagai pemilik `pgboss` (melanggar "app bukan owner"; `app` bisa DROP tabel job) · `migrator` di runtime
+   (kredensial pemilik semua tabel bisnis ada di proses API) · pemeliharaan dimatikan + cron eksternal (job aktif milik worker yang crash
+   tidak pernah kedaluwarsa, tabel job terus tumbuh, dan penjadwal tetap butuh hak tulis).
+4. **Penegakan.** GRANT dijalankan ulang di `runMigrations` setelah setiap pasang/upgrade (idempoten). Test katalog M4 diperluas:
+   hak `app` di `pgboss` persis seperti tabel di atas, tidak ada fungsi `SECURITY DEFINER` di `pgboss`, `app`/`sys_relay` tanpa CREATE,
+   dan semua objek `pgboss` dimiliki `sys_boss`. Test integrasi `worker-grants` sebagai `app` membuktikan alur fetch → complete dan
+   fail → retry → dead letter. Daftar hak di atas berasal dari pembacaan kode, jadi test ini yang mengesahkannya. Naik versi pg-boss
+   wajib lulus kedua test. Queue dibuat tanpa `partition: true`, karena tabel queue berpartisi tidak tercakup GRANT.
+5. **Kapan diterapkan:** di story relay (F1-PLT-2/3), sebelum worker pertama (handler `OutletCreated`, G1-4). Job terjadwal pertama
+   (tutup hari BR-09-2, F1-SH-4) memakai penjadwal butir 3.
+
 ## Sumber
 1. Spring Modulith, allowed dependencies & verifikasi tanpa siklus:
    https://docs.spring.io/spring-modulith/reference/fundamentals.html · https://docs.spring.io/spring-modulith/reference/verification.html
@@ -65,3 +102,5 @@ _2026-12-02 · Status: **Diterima** (dikoreksi supervisor, disetujui orchestrato
    https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL.Concepts.General.FeatureSupport.Extensions.html
 4. pg-boss, opsi `db` pada `send()` dan adapter transaksi ORM:
    https://github.com/timgit/pg-boss/blob/master/docs/api/jobs.md · https://github.com/timgit/pg-boss/blob/master/docs/api/adapters.md
+5. PostgreSQL 16, REINDEX (hanya pemilik tabel/indeks) dan CREATE TABLE … PARTITION OF:
+   https://www.postgresql.org/docs/16/sql-reindex.html · https://www.postgresql.org/docs/16/sql-createtable.html
