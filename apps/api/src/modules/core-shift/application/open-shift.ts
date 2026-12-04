@@ -102,6 +102,10 @@ export class OpenShift {
   /**
    * ID sama dari perangkat ini → shift asli. ID dipakai perangkat lain → `ID_CONFLICT` (tanpa data).
    * Perangkat sudah punya shift `open` lain → `SHIFT_ALREADY_OPEN {shiftId}`.
+   *
+   * Dua SELECT = dua snapshot (READ COMMITTED). Permintaan paralel ber-ID sama (ketuk ganda/retry) bisa commit di
+   * antara keduanya: baca ID belum melihatnya, baca shift open sudah. Shift open ber-ID sama itu = kirim ulang (200),
+   * bukan `SHIFT_ALREADY_OPEN` (CI run 47403434541).
    */
   private async replayOrReject(
     tx: Tx,
@@ -115,6 +119,7 @@ export class OpenShift {
     }
     const open = await findOpenShiftForShare(tx, deviceId);
     if (open) {
+      if (open.id === id) return open; // perangkat sama (filter kueri)
       throw new ApiException('SHIFT_ALREADY_OPEN', 'Perangkat ini sudah punya shift terbuka', {
         shiftId: open.id,
       });
