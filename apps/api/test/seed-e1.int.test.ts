@@ -3,11 +3,14 @@
 import { DEFAULT_OUTLET_TAX_SETTINGS } from '@seduhin/contracts';
 import { E1_IDS } from '@seduhin/contracts/fixtures/e1';
 import { sql } from 'drizzle-orm';
-import type pg from 'pg';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { forSeed } from '../src/platform/tenancy/for-seed.js';
+import { seedE1 } from '../src/seed/e1.js';
 import { seedE1Part2 } from '../src/seed/e1-part2.js';
+import { E1_EXTENSIONS } from '../src/seed/extensions.js';
 import { sqlState, startHarness } from './support.js';
 import type { Harness } from './support.js';
 
@@ -35,8 +38,8 @@ async function seedPart1Prerequisites(): Promise<void> {
   const migrator = await h.db.connect('migrator');
   try {
     for (const [id, code, name] of [
-      [I.tenant.A, 'kota', 'KOTA Coffee'],
-      [I.tenant.B, 'sinar', 'Sinar Pagi Kopi'],
+      [I.tenant.A, 'KOTA', 'KOTA Coffee'],
+      [I.tenant.B, 'SINAR', 'Sinar Pagi Kopi'],
     ] as const)
       await migrator.query(
         `insert into platform.tenant (id, code, name, status) values ($1, $2, $3, 'active')`,
@@ -190,5 +193,81 @@ describe('AC3 seed E1 bagian 2 (seed-e1)', () => {
                      values (${I.tenant.A}, ${'01a22ee6-b000-7000-8000-0000000a1999'}, 'SNP', 'Senopati 2')`),
     );
     expect(await sqlState(dup)).toBe('23505');
+  });
+});
+
+describe('db:seed:e1 = bagian 1 + 2 (E1_EXTENSIONS) memulihkan nilai seed', () => {
+  async function seedFull(): Promise<void> {
+    const pool = new pg.Pool({ connectionString: h.db.url('migrator'), max: 1 });
+    try {
+      await seedE1({
+        migrator: drizzle({ client: pool }),
+        tenantDb: h.tenantDb,
+        extensions: E1_EXTENSIONS,
+      });
+    } finally {
+      await pool.end();
+    }
+  }
+
+  it('bagian 2 terdaftar sebagai ekstensi', () => {
+    expect(E1_EXTENSIONS.map((e) => e.name)).toEqual([expect.stringMatching(/^e1-part2/)]);
+  });
+
+  it('nilai yang diubah kembali ke seed; version pajak naik hanya pada baris yang dipulihkan', async () => {
+    await seedFull();
+    const baseline = await counts();
+    expect(baseline).toEqual(EXPECTED_ROWS);
+    await admin.query(
+      `update catalog.variant set base_price = 1, status = 'archived' where id = $1`,
+      [I.catalogA.medium],
+    );
+    await admin.query(`update catalog.product set name = 'Diubah' where id = $1`, [
+      I.catalogB.americano,
+    ]);
+    await admin.query(`update pos.outlet_tax_settings set sc_bp = 0 where outlet_id = $1`, [
+      I.outlet.A_SNP,
+    ]);
+    await admin.query(
+      `update shift.outlet_shift_settings set blind_close = false where outlet_id = $1`,
+      [I.outlet.B_SNP],
+    );
+    await admin.query(
+      `update pos.outlet_payment_method set label = 'X', is_active = false where id = $1`,
+      [I.paymentMethod.A_KMG],
+    );
+    const versionBefore = async (o: string) => (await taxSettings(o))[0]?.version;
+    const kmgVersion = await versionBefore(I.outlet.A_KMG);
+    const snpVersion = await versionBefore(I.outlet.A_SNP);
+
+    await seedFull();
+
+    expect(await counts()).toEqual(baseline);
+    const { rows: v } = await admin.query<Record<string, unknown>>(
+      `select base_price::text as price, status from catalog.variant where id = $1`,
+      [I.catalogA.medium],
+    );
+    expect(v).toEqual([{ price: '32000', status: 'active' }]);
+    const { rows: p } = await admin.query<{ name: string }>(
+      `select name from catalog.product where id = $1`,
+      [I.catalogB.americano],
+    );
+    expect(p).toEqual([{ name: 'Iced Americano' }]);
+    expect(await taxSettings(I.outlet.A_SNP)).toEqual([
+      {
+        ...DEFAULT_OUTLET_TAX_SETTINGS,
+        scBp: 500,
+        cashRoundingMode: 'down',
+        cashRoundingUnit: 500,
+        version: Number(snpVersion) + 1,
+      },
+    ]);
+    expect(await versionBefore(I.outlet.A_KMG)).toBe(kmgVersion);
+    expect(await shiftSettings(I.outlet.B_SNP)).toEqual(shiftDefaults('0'));
+    const { rows: pm } = await admin.query<Record<string, unknown>>(
+      `select label, is_active as active from pos.outlet_payment_method where id = $1`,
+      [I.paymentMethod.A_KMG],
+    );
+    expect(pm).toEqual([{ label: 'Tunai', active: true }]);
   });
 });
