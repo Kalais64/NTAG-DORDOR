@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 
 import { auditLog } from '../../../platform/audit/schema.js';
 import { CLOCK } from '../../../platform/clock/clock.js';
@@ -8,7 +8,8 @@ import { verifyArgon2id } from '../../../platform/crypto/argon2id.js';
 import { PlatformSettings } from '../../../platform/settings/platform-settings.js';
 import type { TenantContext } from '../../../platform/tenancy/index.js';
 import { TenantDb } from '../../../platform/tenancy/index.js';
-import { role, rolePermission, user, userOutletRole } from '../infra/schema.js';
+import { rolePermission, user } from '../infra/schema.js';
+import { effectiveRole } from './permissions.js';
 
 export interface LoggedInUser {
   id: string;
@@ -44,22 +45,7 @@ export class PinLogin {
       const limits = await this.settings.ints(tx);
       const [u] = await tx.select().from(user).where(eq(user.id, userId));
       if (u?.status !== 'active') return { limits, u: undefined };
-      const [assignment] = await tx
-        .select({ roleId: role.id, roleCode: role.code })
-        .from(userOutletRole)
-        .innerJoin(
-          role,
-          and(eq(role.tenantId, userOutletRole.tenantId), eq(role.id, userOutletRole.roleId)),
-        )
-        .where(
-          and(
-            eq(userOutletRole.userId, userId),
-            or(eq(userOutletRole.outletId, outletId), isNull(userOutletRole.outletId)),
-          ),
-        )
-        // Penugasan khusus outlet ini lebih diutamakan daripada "semua outlet".
-        .orderBy(sql`${userOutletRole.outletId} is null`)
-        .limit(1);
+      const assignment = await effectiveRole(tx, userId, outletId);
       const permissions = assignment
         ? await tx
             .select({ p: rolePermission.permission })

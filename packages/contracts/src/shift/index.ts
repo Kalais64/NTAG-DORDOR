@@ -35,3 +35,17 @@ export const OpenShiftRequestSchema = z.strictObject({
 export type Shift = z.output<typeof ShiftSchema>;
 export type CurrentShiftResponse = z.output<typeof CurrentShiftResponseSchema>;
 export type OpenShiftRequest = z.output<typeof OpenShiftRequestSchema>;
+
+/** Event outbox `ShiftOpened` v1 (ADR-001 §9: skema Zod per versi). Payload jsonb = bentuk wire (Rupiah angka). */
+export const SHIFT_OPENED = { type: 'ShiftOpened', version: 1 } as const;
+export const ShiftOpenedV1Schema = z.object({
+  shiftId: z.uuid(),
+  outletId: z.uuid(),
+  deviceId: z.uuid(),
+  businessDayId: z.uuid(),
+  businessDate: BusinessDateSchema,
+  openingFloat: RupiahCodec,
+  openedBy: z.uuid(),
+  openedAt: TimestampSchema,
+});
+export type ShiftOpenedV1 = z.output<typeof ShiftOpenedV1Schema>;
