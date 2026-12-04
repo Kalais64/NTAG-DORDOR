@@ -4,10 +4,12 @@ import { useQuery } from '@tanstack/react-query';
 import { api, bearerAuth } from '../../lib/api';
 import { cartStore } from './cart-store';
 
+export const CATALOG_KEY = ['catalog'] as const;
+
 /** Katalog + setelan pajak outlet dari token (CORE_CATALOG-001). */
 export const useCatalog = () =>
   useQuery({
-    queryKey: ['catalog'],
+    queryKey: CATALOG_KEY,
     queryFn: () => api('/pos/catalog', { auth: bearerAuth(), schema: PosCatalogResponseSchema }),
     staleTime: 5 * 60_000,
   });

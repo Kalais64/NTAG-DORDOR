@@ -1,8 +1,11 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// Smoke E1 di dua profil tablet (portrait). Default memakai MSW lewat dev server Vite;
-// E2E_BASE_URL menunjuk ke deployment lain (mis. API nyata) tanpa menyalakan dev server.
-const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:5173';
+// Smoke E1 di dua profil tablet (portrait). Default memakai MSW lewat dev server Vite (:5173).
+// E2E_API=1 → hanya `e2e/real-api/` terhadap API nyata: dev server terpisah (:5174, VITE_API_MOCK=0) agar
+// tidak memakai ulang server MSW, satu worker (DB bersama). E2E_BASE_URL = deployment lain tanpa dev server.
+const realApi = process.env.E2E_API === '1';
+const port = realApi ? 5174 : 5173;
+const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${String(port)}`;
 const tablet = {
   hasTouch: true,
   deviceScaleFactor: 2,
@@ -12,6 +15,7 @@ const tablet = {
 
 export default defineConfig({
   testDir: 'e2e',
+  ...(realApi && { testMatch: 'real-api/**/*.spec.ts', workers: 1 }),
   outputDir: 'test-results',
   forbidOnly: true,
   retries: process.env.CI ? 1 : 0,
@@ -30,7 +34,8 @@ export default defineConfig({
   webServer: process.env.E2E_BASE_URL
     ? undefined
     : {
-        command: 'pnpm exec vite --port 5173 --strictPort',
+        command: `pnpm exec vite --port ${String(port)} --strictPort`,
+        env: realApi ? { VITE_API_MOCK: '0' } : {},
         url: baseURL,
         reuseExistingServer: !process.env.CI,
         timeout: 60_000,

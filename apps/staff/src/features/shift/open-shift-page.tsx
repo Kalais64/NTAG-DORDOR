@@ -8,6 +8,7 @@ import { Button } from '../../components/button';
 import { Keypad, type KeypadKey } from '../../components/keypad';
 import { Shell } from '../../components/shell';
 import { api, ApiFailure, bearerAuth, NetworkFailure } from '../../lib/api';
+import { commonErrorText } from '../../lib/error-text';
 import { useOnline } from '../../lib/online';
 import { useSession } from '../../lib/session';
 import { uuidv7 } from '../../lib/uuidv7';
@@ -20,8 +21,9 @@ function errorText(e: unknown): string {
   if (e instanceof NetworkFailure) return 'Butuh koneksi. Coba lagi.';
   const code = e instanceof ApiFailure ? e.error?.code : undefined;
   if (code === 'FORBIDDEN') return FORBIDDEN_TEXT;
-  if (code === 'BUSINESS_DAY_CLOSED') return 'Hari usaha sudah ditutup.';
-  return 'Shift gagal dibuka. Coba lagi.';
+  if (code === 'SHIFT_ALREADY_OPEN') return 'Shift sudah terbuka di perangkat ini. Memuat ulang…';
+  if (code === 'ID_CONFLICT') return 'Shift gagal dibuka. Muat ulang layar lalu coba lagi.';
+  return commonErrorText(e);
 }
 
 export function OpenShiftPage() {

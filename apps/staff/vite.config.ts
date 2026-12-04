@@ -12,9 +12,13 @@ export default defineConfig({
     { ...msw({ mode: 'worker-only' }), apply: 'serve' },
   ],
   server: {
-    // VITE_API_MOCK=0 → request `/api` diteruskan ke API nyata (default lokal :3000).
+    // VITE_API_MOCK=0 + VITE_API_BASE_URL='' → klien memanggil `/api` di origin halaman (mis. tablet di LAN ke
+    // http://<ip-laptop>:5173, `vite --host`) dan proxy ini meneruskannya ke API (default lokal :3000).
     proxy: {
-      '/api': { target: process.env.API_URL ?? 'http://localhost:3000', changeOrigin: true },
+      '/api': {
+        target: process.env.API_PROXY_TARGET ?? 'http://localhost:3000',
+        changeOrigin: true,
+      },
     },
   },
   build: {

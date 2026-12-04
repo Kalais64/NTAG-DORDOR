@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 
+import { tzLabel, useOutlet } from '../features/auth/use-outlet';
 import { cn } from '../lib/cn';
 import { useOnline } from '../lib/online';
 import { session, useSession } from '../lib/session';
@@ -46,6 +47,7 @@ const CupIcon = () => (
 export function Shell({ title, children }: { title: string; children: ReactNode }) {
   const online = useOnline();
   const user = useSession()?.user;
+  const outlet = useOutlet();
   return (
     <div className="mx-auto flex min-h-dvh max-w-[1560px] flex-col gap-3.5 px-3 pt-[max(12px,env(safe-area-inset-top))] pb-6 sm:px-5">
       <header className="glass-panel flex flex-wrap items-center justify-between gap-2.5 rounded-[26px] px-4 py-3">
@@ -62,6 +64,11 @@ export function Shell({ title, children }: { title: string; children: ReactNode 
               <span role="status">SEDUHIN POS · {online ? 'ONLINE' : 'OFFLINE'}</span>
             </p>
             <h1 className="text-base font-bold tracking-wide wrap-break-word uppercase">{title}</h1>
+            {outlet && (
+              <p className="text-xs font-semibold text-ink-dim" aria-label="Outlet">
+                {outlet.name} · {outlet.code} · {tzLabel(outlet.timezone)}
+              </p>
+            )}
           </div>
         </div>
         <div className="flex items-center gap-1.5">

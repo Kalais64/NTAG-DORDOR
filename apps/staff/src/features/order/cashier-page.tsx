@@ -1,6 +1,6 @@
 import type { PosCatalogResponse } from '@seduhin/contracts';
 import { formatRupiah, parseRupiahDigits } from '@seduhin/ui';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -8,11 +8,12 @@ import { Button } from '../../components/button';
 import { Shell } from '../../components/shell';
 import { cn } from '../../lib/cn';
 import { useOnline } from '../../lib/online';
-import { useCurrentShift } from '../shift/use-current-shift';
+import { ApiFailure } from '../../lib/api';
+import { SHIFT_KEY, useCurrentShift } from '../shift/use-current-shift';
 import { addVariant, changeQty, isLocked, previewTotals, type Cart } from './cart';
 import { cartStore, useCart } from './cart-store';
 import { payCash, payErrorText, type PaidOrder } from './pay';
-import { useCartLoaded, useCatalog } from './use-catalog';
+import { CATALOG_KEY, useCartLoaded, useCatalog } from './use-catalog';
 
 const pct = (bp: number) => `${new Intl.NumberFormat('id-ID').format(bp / 100)}%`;
 const NOTES = [50_000n, 100_000n];
@@ -130,7 +131,18 @@ function Register({
   const cart = useCart();
   const online = useOnline();
   const [paid, setPaid] = useState<PaidOrder | null>(null);
-  const pay = useMutation({ mutationFn: payCash, onSuccess: setPaid });
+  const queryClient = useQueryClient();
+  const pay = useMutation({
+    mutationFn: payCash,
+    onSuccess: setPaid,
+    onError: async (e) => {
+      const code = e instanceof ApiFailure ? e.error?.code : undefined;
+      // Server sumber kebenaran: muat ulang katalog/shift agar layar mengikuti keadaan terbaru.
+      if (code === 'VARIANT_NOT_FOUND')
+        await queryClient.invalidateQueries({ queryKey: CATALOG_KEY });
+      if (code === 'NO_OPEN_SHIFT') await queryClient.invalidateQueries({ queryKey: SHIFT_KEY });
+    },
+  });
   const tax = catalog.taxSettings;
   const totals = previewTotals(cart.lines, tax);
   const locked = isLocked(cart);

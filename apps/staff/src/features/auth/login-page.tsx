@@ -1,7 +1,7 @@
 import {
   PinLoginRequestSchema,
   PinLoginResponseSchema,
-  StaffListResponseSchema,
+  type OutletTimezone,
   type PinLoginRequest,
 } from '@seduhin/contracts';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -13,23 +13,21 @@ import { Shell } from '../../components/shell';
 import { api, ApiFailure, NetworkFailure } from '../../lib/api';
 import { cn } from '../../lib/cn';
 import type { DeviceRow } from '../../lib/device';
+import { commonErrorText } from '../../lib/error-text';
 import { session } from '../../lib/session';
 import { useDevice } from './use-device';
+import { formatOutletTime, staffQuery } from './use-outlet';
 
-const clock = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' });
-
-/** Pesan galat login dari `code` (bukan `message` server). */
-export function loginErrorText(e: unknown): string {
+/** Pesan galat login dari `code` (bukan `message` server); jam buka kunci dalam zona waktu outlet. */
+export function loginErrorText(e: unknown, tz: OutletTimezone = 'Asia/Jakarta'): string {
   if (e instanceof NetworkFailure) return 'Butuh koneksi. Periksa internet lalu coba lagi.';
   const err = e instanceof ApiFailure ? e.error : null;
   if (err?.code === 'INVALID_CREDENTIALS')
     return `PIN salah. Sisa percobaan: ${String(err.details.attemptsLeft)}.`;
   if (err?.code === 'PIN_LOCKED')
-    return `PIN terkunci. Coba lagi pukul ${clock.format(new Date(err.details.lockedUntil))}.`;
+    return `PIN terkunci. Coba lagi pukul ${formatOutletTime(err.details.lockedUntil, tz)}.`;
   if (err?.code === 'USER_NOT_IN_OUTLET') return 'Staf ini tidak terdaftar di outlet ini.';
-  if (err?.code === 'DEVICE_REVOKED') return 'Perangkat ini sudah dicabut. Hubungi pemilik.';
-  if (err?.code === 'DEVICE_INVALID') return 'Token perangkat tidak valid. Pasang ulang perangkat.';
-  return 'Terjadi kesalahan. Coba lagi.';
+  return commonErrorText(e);
 }
 
 export function LoginPage() {
@@ -46,10 +44,8 @@ function LoginForm({ device }: { device: DeviceRow }) {
   const [message, setMessage] = useState<string | null>(null);
   const auth = { device: device.token };
 
-  const staff = useQuery({
-    queryKey: ['staff', device.deviceId],
-    queryFn: () => api('/pos/staff', { auth, schema: StaffListResponseSchema }),
-  });
+  const staff = useQuery(staffQuery(device));
+  const outlet = staff.data?.outlet;
   const login = useMutation({
     mutationFn: (body: PinLoginRequest) =>
       api('/auth/pin', {
@@ -64,7 +60,7 @@ function LoginForm({ device }: { device: DeviceRow }) {
     },
     onError: (e) => {
       setPin('');
-      setMessage(loginErrorText(e));
+      setMessage(loginErrorText(e, outlet?.timezone));
     },
   });
 

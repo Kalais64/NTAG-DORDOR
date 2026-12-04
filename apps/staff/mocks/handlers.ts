@@ -1,11 +1,7 @@
 // Server tiruan E1 (dev & Vitest) mengikuti kontrak `@seduhin/contracts` dan seed `E1-seed.md`.
 // Bukan sumber kebenaran: API nyata tetap menghitung ulang semuanya.
-import {
-  ERROR_STATUS,
-  OpenShiftRequestSchema,
-  PinLoginRequestSchema,
-  type ApiErrorCode,
-} from '@seduhin/contracts';
+import type { ApiErrorSchema } from '@seduhin/contracts';
+import { ERROR_STATUS, OpenShiftRequestSchema, PinLoginRequestSchema } from '@seduhin/contracts';
 import {
   E1_DEVICE_CLAIMS,
   E1_DEVICE_TOKENS,
@@ -13,14 +9,22 @@ import {
   E1_STAFF,
 } from '@seduhin/contracts/fixtures/e1';
 import { http, HttpResponse } from 'msw';
+import type { z } from 'zod';
 
 export type DeviceKey = keyof typeof E1_DEVICE_TOKENS;
 export type OutletKey = keyof typeof E1_STAFF;
 export const outletOf = (d: DeviceKey) => d.slice(0, d.lastIndexOf('_')) as OutletKey;
 
-export const fail = (code: ApiErrorCode, details?: object) =>
+/** Argumen `fail` diturunkan dari `ApiErrorSchema` (wire): drift kontrak memecahkan typecheck mock. */
+type FailArgs<E = z.input<typeof ApiErrorSchema>> = E extends { code: infer C; details: infer D }
+  ? [code: C, details: D]
+  : E extends { code: infer C }
+    ? [code: C]
+    : never;
+
+export const fail = (...[code, details]: FailArgs) =>
   HttpResponse.json(
-    { code, message: code, ...(details && { details }) },
+    { code, message: code, ...(details !== undefined && { details }) },
     { status: ERROR_STATUS[code] },
   );
 

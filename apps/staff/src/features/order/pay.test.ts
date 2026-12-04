@@ -8,13 +8,13 @@ import { expireMockSessions } from '../../../mocks/handlers';
 import { mockServer } from '../../../mocks/node';
 import { mockOrderCount } from '../../../mocks/pos';
 import { loginAs } from '../../../test/harness';
-import { api, ApiFailure, bearerAuth } from '../../lib/api';
+import { api, ApiFailure, bearerAuth, NetworkFailure, ResponseMismatch } from '../../lib/api';
 import { getDevice } from '../../lib/device';
 import { session } from '../../lib/session';
 import { uuidv7 } from '../../lib/uuidv7';
 import { addVariant } from './cart';
 import { cartStore } from './cart-store';
-import { payCash } from './pay';
+import { payCash, payErrorText } from './pay';
 
 const sari = () => loginAs('A_SNP_K1', E1_IDS.user.Sari, '111111');
 
@@ -82,15 +82,41 @@ describe('bayar tunai [CORE_POS-003]', () => {
     expect(mockOrderCount()).toBe(1);
   });
 
+  it('AC3: jaringan putus / respons tak terbaca lalu coba lagi → kunci sama, satu order', async () => {
+    mockServer.use(
+      http.post('/api/pos/orders', () => HttpResponse.error(), { once: true }),
+      // Order tercipta di server tetapi respons tidak cocok kontrak → hasil belum pasti.
+      http.post('/api/pos/orders', () => HttpResponse.json({ order: {} }, { status: 201 }), {
+        once: true,
+      }),
+    );
+    const keys = recordKeys();
+    const e = await payCash().catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(NetworkFailure);
+    expect(payErrorText(e)).toMatch(/aman, tidak dobel/);
+    await expect(payCash()).rejects.toBeInstanceOf(ResponseMismatch);
+    expect(cartStore.get().pending?.state).toBe('uncertain');
+    const order = await payCash();
+    expect(order.receiptNo).toBe('SNP-K1-0001');
+    expect(keys).toHaveLength(3);
+    expect(new Set(keys).size).toBe(1);
+    expect(mockOrderCount()).toBe(1);
+  });
+
   it('AC3: 422 INSUFFICIENT_TENDER → tanpa perubahan kunci lama, uang diubah kunci baru', async () => {
     const reject = () =>
-      HttpResponse.json({ code: 'INSUFFICIENT_TENDER', message: 'x' }, { status: 422 });
+      HttpResponse.json(
+        { code: 'INSUFFICIENT_TENDER', message: 'x', details: { payable: 80500 } },
+        { status: 422 },
+      );
     mockServer.use(
       http.post('/api/pos/orders', reject, { once: true }),
       http.post('/api/pos/orders', reject, { once: true }),
     );
     const keys = recordKeys();
-    await expect(payCash()).rejects.toBeInstanceOf(ApiFailure);
+    const e = await payCash().catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(ApiFailure);
+    expect(payErrorText(e)).toBe('Uang tunai kurang. Total dari server Rp80.500.');
     expect(cartStore.get().pending?.state).toBe('rejected');
     await expect(payCash()).rejects.toBeInstanceOf(ApiFailure);
 
@@ -100,6 +126,26 @@ describe('bayar tunai [CORE_POS-003]', () => {
     expect(keys[1]).toBe(keys[0]);
     expect(keys[2]).not.toBe(keys[0]);
     expect(order.payment.change).toBe(69500n);
+  });
+
+  it('PAYMENT_METHOD_INACTIVE (422 / bahkan 5xx) → ditolak pasti, pesan khusus, bukan "coba lagi"', async () => {
+    for (const status of [422, 500]) {
+      mockServer.use(
+        http.post(
+          '/api/pos/orders',
+          () =>
+            HttpResponse.json(
+              { code: 'PAYMENT_METHOD_INACTIVE', message: 'x', details: { kind: 'cash' } },
+              { status },
+            ),
+          { once: true },
+        ),
+      );
+      const e = await payCash().catch((x: unknown) => x);
+      expect(payErrorText(e)).toBe('Tunai dinonaktifkan di outlet ini. Hubungi pemilik.');
+      expect(cartStore.get().pending?.state).toBe('rejected');
+    }
+    expect(mockOrderCount()).toBe(0);
   });
 
   it('AC4: token habis (401) → login PIN ulang, keranjang & kunci sama tetap ada dan dipakai', async () => {

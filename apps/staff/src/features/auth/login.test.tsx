@@ -33,6 +33,7 @@ describe('login PIN [CORE_IAM-001 AC5]', () => {
 
     expect(await screen.findByRole('button', { name: /Bima/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Joko/ })).toBeNull();
+    expect(screen.getByLabelText('Outlet').textContent).toBe('Senopati · SNP · WIB');
     await user.click(screen.getByRole('button', { name: /Sari/ }));
 
     await typePin(user, '111112');
@@ -44,6 +45,13 @@ describe('login PIN [CORE_IAM-001 AC5]', () => {
       expect(session.get()?.user.displayName).toBe('Sari');
     });
     expect(router.state.location.pathname).not.toBe('/pos/login');
+  });
+
+  it('outlet perangkat dari /pos/staff: tenant B tampil dengan zona WITA', async () => {
+    await saveDeviceToken(E1_DEVICE_TOKENS.B_SNP_K1);
+    renderApp('/pos/login');
+    expect((await screen.findByLabelText('Outlet')).textContent).toBe('Pettarani · SNP · WITA');
+    expect(screen.getByRole('button', { name: /Dewi/ })).toBeTruthy();
   });
 
   it('terkunci setelah batas percobaan, PIN benar pun ditolak', async () => {
@@ -58,7 +66,9 @@ describe('login PIN [CORE_IAM-001 AC5]', () => {
     await typePin(user, '000000');
     await screen.findByText('PIN salah. Sisa percobaan: 1.');
     await typePin(user, '000000');
-    expect(await screen.findByText(/^PIN terkunci\. Coba lagi pukul \d{2}\.\d{2}\.$/)).toBeTruthy();
+    expect(
+      await screen.findByText(/^PIN terkunci\. Coba lagi pukul \d{2}\.\d{2} WIB\.$/),
+    ).toBeTruthy();
     await typePin(user, '111111');
     await screen.findByText(/^PIN terkunci/);
     expect(session.get()).toBeNull();

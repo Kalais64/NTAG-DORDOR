@@ -6,11 +6,13 @@
   "scripts": {
     "build": "vite build",
     "dev": "vite --port 5173 --strictPort",
+    "dev:api": "VITE_API_MOCK=0 vite --port 5173 --strictPort",
     "preview": "vite preview --port 5173 --strictPort",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint . --max-warnings=0",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:api": "E2E_API=1 playwright test"
   },
   "dependencies": {
     "@fontsource/bai-jamjuree": "catalog:",

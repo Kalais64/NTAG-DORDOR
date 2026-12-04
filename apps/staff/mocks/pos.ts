@@ -86,7 +86,7 @@ export const posHandlers = [
     });
     const { rounding, payable } = applyCashRounding(t.total, settings, 'cash');
     const tendered = req.data.payment.tendered;
-    if (tendered < payable) return fail('INSUFFICIENT_TENDER');
+    if (tendered < payable) return fail('INSUFFICIENT_TENDER', { payable: Number(payable) });
 
     const n = (seq.get(s.device) ?? 0) + 1;
     seq.set(s.device, n);
