@@ -53,7 +53,6 @@ class ItemsController {
   }
 }
 @Module({ controllers: [ItemsController], providers: [TestTenantGuard] })
-// eslint-disable-next-line @typescript-eslint/no-extraneous-class -- kelas @Module Nest memang kosong (lihat Usulan allowWithDecorator)
 class ItemsModule {}
 
 let h: Harness;
@@ -165,7 +164,6 @@ describe('pemindaian startup menolak konfigurasi salah', () => {
       }
     }
     @Module({ controllers: [BadController] })
-    // eslint-disable-next-line @typescript-eslint/no-extraneous-class -- kelas @Module Nest memang kosong (lihat Usulan allowWithDecorator)
     class BadModule {}
     await expect(
       createApp(appModule(testConfig(h.db.url('app')), { extraImports: [BadModule] }), {

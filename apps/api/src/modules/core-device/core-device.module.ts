@@ -11,5 +11,4 @@ import { DeviceStatusAdapter } from './infra/device-status.adapter.js';
   ],
   exports: [DEVICE_STATUS_PORT],
 })
-// eslint-disable-next-line @typescript-eslint/no-extraneous-class -- kelas @Module Nest memang kosong (lihat Usulan allowWithDecorator)
 export class CoreDeviceModule {}

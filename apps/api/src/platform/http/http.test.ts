@@ -33,7 +33,6 @@ class TestController {
 }
 
 @Module({ controllers: [HealthController, TestController] })
-// eslint-disable-next-line @typescript-eslint/no-extraneous-class -- kelas @Module Nest memang kosong (lihat Usulan allowWithDecorator)
 class TestModule {}
 
 let app: NestFastifyApplication;
@@ -156,14 +155,12 @@ describe('bootstrap HTTP', () => {
 describe('DI eksplisit (tanpa emitDecoratorMetadata)', () => {
   it('parameter konstruktor tanpa @Inject(token) → startup gagal', async () => {
     @Injectable()
-    // eslint-disable-next-line @typescript-eslint/no-extraneous-class -- kelas @Module Nest memang kosong (lihat Usulan allowWithDecorator)
     class Dep {}
     @Injectable()
     class Lupa {
       constructor(readonly dep: Dep) {}
     }
     @Module({ providers: [Dep, Lupa] })
-    // eslint-disable-next-line @typescript-eslint/no-extraneous-class -- kelas @Module Nest memang kosong (lihat Usulan allowWithDecorator)
     class Broken {}
     await expect(createApp(Broken, { corsOrigins: [], logger: false })).rejects.toThrow(/Lupa#0/);
 
@@ -172,7 +169,6 @@ describe('DI eksplisit (tanpa emitDecoratorMetadata)', () => {
       constructor(@Inject(Dep) readonly dep: Dep) {}
     }
     @Module({ providers: [Dep, Benar] })
-    // eslint-disable-next-line @typescript-eslint/no-extraneous-class -- kelas @Module Nest memang kosong (lihat Usulan allowWithDecorator)
     class Fine {}
     const ok = await createApp(Fine, { corsOrigins: [], logger: false });
     expect(ok.get(Benar).dep).toBeInstanceOf(Dep);

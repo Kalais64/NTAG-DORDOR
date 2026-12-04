@@ -8,5 +8,4 @@ import { OpenShift } from './application/open-shift.js';
   controllers: [ShiftController],
   providers: [OpenShift],
 })
-// eslint-disable-next-line @typescript-eslint/no-extraneous-class -- kelas @Module Nest memang kosong (lihat Usulan allowWithDecorator)
 export class CoreShiftModule {}

@@ -9,5 +9,4 @@ import { StaffDirectory } from './application/staff-directory.js';
   controllers: [PinAuthController],
   providers: [PinLogin, StaffDirectory],
 })
-// eslint-disable-next-line @typescript-eslint/no-extraneous-class -- kelas @Module Nest memang kosong (lihat Usulan allowWithDecorator)
 export class CoreIamModule {}
