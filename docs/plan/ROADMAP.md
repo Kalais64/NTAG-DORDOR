@@ -6,7 +6,7 @@ ADR-002, processes/README, ERD §2, METODE, SPRINT-00, LOG, stories. Minggu ke-1
 | Tahap | Tujuan | Modul | Gerbang lanjut | Pemicu biaya | Minggu |
 |---|---|---|---|---|---|
 | 0. Sprint 0 (E1) | BP + ERD disetujui (selesai), metode terbukti pada 1 alur tipis | platform (tenancy, idempotensi), IAM PIN, SHIFT buka, CATALOG baca, POS tunai | Gerbang metode (akhir mg 2): 9 story E1 DoD, E3 tertangkap, SIT-00 LULUS | Rp0. Uji perangkat lewat quick tunnel (satu origin, API di `/api`), hanya S0/E1 | 1–2 |
-| 1. Fase 1 MVP | Semua alur kafe kecil berjalan di Android + iPad | +platform (refresh, outbox relay `seq`, SSE, ModuleGuard, audit, **PLATFORM-004** provisioning tenant lewat fungsi teraudit, wajib sebelum onboarding pilot; E1 tetap seed), DEVICE (pairing, cetak online/offline), POS (modifier, diskon, open bill, QRIS statis/EDC, void/refund, offline), SHIFT tutup, REPORT, KDS, TABLE_QR | Gerbang scope mg 4: proyeksi pilot ≤ mg 10, bila tidak pangkas QR → KDS tiket → rekap harian. Keluar: SIT + regresi LULUS, uji restore backup lulus | Domain Rp9.900 wajib sebelum story SSE/offline/pairing pertama (waktu beli: **menunggu pemilik**); listrik ±Rp15rb/bln | 3–8 rencana awal; proyeksi realistis ±51 story (50 sebelum go-live) → selesai mg 11–14, atau mg 10–13 dengan pangkas QR (§2b) |
+| 1. Fase 1 MVP | Semua alur kafe kecil berjalan di Android + iPad | +platform (refresh, outbox relay `seq`, SSE, ModuleGuard, audit, **PLATFORM-004** provisioning tenant lewat fungsi teraudit, wajib sebelum onboarding pilot; E1 tetap seed), DEVICE (pairing, cetak online/offline), POS (modifier, diskon, open bill, QRIS statis/EDC, void/refund, offline), SHIFT tutup, REPORT, KDS, TABLE_QR | Gerbang scope mg 4: proyeksi pilot ≤ mg 10, bila tidak pangkas QR → KDS tiket → rekap harian. Keluar: SIT + regresi LULUS, uji restore backup lulus | Domain Rp9.900 wajib sebelum story SSE/offline/pairing pertama (waktu beli: **menunggu pemilik**); listrik ±Rp15rb/bln | 3–8 rencana awal; proyeksi realistis 51 story di luar E1 (50 sebelum go-live) → selesai mg 11–14, atau 45/44 dengan pangkas QR → mg 10–13 (§2b) |
 | 2. Pilot 1 outlet | Data kafe nyata di server rumah, tanpa SLA | Fase 1 (setelah pangkas bila perlu) | ≥4 mg tanpa transaksi hilang, 0 bocor tenant, kas = laporan, kafe bersedia bayar | Maks Rp500rb akuisisi; kafe memakai tablet sendiri + 1 Android Print Station bila iPad | go-live mg 11–15 realistis (mg 15 = pekan Lebaran → ±mg 16); ≤ mg 10 hanya bila QR + KDS dipangkas penuh dan ≥7,5 story/mg (§2b); G1 lengkap dulu (`BACKLOG.md` §B); ekspor CSV sebelum akhir bulan kalender pertama pilot |
 | 3. Klien berbayar pertama | Operasi stabil di VPS lokal | Midtrans (`PaymentProvider`, BYO-keys); hardening | Invoice pertama dibayar → pindah VPS lewat latihan restore; server rumah jadi staging | Urutan KEPUTUSAN §8: VPS Rp80–109rb/bln → merek → .com → printer → Apple Dev | ±14–16 |
 | 4. Fase 2–3 | Modul opsional sesuai permintaan klien berbayar | INVENTORY → CRM → PROCUREMENT → ACCOUNTING → DELIVERY | Per modul: tepi matrix sesuai ADR-001, story Ready, klien meminta | Tidak ada infra baru; aggregator bisa butuh kemitraan/badan usaha | F2 ±8–12 mg, F3 ±6–10 mg |
@@ -47,16 +47,16 @@ KDS tiket saja → rekap harian. Seleksi fitur F1–F8 (FEATURES §7, supervisor
 | SHIFT (kas masuk/keluar, tutup shift + `ShiftTenderPort` ×2) | 3 |
 | Offline (snapshot Dexie, antrean + sinkron ×2, buka shift/PIN offline, cetak lokal) | 5 |
 | REPORT ×2 (+ ekspor CSV selama pilot) · KDS layar ×2 + tiket · TABLE_QR ±6 | 2 → 3 · 3 · 6 |
-| **Total** (48 + 4 − 1) | **±48 → ±51 (±50 sebelum go-live)** |
+| **Total** (48 + 4 − 1; di luar 9 story E1) | **48 → 51 (50 sebelum go-live)** |
 
 Rumus: Fase 1 mulai mg 3, +0,5 mg libur akhir tahun, +1 mg kesiapan pilot (uji perangkat, SIT + regresi, latihan restore) → selesai mg
 ⌈2 + N/kapasitas + 1,5⌉; go-live = selesai + ≤1 mg. Kapasitas efektif ±5–7 story/mg (first-pass S0 14%, siklus 2,3) sampai kalibrasi 8 Des.
 | Skenario | Story (sebelum go-live) | Fase 1 + kesiapan selesai | Go-live |
 |---|---|---|---|
-| Tanpa pangkas lanjutan | ±51 (50) | mg 11–14 | mg 12–15 (Ramadan; mg 15 = pekan Lebaran ±10 Mar, tidak layak → ±mg 16) |
-| Pangkas ke-1 QR | ±45 (44) | mg 10–13 | mg 11–14 (Ramadan) |
-| QR + KDS dipangkas penuh | ±42 (41) | mg 10–12 | mg 11–13; mg 10 (sebelum Ramadan) hanya bila ≥7,5/mg |
-| Setelah Lebaran | ±51 (tanpa pangkas) | mg 14 + cadangan | ±mg 16 (pertengahan Mar) |
+| Tanpa pangkas lanjutan | 51 (50) | mg 11–14 | mg 12–15 (Ramadan; mg 15 = pekan Lebaran ±10 Mar, tidak layak → ±mg 16) |
+| Pangkas ke-1 QR (−6, diputuskan gerbang mg 4) | 45 (44) | mg 10–13 | mg 11–14 (Ramadan) |
+| QR + KDS dipangkas penuh | 42 (41) | mg 10–12 | mg 11–13; mg 10 (sebelum Ramadan) hanya bila ≥7,5/mg |
+| Setelah Lebaran | 51 (50, tanpa pangkas) | mg 14 + cadangan | ±mg 16 (pertengahan Mar) |
 | Bila kalibrasi 8 Des membuktikan ≥10 Done/mg | 50 · 44 (pangkas QR) | mg 9 · mg 8 | mg 9–10 · mg 9 (sebelum Ramadan, tanpa pangkas KDS) |
 Velocity E1 (2–4 Des): 7 story approved/review dalam 3 hari, 0 Done (CI, integrasi, uji QA, limit akun). Kesimpulan: go-live ≤25 Jan
 (mg 8) tidak realistis; sebelum Ramadan (≤ mg 10) hanya bila QR + KDS dipangkas penuh dan kapasitas ≥7,5/mg, atau kalibrasi ≥10/mg.

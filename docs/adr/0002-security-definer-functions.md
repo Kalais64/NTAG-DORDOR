@@ -75,6 +75,17 @@ aktif/nonaktif modul per outlet (G1-11, C4). Daftar story: `docs/BACKLOG.md`.
    (mis. aktivasi melanggar matrix BR-01-3) mengikuti Adendum 1 butir 1 (audit `rejected` + `{ok:false, code}`).
 4. **Batas tetap:** hanya dari shell server (tanpa endpoint HTTP); tenant context tetap tidak pernah dari input pengguna aplikasi.
    CLI tetap sumber `TenantContext` ketiga (Adendum 1 butir 4); pemicu UI admin tetap Adendum 1 butir 5.
+5. **Hak & pemanggil resolver kode → id.** `EXECUTE` fungsi resolver hanya `GRANT … TO app`; `PUBLIC`, `sys_relay`, dan role lain
+   tidak punya (test katalog butir 5 Keputusan diperluas: resolver hanya boleh di-EXECUTE `app`). Karena API dan CLI sama-sama login sebagai `app`, batas pemanggil ditegakkan di
+   kode: hanya file di `platform/provisioning/` yang boleh memanggil resolver, dibuktikan test sumber dengan daftar izin eksplisit
+   (pola `MINT_ALLOWED` di `platform/tenancy/tenant-context-sources.test.ts`, test gagal bila daftar kosong atau ada pemanggil
+   lain). Fungsi hanya mengembalikan id (bukan baris), mengaudit setiap panggilan, dan memakai rate-limit Adendum 1 butir 2, jadi
+   modul aplikasi tidak bisa mengenumerasi kode tenant. *Alternatif ditolak:* role login khusus CLI (pagar di DB lebih kuat, tetapi
+   kredensial dan bootstrap baru); ditinjau ulang bersama pemicu UI admin (Adendum 1 butir 5).
+6. **Advisory lock per tenant.** Setiap perintah CLI mengambil `pg_advisory_xact_lock(<kunci 'platform-cli' + tenant_id>)` di awal
+   transaksi, setelah resolve dan sebelum membaca state. Dua perintah paralel pada tenant yang sama (mis. mematikan modul induk
+   sambil mengaktifkan turunannya, atau dua reset kata sandi) berjalan berurutan, sehingga cek matrix BR-01-3 dan audit
+   `before`/`after` tidak dibalap. Rate-limit di dalam fungsi `sys_fn` tetap memakai lock per `action` (Adendum 1 butir 2).
 
 ## Sumber
 1. PostgreSQL 16, Row Security Policies (`FORCE ROW LEVEL SECURITY` untuk owner; `BYPASSRLS`):

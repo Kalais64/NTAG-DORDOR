@@ -23,13 +23,13 @@ PLATFORM-001/002/003, CORE_IAM-001, CORE_CATALOG-001, CORE_SHIFT-001, CORE_POS-0
 | G1-7 | — | Katalog CSV ekspor → edit → impor, upsert per `sku`, tanpa hapus (U1) · + kolom modifier/`is_default` (F3); ubah harga teraudit | CORE_CATALOG | BP-02.S1–S3 | BE | G1-2, F1-CAT-1/2 | Belum ditulis |
 | G1-8 | — | `setup` → `active` = AC di G1-3/G1-6 (≥1 perangkat POS + ≥1 kasir), bukan story | CORE_IAM | BR-01-2 | — | G1-3, G1-6 | AC |
 | G1-9 | — | Reset kata sandi oleh operator (CLI) · `--tenant-code`, `--note`, advisory lock, audit | platform, IAM | ADR-002 Ad. 2 | BE | G1-0 | Belum ditulis |
-| G1-10 ×2 | — | Cetak struk saja (U5): `PrinterAdapter`, `print_job`, facade `enqueuePrint`, `auto_print` (F2; iPad = tombol Cetak) | CORE_DEVICE | BP-04, BR-04-15 | FE, BE | G1-3, F1-PLT-4 | Belum ditulis |
+| G1-10 ×2 | — | Cetak struk saja (U5): `PrinterAdapter`, `print_job`, facade `enqueuePrint`, `auto_print` (F2; iPad = tombol Cetak). **AC:** di iPad nyata (Safari, Home Screen) ketukan "Cetak" memanggil `window.print()` sinkron di handler ketukan (tanpa `await` sebelumnya) dan dialog AirPrint muncul tanpa diblokir (KEPUTUSAN §3) | CORE_DEVICE | BP-04, BR-04-15 | FE, BE | G1-3, F1-PLT-4 | Belum ditulis |
 | G1-11 | — | CLI operator: izin & batas diskon per peran (C3) + aktif/nonaktif modul per outlet (C4: cek matrix, `OutletModuleEnabled/Disabled`, audit); satu branch dengan F1-PLT-5 | platform, CORE_IAM | BR-01-3/6, ADR-002 Ad. 2 | BE | G1-0, G1-6, F1-PLT-5 | Belum ditulis |
 
 ## C. Fase 1 lainnya
 | Label | Blok · isi | Story | Prio | Peran | Dependensi | Status |
 |---|---|---|---|---|---|---|
-| F1-PLT-1..6 | Platform: refresh token, relay outbox `seq` ×2, SSE, ModuleGuard (`@RequiresModule`, cache, F1-PLT-5), audit | 6 | P1 | BE, DO | E1 | Belum ditulis |
+| F1-PLT-1..6 | Platform: refresh token, relay outbox `seq` ×2, SSE, ModuleGuard (`@RequiresModule`, cache, F1-PLT-5), audit. **AC F1-PLT-5:** matrix modul (tepi butuh aktif/mendengar + tepi inti, ARCH §2) + katalog event di `packages/contracts`, dengan test yang gagal bila ada siklus atau pemancar→pendengar tanpa tepi; selesai sebelum pendengar event lintas modul pertama di-merge | 6 | P1 | BE, DO | E1 | Belum ditulis |
 | F1-IAM-1 | Buka kunci PIN oleh Manager (`iam.pin.unlock`) + batas gagal PIN lanjutan (setelan `auth.pin_*`); syarat pilot review CORE_IAM-001 | 1 | P1 | BE, FE | CORE_IAM-001; paralel G1-6 | Belum ditulis |
 | F1-CAT-1..3 | Modifier ×2 (`min/max_select`, `is_default`, F3), stok habis. Harga per outlet ditunda (F4: jalur tulis saja; `outlet_price.price` tetap kolom nullable, tanpa migrasi) | 3 | P1 | BE, FE | CORE_CATALOG-001 | Belum ditulis |
 | F1-POS-1..8 | Modifier di keranjang, diskon, open bill ×2, QRIS statis/EDC (+ nominal cepat F8), void, refund penuh, CASL outlet | 8 | P1 | BE, FE | F1-CAT-1/2, G1-6 | Belum ditulis |
@@ -40,7 +40,8 @@ PLATFORM-001/002/003, CORE_IAM-001, CORE_CATALOG-001, CORE_SHIFT-001, CORE_POS-0
 | F1-KDS-1..3 | Layar ×2 (bump 1 ketuk, F1) + tiket cetak | 3 | P2 (pangkas ke-2) | BE, FE | F1-PLT-4, G1-10, F1-PLT-5 | Belum ditulis |
 | F1-QR-1..6 | QR self-order + tombol "Siap" kasir (P23) | 6 | P2 (pangkas ke-1) | BE, FE | F1-POS, F1-PLT-5 | Belum ditulis; Gantt: cut |
 
-**Total Fase 1: 51** = G1-0 (1) + G1 lain (12) + C (38) · sebelum go-live 50 · F1-REP-3 selama pilot.
+**Total Fase 1: 51 story** (di luar 9 story E1) = G1-0 (1) + G1 lain (12) + C (38) · **50 sebelum go-live** (F1-REP-3 selama pilot).
+**Skenario pangkas QR** (−6 F1-QR): **45 total / 44 sebelum go-live**, diputuskan di gerbang scope minggu 4 (28 Des).
 Hitungan per blok & skenario: ROADMAP §2b.
 
 ## D. Urutan & paralel

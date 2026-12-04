@@ -1,5 +1,5 @@
 # Arsitektur — Modular Multi-Tenant Cafe ERP
-_2026-12-02, diperbarui 2026-12-04 · status: final v1.2 (ADR-001, model cetak K6; v1.2: cetak iPad, tepi core-shift → core-device, event aktivasi modul) · ringkasan keputusan: `docs/KEPUTUSAN.md`. Hosting uji coba: server founder + Cloudflare Tunnel (§6 KEPUTUSAN); topologi aplikasi sama di VPS maupun AWS._
+_2026-12-02, diperbarui 2026-12-04 · status: final v1.3 (ADR-001, model cetak K6; v1.2: cetak iPad, tepi core-shift → core-device, event aktivasi modul; v1.3: tepi core berarah, core-iam akar, pola `hasPermission`) · ringkasan keputusan: `docs/KEPUTUSAN.md`. Hosting uji coba: server founder + Cloudflare Tunnel (§6 KEPUTUSAN); topologi aplikasi sama di VPS maupun AWS._
 
 ## 1. Gaya: Modular Monolith, 1 deployable
 Satu proses API (HTTP + SSE + worker) dan satu Postgres. Modul dipisah secara **kode dan skema DB**, bukan jaringan.
@@ -27,11 +27,18 @@ flowchart LR
 ```mermaid
 flowchart TB
   subgraph CORE
-    IAM[core-iam] --- CAT[core-catalog] --- POS[core-pos] --- SH[core-shift] --- REP[core-report]
+    IAM[core-iam]
+    CAT[core-catalog]
+    POS[core-pos]
+    SH[core-shift]
     DEV[core-device]
+    REP[core-report]
   end
-  POS --> DEV
-  SH --> DEV
+  CAT --> IAM
+  SH --> IAM & DEV
+  POS --> IAM & CAT & SH & DEV
+  DEV -->|recordPosDevicePaired| IAM
+  REP ==>|"view reporting.*"| POS & SH
   TQ[mod-table-qr] --> POS
   KDS[mod-kds] --> POS
   KDS --> DEV
@@ -44,13 +51,26 @@ flowchart TB
 ```
 - **Dependensi modul = DAG berakar di core** (ADR-001). Tepi `-->` = **butuh aktif** (aktivasi ditolak bila induk nonaktif;
   boleh memanggil facade dan mendengar event induk). Tepi `-.->` = **mendengar bila aktif** (hanya mendengar event, tanpa
-  syarat aktivasi). Gabungan tepi tidak boleh bersiklus. Core **tidak pernah** memanggil modul opsional.
+  syarat aktivasi). Tepi `==>` = core-report membaca view `reporting.*` milik modul sumber (bukan facade, bukan join).
+  Gabungan tepi tidak boleh bersiklus. Core **tidak pernah** memanggil modul opsional.
+- **Tepi antar modul inti** (core selalu aktif, jadi tepinya = izin memanggil facade, tidak memengaruhi aktivasi):
+  core-catalog → core-iam; core-shift → core-iam (`outletClock`), core-device (`enqueuePrint`); core-pos → core-iam,
+  core-catalog (`variantsForSale`), core-shift (`currentShift`, implementasi `ShiftTenderPort`), core-device (`nextReceiptSeq`,
+  `enqueuePrint`); core-device → core-iam (`CoreIam.recordPosDevicePaired` / `revokeDeviceSessions` di transaksi pairing,
+  BP-01.S6, story G1-3). Rincian: `docs/processes/README.md`.
+- **core-iam adalah akar; tidak memanggil modul lain kecuali lewat port di `platform/`** (port + adapter yang didaftarkan
+  lewat DI, mis. `DeviceStatusPort`, `TenantDefaultsPort`). Tepi balik ke core-iam dilarang; core-iam tidak mendengar event
+  core-device (status outlet `setup → active` berubah lewat facade di transaksi yang sama).
+- **Pola izin:** izin peran **dibaca ulang per request** lewat facade `CoreIam.hasPermission`, tidak
+  disalin ke token atau cache modul lain; perubahan izin (CLI G1-11, audit) langsung berlaku pada request berikutnya.
 - **Inversi bila core butuh data opsional:** modul opsional yang memanggil facade core (mis. mod-crm → `CorePos.applyDiscount(source, source_id)`; mod-kds → `CorePos.markLinesReady/Served`), atau core mendefinisikan *port* yang diimplementasi modul opsional dan didaftarkan saat aktif.
 - **Menulis ke modul lain hanya lewat facade, di transaksi yang sama.** Mis. mod-procurement → `Inventory.receiveStock(tx)`
   (tidak ada event `GoodsReceived` ke inventory). Event hanya untuk reaksi sepanjang tepi: `StockLow`→procurement,
   `StockAdjusted`→accounting, event procurement→accounting (ACC⇢PRC).
 - **Status KDS → TABLE_QR tetap lewat core:** mod-kds menandai siap via facade core-pos, core-pos memancarkan `OrderReady`/`OrderServed`, lalu table-qr/delivery mendengar event core. Saat KDS nonaktif, kasir menandai siap secara manual.
-- Matrix + katalog event ada di `packages/contracts`; test di sana gagal bila ada siklus atau pemancar→pendengar tanpa tepi.
+- Matrix modul + katalog event di `packages/contracts` **direncanakan di story F1-PLT-5** (belum ada di kode); test di sana
+  gagal bila ada siklus atau pemancar→pendengar tanpa tepi. Wajib ada sebelum pendengar event lintas modul pertama; sampai
+  saat itu tepi dijaga dependency-cruiser + review supervisor.
 - **Sinkron (query):** panggil *facade* publik modul lain (`modules/<x>/index.ts`), mis. POS → `Catalog.priceFor(outlet, item)`.
 - **Asinkron (efek samping):** domain event lewat outbox. Contoh: `OrderPaid` → tiket KDS, potong stok, poin CRM, jurnal.
 - **Data:** setiap modul punya **Postgres schema sendiri** (`pos.*`, `catalog.*`, …). Tidak boleh join ke tabel modul lain; pengecualian: `core-report` membaca lewat **view `reporting.*`** yang dimiliki modul sumber.

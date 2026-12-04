@@ -26,7 +26,7 @@ dihapus dari folder (masih ada di riwayat git branch `chore/ai-team-planning`). 
 |---|---|---|
 | Kasir, KDS, backoffice | Ya | Ya |
 | Offline order + tunai | Ya | Ya, **wajib dipasang ke Home Screen** (storage tidak dihapus Safari) |
-| Cetak struk/tiket | Langsung ke printer ESC/POS via Web Bluetooth/WebUSB | iOS tidak punya Web Bluetooth/USB → cetak otomatis/tanpa ketukan (struk otomatis, tiket stasiun, laporan shift) lewat **Print Station** (perangkat Android di outlet yang menerima job dari server). AirPrint hanya untuk cetak yang diketuk di iPad itu: tombol "Cetak" setelah lunas + dialog Safari (Safari memblokir cetak tanpa gestur) |
+| Cetak struk/tiket | Langsung ke printer ESC/POS via Web Bluetooth/WebUSB | iOS tidak punya Web Bluetooth/USB → cetak otomatis/tanpa ketukan (struk otomatis, tiket stasiun, laporan shift) lewat **Print Station** (perangkat Android di outlet yang menerima job dari server). AirPrint hanya untuk cetak yang diketuk di iPad itu: tombol "Cetak" setelah lunas + dialog Safari. Safari memblokir cetak otomatis; panggil `window.print()` sinkron di handler ketukan (blokir cetak otomatis: [Apple Developer Forums 87624](https://developer.apple.com/forums/thread/87624); gestur hilang setelah kerja async: [WebKit bug 225559](https://bugs.webkit.org/show_bug.cgi?id=225559)); diuji di iPad nyata (AC G1-10) |
 | App native iOS | Tidak perlu | Ditunda sampai ada klien berbayar (Apple Developer Program berbayar) |
 
 Syarat pilot dengan iPad: outlet punya minimal 1 perangkat Android (tablet/HP lama) sebagai Print Station.
