@@ -48,7 +48,13 @@ export const ID = {
   bMedium: v7('b0e001'),
   bLarge: v7('b0e002'),
 };
-export const PIN = { rina: '900001', sari: '111111', bima: '222222', joko: '333333', dewi: '111111' };
+export const PIN = {
+  rina: '900001',
+  sari: '111111',
+  bima: '222222',
+  joko: '333333',
+  dewi: '111111',
+};
 
 /** UUIDv7 (idempotency key / id shift) tanpa dependensi. */
 export function uuidv7() {
@@ -140,7 +146,10 @@ export function assertApiError(r, status, code) {
   assert.equal(r.status, status, r.text);
   assert.equal(typeof r.json?.code, 'string', `bukan ApiError: ${r.text}`);
   if (code) assert.equal(r.json.code, code, r.text);
-  assert.ok(!/\bat \w|node_modules|\.ts:\d|SQLSTATE|syntax error at|relation "/i.test(r.text), r.text);
+  assert.ok(
+    !/\bat \w|node_modules|\.ts:\d|SQLSTATE|syntax error at|relation "/i.test(r.text),
+    r.text,
+  );
 }
 
 let skipReason;

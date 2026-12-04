@@ -35,7 +35,11 @@ function mintExpired(validBearer) {
   const spec = process.env.E2E_AUTH_JWT_KEYS?.split(',')[0]?.trim();
   if (!spec) return null;
   const sep = spec.indexOf(':');
-  const key = createPrivateKey({ key: Buffer.from(spec.slice(sep + 1), 'base64'), format: 'der', type: 'pkcs8' });
+  const key = createPrivateKey({
+    key: Buffer.from(spec.slice(sep + 1), 'base64'),
+    format: 'der',
+    type: 'pkcs8',
+  });
   const [header, payload] = jwtParts(validBearer.replace(/^Bearer /, ''));
   const input = `${b64url({ ...header, kid: spec.slice(0, sep) })}.${b64url({ ...payload, iat: nowS() - 1000, exp: nowS() - 60 })}`;
   return `Bearer ${input}.${sign(null, Buffer.from(input), key).toString('base64url')}`;
@@ -53,10 +57,17 @@ describe('SIT-00 · token akses kedaluwarsa di tengah order (BP-04, CORE_IAM-001
     if (guard(t, 'sinar')) return;
     const valid = await bearer(T.sinar, ID.dewi, PIN.dewi);
     const expired = mintExpired(valid);
-    if (!expired) return t.skip('E2E_AUTH_JWT_KEYS kosong (kunci API uji lokal) — token kedaluwarsa asli tidak bisa dibuat');
+    if (!expired)
+      return t.skip(
+        'E2E_AUTH_JWT_KEYS kosong (kunci API uji lokal) — token kedaluwarsa asli tidak bisa dibuat',
+      );
     await ensureShift(valid);
     assertApiError(await order(expired, cartB(100000)), 401, 'UNAUTHENTICATED');
-    assertApiError(await call('POST', '/shifts/open', { auth: expired, body: { id: uuidv7() } }), 401, 'UNAUTHENTICATED');
+    assertApiError(
+      await call('POST', '/shifts/open', { auth: expired, body: { id: uuidv7() } }),
+      401,
+      'UNAUTHENTICATED',
+    );
     assertApiError(await call('GET', '/pos/catalog', { auth: expired }), 401, 'UNAUTHENTICATED');
   });
 
@@ -76,8 +87,16 @@ describe('SIT-00 · token akses kedaluwarsa di tengah order (BP-04, CORE_IAM-001
     const fresh = `Bearer ${relog.json.accessToken}`;
     const a = await order(fresh, cartB(100000), key);
     assert.equal(a.status, 201, a.text);
-    assert.notEqual(a.headers.get('idempotent-replayed'), 'true', 'respons 401 tersimpan sebagai respons idempoten');
-    assert.equal(a.json.order.receiptSeq, before.json.order.receiptSeq + 1, '401 memakan nomor nota');
+    assert.notEqual(
+      a.headers.get('idempotent-replayed'),
+      'true',
+      'respons 401 tersimpan sebagai respons idempoten',
+    );
+    assert.equal(
+      a.json.order.receiptSeq,
+      before.json.order.receiptSeq + 1,
+      '401 memakan nomor nota',
+    );
     const b = await order(fresh, cartB(100000), key);
     assert.equal(b.headers.get('idempotent-replayed'), 'true');
     assert.equal(b.json.order.id, a.json.order.id);
@@ -119,7 +138,8 @@ describe('SIT-00 · header keamanan tambahan (QA-E1-01, ASVS V14.4) — GAGAL sa
     if (!login.headers.get('referrer-policy')) missing.push('POST /auth/pin: Referrer-Policy');
     for (const [name, r] of Object.entries(responses)) {
       if (r.headers.get('x-content-type-options') !== 'nosniff') missing.push(`${name}: nosniff`);
-      if (r.headers.get('x-powered-by')) missing.push(`${name}: X-Powered-By=${r.headers.get('x-powered-by')}`);
+      if (r.headers.get('x-powered-by'))
+        missing.push(`${name}: X-Powered-By=${r.headers.get('x-powered-by')}`);
     }
     assert.deepEqual(missing, [], `header kurang/berlebih: ${missing.join('; ')}`);
   });
@@ -131,11 +151,21 @@ describe('SIT-00 · oracle ID_CONFLICT (QA-E1-02) — GAGAL sampai diperbaiki', 
     const shiftB = await ensureShift(await bearer(T.sinar, ID.dewi, PIN.dewi));
     const a2 = await bearer(T.kotaK2, ID.sari, PIN.sari);
     const cur = await call('GET', '/shifts/current', { auth: a2 });
-    if (cur.json?.shift) return t.skip('KOTA·K2 sudah punya shift open (jalan ulang); oracle hanya tampak di perangkat tanpa shift');
-    const r = await call('POST', '/shifts/open', { auth: a2, body: { id: shiftB.id, openingFloat: 0 } });
+    if (cur.json?.shift)
+      return t.skip(
+        'KOTA·K2 sudah punya shift open (jalan ulang); oracle hanya tampak di perangkat tanpa shift',
+      );
+    const r = await call('POST', '/shifts/open', {
+      auth: a2,
+      body: { id: shiftB.id, openingFloat: 0 },
+    });
     // ID UUIDv7 yang belum ada di tenant ini → 201 (shift baru). ID milik tenant lain → saat ini 409 ID_CONFLICT,
     // sehingga keberadaan ID di tenant lain bisa disimpulkan. Harapan: PK (tenant_id, id) atau respons setara.
-    assert.notEqual(r.json?.code, 'ID_CONFLICT', `oracle lintas tenant: ${String(r.status)} ${r.text}`);
+    assert.notEqual(
+      r.json?.code,
+      'ID_CONFLICT',
+      `oracle lintas tenant: ${String(r.status)} ${r.text}`,
+    );
     assert.ok(!r.text.includes(ID.outletB) && !r.text.includes(ID.tenantB), 'data SINAR bocor');
   });
 });

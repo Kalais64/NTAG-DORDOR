@@ -23,8 +23,14 @@ import {
 setupApiProbe(['kota', 'sinar']);
 
 const no5xx = (r, what) => {
-  assert.ok(r.status >= 400 && r.status < 500, `${what} → ${String(r.status)} ${r.text.slice(0, 200)}`);
-  assert.ok(!/\bat \w+ \(|node_modules|SQLSTATE|syntax error at/i.test(r.text), `${what} bocor detail: ${r.text}`);
+  assert.ok(
+    r.status >= 400 && r.status < 500,
+    `${what} → ${String(r.status)} ${r.text.slice(0, 200)}`,
+  );
+  assert.ok(
+    !/\bat \w+ \(|node_modules|SQLSTATE|syntax error at/i.test(r.text),
+    `${what} bocor detail: ${r.text}`,
+  );
 };
 
 describe('Keamanan SIT-00 · isolasi tenant KOTA → SINAR', () => {
@@ -67,7 +73,13 @@ describe('Keamanan SIT-00 · isolasi tenant KOTA → SINAR', () => {
       // 404 rute bawaan Fastify memantulkan path permintaan ("Cannot GET <url>"): ID yang dikirim penyerang sendiri
       // bukan kebocoran, jadi path dibuang dulu sebelum dicek. Data SINAR lain (nota, nama) tetap tidak boleh muncul.
       const body = r.text.split(`/api${p}`).join('');
-      for (const leak of [ob.json.order.id, shiftB.id, ob.json.order.receiptNo, 'Americano', 'Pettarani'])
+      for (const leak of [
+        ob.json.order.id,
+        shiftB.id,
+        ob.json.order.receiptNo,
+        'Americano',
+        'Pettarani',
+      ])
         assert.ok(!body.includes(leak), `${p} membocorkan "${leak}": ${r.text.slice(0, 200)}`);
     }
   });
@@ -89,7 +101,11 @@ describe('Keamanan SIT-00 · auth wajib', () => {
     ];
     for (const [m, p, auth] of cases) {
       const r = await call(m, p, { auth, body: m === 'POST' ? {} : undefined });
-      assert.equal(r.status, 401, `${m} ${p} (${String(auth).slice(0, 12)}) → ${String(r.status)} ${r.text}`);
+      assert.equal(
+        r.status,
+        401,
+        `${m} ${p} (${String(auth).slice(0, 12)}) → ${String(r.status)} ${r.text}`,
+      );
     }
   });
 
@@ -97,7 +113,8 @@ describe('Keamanan SIT-00 · auth wajib', () => {
     if (guard(t, 'kota')) return;
     const r = await call('GET', '/pos/staff', { auth: await bearer(T.kota, ID.sari, PIN.sari) });
     assert.equal(r.status, 200, r.text);
-    for (const leak of ['Dewi', 'Andi', 'Pettarani', ID.tenantB, ID.outletB]) assert.ok(!r.text.includes(leak), leak);
+    for (const leak of ['Dewi', 'Andi', 'Pettarani', ID.tenantB, ID.outletB])
+      assert.ok(!r.text.includes(leak), leak);
   });
 
   test('perangkat dicabut (SINAR·K9) juga ditolak di katalog/shift', async (t) => {
@@ -159,8 +176,10 @@ describe('Keamanan SIT-00 · idempotensi & injeksi input', () => {
       { ...cartA(100000), payment: { kind: 'cash', tendered: '100000' } },
       { ...cartA(100000), payment: { kind: 'cash', tendered: 2 ** 53 } },
       { ...cartA(100000), serviceType: 'delivery' },
-      JSON.parse(`{"serviceType":"take_away","lines":[{"variantId":"${ID.aMedium}","qty":1}],` +
-        '"payment":{"kind":"cash","tendered":100000},"__proto__":{"isAdmin":true}}'),
+      JSON.parse(
+        `{"serviceType":"take_away","lines":[{"variantId":"${ID.aMedium}","qty":1}],` +
+          '"payment":{"kind":"cash","tendered":100000},"__proto__":{"isAdmin":true}}',
+      ),
       '{"serviceType":"take_away","constructor":{"prototype":{"x":1}}}',
     ];
     for (const body of bodies) {
@@ -170,7 +189,10 @@ describe('Keamanan SIT-00 · idempotensi & injeksi input', () => {
     const plain = await call('POST', '/pos/orders', {
       auth: a,
       body: 'a=1',
-      headers: { 'content-type': 'text/plain', 'idempotency-key': '0190a000-0000-7000-8000-000000000001' },
+      headers: {
+        'content-type': 'text/plain',
+        'idempotency-key': '0190a000-0000-7000-8000-000000000001',
+      },
     });
     no5xx(plain, 'text/plain');
   });

@@ -61,7 +61,14 @@ const CAFES = [
     defaultFloat: 0,
     cart: cartB,
     tendered: 100000,
-    expect: { gross: 89000, net: 89000, serviceCharge: 0, tax: 8091, rounding: 0, grandTotal: 89000 },
+    expect: {
+      gross: 89000,
+      net: 89000,
+      serviceCharge: 0,
+      tax: 8091,
+      rounding: 0,
+      grandTotal: 89000,
+    },
     change: 11000,
     receiptPrefix: 'SNP-K1-',
   },
@@ -123,7 +130,8 @@ for (const c of CAFES) {
       const a = await order(auth, c.cart(c.tendered));
       assert.equal(a.status, 201, a.text);
       const o = a.json.order;
-      for (const [k, v] of Object.entries(c.expect)) assert.equal(o.totals[k], v, `totals.${k}: ${a.text}`);
+      for (const [k, v] of Object.entries(c.expect))
+        assert.equal(o.totals[k], v, `totals.${k}: ${a.text}`);
       assert.equal(o.payment.amount, c.expect.grandTotal);
       assert.equal(o.payment.tendered, c.tendered);
       assert.equal(o.payment.change, c.change);
@@ -134,7 +142,11 @@ for (const c of CAFES) {
       assert.equal(Number(o.receiptNo.split('-').at(-1)), o.receiptSeq);
       const b = await order(auth, c.cart(c.tendered));
       assert.equal(b.status, 201, b.text);
-      assert.equal(b.json.order.receiptSeq, o.receiptSeq + 1, 'nomor nota harus berurutan per perangkat');
+      assert.equal(
+        b.json.order.receiptSeq,
+        o.receiptSeq + 1,
+        'nomor nota harus berurutan per perangkat',
+      );
     });
 
     test('CORE_POS-003 · uang pas → kembali 0; uang kurang 1 rupiah → 422 INSUFFICIENT_TENDER {payable}', async (t) => {
@@ -179,7 +191,8 @@ describe('SIT-00 · urutan alur (negatif)', () => {
     if (guard(t, 'kotaK2')) return;
     const auth = await bearer(T.kotaK2, ID.sari, PIN.sari);
     const cur = await call('GET', '/shifts/current', { auth });
-    if (cur.json?.shift) return t.skip('K2 sudah punya shift open (jalan ulang); jalankan di DB segar');
+    if (cur.json?.shift)
+      return t.skip('K2 sudah punya shift open (jalan ulang); jalankan di DB segar');
     const r = await order(auth, cartA(100000));
     assert.equal(r.status, 409, r.text);
     assert.equal(r.json.code, 'NO_OPEN_SHIFT');
