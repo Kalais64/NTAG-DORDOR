@@ -54,6 +54,10 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-04 | feat/CORE_SHIFT-001-open-shift | 05434b4, ad48037, acd4057 | CORE_SHIFT-001 | Buka shift online + hari usaha oleh server, CoreIam.hasPermission, event ShiftOpened | review berjalan |
 | 2026-12-04 | docs/feature-selection | dea1e9d | seleksi fitur | FEATURES.md: wajib/nanti/buang per interface, target ketuk, dampak ±48→±51 story | menunggu review supervisor |
 | 2026-12-04 | chore/ai-team-planning | 3998399..86bfb22 | plan | Gantt diperbarui tiap langkah (autopilot malam, 2 akun) | pushed |
+| 2026-12-04 | chore/ai-team-planning | c47c58b (#2) | CI | Perbaikan CI: depcruise build:libs, gitleaks allowlist sempit, kunci JWT sementara di CI, .env.example | merged |
+| 2026-12-04 | chore/ai-team-planning | 28c3aa0 (#4) | PLATFORM-001..004, CORE_IAM-001, CORE_CATALOG-001, CORE_SHIFT-001, CORE_POS-002 | Backend E1 lengkap; 152 test integrasi; seed mencetak token perangkat | merged |
+| 2026-12-04 | chore/ai-team-planning | 8863188 (#6) | seleksi fitur, ROADMAP, BACKLOG, ARCH v1.3, ADR-002 Add.2 | 51 story Fase 1 (50 sebelum go-live) | merged |
+| 2026-12-04 | chore/ai-team-planning | 48f7170 (#5) | CORE_POS-003 + FE IAM/SHIFT, QA | UI staff ke API nyata; E2E E1 LULUS (KOTA & SINAR, Chromium + WebKit), 18/18 uji keamanan | merged |
 
 ## 3. Log run agen
 | Tanggal | Story/tugas | Peran | Token | Durasi | Siklus review | Hasil | Catatan |
