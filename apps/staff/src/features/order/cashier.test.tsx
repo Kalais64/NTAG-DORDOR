@@ -3,7 +3,7 @@ import { ShiftSchema } from '@seduhin/contracts';
 import { E1_IDS } from '@seduhin/contracts/fixtures/e1';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { loginAs, renderApp } from '../../../test/harness';
 import { api, bearerAuth } from '../../lib/api';
@@ -46,5 +46,62 @@ describe('layar kasir [CORE_POS-003 AC1-AC2]', () => {
     expect(within(dialog).getByText('Rp19.500')).toBeTruthy();
     await user.click(within(dialog).getByRole('button', { name: 'Order baru' }));
     expect(screen.getByText('Ketuk menu untuk menambah item.')).toBeTruthy();
+  });
+
+  describe('layar pendek + item baru terlihat (pra-pilot, review PR #5)', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      // jsdom tidak punya scrollIntoView; hapus stub agar test lain tidak terpengaruh.
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    });
+
+    it('tinggi ≤760px: Total satu baris (disclosure); item baru digulir + disorot', async () => {
+      vi.stubGlobal(
+        'matchMedia',
+        (query: string) =>
+          ({
+            matches: query === '(max-height: 760px)',
+            media: query,
+            addEventListener: () => undefined,
+            removeEventListener: () => undefined,
+          }) as unknown as MediaQueryList,
+      );
+      const scrolled: Element[] = [];
+      Element.prototype.scrollIntoView = function (this: Element) {
+        scrolled.push(this);
+      };
+      await loginAs('A_SNP_K1', E1_IDS.user.Sari, '111111');
+      await api('/shifts/open', {
+        method: 'POST',
+        auth: bearerAuth(),
+        body: { id: uuidv7() },
+        schema: ShiftSchema,
+      });
+      const user = userEvent.setup();
+      renderApp('/pos');
+
+      await user.click(
+        await screen.findByRole('button', { name: /Tambah Aren Palm Latte Medium/ }),
+      );
+      await user.click(screen.getByRole('button', { name: /Tambah Aren Palm Latte Large/ }));
+      const [first, second] = within(screen.getByRole('list', { name: 'Item' })).getAllByRole(
+        'listitem',
+      );
+      if (!first || !second) throw new Error('baris keranjang tidak ada');
+      expect(scrolled.at(-1)).toBe(second);
+      expect(second.classList.contains('cart-line-flash')).toBe(true);
+      await user.click(within(first).getByRole('button', { name: 'Tambah Medium' }));
+      expect(scrolled.at(-1)).toBe(first);
+
+      const total = screen.getByRole('group', { name: 'Total' });
+      const toggle = within(total).getByRole('button', { name: /^Total/ });
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(within(total).queryByText('Subtotal')).toBeNull();
+      expect(toggle.textContent).toContain('Rp117.500');
+      await user.click(toggle);
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      const details = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
+      expect(details && within(details).getByText('PB1 10%')).toBeTruthy();
+    });
   });
 });

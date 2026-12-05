@@ -1,2 +1,24 @@
 @import 'tailwindcss';
 @import '@seduhin/ui/theme.css';
+
+/* Layar pendek (≤760px, mis. Galaxy Tab S4 landscape 712px); sama dengan SHORT_SCREEN di layar kasir. */
+@custom-variant short (@media (max-height: 760px));
+
+/*
+ * Sorotan singkat baris keranjang yang baru ditambah/diubah (layar kasir). Kembali ke gaya baris semula dalam
+ * <1 dtk. prefers-reduced-motion: tanpa transisi, sorotan diam lalu hilang sekaligus.
+ */
+@keyframes cart-line-flash {
+  from {
+    background-color: color-mix(in oklab, var(--sd-accent) 22%, transparent);
+    border-color: var(--sd-accent);
+  }
+}
+.cart-line-flash {
+  animation: cart-line-flash 0.9s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cart-line-flash {
+    animation-timing-function: steps(1, end);
+  }
+}

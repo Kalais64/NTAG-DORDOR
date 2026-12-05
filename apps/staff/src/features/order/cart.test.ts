@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { uuidv7 } from '../../lib/uuidv7';
 import {
   addVariant,
+  changedLine,
   changeQty,
   emptyCart,
   isLocked,
@@ -54,6 +55,20 @@ describe('pratinjau total [CORE_POS-003 AC1]', () => {
     const id = c.lines[0]?.variantId ?? '';
     expect(changeQty(c, id, -1).lines[0]?.qty).toBe(1);
     expect(changeQty(changeQty(c, id, -1), id, -1).lines).toHaveLength(0);
+  });
+});
+
+describe('baris yang berubah (gulir + sorot) [CORE_POS-003]', () => {
+  it('baris baru, qty naik/turun → id barisnya; hapus/kosongkan/tanpa perubahan → null', () => {
+    const one = cartWith('A_SNP', 1, 0);
+    const two = cartWith('A_SNP', 1, 1);
+    const [m, l] = two.lines.map((x) => x.variantId);
+    expect(changedLine(one.lines, two.lines)).toBe(l);
+    expect(changedLine(two.lines, changeQty(two, m ?? '', 1).lines)).toBe(m);
+    expect(changedLine(two.lines, changeQty(two, l ?? '', -1).lines)).toBeNull();
+    expect(changedLine(cartWith('A_SNP', 2, 1).lines, two.lines)).toBe(m);
+    expect(changedLine(two.lines, [])).toBeNull();
+    expect(changedLine(two.lines, two.lines)).toBeNull();
   });
 });
 
