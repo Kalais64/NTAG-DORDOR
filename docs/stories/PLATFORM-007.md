@@ -55,4 +55,6 @@ gagal, atau server restart, tanpa memberi worker hak di luar yang diperlukan.
 | DevOps · PR 2 (±60 baris) | Role login `sys_boss` (NOBYPASSRLS) di `10-roles.sh` + `GRANT sys_boss TO migrator WITH INHERIT FALSE, SET TRUE`; `DATABASE_URL_BOSS` di env/compose/CI; runbook cek DLQ | `infra/postgres/init/`, `infra/home-server/`, `.env.example`, `.github/` |
 | FE | — | — |
 
+**Urutan merge:** PR 2 DevOps (role `sys_boss`) merge **sebelum** PR 1 BE, karena migrasi `ALTER … OWNER TO sys_boss` gagal bila role belum ada.
+
 **Di luar scope:** handler bisnis pertama (G1-4), cek modul opsional (PLATFORM-009), job terjadwal (tutup hari, F1-PLT-7), UI/CLI baca DLQ.

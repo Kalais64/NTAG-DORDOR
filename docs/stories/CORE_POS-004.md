@@ -56,4 +56,5 @@ Indonesia, agar kasir bisa langsung bertransaksi tunai dan saya cukup meninjau, 
 | FE (±20 baris) | Pesan `OUTLET_NOT_READY` di POS ("Outlet belum siap, hubungi Owner") | `apps/staff/src/features/order/` |
 | DevOps | — | — |
 
-**Di luar scope:** form setelan pajak (G1-5) dan halaman setelan Owner (G1-5b), rute cetak bawaan (G1-10), kunci Midtrans, setelan modul opsional.
+**Di luar scope:** form setelan pajak (G1-5) dan halaman setelan Owner (G1-5b), rute cetak bawaan (G1-10), kunci Midtrans, setelan modul opsional;
+memproses ulang outlet yang dibuat sebelum handler terpasang (tidak dilakukan; outlet seed sudah memakai konstanta yang sama).

@@ -21,7 +21,8 @@ modul tertulis di satu tempat yang diuji mesin, agar modul bisa dinyalakan per k
 - **Startup API gagal** bila handler terdaftar (PLATFORM-007) untuk pasangan (event, modul) yang tidak ada di `listeners`.
 - **`platform.outlet_module`** (`tenant_id`, `outlet_id`, `module`, `enabled`, `config`): hanya modul opsional; tidak ada baris = nonaktif; modul inti
   selalu aktif tanpa baris. `app` SELECT/INSERT/UPDATE, tanpa DELETE (riwayat di audit). Penulisnya hanya PLATFORM-010.
-- **ModuleGuard** global setelah AuthGuard: `@RequiresModule('MOD_X')` → outlet dari principal → modul nonaktif → 403 `MODULE_INACTIVE`
+- **ModuleGuard** global setelah AuthGuard: `@RequiresModule('MOD_X')` → outlet dari principal (Fase 1 hanya principal token POS/perangkat
+  ber-`oid`; backoffice tanpa `oid` → G1-2) → modul nonaktif → 403 `MODULE_INACTIVE`
   (sebelum controller, tanpa efek, tanpa `idempotency_record`). Cache per (tenant, outlet) 60 dtk (aturan sistem), dibuang saat
   `RelayPublished` membawa `OutletModuleEnabled/Disabled` outlet itu. Invalidasi ini hanya terjadi di instance yang menjalankan relay
   (Fase 1 = satu instance); untuk API >1 instance, invalidasi lintas instance mengikuti ARCH §9 (LISTEN/NOTIFY) — sampai itu, instance

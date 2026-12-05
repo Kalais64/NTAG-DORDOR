@@ -27,8 +27,8 @@ koneksi putus, menyusul semua yang terlewat tanpa celah dan tanpa melihat data o
 - **Batas stream:** maks 2 per perangkat, stream ke-3 menutup yang tertua (aturan sistem). Per outlet `sse.max_streams_per_outlet` (default 20,
   rentang 5–100) dan per proses API `sse.max_streams_per_process` (default 500, rentang 100–5.000), setelan platform (Katalog setelan ERD §5);
   melewati batas → 503 `STREAM_LIMIT` + `Retry-After: 30`, stream lama tidak diganggu.
-- **Header (QA-E1-03):** respons ditulis lewat `reply.hijack()` + `reply.raw.writeHead(200, {...reply.getHeaders(), ...})`, sehingga header
-  CORS dan `SECURITY_HEADERS` tetap ada; plus `content-type: text/event-stream; charset=utf-8`, `cache-control: no-store, no-transform`,
+- **Header (QA-E1-03):** respons ditulis lewat `reply.hijack()` + `reply.raw.writeHead(200, {...reply.getHeaders(), ...SECURITY_HEADERS, …})`:
+  `getHeaders()` membawa CORS, `SECURITY_HEADERS` disebar eksplisit karena hook `onSend` yang biasa memasangnya dilewati `reply.hijack()`; plus `content-type: text/event-stream; charset=utf-8`, `cache-control: no-store, no-transform`,
   `x-accel-buffering: no`. HSTS dipasang di edge (DevOps).
 - **Klien** (`apps/staff`): `fetch` + `ReadableStream` (EventSource tidak bisa mengirim header `Authorization`), sambung ulang dengan backoff
   1→30 dtk + jitter memakai `since` = `seq` terakhir; 401 → refresh (PLATFORM-005) lalu sambung; `visibilitychange` ke terlihat (iPad Safari
