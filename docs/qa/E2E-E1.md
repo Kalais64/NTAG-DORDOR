@@ -37,8 +37,9 @@ WebKit lokal (Playwright webkit-2388) berjalan normal kali ini; WebKit ≠ Safar
 ## Bug
 | ID | Tingkat | Repro singkat | Hasil vs harapan | Pemilik |
 |---|---|---|---|---|
-| QA-E1-01 | Minor | `GET /api/pos/staff`, `POST /api/auth/pin` | Tanpa `X-Content-Type-Options: nosniff`, `Cache-Control: no-store` (respons berisi access token), `Referrer-Policy`; HSTS di edge belum dicek. ASVS L2 V14.4 | backend (header di `create-app`), devops (edge Cloudflare) |
-| QA-E1-02 | Minor | Perangkat KOTA `POST /shifts/open {id: <id shift SINAR>}` | 409 `ID_CONFLICT` → oracle "ID ada di tenant lain" (tanpa data bocor; UUIDv7 74 bit acak → risiko rendah). Harapan: respons tak bisa dibedakan dari ID bebas, atau PK `(tenant_id, id)` | backend |
+| QA-E1-01 | Minor | `GET /api/pos/staff`, `POST /api/auth/pin` | Tanpa `X-Content-Type-Options: nosniff`, `Cache-Control: no-store` (respons berisi access token), `Referrer-Policy`; HSTS di edge belum dicek. ASVS L2 V14.4 | backend (header di `create-app`), devops (edge Cloudflare) · **Ditutup oleh PR #10** (bukti: SIT-00 47/47 lokal) |
+| QA-E1-02 | Minor | Perangkat KOTA `POST /shifts/open {id: <id shift SINAR>}` | 409 `ID_CONFLICT` → oracle "ID ada di tenant lain" (tanpa data bocor; UUIDv7 74 bit acak → risiko rendah). Harapan: respons tak bisa dibedakan dari ID bebas, atau PK `(tenant_id, id)` | backend · **Ditutup oleh PR #10**: 409 `ID_UNAVAILABLE` generik tanpa details, identik untuk ID tenant sendiri/lain; `ID_CONFLICT` deprecated (bukti: SIT-00 47/47 lokal). Sisa risiko (diterima supervisor): sinyal 201 vs 409 hanya bila penyerang sudah tahu UUIDv7 (74 bit acak) milik tenant lain |
+| QA-E1-03 | Minor | Endpoint SSE (menulis lewat `reply.raw`) · respons via edge | Header keamanan PR #10 tidak otomatis untuk SSE (`reply.raw` melewati hook) → wajib dipasang manual saat endpoint SSE dibuat; HSTS belum terpasang → dipasang di edge/Cloudflare. **Terbuka** | backend (SSE), devops (HSTS edge) |
 
 ## Perintah
 `local-pg.sh up` (5434) · `pnpm build:libs` · `pnpm --filter @seduhin/api db:migrate` / `db:seed:e1` / `build` · `node dist/main.js` ·

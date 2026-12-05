@@ -12,18 +12,18 @@ tidak disentuh), role `app` NOBYPASSRLS → `db:migrate` → `db:seed:e1` (kunci
 |---|---|---|---|
 | `tests/sit/e1-flow.sit.test.mjs` | BP-03 · CORE_IAM-001 · CORE_SHIFT-001 · BP-04 CORE_POS-003 | Per kafe: daftar staf → login PIN (900 dtk, izin) → buka shift (kas awal default, kirim ulang id → 200 asli) → order tunai (angka acuan E1-seed, kembalian, nota berurutan, `businessDate` = shift) → uang pas / kurang 1 rupiah. KMG owner Rina (setelan default, C-2 77.000). Negatif: tanpa shift → 409 `NO_OPEN_SHIFT`; staf outlet lain → 403 | **13/13** |
 | `tests/security/e1-api.security.test.mjs` (regresi) | E2E-E1 | 18 skenario uang/idempotensi/IDOR/auth | **18/18** |
-| `tests/security/e1-isolation-input.security.test.mjs` | isolasi + input | IDOR arah KOTA→SINAR, keranjang campuran, probe route by-id, auth wajib di semua endpoint, format Idempotency-Key, SQLi/HTML/JSON rusak/prototype pollution → 4xx, PIN tipe salah | **10/11** (merah: QA-E1-01) |
+| `tests/security/e1-isolation-input.security.test.mjs` | isolasi + input | IDOR arah KOTA→SINAR, keranjang campuran, probe route by-id, auth wajib di semua endpoint, format Idempotency-Key, SQLi/HTML/JSON rusak/prototype pollution → 4xx, PIN tipe salah | **10/11** (merah: QA-E1-01; hijau setelah PR #10) |
 | `tests/security/e1-sit00.security.test.mjs` (baru) | token habis di tengah order | Token kedaluwarsa bertanda tangan **sah** → 401 `UNAUTHENTICATED` (order/shift/katalog); 401 tidak memakan Idempotency-Key (login ulang + kunci sama → 201 asli, nota +1, lalu replay); respons hilang + token diganti → kunci sama = replay, tidak dobel | **3/3** |
-| idem | header (QA-E1-01) | Referrer-Policy, nosniff di respons data & galat, tanpa X-Powered-By | merah (bug) |
-| idem | oracle (QA-E1-02) | Buka shift dgn ID shift SINAR di KOTA·K2 | merah: 409 `ID_CONFLICT` |
+| idem | header (QA-E1-01) | Referrer-Policy, nosniff di respons data & galat, tanpa X-Powered-By | merah (bug) → hijau, ditutup PR #10 |
+| idem | oracle (QA-E1-02) | Buka shift dgn ID shift SINAR di KOTA·K2 | merah: 409 `ID_CONFLICT` → hijau: 409 `ID_UNAVAILABLE` generik, ditutup PR #10 |
 
-Total 2× jalan berturut-turut, DB sama: **47 test · 44 lulus · 3 gagal (bug terbuka) · 0 skip** — hasil stabil.
+Total 2× jalan berturut-turut, DB sama: **47 test · 44 lulus · 3 gagal (bug terbuka) · 0 skip** — hasil stabil. Di branch PR #10 (`fix/e1-hardening`): **47/47 lulus** lokal.
 
 ## Bug
 | ID | Tingkat | Repro singkat | Hasil vs harapan | Pemilik |
 |---|---|---|---|---|
-| QA-E1-01 (masih terbuka) | Minor | `POST /api/auth/pin`, `GET /api/pos/staff`, respons 401 | Tanpa `X-Content-Type-Options: nosniff`, `Cache-Control: no-store` (respons token), `Referrer-Policy`. Harapan: header global di `create-app` (mis. hook `onSend` Fastify) | backend; HSTS/edge → devops |
-| QA-E1-02 (masih terbuka) | Minor | KOTA·K2 tanpa shift: `POST /shifts/open {id: <shift SINAR>}` | 409 `ID_CONFLICT`, padahal ID belum ada → 201: keberadaan ID tenant lain terdeteksi. Harapan: PK `(tenant_id, id)` atau respons setara | backend |
+| QA-E1-01 (ditutup PR #10) | Minor | `POST /api/auth/pin`, `GET /api/pos/staff`, respons 401 | Tanpa `X-Content-Type-Options: nosniff`, `Cache-Control: no-store` (respons token), `Referrer-Policy`. Harapan: header global di `create-app` (mis. hook `onSend` Fastify) | backend; HSTS/edge → devops |
+| QA-E1-02 (ditutup PR #10; kode kini `ID_UNAVAILABLE`) | Minor | KOTA·K2 tanpa shift: `POST /shifts/open {id: <shift SINAR>}` | 409 `ID_CONFLICT`, padahal ID belum ada → 201: keberadaan ID tenant lain terdeteksi. Harapan: PK `(tenant_id, id)` atau respons setara | backend |
 | QA-SIT00-01 | Minor (QA) | `node --test tests/security/ tests/sit/` (paralel default) | Gagal acak: file berbagi perangkat/shift/nota seed. Sementara: `--test-concurrency=1`; usulan: skrip `test:sit` di root `package.json` | qa (test) · devops (skrip) |
 
 Koreksi test milik QA (belum pernah di-commit, ekspektasinya keliru, bukan pelemahan): (1) probe by-id menganggap path yang
