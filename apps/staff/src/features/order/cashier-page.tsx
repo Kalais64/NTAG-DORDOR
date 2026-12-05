@@ -1,22 +1,45 @@
 import type { PosCatalogResponse } from '@seduhin/contracts';
 import { formatRupiah, parseRupiahDigits } from '@seduhin/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Button } from '../../components/button';
 import { Shell } from '../../components/shell';
 import { cn } from '../../lib/cn';
+import { useMediaQuery } from '../../lib/media';
 import { useOnline } from '../../lib/online';
 import { ApiFailure } from '../../lib/api';
 import { SHIFT_KEY, useCurrentShift } from '../shift/use-current-shift';
-import { addVariant, changeQty, isLocked, previewTotals, type Cart } from './cart';
+import {
+  addVariant,
+  changedLine,
+  changeQty,
+  isLocked,
+  previewTotals,
+  type Cart,
+  type CartLine,
+} from './cart';
 import { cartStore, useCart } from './cart-store';
 import { payCash, payErrorText, type PaidOrder } from './pay';
 import { CATALOG_KEY, useCartLoaded, useCatalog } from './use-catalog';
 
 const pct = (bp: number) => `${new Intl.NumberFormat('id-ID').format(bp / 100)}%`;
 const NOTES = [50_000n, 100_000n];
+/** Layar pendek (mis. Galaxy Tab S4 landscape, 712px): rincian total diringkas agar daftar item kebagian tinggi. */
+const SHORT_SCREEN = '(max-height: 760px)';
+const FLASH = 'cart-line-flash';
+
+/** Gulir ke baris (hanya sejauh perlu) lalu sorot singkat; animasi diulang bila baris yang sama diketuk lagi. */
+function revealLine(el: HTMLElement) {
+  // `container: 'nearest'` (Chrome 140+): hanya daftar item yang menggulir, bukan halaman. Peramban lain
+  // mengabaikannya; di tablet halaman kasir tidak menggulir sehingga hasilnya sama.
+  if (typeof el.scrollIntoView === 'function')
+    el.scrollIntoView({ block: 'nearest', container: 'nearest' } as ScrollIntoViewOptions);
+  el.classList.remove(FLASH);
+  el.getBoundingClientRect(); // paksa reflow agar animasi mulai ulang
+  el.classList.add(FLASH);
+}
 
 export function CashierPage() {
   const catalog = useCatalog();
@@ -122,6 +145,47 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
   );
 }
 
+const Chevron = ({ up }: { up: boolean }) => (
+  <svg
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+    className={cn('size-4 text-ink-dim motion-safe:transition-transform', up && 'rotate-180')}
+  >
+    <path
+      d="m6 9 6 6 6-6"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+/** Rincian Subtotal, SC, PB1 dan pembulatan (pratinjau; angka final dari server). */
+function TaxRows({
+  totals,
+  tax,
+}: {
+  totals: NonNullable<ReturnType<typeof previewTotals>>;
+  tax: PosCatalogResponse['taxSettings'];
+}) {
+  return (
+    <>
+      <Row label="Subtotal" value={formatRupiah(totals.netTotal)} />
+      {totals.serviceCharge > 0n && (
+        <Row label={`Service charge ${pct(tax.scBp)}`} value={formatRupiah(totals.serviceCharge)} />
+      )}
+      {tax.priceIncludesTax ? (
+        <Row label={`PB1 ${pct(tax.taxBp)} termasuk`} value={formatRupiah(totals.taxTotal)} />
+      ) : (
+        <Row label={`PB1 ${pct(tax.taxBp)}`} value={formatRupiah(totals.taxTotal)} />
+      )}
+      {totals.rounding !== 0n && <Row label="Pembulatan" value={formatRupiah(totals.rounding)} />}
+    </>
+  );
+}
+
 function Register({
   catalog,
   businessDate,
@@ -147,6 +211,18 @@ function Register({
   const tax = catalog.taxSettings;
   const totals = previewTotals(cart.lines, tax);
   const locked = isLocked(cart);
+  const short = useMediaQuery(SHORT_SCREEN);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const detailsId = useId();
+  const lineEls = useRef(new Map<string, HTMLLIElement>());
+  const prevLines = useRef<readonly CartLine[]>(cart.lines);
+  // Item baru/diubah (dari katalog atau +/−) selalu terlihat: daftar digulir ke barisnya dan barisnya disorot.
+  useEffect(() => {
+    const id = changedLine(prevLines.current, cart.lines);
+    prevLines.current = cart.lines;
+    const el = id === null ? undefined : lineEls.current.get(id);
+    if (el) revealLine(el);
+  }, [cart.lines]);
   const edit = (fn: (c: Cart) => Cart) => {
     cartStore.update(fn);
   };
@@ -162,10 +238,10 @@ function Register({
 
   return (
     <aside
-      className="glass-panel flex flex-col gap-2.5 rounded-[28px] p-4 min-[681px]:min-h-0"
+      className="glass-panel flex flex-col gap-2.5 rounded-[28px] p-4 min-[681px]:min-h-0 short:gap-2 short:p-3"
       aria-label="Keranjang"
     >
-      <div className="flex shrink-0 flex-col gap-2.5">
+      <div className="flex shrink-0 flex-col gap-2.5 short:gap-2">
         {/* Ringkas (tanpa judul besar) agar daftar item kebagian tinggi di tablet landscape. */}
         <h2 className="font-display text-[10px] font-bold tracking-[0.11em] text-accent">
           <span className="sr-only">Keranjang · </span>ORDER BARU · {businessDate}
@@ -230,7 +306,14 @@ function Register({
         {cart.lines.map((l) => (
           <li
             key={l.variantId}
-            className="flex items-center gap-2 rounded-2xl border border-field-line bg-field px-3 py-1.5 text-sm"
+            ref={(el) => {
+              if (el) lineEls.current.set(l.variantId, el);
+              else lineEls.current.delete(l.variantId);
+            }}
+            onAnimationEnd={(e) => {
+              e.currentTarget.classList.remove(FLASH);
+            }}
+            className="flex items-center gap-2 rounded-2xl border border-field-line bg-field px-3 py-1.5 text-sm short:py-1"
           >
             {/* Nama panjang dibungkus ke baris berikutnya (tanpa elipsis); kontrol qty tidak menyusut. */}
             <span className="min-w-0 flex-1 wrap-break-word">
@@ -271,28 +354,45 @@ function Register({
           </li>
         ))}
       </ul>
-      <div className="flex shrink-0 flex-col gap-2.5">
+      <div className="flex shrink-0 flex-col gap-2.5 short:gap-2">
         {totals && (
           <div
-            className="flex flex-col gap-0.5 border-t border-panel-line pt-2.5"
+            role="group"
+            className="flex flex-col gap-0.5 border-t border-panel-line pt-2.5 short:pt-1.5"
             aria-label="Total"
           >
-            <Row label="Subtotal" value={formatRupiah(totals.netTotal)} />
-            {totals.serviceCharge > 0n && (
-              <Row
-                label={`Service charge ${pct(tax.scBp)}`}
-                value={formatRupiah(totals.serviceCharge)}
-              />
-            )}
-            {tax.priceIncludesTax ? (
-              <Row label={`PB1 ${pct(tax.taxBp)} termasuk`} value={formatRupiah(totals.taxTotal)} />
+            {short ? (
+              // Layar pendek: satu baris Total yang membuka rincian (pola disclosure WAI-ARIA).
+              <>
+                <button
+                  type="button"
+                  aria-expanded={detailsOpen}
+                  aria-controls={detailsId}
+                  onClick={() => {
+                    setDetailsOpen((o) => !o);
+                  }}
+                  className="-mx-2 flex min-h-11 items-center justify-between gap-2 rounded-2xl px-2 text-base font-bold hover:bg-field"
+                >
+                  <span className="flex items-center gap-1.5">
+                    Total
+                    <Chevron up={detailsOpen} />
+                  </span>
+                  <span className="font-display text-xl text-accent tabular-nums">
+                    {formatRupiah(totals.payable)}
+                  </span>
+                </button>
+                {detailsOpen && (
+                  <div id={detailsId} className="flex flex-col gap-0.5">
+                    <TaxRows totals={totals} tax={tax} />
+                  </div>
+                )}
+              </>
             ) : (
-              <Row label={`PB1 ${pct(tax.taxBp)}`} value={formatRupiah(totals.taxTotal)} />
+              <>
+                <TaxRows totals={totals} tax={tax} />
+                <Row label="Total" value={formatRupiah(totals.payable)} strong />
+              </>
             )}
-            {totals.rounding !== 0n && (
-              <Row label="Pembulatan" value={formatRupiah(totals.rounding)} />
-            )}
-            <Row label="Total" value={formatRupiah(totals.payable)} strong />
           </div>
         )}
         <div className="grid grid-cols-3 gap-2" role="group" aria-label="Uang tunai cepat">
