@@ -12,8 +12,10 @@ modul tertulis di satu tempat yang diuji mesin, agar modul bisa dinyalakan per k
 - **Matrix = satu sumber** `packages/contracts/src/modules/`: `MODULES` (inti: `CORE_IAM, CORE_CATALOG, CORE_POS, CORE_SHIFT, CORE_DEVICE,
   CORE_REPORT`; opsional Fase 1: `MOD_TABLE_QR, MOD_KDS`; Fase 2–3 tercatat `available: false`), `EDGES` (`requires` →, `listens` ⇢, `core`
   = izin facade antar inti, `reads_view` = core-report ⇒ view) persis tabel `processes/README.md` + ARCH §2, dan `configSchema` per modul (bawaan `{}`).
-- **Katalog event:** setiap entri `EVENT_REGISTRY` (PLATFORM-006) menambah `listeners: ModuleCode[]`. `platform` sebagai pemancar boleh
-  didengar semua modul. Isi awal: event yang sudah ada + `OutletCreated@1` (pendengar `CORE_POS`, `CORE_SHIFT`), `OutletModuleEnabled@1`/`OutletModuleDisabled@1`.
+- **Katalog event:** story ini hanya menambah field `listeners: ModuleCode[]` (bawaan `[]`) ke setiap entri `EVENT_REGISTRY` (PLATFORM-006),
+  plus skema `OutletModuleEnabled@1`/`OutletModuleDisabled@1` (pemancar `platform`, dipakai PLATFORM-010). `platform` sebagai pemancar boleh
+  didengar semua modul. Skema `OutletCreated@1` didefinisikan CORE_IAM-004; pendengarnya (`CORE_POS`, `CORE_SHIFT`) ditambahkan CORE_POS-004
+  bersama handlernya.
 - **Test mesin (contracts):** gagal bila (a) graf gabungan bersiklus; (b) ada pemancar→pendengar tanpa tepi pendengar→pemancar; (c) modul inti
   punya tepi ke modul opsional; (d) `requires` menunjuk modul `available: false` dari modul `available: true`.
 - **Startup API gagal** bila handler terdaftar (PLATFORM-007) untuk pasangan (event, modul) yang tidak ada di `listeners`.
@@ -21,7 +23,9 @@ modul tertulis di satu tempat yang diuji mesin, agar modul bisa dinyalakan per k
   selalu aktif tanpa baris. `app` SELECT/INSERT/UPDATE, tanpa DELETE (riwayat di audit). Penulisnya hanya PLATFORM-010.
 - **ModuleGuard** global setelah AuthGuard: `@RequiresModule('MOD_X')` → outlet dari principal → modul nonaktif → 403 `MODULE_INACTIVE`
   (sebelum controller, tanpa efek, tanpa `idempotency_record`). Cache per (tenant, outlet) 60 dtk (aturan sistem), dibuang saat
-  `RelayPublished` membawa `OutletModuleEnabled/Disabled` outlet itu.
+  `RelayPublished` membawa `OutletModuleEnabled/Disabled` outlet itu. Invalidasi ini hanya terjadi di instance yang menjalankan relay
+  (Fase 1 = satu instance); untuk API >1 instance, invalidasi lintas instance mengikuti ARCH §9 (LISTEN/NOTIFY) — sampai itu, instance
+  lain bergantung pada TTL 60 dtk.
 - **Facade platform** `ModuleStatus.isEnabled(tx, outletId, module)` (inti → selalu `true`). Pembungkus handler PLATFORM-007 kini menerima
   handler modul opsional: modul nonaktif di `event.outlet_id` → `processed_event.outcome = skipped_module_inactive`, handler tidak jalan; mengaktifkan
   modul nanti tidak memproses ulang (BR-01-4).
@@ -39,7 +43,7 @@ modul tertulis di satu tempat yang diuji mesin, agar modul bisa dinyalakan per k
 ## Sketsa kontrak
 | Unit | Bentuk |
 |---|---|
-| contracts | `ModuleCodeSchema`, `MODULES`, `EDGES`, `moduleConfigSchema(code)`, `EVENT_REGISTRY[*].listeners`, `OutletCreatedV1Schema {outletId, code, name, timezone, dayCutoff}`, `OutletModuleEnabledV1/DisabledV1 {outletId, module}` |
+| contracts | `ModuleCodeSchema`, `MODULES`, `EDGES`, `moduleConfigSchema(code)`, `EVENT_REGISTRY[*].listeners`, `OutletModuleEnabledV1/DisabledV1 {outletId, module}` (skema `OutletCreatedV1` di CORE_IAM-004) |
 | Galat | 403 `MODULE_INACTIVE` (baru di `ERROR_STATUS`) |
 | `GET /outlets/:outletId/modules` | 200 `{ modules: [{ code, enabled, config }] }` · 404 `NOT_FOUND` |
 | Dekorator / facade | `@RequiresModule(code)` · `ModuleStatus.isEnabled(tx, outletId, code)` (di `platform/modules`, boleh dipakai modul) |
@@ -53,7 +57,7 @@ modul tertulis di satu tempat yang diuji mesin, agar modul bisa dinyalakan per k
 ## Pembagian tugas
 | Peran | Tugas | Area file |
 |---|---|---|
-| BE · PR 1 kontrak (±190 baris non-test) | Matrix, katalog pendengar, skema event baru, `MODULE_INACTIVE`, test AC1 | `packages/contracts/src/modules/`, `packages/contracts/src/events/`, `packages/contracts/src/common/http.ts` |
+| BE · PR 1 kontrak (±180 baris non-test) | Matrix, field `listeners`, skema `OutletModuleEnabled/Disabled`, `MODULE_INACTIVE`, test AC1 | `packages/contracts/src/modules/`, `packages/contracts/src/events/`, `packages/contracts/src/common/http.ts` |
 | BE · PR 2 (±200 baris non-test) | Migrasi `outlet_module` + `outcome` (±40), ModuleGuard + dekorator + cache + invalidasi (±80), `ModuleStatus` + cek di pembungkus + cek startup (±50), endpoint modul (±30), test AC2–4 | `apps/api/drizzle/`, `apps/api/src/platform/modules/`, `apps/api/src/platform/jobs/` |
 | FE · PR 3 (±60 baris non-test) | Query modul aktif + sembunyikan rute/menu modul nonaktif, smoke AC5 | `apps/staff/src/features/modules/`, `apps/staff/e2e/` |
 
