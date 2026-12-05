@@ -1,0 +1,158 @@
+// Pagar perilaku drill E3 lewat HTTP (Fastify inject, Postgres asli, role app):
+// QA-E3-01 — setelah request selesai, tidak ada koneksi pool app yang membawa konteks sesi (GUC app.*, role,
+//   search_path). Menangkap `set_config(…, false)` di mana pun, termasuk di dalam withTenant.
+// QA-E3-02 — `tenantId`/`outletId` di body setiap endpoint POST → 400 VALIDATION (bukan 500 / diterima).
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { ApiErrorSchema } from '@seduhin/contracts';
+import { E1_IDS, E1_ORDER } from '@seduhin/contracts/fixtures/e1';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { appModule } from '../src/app.module.js';
+import { TokenService } from '../src/platform/auth/index.js';
+import { uuidv7 } from '../src/platform/db/uuidv7.js';
+import { createApp } from '../src/platform/http/create-app.js';
+import { PG_POOL } from '../src/platform/platform.module.js';
+import { deviceTokenLines } from '../src/seed/device-tokens.js';
+import { e1SeedDevices } from '../src/seed/e1.js';
+import { seedE1Part2 } from '../src/seed/e1-part2.js';
+import { testConfig } from './auth-support.js';
+import { seedIam } from './iam-support.js';
+import { startHarness } from './support.js';
+import type { Harness } from './support.js';
+
+const I = E1_IDS;
+const clock = { now: () => new Date('2026-12-02T01:05:00Z') };
+const SARI = { tid: I.tenant.A, oid: I.outlet.A_SNP, did: I.device.A_SNP_K1, sub: I.user.Sari };
+const DEWI = { tid: I.tenant.B, oid: I.outlet.B_SNP, did: I.deviceB.B_SNP_K1, sub: I.userB.Dewi };
+
+let h: Harness;
+let app: NestFastifyApplication;
+let tokens: TokenService;
+const device: Record<string, string> = {};
+
+type Who = typeof SARI;
+const bearer = async (w: Who) => `Bearer ${(await tokens.signAccess({ ...w, ver: 1 })).token}`;
+const call = (method: 'GET' | 'POST', url: string, authorization: string, payload?: object) =>
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .inject({
+      method,
+      url,
+      payload,
+      headers: { authorization, 'idempotency-key': uuidv7() },
+    });
+
+/** Satu panggilan sah per endpoint POST (tenant A); test menambah kunci tenant/outlet ke body-nya. */
+const POSTS: Record<string, () => Promise<[auth: string, body: object]>> = {
+  '/api/auth/pin': () =>
+    Promise.resolve([`Device ${device.A ?? ''}`, { userId: I.user.Sari, pin: '111111' }]),
+  // K2: K1 sudah punya shift terbuka (dibuka di awal test pool) → buka lagi di K1 = 409.
+  '/api/shifts/open': async () => [
+    await bearer({ ...SARI, did: I.device.A_SNP_K2 }),
+    { id: uuidv7() },
+  ],
+  '/api/pos/orders': async () => [await bearer(SARI), E1_ORDER.requestA_SNP],
+};
+
+/** Route aplikasi (tanpa HEAD/OPTIONS) dari Fastify: `POST /api/pos/orders`, … */
+function routes(): string[] {
+  const out = new Set<string>();
+  const text = app.getHttpAdapter().getInstance().printRoutes({ commonPrefix: false });
+  for (const [, path = '', methods = ''] of text.matchAll(/(\/\S*) \(([^)]+)\)/g))
+    for (const m of methods.split(',').map((s) => s.trim()))
+      if (m !== 'HEAD' && m !== 'OPTIONS') out.add(`${m} ${path}`);
+  return [...out].sort();
+}
+
+beforeAll(async () => {
+  h = await startHarness({ seed: false });
+  app = await createApp(appModule(testConfig(h.db.url('app')), { clock }), {
+    corsOrigins: [],
+    logger: false,
+  });
+  await seedIam(h, h.tenantDb);
+  await seedE1Part2(h.tenantDb);
+  tokens = app.get(TokenService);
+  const devices = e1SeedDevices();
+  const lines = await deviceTokenLines(tokens, devices);
+  const byId = new Map(devices.map((d, i) => [d.deviceId, lines[i]?.split('\t')[1] ?? '']));
+  device.A = byId.get(I.device.A_SNP_K1) ?? '';
+  device.B = byId.get(I.deviceB.B_SNP_K1) ?? '';
+});
+afterAll(async () => {
+  await app.close();
+  await h.stop();
+});
+
+describe('QA-E3-01 koneksi pool bersih setelah request', () => {
+  it('semua endpoint (tenant A & B, sukses & gagal) → setiap koneksi pool app tanpa GUC tenant, role/search_path asli', async () => {
+    for (const w of [SARI, DEWI]) {
+      const auth = await bearer(w);
+      const dev = `Device ${(w === SARI ? device.A : device.B) ?? ''}`;
+      expect((await call('POST', '/api/shifts/open', auth, { id: uuidv7() })).statusCode).toBe(201);
+      for (const r of routes()) {
+        const [method = 'GET', url = ''] = r.split(' ');
+        const useDevice = url === '/api/pos/staff' || url === '/api/auth/pin';
+        await call(
+          method as 'GET' | 'POST',
+          url,
+          useDevice ? dev : auth,
+          method === 'GET' ? undefined : {},
+        );
+      }
+    }
+    for (const url of Object.keys(POSTS)) {
+      const [auth, body] = (await POSTS[url]?.()) ?? ['', {}];
+      const status = (await call('POST', url, auth, body)).statusCode;
+      expect({ url, ok: status >= 200 && status < 300 }).toEqual({ url, ok: true });
+    }
+
+    const fresh = new pg.Client({ connectionString: h.db.url('app') });
+    await fresh.connect();
+    const SESSION = `select current_user as role, current_setting('search_path') as search_path,
+      coalesce(current_setting('app.tenant_id', true), '') || coalesce(current_setting('app.outlet_id', true), '')
+      || coalesce(current_setting('app.user_id', true), '') || coalesce(current_setting('app.device_id', true), '') as guc`;
+    const baseline = (await fresh.query(SESSION)).rows[0] as unknown;
+    await fresh.end();
+    expect(baseline).toEqual({ role: 'app', search_path: expect.any(String) as string, guc: '' });
+
+    const pool = app.get<pg.Pool>(PG_POOL, { strict: false });
+    expect(pool.totalCount).toBeGreaterThanOrEqual(1);
+    const clients = await Promise.all(
+      Array.from({ length: pool.totalCount }, () => pool.connect()),
+    );
+    try {
+      for (const [i, c] of clients.entries())
+        expect({ i, session: (await c.query(SESSION)).rows[0] as unknown }).toEqual({
+          i,
+          session: baseline,
+        });
+    } finally {
+      for (const c of clients) c.release();
+    }
+  });
+});
+
+describe('QA-E3-02 kunci tenant/outlet di body → 400', () => {
+  it('daftar POST di test = semua route POST aplikasi (endpoint baru wajib ikut)', () => {
+    expect(routes().filter((r) => r.startsWith('POST '))).toEqual(
+      Object.keys(POSTS)
+        .map((u) => `POST ${u}`)
+        .sort(),
+    );
+  });
+
+  it.each(Object.keys(POSTS))(
+    '%s: tenantId/outletId/tenant_id di body → 400 VALIDATION',
+    async (url) => {
+      for (const key of ['tenantId', 'tenant_id', 'outletId']) {
+        const [auth, body] = (await POSTS[url]?.()) ?? ['', {}];
+        const res = await call('POST', url, auth, { ...body, [key]: I.tenant.B });
+        expect({ url, key, status: res.statusCode }).toEqual({ url, key, status: 400 });
+        expect(ApiErrorSchema.parse(res.json()).code).toBe('VALIDATION');
+      }
+    },
+  );
+});

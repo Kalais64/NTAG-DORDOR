@@ -15,6 +15,7 @@ const NO_DELETE = [
   'shift.shift',
   'shift.business_day',
   'platform.audit_log',
+  'platform.outbox_event', // QA-E3-03: outbox = jejak event; app hanya menambah, relay menandai terbit
 ];
 /** Pola ledger yang akan datang (refund*, cash_movement): otomatis ikut begitu tabelnya ada. */
 const LEDGER_PATTERN = `^(pos\\.(order|refund)[a-z_]*|pos\\.payment|shift\\.(shift|business_day|cash_movement))$`;
@@ -83,6 +84,14 @@ describe('AC2 GRANT (grants)', () => {
 
   it('platform.audit_log: app hanya SELECT + INSERT (tanpa UPDATE)', async () => {
     expect(await privileges('app', 'platform.audit_log')).toEqual(['INSERT', 'SELECT']);
+  });
+
+  it('platform.outbox_event: app hanya SELECT + INSERT (QA-E3-03; UPDATE seq/published_at milik sys_relay)', async () => {
+    expect(await privileges('app', 'platform.outbox_event')).toEqual(['INSERT', 'SELECT']);
+    const upd = h.tenantDb.withTenant(forSeed(A.tenant), (tx) =>
+      tx.execute(sql`update platform.outbox_event set published_at = now()`),
+    );
+    expect(await sqlState(upd)).toBe('42501');
   });
 
   it('platform.platform_setting dan platform.tenant: app hanya SELECT', async () => {
