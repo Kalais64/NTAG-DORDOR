@@ -162,7 +162,7 @@ const shiftHandlers = [
       return mine.id === id
         ? HttpResponse.json(mine)
         : fail('SHIFT_ALREADY_OPEN', { shiftId: mine.id });
-    if ([...shifts.values()].some((x) => x.id === id)) return fail('ID_CONFLICT');
+    if ([...shifts.values()].some((x) => x.id === id)) return fail('ID_UNAVAILABLE');
     const shift = {
       id,
       outletId: I.outlet[outletOf(s.device)],

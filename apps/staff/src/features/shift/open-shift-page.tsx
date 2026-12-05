@@ -22,7 +22,7 @@ function errorText(e: unknown): string {
   const code = e instanceof ApiFailure ? e.error?.code : undefined;
   if (code === 'FORBIDDEN') return FORBIDDEN_TEXT;
   if (code === 'SHIFT_ALREADY_OPEN') return 'Shift sudah terbuka di perangkat ini. Memuat ulang…';
-  if (code === 'ID_CONFLICT') return 'Shift gagal dibuka. Muat ulang layar lalu coba lagi.';
+  if (code === 'ID_UNAVAILABLE') return 'Shift belum terbuka. Ketuk Buka Shift sekali lagi.';
   return commonErrorText(e);
 }
 
@@ -38,8 +38,9 @@ function OpenShiftForm({ defaultFloat }: { defaultFloat: bigint }) {
   const queryClient = useQueryClient();
   const online = useOnline();
   const canOpen = useSession()?.user.permissions.includes(PERMISSION.shiftOpen) ?? false;
-  // Satu ID per layar: ketuk ganda / kirim ulang tetap satu shift (idempoten di server).
-  const [shiftId] = useState(uuidv7);
+  // Satu ID per percobaan: ketuk ganda / kirim ulang tetap satu shift (idempoten di server). ID yang ditolak
+  // server (`ID_UNAVAILABLE`, mis. sudah dipakai) diganti ID baru agar ketukan berikutnya tidak 409 terus.
+  const [shiftId, setShiftId] = useState(uuidv7);
   /** null = memakai kas awal dari setelan outlet. */
   const [digits, setDigits] = useState<string | null>(null);
   const amount = digits === null ? defaultFloat : BigInt(digits || '0');
@@ -60,6 +61,7 @@ function OpenShiftForm({ defaultFloat }: { defaultFloat: bigint }) {
       await navigate({ to: '/pos' });
     },
     onError: async (e) => {
+      if (e instanceof ApiFailure && e.error?.code === 'ID_UNAVAILABLE') setShiftId(uuidv7());
       if (e instanceof ApiFailure && e.error?.code === 'SHIFT_ALREADY_OPEN') {
         await queryClient.invalidateQueries({ queryKey: SHIFT_KEY });
       }
