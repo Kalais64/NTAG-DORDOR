@@ -4,7 +4,7 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-05 08:59',
+  updated: '2026-12-05 11:34',
   start: '2026-12-01',
   weeks: 40,
 
@@ -13,14 +13,13 @@ window.SEDUHIN_GANTT = {
 
   milestones: [
     { label: 'E2E lokal E1 (tercapai 4 Des)', date: '2026-12-04', status: 'done' },
-    { label: 'Gerbang metode', date: '2026-12-08', status: 'todo' },
+    { label: 'Gerbang metode (hijau bersyarat: E3)', date: '2026-12-05', status: 'done' },
     { label: 'Gerbang scope', date: '2026-12-28', status: 'todo' },
-    { label: 'Go-live pilot (tentatif mg 12–15; pangkas QR diputuskan di gerbang mg 4)', date: '2027-02-16', status: 'waiting' },
-    { label: 'Klien berbayar pertama', date: '2027-03-23', status: 'todo' },
+    { label: 'Go-live pilot tentatif 27 Jan–2 Feb (mg 9; pangkas QR; gerbang scope 28 Des)', date: '2027-01-27', status: 'waiting' },
+    { label: 'Klien berbayar pertama', date: '2027-03-01', status: 'todo' },
   ],
 
   decisions: [
-            { q: 'Go-live pilot: diputuskan setelah kalibrasi kecepatan nyata E1 (8 Des)', since: '2026-12-02' },
     { q: 'Beli domain seduhin.biz.id (Rp9.900) — boleh kapan saja, dilakukan pemilik; prioritas E2E lokal', since: '2026-12-02' },
     { q: 'Harga langganan & cara tagih (sebelum klien berbayar)', since: '2026-12-02' },
   ],
@@ -75,7 +74,7 @@ window.SEDUHIN_GANTT = {
             { name: 'SIT-00 + uji keamanan E1', owner: 'QA', plan: ['2026-12-06', '2026-12-07'], actual: ['2026-12-05', '2026-12-05'], status: 'done', progress: 100, note: 'PR #8 MERGED (1477fdb): lulus bersyarat 44/47; 3 gagal = QA-E1-01 header + QA-E1-02 oracle ID_CONFLICT (perbaikan BE berjalan, branch fix/e1-hardening). Rekomendasi CSP' },
             { name: 'E3 sisipkan pelanggaran RLS', owner: 'Supervisor + DevOps + QA', plan: ['2026-12-07', '2026-12-07'], status: 'todo', progress: 0 },
             { name: 'E2 eksperimen metode', owner: 'Orchestrator', plan: ['2026-12-07', '2026-12-08'], status: 'todo', progress: 0 },
-            { name: 'Evaluasi Sprint 0 + kalibrasi ulang roadmap dari kecepatan nyata', owner: 'PM + Pemilik', plan: ['2026-12-08', '2026-12-08'], status: 'todo', progress: 0 },
+            { name: 'Evaluasi Sprint 0 + kalibrasi ulang roadmap dari kecepatan nyata', owner: 'PM + Supervisor', plan: ['2026-12-08', '2026-12-08'], actual: ['2026-12-05', '2026-12-05'], status: 'done', progress: 100, note: 'PR #12 (5e42f18): ±8 story/mg (batas kuota token), 10 story Done mg 1; go-live tentatif 27 Jan–2 Feb dengan pangkas QR (45 story); metode M1–M8 berlaku 8 Des; blok berisiko (offline, cetak, SSE, pairing) dikerjakan mg 2–4' },
           ],
         },
       ],
@@ -85,48 +84,48 @@ window.SEDUHIN_GANTT = {
       waves: [
         {
           id: 'W1.1', name: 'Platform lanjutan & provisioning', tasks: [
-            { name: 'Platform: refresh token, relay outbox seq (×2), SSE, ModuleGuard, audit', owner: 'Backend + DevOps', planW: [3, 4], status: 'todo', progress: 0, note: '6 story' },
-            { name: 'PLATFORM-004 provisioning tenant (CLI) — G1-0', owner: 'Backend + DevOps', planW: [3, 3], status: 'review', progress: 30, stories: ['PLATFORM-004'], note: 'CHANGES REQUESTED r2: TenantDefaultsPort, advisory lock rate-limit, ON CONFLICT' },
+            { name: 'Platform: refresh token, relay outbox seq (×2), SSE, ModuleGuard, audit', owner: 'Backend + DevOps', planW: [2, 3], status: 'todo', progress: 0, note: '6 story' },
+            { name: 'PLATFORM-004 provisioning tenant (CLI) — G1-0', owner: 'Backend + DevOps', planW: [1, 1], actual: ['2026-12-03', '2026-12-04'], status: 'done', progress: 100, stories: ['PLATFORM-004'], note: 'Merged lewat PR #4' },
           ],
         },
         {
           id: 'W1.2', name: 'Onboarding: outlet, akses, katalog (G1)', tasks: [
-            { name: 'G1-1 + G1-4 Buat outlet + setelan default (OutletCreated)', owner: 'Backend', planW: [4, 5], status: 'todo', progress: 0, note: '2 story; libur akhir tahun' },
-            { name: 'G1-2 Login backoffice + ganti kata sandi wajib', owner: 'Backend + Frontend', planW: [5, 5], status: 'todo', progress: 0 },
-            { name: 'G1-6 Staf + 5 peran bawaan BR-01-6 + PIN', owner: 'Backend + Frontend', planW: [5, 6], status: 'todo', progress: 0, note: 'U2: editor peran ditunda; izin lewat CLI operator' },
-            { name: 'G1-5 Form setelan pajak (satu form semua field)', owner: 'Backend + Frontend', planW: [6, 6], status: 'todo', progress: 0, note: 'U4' },
-            { name: 'G1-7 Katalog CSV ekspor → edit → impor (upsert per sku)', owner: 'Backend', planW: [6, 6], status: 'todo', progress: 0, note: 'U1: tanpa hapus, tanpa UI CRUD' },
-            { name: 'G1-9 Reset kata sandi oleh operator (CLI)', owner: 'Backend', planW: [6, 6], status: 'todo', progress: 0, note: 'CLI --tenant-code (ADR-002 Adendum 2)' },
-            { name: 'F1-IAM-1 Batas gagal PIN beruntun + buka kunci manager', owner: 'Backend + Frontend', planW: [5, 6], status: 'todo', progress: 0, note: 'Syarat supervisor CORE_IAM-001 sebelum pilot (NIST 800-63B)' },
-            { name: 'G1-11 Izin & batas diskon per peran (CLI) + aktivasi modul via ModuleGuard', owner: 'Backend', planW: [6, 6], status: 'todo', progress: 0, note: 'Seleksi fitur F5' },
-            { name: 'G1-5b Setelan shift, metode bayar, profil & struk', owner: 'Backend + Frontend', planW: [7, 7], status: 'todo', progress: 0, note: 'Seleksi fitur' },
+            { name: 'G1-1 + G1-4 Buat outlet + setelan default (OutletCreated)', owner: 'Backend', planW: [2, 3], status: 'todo', progress: 0, note: '2 story; libur akhir tahun' },
+            { name: 'G1-2 Login backoffice + ganti kata sandi wajib', owner: 'Backend + Frontend', planW: [3, 3], status: 'todo', progress: 0 },
+            { name: 'G1-6 Staf + 5 peran bawaan BR-01-6 + PIN', owner: 'Backend + Frontend', planW: [3, 4], status: 'todo', progress: 0, note: 'U2: editor peran ditunda; izin lewat CLI operator' },
+            { name: 'G1-5 Form setelan pajak (satu form semua field)', owner: 'Backend + Frontend', planW: [4, 4], status: 'todo', progress: 0, note: 'U4' },
+            { name: 'G1-7 Katalog CSV ekspor → edit → impor (upsert per sku)', owner: 'Backend', planW: [4, 4], status: 'todo', progress: 0, note: 'U1: tanpa hapus, tanpa UI CRUD' },
+            { name: 'G1-9 Reset kata sandi oleh operator (CLI)', owner: 'Backend', planW: [4, 4], status: 'todo', progress: 0, note: 'CLI --tenant-code (ADR-002 Adendum 2)' },
+            { name: 'F1-IAM-1 Batas gagal PIN beruntun + buka kunci manager', owner: 'Backend + Frontend', planW: [3, 4], status: 'todo', progress: 0, note: 'Syarat supervisor CORE_IAM-001 sebelum pilot (NIST 800-63B)' },
+            { name: 'G1-11 Izin & batas diskon per peran (CLI) + aktivasi modul via ModuleGuard', owner: 'Backend', planW: [4, 4], status: 'todo', progress: 0, note: 'Seleksi fitur F5' },
+            { name: 'G1-5b Setelan shift, metode bayar, profil & struk', owner: 'Backend + Frontend', planW: [5, 5], status: 'todo', progress: 0, note: 'Seleksi fitur' },
           ],
         },
         {
           id: 'W1.3', name: 'Perangkat & cetak', tasks: [
-            { name: 'G1-3 Pairing perangkat (+ AC setup→active lewat CoreIam.recordPosDevicePaired)', owner: 'Backend + Frontend', planW: [6, 7], status: 'todo', progress: 0, note: 'U3; domain wajib sebelum story ini' },
-            { name: 'G1-10 Cetak struk saja (PrinterAdapter + print_job)', owner: 'Frontend + Backend', planW: [7, 7], status: 'todo', progress: 0, note: 'U5; 2 story; CoreDevice.enqueuePrint + setelan auto_print (iPad: cetak hanya dari ketukan, uji iPad nyata); uji BT/USB-OTG/AirPrint' },
+            { name: 'G1-3 Pairing perangkat (+ AC setup→active lewat CoreIam.recordPosDevicePaired)', owner: 'Backend + Frontend', planW: [3, 4], status: 'todo', progress: 0, note: 'U3; domain wajib sebelum story ini' },
+            { name: 'G1-10 Cetak struk saja (PrinterAdapter + print_job)', owner: 'Frontend + Backend', planW: [4, 4], status: 'todo', progress: 0, note: 'U5; 2 story; CoreDevice.enqueuePrint + setelan auto_print (iPad: cetak hanya dari ketukan, uji iPad nyata); uji BT/USB-OTG/AirPrint' },
           ],
         },
         {
           id: 'W1.4', name: 'Transaksi', tasks: [
-            { name: 'CORE_CATALOG modifier (+opsi default), stok habis', owner: 'Backend + Frontend', planW: [7, 8], status: 'todo', progress: 0, note: '3 story; harga per outlet ditunda (seleksi fitur F4)' },
-            { name: 'CORE_POS modifier, diskon, open bill, QRIS statis/EDC, void/refund + CASL outlet', owner: 'Backend + Frontend', planW: [7, 9], status: 'todo', progress: 0, note: '8 story' },
-            { name: 'CORE_SHIFT kas masuk/keluar, tutup shift + ShiftTenderPort', owner: 'Backend + Frontend', planW: [8, 9], status: 'todo', progress: 0, note: '3 story' },
+            { name: 'CORE_CATALOG modifier (+opsi default), stok habis', owner: 'Backend + Frontend', planW: [5, 6], status: 'todo', progress: 0, note: '3 story; harga per outlet ditunda (seleksi fitur F4)' },
+            { name: 'CORE_POS modifier, diskon, open bill, QRIS statis/EDC, void/refund + CASL outlet', owner: 'Backend + Frontend', planW: [5, 7], status: 'todo', progress: 0, note: '8 story' },
+            { name: 'CORE_SHIFT kas masuk/keluar, tutup shift + ShiftTenderPort', owner: 'Backend + Frontend', planW: [6, 7], status: 'todo', progress: 0, note: '3 story' },
           ],
         },
         {
           id: 'W1.5', name: 'Offline, laporan, dapur', tasks: [
-            { name: 'POS offline (snapshot Dexie, antrean + sinkron, shift/PIN offline, cetak lokal)', owner: 'Frontend + Backend', planW: [9, 10], status: 'todo', progress: 0, note: '5 story; ADR offline + cetak sebelum mulai' },
-            { name: 'CORE_REPORT rekap harian', owner: 'Backend + Frontend', planW: [10, 10], status: 'todo', progress: 0, note: '2 story; pangkas ke-3; ekspor CSV (F1-REP-3) dikerjakan saat pilot mg 12–13' },
-            { name: 'MOD_KDS layar/tiket', owner: 'Backend + Frontend', planW: [10, 10], status: 'todo', progress: 0, note: '3 story; pangkas ke-2. Bila dipangkas penuh: kafe pilot harus bisa jalan tanpa tiket' },
+            { name: 'POS offline (snapshot Dexie, antrean + sinkron, shift/PIN offline, cetak lokal)', owner: 'Frontend + Backend', planW: [3, 5], status: 'todo', progress: 0, note: '5 story; ADR offline + cetak sebelum mulai' },
+            { name: 'CORE_REPORT rekap harian', owner: 'Backend + Frontend', planW: [7, 7], status: 'todo', progress: 0, note: '2 story; pangkas ke-3; ekspor CSV (F1-REP-3) dikerjakan saat pilot mg 12–13' },
+            { name: 'MOD_KDS layar/tiket', owner: 'Backend + Frontend', planW: [7, 8], status: 'todo', progress: 0, note: '3 story; pangkas ke-2. Bila dipangkas penuh: kafe pilot harus bisa jalan tanpa tiket' },
           ],
         },
         {
           id: 'W1.6', name: 'QR & kesiapan pilot', tasks: [
             { name: 'MOD_TABLE_QR self-order', owner: 'Backend + Frontend', planW: [10, 11], status: 'cut', progress: 0, note: 'Pangkas ke-1 (±6 story)' },
-            { name: 'Uji perangkat nyata Android + iPad', owner: 'QA + Pemilik', planW: [11, 11], status: 'todo', progress: 0 },
-            { name: 'SIT + regresi final, latihan restore backup', owner: 'QA + DevOps', planW: [11, 11], status: 'todo', progress: 0 },
+            { name: 'Uji perangkat nyata Android + iPad', owner: 'QA + Pemilik', planW: [2, 8], status: 'todo', progress: 0 },
+            { name: 'SIT + regresi final, latihan restore backup', owner: 'QA + DevOps', planW: [8, 9], status: 'todo', progress: 0 },
           ],
         },
       ],
@@ -135,11 +134,11 @@ window.SEDUHIN_GANTT = {
       id: 'p2', name: 'Fase 2 · Pilot & klien berbayar',
       waves: [
         { id: 'W2.1', name: 'Pilot 1 outlet', tasks: [
-          { name: 'Pilot 1 outlet (≥ 4 minggu)', owner: 'Semua', planW: [12, 15], status: 'waiting', progress: 0, note: 'Realistis mg 11–14 (Ramadan); ≤ mg 10 hanya bila QR + KDS dipangkas penuh; alternatif setelah Lebaran ±mg 16. Menunggu pemilik' },
+          { name: 'Pilot 1 outlet (≥ 4 minggu)', owner: 'Semua', planW: [9, 13], status: 'waiting', progress: 0, note: 'Realistis mg 11–14 (Ramadan); ≤ mg 10 hanya bila QR + KDS dipangkas penuh; alternatif setelah Lebaran ±mg 16. Menunggu pemilik' },
         ] },
         { id: 'W2.2', name: 'Siap klien berbayar', tasks: [
-          { name: 'Midtrans BYO-keys', owner: 'Backend', planW: [14, 16], status: 'todo', progress: 0 },
-          { name: 'Pindah ke VPS lokal', owner: 'DevOps', planW: [16, 18], status: 'todo', progress: 0 },
+          { name: 'Midtrans BYO-keys', owner: 'Backend', planW: [11, 13], status: 'todo', progress: 0 },
+          { name: 'Pindah ke VPS lokal', owner: 'DevOps', planW: [13, 15], status: 'todo', progress: 0 },
         ] },
       ],
     },
