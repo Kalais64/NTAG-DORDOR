@@ -4,7 +4,7 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-05 11:34',
+  updated: '2026-12-05 11:42',
   start: '2026-12-01',
   weeks: 40,
 
@@ -72,7 +72,8 @@ window.SEDUHIN_GANTT = {
           id: 'W0.4', name: 'Validasi metode', tasks: [
             { name: 'E2E lokal: PIN → buka shift → order tunai, 2 kafe', owner: 'QA + Pemilik', plan: ['2026-12-06', '2026-12-06'], actual: ['2026-12-04', '2026-12-04'], status: 'done', progress: 100, note: 'LULUS 4 Des (2 hari lebih awal): KOTA & SINAR, Chromium tablet Android + WebKit iPad; C-1 Rp80.500, SINAR Rp89.000; 18/18 uji API/keamanan. 0 Blocker/Major, 2 Minor (header keamanan, info ID_CONFLICT). docs/qa/E2E-E1.md + 9 tangkapan layar. Belum: perangkat nyata' },
             { name: 'SIT-00 + uji keamanan E1', owner: 'QA', plan: ['2026-12-06', '2026-12-07'], actual: ['2026-12-05', '2026-12-05'], status: 'done', progress: 100, note: 'PR #8 MERGED (1477fdb): lulus bersyarat 44/47; 3 gagal = QA-E1-01 header + QA-E1-02 oracle ID_CONFLICT (perbaikan BE berjalan, branch fix/e1-hardening). Rekomendasi CSP' },
-            { name: 'E3 sisipkan pelanggaran RLS', owner: 'Supervisor + DevOps + QA', plan: ['2026-12-07', '2026-12-07'], status: 'todo', progress: 0 },
+            { name: 'E3 sisipkan pelanggaran RLS', owner: 'Supervisor + DevOps + QA', plan: ['2026-12-07', '2026-12-07'], actual: ['2026-12-05', '2026-12-05'], status: 'done', progress: 100, note: 'PR #14: 6/10 mutan tertangkap; 5 celah pagar (QA-E3-01..05) → BE menambah pagar (fix/e3-guards); E3-01 & E3-03 wajib sebelum merge story BE berikutnya. Kode saat ini tidak bocor' },
+            { name: 'Pengesahan dependensi FE + skrip test:sit', owner: 'DevOps', plan: ['2026-12-05', '2026-12-05'], actual: ['2026-12-05', '2026-12-05'], status: 'done', progress: 100, note: 'PR #13: 22 entri catalog lolos (lisensi, umur rilis, tanpa skrip install); infra/DEPS.md' },
             { name: 'E2 eksperimen metode', owner: 'Orchestrator', plan: ['2026-12-07', '2026-12-08'], status: 'todo', progress: 0 },
             { name: 'Evaluasi Sprint 0 + kalibrasi ulang roadmap dari kecepatan nyata', owner: 'PM + Supervisor', plan: ['2026-12-08', '2026-12-08'], actual: ['2026-12-05', '2026-12-05'], status: 'done', progress: 100, note: 'PR #12 (5e42f18): ±8 story/mg (batas kuota token), 10 story Done mg 1; go-live tentatif 27 Jan–2 Feb dengan pangkas QR (45 story); metode M1–M8 berlaku 8 Des; blok berisiko (offline, cetak, SSE, pairing) dikerjakan mg 2–4' },
           ],
