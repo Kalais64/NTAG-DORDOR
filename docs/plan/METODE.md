@@ -45,16 +45,28 @@ DORA 2025, METR 2025). Perubahan metode hanya lewat evaluasi sprint dan persetuj
 | Kontradiksi CLAUDE.md / KEPUTUSAN / definisi agen | 0 | ≥3 |
 
 _Pengecualian fondasi:_ PR CORE_IAM-001 dan PLATFORM-004 melewati batas ±400 baris (Prinsip 4); dihitung di metrik sebagai deviasi,
-bukan pelanggaran, dan tidak menjadi preseden.
+bukan pelanggaran, dan tidak menjadi preseden. Ditutup per 8 Des (M4).
 
 **Pertanyaan evaluasi:** (1) Agen membangun yang dimaksud spec? (2) Rework lahir di spec, kontrak, kode, atau test?
 (3) Pagar mana yang meloloskan bug → jadikan hook/CI. (4) Handoff mana yang hanya menambah biaya? (5) Instruksi mana
 yang diabaikan → pangkas atau jadikan hook. (6) Proyeksi tanggal pilot.
 
+## Aturan pasca-S0 (berlaku 8 Des; evaluasi `EVAL-SPRINT-00.md`, putusan orchestrator dengan ubahan supervisor)
+| # | Aturan |
+|---|---|
+| M1 | Akun Pro kedua menjalankan **1 subagen berurutan** (tidak paralel) |
+| M2 | **Merge per story**; urutan kontrak → BE → FE; CI `chore/ai-team-planning` hijau setiap merge; tumpukan branch maks 2 |
+| M3 | Anggaran token per story = **sinyal**: bila terlampaui, berhenti di commit hijau terakhir lalu orchestrator memutuskan. Dilarang memangkas test/review demi anggaran |
+| M4 | ±400 baris non-test per PR per peran **tanpa pengecualian**; migrasi/snapshot Drizzle, lockfile, fixture hasil generator tidak dihitung |
+| M5 | Spec boleh ditulis per batch, putusan supervisor per story; blok offline & cetak wajib ADR sebelum spec |
+| M6 | Log run mencatat token per story |
+| M7 | Ketahanan operasional autopilot (daya/sleep, batas waktu subagen, lanjut setelah jaringan putus): devops + orchestrator |
+| M8 | Uji perangkat nyata mulai 8 Des lewat Cloudflare Quick Tunnel (non-SSE); domain sebelum story SSE/pairing |
+
 ## Gerbang & pemicu berhenti
 - **Gerbang metode (akhir minggu 2):** hijau → skala ke semua modul Fase 1; kuning → satu sprint belajar lagi (maks 1×);
   merah → tim disederhanakan (orchestrator + supervisor; BA/PM hanya untuk spec).
-- **Gerbang scope (akhir minggu 4):** bila proyeksi pilot > minggu 10, pangkas berurutan: (1) QR self-order setelah pilot,
+- **Gerbang scope (akhir minggu 4):** sah hanya bila mg 2–4 memuat ≥1 story offline/SSE/cetak Done (aturan pangkas: ROADMAP §2b). Bila proyeksi pilot > minggu 10, pangkas berurutan: (1) QR self-order setelah pilot,
   (2) KDS cukup tiket cetak, (3) laporan cukup rekap harian.
 - **Berhenti seketika:** kebocoran lintas tenant → bekukan fitur, audit semua RLS. Agen mengubah test agar lulus →
   cabut otonomi agen itu. Pemilik menolak 2× di area yang sama → pemilik memberi contoh/mock dulu.

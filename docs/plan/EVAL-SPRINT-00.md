@@ -31,44 +31,45 @@ ringkas orchestrator + supervisor vs CORE_IAM-002 tim lengkap), tanpa story buan
 | Autopilot malam dua akun; E2E 2 hari lebih awal | Log run tanpa token/durasi (banyak "—"); BACKLOG G1-0 basi |
 | Pagar RLS: 0 bocor data tenant di E2E + SIT | Perangkat nyata belum diuji; E3/E2 belum jalan |
 
-## 3. Perubahan metode (usulan → orchestrator; berlaku mulai 8 Des bila diterima)
-| # | Perubahan | Alasan |
+## 3. Perubahan metode M1–M8 (berlaku 8 Des: putusan orchestrator dengan ubahan supervisor; aturan: `METODE.md` §Aturan pasca-S0)
+| # | Inti | Alasan (temuan S0) |
 |---|---|---|
-| M1 | Akun Pro kedua: **1 subagen berurutan** (spec BA, review, QA, PM). Akun utama: maks 2 subagen kode paralel + 1 review | Kuota sesi Pro habis 15–25 mnt saat paralel |
-| M2 | **Merge per story per peran** segera setelah APPROVED + CI hijau; tumpukan branch maks 2; tanpa PR integrasi multi-story | PR #4 5.855 baris non-test |
-| M3 | **Anggaran token per story**: S (≤0,5 hari) ±4 pp, M (≤1 hari, BE+FE) ±8 pp dari kuota mingguan gabungan (200 pp = 2 akun). >1,5× → berhenti, pecah atau lanjut atas putusan orchestrator | Kuota = batas kapasitas |
-| M4 | Pengecualian ukuran fondasi **ditutup**; Fase 1 memakai ±400 baris/PR/peran tanpa pengecualian | 3 pengecualian sudah cukup |
-| M5 | Spec just-in-time per batch ±8 story, satu review supervisor per batch, ditulis 1 sprint di depan | Spec first-pass 0/9, hemat token review |
-| M6 | Log run wajib: % kuota awal/akhir per sesi + durasi; waktu review pemilik dicatat (menit) | Metrik token & pemilik belum terukur |
-| M7 | Ketahanan autopilot: `caffeinate` + daya AC, batas waktu subagen headless, checkpoint lanjut setelah jaringan putus | ±6,5 jam hilang |
-| M8 | Uji perangkat nyata (Android + iPad) dimajukan ke story UI pertama Fase 1, bukan menunggu mg kesiapan | E1 hanya emulasi Chromium/WebKit |
+| M1 | Akun Pro kedua: 1 subagen berurutan | Kuota sesi Pro habis 15–25 mnt saat paralel |
+| M2 | Merge per story; kontrak → BE → FE; CI chore hijau tiap merge; tumpukan maks 2 | PR #4: 8 story, 5.855 baris non-test |
+| M3 | Anggaran token per story = sinyal, bukan pemotong test/review | Kuota = batas kapasitas |
+| M4 | ±400 baris non-test tanpa pengecualian | 3 pengecualian fondasi sudah cukup |
+| M5 | Batch spec boleh, putusan per story; offline & cetak wajib ADR sebelum spec | Spec first-pass 0/9 |
+| M6 | Log run mencatat token per story | Metrik token tidak terukur |
+| M7 | Ketahanan operasional (devops + orchestrator) | ±6,5 jam hilang |
+| M8 | Uji perangkat nyata mulai 8 Des lewat Quick Tunnel; domain sebelum SSE/pairing | E1 hanya emulasi Chromium/WebKit |
 
 ## 4. Kalibrasi kapasitas (batas = kuota token mingguan, bukan jam kerja)
 | Langkah | Nilai |
 |---|---|
-| Teramati | 10 story Done memakai 125 dari 200 pp; ±40% untuk pekerjaan sekali jalan (BP/ERD, seleksi fitur, ROADMAP/ADR, spec E1) → ±75 pp untuk 10 story fondasi |
-| Setara 100% kuota | ±16 story fondasi/mg × 0,85 cadangan (gangguan, hotfix) = 13,6 |
+| Teramati | 10 story Done memakai 125 dari 200 pp gabungan 2 akun |
+| Setara 100% kuota | 10 × 200/125 = **±16 story/mg**; beban non-story (BP/ERD, ROADMAP/ADR, SIT, log) dianggap tetap ikut terulang (konservatif) · × 0,85 cadangan (gangguan, hotfix) = 13,6 |
 | Koreksi Fase 1 | ÷1,3 pasangan BE+FE · ÷1,25 spec just-in-time + area baru (SSE, offline, cetak) → **±8 story/mg** |
 | Rentang perencanaan | pesimis 6 · **dasar 8** · optimis 10 (= laju teramati) |
+| Syarat | ÷1,25 optimis untuk ±10 story berisiko (offline ×5, cetak ×2, SSE, pairing) → blok berisiko **wajib dikerjakan lebih awal** (mg 2–4), bukan di ujung |
 
 ## 5. Proyeksi go-live (Fase 1 mulai efektif mg 2,5 setelah E3; tanpa hari libur; +1 mg kesiapan: perangkat nyata, SIT final, restore)
-Sisa sebelum go-live: **51** (52 − PLATFORM-004 Done) atau **45** (pangkas QR). Ramadan ±8 Feb–9/10 Mar 2027 (BRIN/Kemenag, Muhammadiyah).
+Sisa: **51** (52 sebelum go-live termasuk PLATFORM-004 Done) atau **45** (46 sebelum go-live termasuk PLATFORM-004, pangkas QR). Ramadan ±8 Feb–9/10 Mar 2027 (BRIN/Kemenag, Muhammadiyah).
 
 | Skenario | 6/mg | **8/mg** | 10/mg |
 |---|---|---|---|
-| 51 (tanpa pangkas) | mg 12 (±16–23 Feb, Ramadan) | mg 9–10 (±1–8 Feb, mepet Ramadan) | mg 8–9 (23–30 Jan) |
-| 45 (pangkas QR) | mg 11 (±9–16 Feb, Ramadan) | **mg 9 (27 Jan–2 Feb)** | mg 8 (19–26 Jan) |
-| 43 (QR + KDS tiket saja) | mg 10–11 (±7–14 Feb, awal Ramadan) | mg 8–9 (25 Jan–1 Feb) | mg 7–8 (18–25 Jan) |
+| 51 sisa (52) | mg 12 (±16–23 Feb, Ramadan) | mg 9–10 (±1–8 Feb, mepet Ramadan) | mg 8–9 (23–30 Jan) |
+| 45 sisa (46, pangkas QR) | mg 11 (±9–16 Feb, Ramadan) | **mg 9 (27 Jan–2 Feb)** | mg 8 (19–26 Jan) |
+| 43 sisa (44, QR + KDS tiket saja) | mg 10–11 (±7–14 Feb, awal Ramadan) | mg 8–9 (25 Jan–1 Feb) | mg 7–8 (18–25 Jan) |
 _Rumus: kesiapan selesai = 1,5 + sisa/kapasitas + 1 minggu sejak 1 Des; go-live ≤1 minggu sesudahnya._
 
 ## 6. Rekomendasi
-- **Go-live tentatif: Rabu 27 Jan 2027 (mg 9)**, skenario pangkas QR (46 story sebelum go-live), ±10 hari stabil sebelum Ramadan.
+- **Go-live tentatif: jendela 27 Jan–2 Feb 2027 (mg 9)**, skenario pangkas QR (45 sisa, 46 sebelum go-live termasuk PLATFORM-004), ≥6 hari sebelum Ramadan.
   Klien berbayar pertama ±1 Mar 2027 (setelah ≥4 mg pilot).
-- **Gerbang scope 28 Des** (laju nyata mg 2–4): ≥9,5/mg → QR tetap, go-live sama · 6–9,5 → **pangkas QR** (default) · 5–6 → pangkas
+- **Gerbang scope 28 Des** — sah hanya bila mg 2–4 memuat ≥1 story offline/SSE/cetak Done; bila tidak, laju dihitung pesimis (6/mg). Laju nyata mg 2–4: ≥9,5/mg → QR tetap, go-live sama · 6–9,5 → **pangkas QR** (default) · 5–6 → pangkas
   QR + KDS tiket saja (go-live ±mg 10, awal Ramadan, hanya bila kafe pilot bersedia) · <5 atau kafe menolak → setelah Lebaran
   (Selasa 16 Mar 2027, mg 16). Rekap harian (pangkas ke-3) hanya bila <5 dan go-live tetap ingin sebelum Ramadan. QR dikerjakan terakhir agar pangkas tanpa biaya.
-- Fase 1 dimulai 8 Des (bukan mg 3): urutan BACKLOG §D; CORE_IAM-002/003 sudah Ready.
-- Pemilik (tindakan, bukan pertanyaan): beli domain Rp9.900 sebelum G1-3 pairing / SSE (±15 Des).
+- Fase 1 dimulai 8 Des (bukan mg 3): urutan BACKLOG §D dengan blok berisiko lebih awal (ADR offline + cetak dulu, M5); CORE_IAM-002/003 sudah Ready.
+- Pemilik (tindakan, bukan pertanyaan): beli domain Rp9.900 sebelum story SSE/pairing/KDS pertama (±15 Des); Quick Tunnel tidak mendukung SSE.
 
 Sumber Ramadan 1448 H: [Metro TV (BRIN)](https://www.metrotvnews.com/read/KYVC0XgP-prediksi-awal-ramadan-dan-lebaran-2027-versi-brin),
 [Disway (Muhammadiyah)](https://disway.id/read/969412/disway.id), [Bloomberg Technoz (kalender Kemenag)](https://www.bloombergtechnoz.com/detail-news/126848/cek-tanggal-puasa-ramadan-2027-lebaran-dan-jadwal-libur-resmi/2).

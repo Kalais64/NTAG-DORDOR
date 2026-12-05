@@ -6,8 +6,8 @@ ADR-002, processes/README, ERD §2, METODE, SPRINT-00, LOG, stories. Minggu ke-1
 | Tahap | Tujuan | Modul | Gerbang lanjut | Pemicu biaya | Minggu |
 |---|---|---|---|---|---|
 | 0. Sprint 0 (E1) | BP + ERD disetujui (selesai), metode terbukti pada 1 alur tipis | platform (tenancy, idempotensi), IAM PIN, SHIFT buka, CATALOG baca, POS tunai | Gerbang metode (akhir mg 2): 9 story E1 DoD, E3 tertangkap, SIT-00 LULUS | Rp0. Uji perangkat lewat quick tunnel (satu origin, API di `/api`), hanya S0/E1 | 1–2 |
-| 1. Fase 1 MVP | Semua alur kafe kecil berjalan di Android + iPad | +platform (refresh, outbox relay `seq`, SSE, ModuleGuard, audit, **PLATFORM-004** provisioning tenant lewat fungsi teraudit, wajib sebelum onboarding pilot; E1 tetap seed), DEVICE (pairing, cetak online/offline), POS (modifier, diskon, open bill, QRIS statis/EDC, void/refund, offline), SHIFT tutup, REPORT, KDS, TABLE_QR | Gerbang scope mg 4: proyeksi pilot ≤ mg 10, bila tidak pangkas QR → KDS tiket → rekap harian. Keluar: SIT + regresi LULUS, uji restore backup lulus | Domain Rp9.900 wajib sebelum story SSE/offline/pairing pertama (waktu beli: **menunggu pemilik**); listrik ±Rp15rb/bln | mulai 8 Des (mg 2, setelah E3); 51 story tersisa sebelum go-live → kesiapan selesai mg 9, atau 45 dengan pangkas QR → mg 8 (dasar 8 story/mg, §2b) |
-| 2. Pilot 1 outlet | Data kafe nyata di server rumah, tanpa SLA | Fase 1 (setelah pangkas bila perlu) | ≥4 mg tanpa transaksi hilang, 0 bocor tenant, kas = laporan, kafe bersedia bayar | Maks Rp500rb akuisisi; kafe memakai tablet sendiri + 1 Android Print Station bila iPad | **go-live tentatif Rabu 27 Jan 2027 (mg 9)**, pangkas QR, 8 story/mg; cadangan setelah Lebaran Selasa 16 Mar 2027 (mg 16) (§2b); G1 lengkap dulu (`BACKLOG.md` §B); ekspor CSV sebelum akhir bulan kalender pertama pilot |
+| 1. Fase 1 MVP | Semua alur kafe kecil berjalan di Android + iPad | +platform (refresh, outbox relay `seq`, SSE, ModuleGuard, audit, **PLATFORM-004** provisioning tenant lewat fungsi teraudit, wajib sebelum onboarding pilot; E1 tetap seed), DEVICE (pairing, cetak online/offline), POS (modifier, diskon, open bill, QRIS statis/EDC, void/refund, offline), SHIFT tutup, REPORT, KDS, TABLE_QR | Gerbang scope mg 4: proyeksi pilot ≤ mg 10, bila tidak pangkas QR → KDS tiket → rekap harian. Keluar: SIT + regresi LULUS, uji restore backup lulus | Domain Rp9.900 wajib sebelum story SSE/offline/pairing pertama (waktu beli: **menunggu pemilik**); listrik ±Rp15rb/bln | mulai 8 Des (mg 2, setelah E3), blok berisiko lebih awal; sisa 51 (52 sebelum go-live) → kesiapan selesai mg 9, atau 45 (46) dengan pangkas QR → mg 8 (dasar 8 story/mg, §2b) |
+| 2. Pilot 1 outlet | Data kafe nyata di server rumah, tanpa SLA | Fase 1 (setelah pangkas bila perlu) | ≥4 mg tanpa transaksi hilang, 0 bocor tenant, kas = laporan, kafe bersedia bayar | Maks Rp500rb akuisisi; kafe memakai tablet sendiri + 1 Android Print Station bila iPad | **go-live tentatif jendela 27 Jan–2 Feb 2027 (mg 9)**, pangkas QR, 8 story/mg; cadangan setelah Lebaran Selasa 16 Mar 2027 (mg 16) (§2b); G1 lengkap dulu (`BACKLOG.md` §B); ekspor CSV sebelum akhir bulan kalender pertama pilot |
 | 3. Klien berbayar pertama | Operasi stabil di VPS lokal | Midtrans (`PaymentProvider`, BYO-keys); hardening | Invoice pertama dibayar → pindah VPS lewat latihan restore; server rumah jadi staging | Urutan KEPUTUSAN §8: VPS Rp80–109rb/bln → merek → .com → printer → Apple Dev | ±14 (±1 Mar 2027, setelah ≥4 mg pilot) |
 | 4. Fase 2–3 | Modul opsional sesuai permintaan klien berbayar | INVENTORY → CRM → PROCUREMENT → ACCOUNTING → DELIVERY | Per modul: tepi matrix sesuai ADR-001, story Ready, klien meminta | Tidak ada infra baru; aggregator bisa butuh kemitraan/badan usaha | F2 ±8–12 mg, F3 ±6–10 mg |
 | 5. Klien besar (AWS) | Skala & residensi data | sama (topologi tetap) | Pemicu: >20 outlet, DB >3 GB, CPU p95 >60%, atau data wajib Jakarta; latihan migrasi VPS → RDS lulus | ±Rp0,9–1 jt/bln (butuh kartu/akun bayar) | pemicu, bukan jadwal |
@@ -50,17 +50,19 @@ KDS tiket saja → rekap harian. Seleksi fitur F1–F8 (FEATURES §7, supervisor
 | **Total** (48 + 4 − 1 + 2; di luar 9 story E1) | **48 → 53 (52 sebelum go-live)** |
 
 **Kalibrasi 5 Des** (`EVAL-SPRINT-00.md` §4–5): batas kapasitas = **kuota token mingguan** 2 akun, bukan jam kerja. Minggu 1: 10 story
-Done (9 E1 + PLATFORM-004) memakai ±125/200 pp kuota, ±40% untuk pekerjaan sekali jalan → Fase 1 **±8 story/mg** (pesimis 6, optimis 10).
+Done (9 E1 + PLATFORM-004) memakai ±125/200 pp → 10 × 200/125 = ±16/mg (beban non-story dianggap tetap) → × 0,85 ÷ 1,3 ÷ 1,25 → Fase 1
+**±8 story/mg** (pesimis 6, optimis 10). Syarat: blok berisiko (offline ×5, cetak ×2, SSE, pairing) dikerjakan lebih awal.
 Rumus: Fase 1 efektif mulai mg 2,5 (setelah E3), tanpa hari libur, +1 mg kesiapan (perangkat nyata, SIT + regresi, latihan restore)
 → kesiapan selesai = 1,5 + sisa/kapasitas + 1 minggu sejak 1 Des; go-live ≤1 mg sesudahnya. Sisa = hitungan sebelum go-live − PLATFORM-004 (Done).
 
-| Skenario (sisa) | 6/mg | **8/mg** | 10/mg |
+| Skenario: sisa (sebelum go-live, termasuk PLATFORM-004) | 6/mg | **8/mg** | 10/mg |
 |---|---|---|---|
-| Tanpa pangkas lanjutan (51) | mg 12 (Ramadan) | mg 9–10 (±1–8 Feb, mepet Ramadan) | mg 8–9 |
-| Pangkas ke-1 QR (45) | mg 11 (Ramadan) | **mg 9 (27 Jan–2 Feb)** | mg 8 |
-| QR + KDS tiket saja (43) | mg 10–11 (awal Ramadan) | mg 8–9 | mg 7–8 |
+| Tanpa pangkas lanjutan: 51 (52) | mg 12 (Ramadan) | mg 9–10 (±1–8 Feb, mepet Ramadan) | mg 8–9 |
+| Pangkas ke-1 QR: 45 (46) | mg 11 (Ramadan) | **jendela 27 Jan–2 Feb 2027 (mg 9)** | mg 8 |
+| QR + KDS tiket saja: 43 (44) | mg 10–11 (awal Ramadan) | mg 8–9 | mg 7–8 |
 
-Ramadan ±8 Feb–9/10 Mar 2027. **Gerbang scope mg 4 (28 Des)**, laju nyata mg 2–4: ≥9,5/mg → QR tetap · 6–9,5 → pangkas QR (default) ·
+Ramadan ±8 Feb–9/10 Mar 2027. **Gerbang scope mg 4 (28 Des)**, sah hanya bila mg 2–4 memuat ≥1 story offline/SSE/cetak Done (bila tidak:
+hitung pesimis 6/mg); laju nyata mg 2–4: ≥9,5/mg → QR tetap · 6–9,5 → pangkas QR (default) ·
 5–6 → + KDS tiket saja (hanya bila kafe pilot bersedia go-live awal Ramadan) · <5 → go-live setelah Lebaran (16 Mar 2027, mg 16).
 
 **Kriteria pilot bila KDS dipangkas penuh:** kafe pilot harus sanggup menjalankan dapur/bar tanpa tiket, mis. barista membaca layar
@@ -87,12 +89,15 @@ POS atau pesanan disampaikan lisan. Ini diperiksa saat memilih kafe pilot.
 |---|---|---|
 | Kuota token mingguan habis sebelum akhir minggu (S0: ±65%/±60% dalam 4,5 hari; akun Pro kedua habis 15–25 mnt bila paralel) | Laju < 8/mg, pilot mundur | Anggaran token per story, 1 subagen di akun kedua, merge per story (EVAL-SPRINT-00 §3); pangkas di gerbang mg 4 |
 | Spec first-pass rendah (S0 0/9) | Rework, token habis di review | Spec batch 1 sprint di depan, satu review per batch |
-| Go-live mg 9 hanya ±10 hari sebelum Ramadan (±8 Feb–9/10 Mar 2027) | Kafe enggan ganti POS di musim ramai; staf mudik | Tentatif 27 Jan dengan pangkas QR; aturan gerbang scope mg 4 (§2b); cadangan setelah Lebaran (mg 16) |
+| Go-live mg 9 hanya ≥6 hari sebelum Ramadan (±8 Feb–9/10 Mar 2027) | Kafe enggan ganti POS di musim ramai; staf mudik | Tentatif 27 Jan–2 Feb dengan pangkas QR; aturan gerbang scope mg 4 (§2b); cadangan setelah Lebaran (mg 16) |
 | Server rumah/ISP mati | Order tunai tetap jalan; KDS/QR/cetak lewat server berhenti | Cetak lokal offline (K6); iPad tanpa AirPrint tidak mencetak; kafe diberi tahu tanpa SLA; backup + uji restore |
 | Web Bluetooth tidak menyambung ulang otomatis | Print Station diam setelah reload | 1 ketukan "Hubungkan" di SOP outlet atau USB-OTG; diuji di perangkat sebelum pilot |
-| Domain belum dibeli saat story SSE/offline/pairing | Sprint 2+ tertahan | Pemilik memutuskan waktu beli (Rp9.900) sebelum mg 3 |
+| HTTPS/secure context untuk uji perangkat (PWA, service worker, Web Bluetooth butuh HTTPS) | Uji perangkat nyata tertunda | Cloudflare Quick Tunnel (Rp0) untuk uji non-SSE mulai 8 Des; Quick Tunnel tidak mendukung SSE → domain (Rp9.900) wajib sebelum story SSE/pairing/KDS pertama (±15 Des) |
+| Printer fisik ESC/POS Bluetooth + AirPrint belum tersedia | Cetak (G1-10, offline) tidak teruji di perangkat | Risiko pemilik; pembelian setelah klien bayar (KEPUTUSAN §8 #4); sementara pakai printer kafe pilot / uji saat onboarding |
+| Story berisiko (offline ×5, cetak ×2, SSE, pairing) dikerjakan terakhir | Laju 8/mg terlalu optimis, pilot mundur | Blok berisiko di mg 2–4; ADR offline + cetak sebelum spec; gerbang 28 Des sah hanya dengan ≥1 story berisiko Done |
+| Utang integrasi branch bertumpuk | PR raksasa, konflik | Sudah dibersihkan (stack E1 di chore lewat PR #4); M2 merge per story, tumpukan maks 2 |
 | Kebocoran tenant | Fatal bagi kepercayaan | Test katalog RLS otomatis, E3, aturan berhenti seketika (METODE) |
-| Safari iPad menghapus storage | Antrean offline hilang | Wajib Home Screen + `storage.persist()`, cek di onboarding |
+| Safari iPad menghapus storage; iPad offline hanya aman bila dipasang ke Home Screen | Antrean offline hilang | Wajib Home Screen + `storage.persist()`, cek di onboarding dan AC story offline |
 | Aggregator & legal (badan usaha, PSE, PDP, retensi 10 th) | DELIVERY/CRM tertahan | Delivery input manual dulu; NIB/PSE sebelum klien berbayar |
 | Migrasi VPS → AWS | Downtime, beda hak superuser RDS | Latihan migrasi di staging; migrasi tanpa superuser di DoD |
 

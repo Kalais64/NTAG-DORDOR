@@ -46,14 +46,14 @@ PLATFORM-001/002/003, CORE_IAM-001, CORE_CATALOG-001, CORE_SHIFT-001, CORE_POS-0
 
 **Total Fase 1: 53 story** (di luar 9 story E1) = G1-0 (1) + G1 lain (12) + C (40) · **52 sebelum go-live** (F1-REP-3 selama pilot).
 **Skenario pangkas QR** (−6 F1-QR): **47 total / 46 sebelum go-live**, diputuskan di gerbang scope minggu 4 (28 Des).
-Sisa sebelum go-live per 5 Des (PLATFORM-004 Done): 51 · 45 dengan pangkas QR. Kalibrasi: `plan/EVAL-SPRINT-00.md`.
+Sisa per 5 Des: 51 (52 sebelum go-live termasuk PLATFORM-004 Done) · 45 (46) dengan pangkas QR. Kalibrasi: `plan/EVAL-SPRINT-00.md`.
 Hitungan per blok & skenario: ROADMAP §2b.
 
 ## D. Urutan & paralel
 G1-11 setelah G1-0 (pola CLI + `sys_fn` sama), paralel dengan G1-9 · G1-5b setelah G1-4/G1-5/G1-10 · F1-IAM-1 paralel G1-6 (BE IAM), F1-IAM-2 merge ≤ G1-6 ·
 F1-PLT-5 sebelum G1-4 · F1-PLT-7 setelah F1-PLT-2/3 ·
 F1-CAT-1/2 (F3) sebelum G1-7 · F1-PLT-5 + G1-11 satu branch (guard tanpa jalur aktivasi tak bisa diuji) · kontrak Zod disepakati
-sebelum FE mulai (MSW). Target ketuk diukur Playwright Chromium + WebKit, lalu dikonfirmasi di tablet Android dan iPad nyata.
+sebelum FE mulai (MSW). **Blok berisiko lebih awal (mg 2–4):** ADR offline + cetak → ≥1 story offline/SSE/cetak Done sebelum gerbang scope 28 Des (SSE/pairing setelah domain). Target ketuk diukur Playwright Chromium + WebKit, lalu dikonfirmasi di tablet Android dan iPad nyata.
 
 ## E. Ditunda pasca-pilot (pagar scope, +0; FEATURES kelas N)
 Jalur tulis harga per outlet, refund parsial, split tender, buka laci tanpa transaksi, kalkulator per pecahan, tombol Tutup Hari manual
