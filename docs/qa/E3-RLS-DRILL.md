@@ -56,3 +56,17 @@ git checkout -- . && git clean -fd apps packages   # sebelum mutan berikutnya
 
 Catatan: turbo lokal memakai cache bersama antar-worktree → selalu `--force` saat drill, agar hasil cache tidak menutupi mutan.
 Usulan lanjutan: jadikan drill ini skrip otomatis (`tests/security/rls-mutants`) yang dijalankan per sprint (pemilik: qa-security).
+
+## Keputusan supervisor (2026-12-05): APPROVED sebagai drill
+
+| ID | Keputusan | Syarat / catatan | Pemilik |
+|---|---|---|---|
+| E3-01 | Ubah | Jangan ekspor `PG_POOL` dari `PlatformModule` (cukup `TenantDb`); test sumber `set_config`/`pg.Pool` di luar `platform/**`; test GUC kosong setelah request. Sebelum story BE berikutnya di-merge | backend |
+| E3-02 | Ubah | Test walk skema Zod: tolak `tenantId`/`tenant_id`/`outletId` di skema request (lint hanya pelengkap) | backend |
+| E3-03 | Terima | `platform.outbox_event` masuk `NO_DELETE` (istilah di kode, bukan APPEND_ONLY); hak `app` = `[INSERT, SELECT]`. Sebelum story BE berikutnya | backend |
+| E3-04 | Terima test sumber; tolak GRANT per modul | GRANT per modul mengubah model satu role `app` → perlu ADR dulu | backend |
+| E3-05 | Terima | `rls-catalog` mewajibkan `security_invoker=true` per view (atau allowlist ber-review). Sebelum view `reporting.*` pertama | backend |
+| Lanjutan | Terima | Skrip `tests/security/rls-mutants` per sprint | qa-security |
+| Branch protection | Belum diverifikasi | Pastikan `main` mewajibkan CI hijau | devops / pemilik repo |
+
+Minor: mutan 3a = "tertangkap lemah" (bergantung fixture non-default). Drill berjalan di Node 26, bukan Node 22 LTS → deviasi tercatat.
