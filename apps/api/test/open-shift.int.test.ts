@@ -4,6 +4,7 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { ShiftSchema } from '@seduhin/contracts';
 import { ApiErrorSchema, ShiftOpenedV1Schema } from '@seduhin/contracts';
 import { E1_IDS, E1_SHIFT } from '@seduhin/contracts/fixtures/e1';
+import { sql } from 'drizzle-orm';
 import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
@@ -226,11 +227,11 @@ describe('AC3 open-shift.one-per-device', () => {
     expect(err(res)).toMatchObject({ code: 'SHIFT_ALREADY_OPEN', details: { shiftId: X } });
   });
 
-  it('K2 kirim ID X → 409 ID_CONFLICT tanpa data; K2 dengan ID baru tetap bisa membuka', async () => {
+  it('K2 kirim ID X → 409 ID_UNAVAILABLE tanpa data; K2 dengan ID baru tetap bisa membuka', async () => {
     const res = await open(SARI_K2, { id: X });
     expect(res.statusCode).toBe(409);
     expect(Object.keys(res.json<object>()).sort()).toEqual(['code', 'message']);
-    expect(err(res).code).toBe('ID_CONFLICT');
+    expect(err(res).code).toBe('ID_UNAVAILABLE');
     const own = await open(SARI_K2, { id: uuidv7() });
     expect(own.statusCode).toBe(201);
   });
@@ -281,7 +282,7 @@ describe('AC4 open-shift.tenant-isolation', () => {
     }
   });
 
-  it('perangkat B tidak melihat shift X milik A; POST {id: X} → 409 ID_CONFLICT tanpa data A, X tidak berubah', async () => {
+  it('perangkat B tidak melihat shift X milik A; POST {id: X} → 409 ID_UNAVAILABLE tanpa data A, X tidak berubah', async () => {
     await closeAll();
     setClock('2026-12-08T03:00:00Z');
     const X = uuidv7();
@@ -295,7 +296,10 @@ describe('AC4 open-shift.tenant-isolation', () => {
 
     const res = await open(DEWI, { id: X, openingFloat: 1 });
     expect(res.statusCode).toBe(409);
-    expect(err(res).code).toBe('ID_CONFLICT');
+    expect(err(res).code).toBe('ID_UNAVAILABLE');
+    // QA-E1-02: lintas tenant byte-identik dengan konflik ID di tenant sendiri (perangkat lain) — sebab tidak terbaca.
+    const sameTenant = await open(SARI_K2, { id: X });
+    expect([sameTenant.statusCode, sameTenant.body]).toEqual([res.statusCode, res.body]);
     for (const leak of [X, I.tenant.A, I.outlet.A_SNP, I.device.A_SNP_K1, I.user.Sari])
       expect(res.body).not.toContain(leak);
     expect((await shiftRows(X)).rows[0]).toEqual(before);
@@ -357,7 +361,10 @@ describe('balapan & kunci (review CORE_SHIFT-001)', () => {
     setClock('2026-12-09T05:00:00Z');
     const id = uuidv7();
     expect((await open(SARI_K1, { id })).statusCode).toBe(201);
-    const holder = await h.db.connect('admin');
+    // Batas longgar: menunggu kunci = gagal di 10 dtk (lock/statement_timeout DB + tenggat polling), bukan balapan
+    // ratusan milidetik yang rapuh di mesin lambat.
+    const LIMIT_MS = 10_000;
+    const LIMIT_SQL = sql.raw(`'${String(LIMIT_MS)}ms'`);
     const TIMEOUT = Symbol('timeout');
     const within = <T>(p: Promise<T>, ms: number) =>
       Promise.race([
@@ -368,22 +375,65 @@ describe('balapan & kunci (review CORE_SHIFT-001)', () => {
           }, ms);
         }),
       ]);
+    const holder = await h.db.connect('admin');
+    let locked: Promise<unknown> | undefined;
     try {
       await holder.query('begin');
+      await holder.query(`set local lock_timeout = '${String(LIMIT_MS)}ms'`);
+      await holder.query(`set local statement_timeout = '${String(LIMIT_MS)}ms'`);
+      // Pagar: holder yang tertinggal (test terputus, mis. host suspend) diputus server dan tidak menahan test berikut.
+      await holder.query(
+        `set local idle_in_transaction_session_timeout = '${String(3 * LIMIT_MS)}ms'`,
+      );
+      const holderPid = (await holder.query<{ pid: number }>('select pg_backend_pid() as pid'))
+        .rows[0]?.pid;
       await holder.query('update shift.shift set updated_at = now() where id = $1', [id]);
-      const read = await within(current(SARI_K1), 2_000);
+
+      const read = await within(current(SARI_K1), LIMIT_MS);
       expect(read).not.toBe(TIMEOUT);
       expect(read !== TIMEOUT && read.json<{ shift: { id: string } }>().shift.id).toBe(id);
 
-      const locked = h.tenantDb.withTenant(forSeed(I.tenant.A), (tx) =>
-        CoreShift.currentShift(tx, I.device.A_SNP_K1),
-      );
-      expect(await within(locked, 500)).toBe(TIMEOUT);
+      // Facade tulis (FOR SHARE): bukti "menunggu" = backend-nya berstatus wait_event_type 'Lock' dengan holder
+      // sebagai pemblokir (pg_stat_activity + pg_blocking_pids), dan transaksinya belum selesai.
+      let reportPid: (pid: number) => void = () => undefined;
+      const facadePid = new Promise<number>((r) => {
+        reportPid = r;
+      });
+      const facade = { settled: false };
+      locked = h.tenantDb
+        .withTenant(forSeed(I.tenant.A), async (tx) => {
+          await tx.execute(sql`set local lock_timeout = ${LIMIT_SQL}`);
+          await tx.execute(sql`set local statement_timeout = ${LIMIT_SQL}`);
+          const { rows } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+          reportPid(rows[0]?.pid ?? -1);
+          return CoreShift.currentShift(tx, I.device.A_SNP_K1);
+        })
+        .finally(() => {
+          facade.settled = true;
+        });
+      const pid = await within(facadePid, LIMIT_MS);
+      expect(pid).not.toBe(TIMEOUT);
+
+      const deadline = Date.now() + LIMIT_MS;
+      let wait: { wait_event_type: string | null; blockers: number[] } | undefined;
+      while (Date.now() < deadline && !facade.settled) {
+        const { rows } = await admin.query<{ wait_event_type: string | null; blockers: number[] }>(
+          `select wait_event_type, pg_blocking_pids(pid) as blockers from pg_stat_activity where pid = $1`,
+          [pid],
+        );
+        wait = rows[0];
+        if (wait?.wait_event_type === 'Lock') break;
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      expect(wait).toMatchObject({ wait_event_type: 'Lock', blockers: [holderPid] });
+      expect(facade.settled).toBe(false);
+
       await holder.query('rollback');
       expect(await locked).toMatchObject({ id });
     } finally {
       await holder.query('rollback').catch(() => undefined);
       await holder.end();
+      await locked?.catch(() => undefined);
     }
   });
 });

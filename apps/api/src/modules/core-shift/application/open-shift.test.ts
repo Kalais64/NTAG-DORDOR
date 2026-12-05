@@ -57,7 +57,7 @@ const db = { withTenant: (_ctx: unknown, fn: (t: Tx) => Promise<unknown>) => fn(
 const useCase = new OpenShift(db as unknown as TenantDb, { now: () => new Date() });
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
 });
 
 describe('OpenShift replay/bentrok (CORE_SHIFT-001)', () => {
@@ -81,10 +81,23 @@ describe('OpenShift replay/bentrok (CORE_SHIFT-001)', () => {
     });
   });
 
-  it('ID dipakai perangkat lain → 409 ID_CONFLICT', async () => {
+  it('ID dipakai perangkat lain → 409 ID_UNAVAILABLE tanpa details', async () => {
     repo.findShiftById.mockResolvedValueOnce(record(ID, OTHER));
-    await expect(useCase.execute(auth, { id: ID })).rejects.toMatchObject({
-      code: 'ID_CONFLICT',
-    });
+    const e: unknown = await useCase.execute(auth, { id: ID }).catch((x: unknown) => x);
+    expect(e).toMatchObject({ code: 'ID_UNAVAILABLE', status: 409, details: undefined });
+  });
+
+  it('ID dipakai baris tak terlihat RLS (insert bentrok, baca ulang kosong) → kode & pesan sama persis', async () => {
+    repo.findShiftById.mockResolvedValue(undefined);
+    repo.findOpenShiftForShare.mockResolvedValue(undefined);
+    repo.ensureBusinessDay.mockResolvedValueOnce({ id: OTHER, status: 'open' });
+    repo.insertShift.mockResolvedValueOnce(false);
+    const hidden: unknown = await useCase
+      .execute(auth, { id: ID, openingFloat: 0n })
+      .catch((x: unknown) => x);
+    repo.findShiftById.mockResolvedValueOnce(record(ID, OTHER));
+    const visible: unknown = await useCase.execute(auth, { id: ID }).catch((x: unknown) => x);
+    expect(hidden).toMatchObject({ code: 'ID_UNAVAILABLE', details: undefined });
+    expect((hidden as Error).message).toBe((visible as Error).message);
   });
 });

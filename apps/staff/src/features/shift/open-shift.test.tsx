@@ -2,7 +2,7 @@
 import { E1_IDS } from '@seduhin/contracts/fixtures/e1';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http } from 'msw';
+import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { mockServer } from '../../../mocks/node';
@@ -44,6 +44,32 @@ describe('buka shift [CORE_SHIFT-001 AC5]', () => {
     });
     expect(new Set(bodies.map((b) => b.id)).size).toBe(1);
     expect(bodies[0]?.openingFloat).toBeUndefined();
+  });
+
+  it('ID_UNAVAILABLE → pesan singkat, ketukan berikutnya memakai UUIDv7 baru lalu berhasil', async () => {
+    await loginAs('A_SNP_K1', E1_IDS.user.Sari, '111111');
+    mockServer.use(
+      http.post(
+        '/api/shifts/open',
+        () => HttpResponse.json({ code: 'ID_UNAVAILABLE', message: 'x' }, { status: 409 }),
+        { once: true },
+      ),
+    );
+    const bodies = recordOpenRequests(); // didaftarkan terakhir → dijalankan pertama
+    const user = userEvent.setup();
+    const router = renderApp('/pos/shift/open');
+
+    await user.click(await screen.findByRole('button', { name: 'Buka Shift' }));
+    expect(
+      await screen.findByText('Shift belum terbuka. Ketuk Buka Shift sekali lagi.'),
+    ).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Buka Shift' }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/pos');
+    });
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1]?.id).not.toBe(bodies[0]?.id);
+    expect(bodies[1]?.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7/);
   });
 
   it('kas awal bisa diubah lewat keypad', async () => {

@@ -1,5 +1,5 @@
 // Bootstrap HTTP (PR 0) tanpa DB: prefix, health, filter galat kontrak, validasi Zod strict, codec, CORS, DI eksplisit.
-import { Body, Controller, Get, Inject, Injectable, Module, Post } from '@nestjs/common';
+import { Body, Controller, Get, Header, Inject, Injectable, Module, Post } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ApiErrorSchema, RupiahCodec } from '@seduhin/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -9,6 +9,7 @@ import { ApiException } from './api-exception.js';
 import { createApp } from './create-app.js';
 import { toApiError } from './error.filter.js';
 import { HealthController } from './health.controller.js';
+import { SECURITY_HEADERS } from './security-headers.js';
 import { ZodBody, encodeResponse } from './zod.js';
 
 const Req = z.strictObject({ name: z.string().min(1), price: RupiahCodec });
@@ -23,6 +24,11 @@ class TestController {
   @Get('boom')
   boom(): never {
     throw new Error('rahasia internal: koneksi db');
+  }
+  @Get('cacheable')
+  @Header('Cache-Control', 'public, max-age=60')
+  cacheable() {
+    return { ok: true };
   }
   @Get('locked')
   locked(): never {
@@ -173,5 +179,36 @@ describe('DI eksplisit (tanpa emitDecoratorMetadata)', () => {
     const ok = await createApp(Fine, { corsOrigins: [], logger: false });
     expect(ok.get(Benar).dep).toBeInstanceOf(Dep);
     await ok.close();
+  });
+});
+
+describe('header keamanan (QA-E1-01)', () => {
+  const expectSecure = (res: { headers: Record<string, unknown> }, cache = 'no-store') => {
+    expect(res.headers).toMatchObject({ ...SECURITY_HEADERS, 'cache-control': cache });
+    expect(res.headers['x-powered-by']).toBeUndefined();
+  };
+
+  it('semua jenis respons: data 201, 400 VALIDATION, 423 galat ber-details, 500, 404, preflight CORS, /health', async () => {
+    const responses = [
+      await call({ method: 'POST', url: '/api/t/echo', payload: { name: 'Latte', price: 1 } }),
+      await call({ method: 'POST', url: '/api/t/echo', payload: { name: '' } }),
+      await call({ method: 'GET', url: '/api/t/locked' }),
+      await call({ method: 'GET', url: '/api/t/boom' }),
+      await call({ method: 'GET', url: '/api/tidak-ada' }),
+      await call({
+        method: 'OPTIONS',
+        url: '/api/t/echo',
+        headers: { origin: 'http://localhost:5173', 'access-control-request-method': 'POST' },
+      }),
+      await call({ method: 'GET', url: '/health' }),
+    ];
+    expect(responses.map((r) => r.statusCode)).toEqual([201, 400, 423, 500, 404, 204, 200]);
+    for (const r of responses) expectSecure(r);
+  });
+
+  it('rute yang memasang Cache-Control sendiri tidak ditimpa; header lain tetap', async () => {
+    const res = await call({ method: 'GET', url: '/api/t/cacheable' });
+    expect(res.statusCode).toBe(200);
+    expectSecure(res, 'public, max-age=60');
   });
 });
