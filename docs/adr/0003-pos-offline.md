@@ -1,82 +1,89 @@
 # ADR-003 — POS offline: snapshot, antrean, sinkron, PWA
-_2026-12-05 · Status: **Diusulkan** (project-manager, menunggu review supervisor) · Terkait: ARCHITECTURE §7/§7b, KEPUTUSAN §3/§5,
-ERD §3–§5 (`catalog_version`, `pos.order.flags`, `device.*`), BR-03-8/11/12, BR-04-9..12, BR-05-10, CORE_IAM-002/003, PLATFORM-003,
-SIT-00, ADR-004, METODE M5/M8_
+_2026-12-05, revisi r2 (review supervisor PR #16) · Status: **Diusulkan** (project-manager) · Terkait: ARCHITECTURE §7/§7b, KEPUTUSAN §3/§5,
+ERD §3–§5 (`catalog_version`, `pos.order.flags`, `device.*`), BR-03-8/11/12, BR-04-9..12, BR-05-10, CORE_IAM-001/002/003, CORE_POS-002,
+PLATFORM-003, SIT-00, ADR-004, METODE M5/M8_
 
 ## Konteks
-- Server rumah dan internet kafe bisa mati (tanpa SLA), sementara kasir harus tetap menjual tunai. majoo dan Pawoon tetap menjual saat
-  offline dan mengirim data otomatis setelah online [1][2]. Square membatasi metode bayar saat offline, dan antrean offline hilang bila
-  app dihapus atau logout [3].
-- Aturan dasarnya sudah final (ARCH §7). ADR ini menetapkan **cara** penerapannya: penyimpanan, sinkron, keamanan, PWA, dan uji (syarat M5).
-- Fakta platform: Safari/iOS tidak punya Background Sync [4], jadi sinkron hanya berjalan saat app terbuka. App Home Screen iOS punya
-  storage sendiri, terpisah dari Safari [5], dan tidak kena batas 7 hari ITP [6]. `persist()` dikabulkan WebKit secara heuristik (Home
-  Screen) dan bisa bernilai `false` di tab Safari [7][8]. Kuota per origin bisa mencapai 60% disk [7].
-- E1 sudah menyimpan token perangkat dan keranjang di Dexie (`apps/staff/src/lib/device.ts`). Saat ini nomor nota online dibuat server
-  (CORE_POS-002), dan server menghitung ulang semua harga.
+- Server rumah dan internet kafe bisa mati (tanpa SLA), dan kasir harus tetap bisa menjual tunai. majoo dan Pawoon juga tetap menjual
+  saat offline lalu mengirim data setelah online [1][2]. Square membatasi metode bayar saat offline, dan antrean hilang bila app dihapus [3].
+- ARCH §7 sudah menetapkan aturan offline. ADR ini menetapkan **cara** menjalankannya, sebagai syarat M5.
+- Fakta platform:
+  - Safari/iOS tidak punya Background Sync [4], jadi sinkron hanya berjalan saat app terbuka.
+  - App Home Screen di iOS punya storage terpisah dari Safari [5] dan tidak kena batas 7 hari ITP [6].
+  - `persist()` dikabulkan WebKit secara heuristik, dan bisa bernilai `false` di tab Safari [7][8].
+- E1 menyimpan token perangkat dan keranjang di Dexie. Nomor nota online dibuat server, dan server menghitung ulang harga
+  (CORE_POS-002, Approved).
 
 ## Keputusan
 | # | Topik | Keputusan |
 |---|---|---|
-| 1 | Pola tulis | **Local-first untuk order tunai POS**, baik online maupun offline. Order ditulis ke antrean Dexie lebih dulu, baru dikirim. Dengan satu jalur, kode offline ikut teruji setiap hari. Non-tunai, open bill, void/refund tetap online langsung (tanpa antrean) |
-| 2 | Snapshot | Tabel Dexie `snapshot` per outlet berisi menu, `outlet_tax_settings`+`version`, metode bayar, rute+printer (`auto_print`), staf (id, nama, izin, `pinStatus`), outlet (kode, tz, `day_cutoff`, header/footer, NPWPD), setelan `auth.*`, status shift terakhir perangkat, `lastReceiptSeq`, `serverTime`. Diambil lewat `GET /pos/snapshot` dengan `ETag` (304 bila tetap): saat login, tiap 5 mnt selama online, dan saat event katalog/setelan. Snapshot lama diganti secara atomik dalam satu transaksi Dexie |
-| 3 | Antrean | Tabel `outbox` FIFO per perangkat: `id` (UUIDv7 = `Idempotency-Key` = id entitas), `kind` (`shift.open`/`order.cash`/`auth.offline_log`), `v` (versi skema), `payload`, `createdOffline`, `status` (`draft`→`pending`→`sent`/`needs_attention`), `attempts`, `lastError`. Uang disimpan sebagai string desimal (pola E1). Item hanya dihapus 7 hari setelah ack. Antrean **tidak pernah** dikosongkan otomatis: pairing ulang atau ganti outlet ditolak selama masih ada item `pending` |
-| 4 | Nomor nota | **Klien selalu mengusulkan** `receiptSeq` = `lastReceiptSeq`+1, online maupun offline, sehingga nomor di struk yang sudah tercetak tidak berubah bila respons hilang. Server menerima nomor itu dan menyimpan `device.last_receipt_seq` = max. Bila nomor bentrok, server menambah sufiks dan flag `receipt_no_conflict` (BR-04-12) |
-| 5 | Sinkron | Satu pengirim per perangkat (Web Locks, aman bila ada dua tab), FIFO, satu request sekaligus. Pemicu: item baru, event `online`, `visibilitychange`, dan tiap 15 dtk selama ada item `pending`. Status koneksi diambil dari hasil request atau ping `GET /health` (timeout 8 dtk), tidak hanya dari `navigator.onLine`. Galat jaringan/5xx/429 → coba lagi dengan backoff 1→60 dtk + jitter ±20% dan hormati `Retry-After`. 401 → ambil token baru. 2xx/replay → `sent`. 4xx lain → `needs_attention`: item tetap disimpan, tampil di layar, dikirim ke Sentry, dan antrean lanjut. Item yang lebih tua dari masa simpan idempotensi (30 hari, PLATFORM-003) → `needs_attention` |
-| 6 | Auth sinkron | Item dikirim dengan token PIN kasirnya bila token itu masih ada (`POST /pos/orders`, semua guard berlaku). Bila tidak ada (login PIN offline, sesi habis, staf dinonaktifkan), token perangkat ditukar lewat `POST /auth/device-sync` menjadi JWT 15 mnt `scope=pos.sync`, yang hanya diterima `POST /pos/sync/*`. Server memeriksa bahwa kasir anggota outlet itu. Kasir nonaktif/tanpa izin → order diterima dengan flag `staff_inactive`, tidak macet di 401 (AC F1-OFF). Perangkat `revoked` hanya boleh menyinkronkan antrean lama, dengan flag `device_revoked` |
-| 7 | Harga & konflik | Payload membawa `catalogVersion`, `taxVersion`, harga satuan dari snapshot, dan total klien. Bila versi = versi server kini: server menghitung ulang, dan hasil yang berbeda dianggap bug (422 → `needs_attention`). Bila versi lama: server menyimpan harga klien (uang yang benar-benar diterima) dengan flag `price_mismatch`, dicek ulang terhadap invarian ERD §4. Shift tertutup/tumpang tindih → `shift_closed`/`shift_overlap`. Tiket KDS → `late_sync` (BR-05-10). Server tidak pernah menolak order lunas karena alasan bisnis (BR-04-11) |
-| 8 | Shift offline | Buka shift offline hanya bila status terakhir di snapshot = tidak ada shift terbuka. Item `shift.open` (`opened_offline`) masuk antrean sebelum order-order di shift itu. `business_day` tetap dibuat server (BR-03-11) |
-| 9 | PIN offline | Setiap login PIN online yang sukses membuat verifier lokal: PBKDF2-SHA256 (WebCrypto), salt 16 B, iterasi dikalibrasi ≤500 ms di tablet acuan (target 600k [9], minimum 100k). PIN sendiri tidak disimpan. Verifier berlaku `auth.offline_pin_window_hours` (24 j) sejak login online terakhir, dan dihapus bila staf `blocked`, nonaktif, atau hilang dari snapshot. Lockout lokal memakai `auth.pin_*` dari snapshot (BR-03-12, CORE_IAM-002). Login dan gagal login offline diunggah sebagai `auth.offline_log` → audit. PIN hanya disimpan di memori selama sesi offline, untuk naik otomatis ke sesi online |
-| 10 | Dilarang offline | Saat offline, tombol QRIS/EDC, void/refund, tutup shift, dan open bill dinonaktifkan dengan alasan tertulis. Server juga menolak tutup shift bila `pending_offline_count > 0` (BR-03-8). Modifier dan diskon manual tetap boleh bila datanya ada di snapshot; server memeriksa ulang dan memberi flag bila tidak sesuai |
-| 11 | Jam | Selisih jam perangkat dihitung dari `serverTime`/header `Date` dan disimpan; `client_created_at` = jam perangkat + selisih itu |
-| 12 | PWA | `vite-plugin-pwa` (Workbox `generateSW`, versi exact, disahkan devops). App shell di-precache. `navigateFallback` hanya untuk `/pos*`. Respons `/api` **tidak di-cache**, supaya data offline hanya punya satu sumber: Dexie. Manifest memakai `scope` dan `start_url` `/pos`, `display: standalone`. Service worker baru (mode `prompt`) dipasang hanya saat antrean dan keranjang kosong |
-| 13 | iPad | Mode offline hanya aktif bila app berjalan standalone (`navigator.standalone` / `display-mode: standalone`). Di tab Safari muncul banner "Pasang ke Home Screen" dan order hanya bisa online. Pairing dilakukan **di dalam** app Home Screen. App memanggil `navigator.storage.persist()`; hasil `persisted()` dan `estimate()` ditampilkan di halaman perangkat dan dicek saat onboarding |
-| 14 | Versi kontrak | Setiap item membawa `v`. API sinkron menerima versi kini dan versi sebelumnya (N-1) sampai semua perangkat melaporkan `pending=0` di versi baru (`device.app_version`). Ini menutup "ADR evolusi kontrak" (ROADMAP §6) untuk bagian antrean |
-| 15 | Token & CSP | Token perangkat tetap di IndexedDB, dilindungi **CSP** (rekomendasi SIT-00) lewat `_headers` Cloudflare Pages: `default-src 'self'; script-src 'self' 'sha256-<tema>'; connect-src 'self' <API>; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`, ditambah `require-trusted-types-for 'script'` (Chromium). Masa berlaku dan rotasi token ditetapkan di story pairing (G1-3) |
+| 1 | Pola tulis | **Local-first untuk order tunai POS**, online maupun offline. Order ditulis ke antrean Dexie dulu, baru dikirim. Non-tunai, open bill, dan void/refund tetap langsung online |
+| 2 | Snapshot | Tabel Dexie `snapshot` per outlet berisi: menu, `outlet_tax_settings`+`version`, metode bayar, rute+printer, staf (id, nama, izin, `pinStatus`), data outlet, setelan `auth.*`, status shift terakhir perangkat, `lastReceiptSeq`, `serverTime`. Diambil lewat `GET /pos/snapshot` dengan `ETag`: saat login, tiap 5 mnt selama online, dan saat ada event katalog/setelan. Diganti secara atomik. **Server menyimpan riwayat snapshot** per (outlet, `catalog_version`, `tax.version`), isi harga + pajak, supaya order dari versi lama bisa dihitung ulang |
+| 3 | Antrean | Tabel `outbox` FIFO, berisi `id` (UUIDv7 = `Idempotency-Key` = id entitas, termasuk `order.id`), `kind`, `v`, `payload`, `createdOffline`, `printedLocally[]` (ADR-004 #6), `status` (`draft`→`pending`→`sent`, atau `needs_attention`), `attempts`, `lastError`. Item tidak berubah lagi setelah `pending`. Item dihapus 7 hari setelah ack. Antrean tidak pernah dikosongkan otomatis; pairing ulang atau ganti outlet ditolak selama ada item yang belum `sent` |
+| 4 | Pemulihan crash | Item `draft` dibuat saat nominal tunai diisi, sebelum ketukan "Bayar". Saat app dibuka dan masih ada `draft`, muncul dialog pemulihan yang memperlihatkan order lengkap: "Sudah dibayar?". **Ya** → `pending`. **Tidak** → dibuang, dengan item audit `pos.draft_discarded` (aktor = staf yang login, beserta alasan). Draft tidak pernah dibuang diam-diam |
+| 5 | Nomor nota | Klien selalu mengusulkan `receiptSeq` = `lastReceiptSeq`+1, online maupun offline. Server menerima bila `last < seq ≤ last+1000` dan nomor belum dipakai, lalu `last_receipt_seq` = max. Bila bentrok atau di luar batas, server memakai urutan berikutnya + sufiks, flag `receipt_no_conflict`, dan menyimpan nomor klien |
+| 6 | Harga (nilai resmi) | Harga dan total dari klien **bukan nilai resmi**. Server menghitung ulang dengan fungsi pricing murni dari riwayat snapshot versi yang dirujuk (atau versi kini bila versi itu tidak dikenal). Total klien hanya dipakai untuk mendeteksi selisih: bila berbeda, order tetap diterima dengan flag `price_mismatch` + audit, dan **kedua nilai disimpan**. Selisih kas ikut tampil di variance shift. Order lunas tidak pernah ditolak karena alasan bisnis (BR-04-11) |
+| 7 | Sinkron | Satu pengirim per perangkat (Web Locks), FIFO, satu request in-flight. Pemicu: item baru, event `online`, `visibilitychange`, dan tiap 15 dtk selama ada `pending`. Status koneksi diambil dari hasil request atau `GET /health` (timeout 8 dtk). Galat jaringan/5xx/429 → backoff 1→60 dtk + jitter ±20%, mengikuti `Retry-After`. 401 → token baru. 2xx/replay → `sent`. 4xx non-bisnis (skema, `kind` tidak dikenal, konflik isi idempotensi) → `needs_attention`, item tetap disimpan dan dicoba ulang otomatis setelah versi app baru. Item yang lebih tua dari masa simpan idempotensi (30 hari) tetap diterima: server mengenali `order.id` (replay), dan order baru diberi flag `late_sync` |
+| 8 | Hitungan & tutup shift | Perangkat melapor `pending_offline_count` (`draft`+`pending`) dan `attention_count` secara terpisah. Tutup shift (online) menunggu `pending` = 0, yang terkuras dalam hitungan detik saat online. `needs_attention` > 0 **tidak menahan** tutup shift: daftar pengecualian (nota, nominal) tampil di laporan tutup shift, wajib disetujui pemegang `shift.variance.approve` dengan PIN, dan dicatat di audit `shift.close_with_exceptions`. Item itu masuk nanti dengan flag `shift_closed`, sehingga omzet tidak hilang dan shift tidak macet |
+| 9 | Auth sinkron | Item dikirim dengan token PIN kasirnya bila masih ada (`POST /pos/orders`, semua guard). Bila tidak ada, token perangkat ditukar lewat `POST /auth/device-sync` menjadi JWT 15 mnt `scope=pos.sync`. Token ini hanya berlaku untuk `POST /pos/sync/{shift-open,order-cash,offline-log}`, yaitu jenis `shift.open`, `order.cash` (tunai lunas), dan `auth.offline_log`. Aksi lain (void, refund, tutup shift, open bill, setelan) tidak boleh lewat token ini. Setiap penukaran diaudit (`auth.device_sync_token`) dan dibatasi laju (setelan `auth.device_sync_max_per_hour`, default 30). Kasir harus anggota outlet, dan login PIN online-nya di perangkat itu (`auth_session`) harus tercatat dalam `auth.offline_pin_window_hours` sebelum `last_seen_at` perangkat sebelum sinkron (jam server). Bila tidak → flag `unverified_actor`. Kasir nonaktif/tanpa izin → flag `staff_inactive` (tidak macet di 401) |
+| 10 | Token perangkat | JWT `{typ: device, tid, oid, did, ver}`, `exp` 90 hari. Token diterbitkan ulang (rotasi, `ver` tetap) saat login PIN online bila sisa umurnya < 60 hari. Token kedaluwarsa → pairing ulang. Pencabutan ada dua jenis (#11) |
+| 11 | Cabut perangkat | **Pensiun**: status `retiring` → hanya `/auth/device-sync` + `/pos/sync/*` yang diterima, sampai antrean kosong atau `device.retire_drain_hours` habis (default 72 j, dihitung dari `retiring_at` server), lalu `revoked`. Order diberi flag `device_revoked`. **Dicuri**: langsung `revoked` + `ver` naik, sehingga semua request termasuk sync ditolak 401 (CORE_IAM-001 AC3); antrean di perangkat dianggap hilang dan Manager mencatat kas manual. Selain itu, semua staf dengan `auth_session` di perangkat itu dalam jendela offline wajib reset PIN (`pin_reset_required`, audit) |
+| 12 | Shift offline | Hanya boleh bila status terakhir di snapshot = tidak ada shift terbuka. Item `shift.open` (`opened_offline`) masuk antrean sebelum order shift itu. `business_day` tetap dibuat server (BR-03-11) |
+| 13 | PIN offline | Setiap login PIN online yang sukses membuat verifier lokal: PBKDF2-SHA256 WebCrypto, salt 16 B, iterasi dikalibrasi ≤500 ms di tablet acuan (target 600k [9], minimum 100k). Verifier berlaku `auth.offline_pin_window_hours` (24 j) dan dihapus bila staf `blocked`, nonaktif, atau hilang dari snapshot. Lockout lokal memakai `auth.pin_*` (BR-03-12, CORE_IAM-002). Log offline diunggah ke audit `auth.pin_offline_*`. **PIN tidak disimpan**, termasuk di memori: begitu online, staf memasukkan PIN lagi untuk mendapat sesi online. Sinkron tidak menunggu langkah ini (#9) |
+| 14 | Dilarang offline | QRIS/EDC, void/refund, tutup shift, dan open bill dinonaktifkan dengan alasan tertulis. Modifier dan diskon manual boleh bila datanya ada di snapshot; server menghitung ulang (#6) |
+| 15 | Jam | Selisih jam dari `serverTime`/header `Date` disimpan. `client_created_at` hanya informasi; aturan waktu di server (jendela, retiring) memakai jam server |
+| 16 | PWA | `vite-plugin-pwa` (Workbox `generateSW`, versi exact, disahkan devops): precache app shell, `navigateFallback` hanya `/pos*`, **tanpa cache `/api`** (sumber offline satu: Dexie). Manifest `scope`/`start_url` `/pos`, `standalone`. Service worker baru (mode `prompt`) dipasang saat `pending` = 0 dan keranjang kosong. `needs_attention` tidak menahan update, karena item tetap ada (uji migrasi Dexie) |
+| 17 | iPad | Mode offline hanya aktif bila app berjalan standalone; di tab Safari muncul banner "Pasang ke Home Screen" dan order hanya online. Pairing dilakukan di dalam app Home Screen. App memanggil `persist()`; `persisted()`/`estimate()` tampil di halaman perangkat dan dicek saat onboarding |
+| 18 | Versi kontrak | Setiap item membawa `v`. API sinkron menerima versi N dan N-1 sampai semua perangkat melapor `pending` = 0 di versi baru (`device.app_version`). Ini menutup ROADMAP §6 "evolusi kontrak" untuk antrean |
+| 19 | CSP | Dipasang lewat `_headers` Cloudflare Pages: `default-src 'self'; script-src 'self' 'sha256-<tema>'; connect-src 'self' ${API_ORIGIN}; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'` + `require-trusted-types-for 'script'`. `API_ORIGIN` diisi saat build. Pada Quick Tunnel (satu origin, API di `/api`) cukup `'self'`, sehingga hostname dinamis tidak perlu didaftarkan |
 
 ## Alternatif ditolak
 | Alternatif | Alasan |
 |---|---|
-| Online-first, antrean hanya saat offline | Dua jalur kode. Order yang responsnya hilang jadi ambigu (nomor nota berubah, struk tercetak dua kali) |
-| Cache respons API di service worker sebagai snapshot | State server punya dua salinan, token/PII ikut ter-cache, dan versinya tidak terkontrol |
+| Online-first, antrean hanya saat offline | Ada dua jalur kode, dan order yang responsnya hilang jadi ambigu (nomor nota berubah, struk tercetak ganda) |
+| Harga klien sebagai nilai resmi | Klien bisa menentukan harga; melanggar aturan "server menghitung ulang" (CORE_POS-002) |
+| Cache respons API di service worker | State server punya dua salinan, token/PII ikut ter-cache, versinya tidak terkontrol |
 | Background Sync API | Tidak tersedia di Safari/iOS [4] |
-| Token perangkat di cookie HttpOnly | Butuh CSRF + CORS credentials dan mengubah auth E1, padahal verifier PIN offline tetap harus disimpan lokal. Ditinjau ulang bila ada temuan pentest atau tenant >10 |
-| Sinkron hanya dengan token PIN staf / hash argon2id dari server | Antrean milik staf nonaktif macet di 401; hash server bocor ke klien. Verifier cukup dibuat perangkat saat login online |
+| Token perangkat di cookie HttpOnly | Butuh CSRF + CORS credentials dan mengubah auth E1, padahal verifier offline tetap disimpan lokal. Ditinjau ulang bila ada temuan pentest atau tenant >10 |
+| Sinkron hanya dengan token PIN / hash argon2id dari server | Antrean staf nonaktif macet di 401; hash server bocor ke klien |
 
 ## Dampak jangka panjang
 | Arah | Dampak |
 |---|---|
-| Fase 2–3 | `OrderPaid` dari order offline baru terbit saat sinkron. Inventory memotong stok terlambat (stok minus diberi flag), poin/promo CRM hanya online, accounting menjurnal pada tanggal hari usaha order (bukan tanggal sinkron) |
-| Multi-outlet | Perangkat terikat ke satu outlet, snapshot dan antrean per outlet, sehingga tidak ada konflik lintas outlet |
-| VPS → AWS | Tidak berubah selama origin `app.seduhin.biz.id` tetap. **IndexedDB terikat origin**: mengganti domain frontend menghapus pairing dan antrean, jadi antrean wajib dikuras sebelum ganti origin |
-| App native | Antrean, payload, dan `PrinterAdapter` (ADR-004) dipakai ulang; hanya penyimpanan yang diganti |
-| Setelan | `pos.offline_enabled` per outlet (majoo punya "Mode Online" wajib [1]) adalah kandidat setelan, ditunda pasca-pilot |
+| Fase 2–3 | `OrderPaid` dari order offline terbit saat sinkron. Stok terpotong terlambat (minus diberi flag), CRM hanya online, jurnal memakai tanggal hari usaha order |
+| Multi-outlet | Perangkat terikat ke satu outlet; snapshot, antrean, dan riwayat snapshot per outlet |
+| VPS → AWS | Tidak berubah selama origin `app.seduhin.biz.id` tetap. **IndexedDB terikat origin**: ganti domain = pairing dan antrean hilang, jadi kuras antrean dulu |
+| App native | Antrean, payload, dan `PrinterAdapter` dipakai ulang |
+| Setelan | Kandidat `pos.offline_enabled` per outlet (majoo punya "Mode Online" wajib [1]) ditunda pasca-pilot |
 
 ## Uji
 | Lapis | Isi |
 |---|---|
-| Vitest + fake-indexeddb | Urutan antrean, retry/backoff (jam palsu), `needs_attention`, item tetap ada setelah upgrade skema Dexie, verifier dan lockout PIN, penggantian snapshot |
-| Testcontainers | Sinkron: replay, flag (`price_mismatch`, `staff_inactive`, `device_revoked`, `shift_overlap`), nota bentrok, `scope=pos.sync` ditolak di luar `/pos/sync/*`, isolasi tenant |
-| Playwright Chromium + WebKit | `context.setOffline(true)` → jual tunai → reload offline (shell dari service worker) → online → terkirim tanpa ganda, dan tombol terlarang nonaktif. Catatan: respons yang dilayani service worker tidak terlihat oleh routing Playwright [10] |
-| Perangkat nyata (M8) | Lewat Cloudflare Quick Tunnel (HTTPS, tanpa SSE, ≤200 request in-flight [11]). Skenario: mode pesawat di tengah bayar, tutup paksa app, restart tablet, iPad Home Screen + `persist()`, dua perangkat dengan nota bentrok. Hostname Quick Tunnel berganti tiap run, jadi app harus dipasang dan di-pairing ulang. Uji tidak bergantung pada SSE (snapshot dan job memakai polling) |
-| QA keamanan | XSS → IndexedDB (CSP), payload antrean dimanipulasi, brute force PIN offline, token sinkron dipakai di luar `/pos/sync/*` |
+| Vitest + fake-indexeddb | Urutan antrean, backoff (jam palsu), dialog pemulihan `draft`, `needs_attention` bertahan setelah upgrade Dexie, verifier + lockout, penggantian snapshot |
+| Testcontainers | Hitung ulang dari riwayat snapshot (kedua nilai tersimpan), replay > 30 hari, nota di luar batas, `unverified_actor`/`staff_inactive`, `retiring` vs `revoked`+`ver`, `pos.sync` ditolak di luar 3 endpoint, batas laju + audit penukaran token, tutup shift dengan pengecualian, isolasi tenant |
+| Playwright Chromium + WebKit | `setOffline(true)` → jual → reload offline → online → terkirim tanpa ganda; tombol terlarang nonaktif. Respons dari service worker tidak terlihat oleh routing Playwright [10] |
+| Perangkat nyata (M8) | Lewat Quick Tunnel (HTTPS, tanpa SSE, ≤200 request in-flight [11]): mode pesawat di tengah bayar, tutup paksa app saat `draft`, restart, iPad Home Screen + `persist()`, dua perangkat bentrok nota. Hostname berganti tiap run, jadi pasang dan pairing ulang |
+| QA keamanan | XSS → IndexedDB (CSP), payload dimanipulasi (harga/versi palsu → flag), brute force PIN offline, token sinkron di luar scope, perangkat "dicuri" |
 
 ## Konsekuensi
-- (+) Satu jalur tulis. Order lunas tidak hilang dan tidak ganda, dan antrean staf nonaktif tidak macet.
-- (−) Verifier PIN 6 digit bisa di-brute-force bila IndexedDB tersalin. Paparannya setara dengan token perangkat yang ada di storage
-  yang sama. Risiko ini diterima: jendela verifier 24 j dan perangkat bisa dicabut. Pengikatan token ke perangkat (kunci WebCrypto
-  non-extractable/DPoP) ditunda.
-- (−) Kontrak CORE_POS-002 berubah: request membawa `receiptSeq`, versi snapshot, harga, total, dan `clientCreatedAt`.
-- Tindak lanjut: **BA** (ERD: flag `staff_inactive`, `device.app_version`, audit `auth.pin_offline_*`; story F1-OFF-1..5 + perubahan
-  CORE_POS-002) · **BE** (`/pos/snapshot`, `/auth/device-sync`, `/pos/sync/*`) · **FE** (Dexie v2, pengirim, PWA) · **DevOps**
-  (`vite-plugin-pwa`, CSP `_headers`, runbook Quick Tunnel). Bila diterima: perbarui ARCH §7, ROADMAP §6, dependensi BACKLOG F1-OFF.
+- (+) Satu jalur tulis. Order lunas tidak hilang, tidak ganda, dan tidak macet. Nilai uang resmi selalu dihitung server.
+- (−) **Risiko residual:** bila isi IndexedDB tersalin tanpa perangkat dicabut (XSS lolos CSP, akses fisik singkat), token perangkat
+  dan verifier PIN 6 digit (yang bisa di-brute-force offline) ikut bocor. Diterima untuk Fase 1, dengan pembatas: CSP, jendela 24 j,
+  kunci layar Android/iPad di SOP outlet, batas laju PIN di server (CORE_IAM-002), serta reset PIN saat dicabut "dicuri". Pengikatan
+  token ke perangkat (WebCrypto non-extractable/DPoP) ditunda.
+- (−) Perlu amandemen story **CORE_POS-002 (Approved)** oleh BA + review supervisor: `order.id` = `Idempotency-Key`, `receiptSeq`
+  dari klien, versi snapshot, total klien, `clientCreatedAt`. CORE_IAM-001 tidak berubah: status `retiring` baru, `revoked` tetap 401.
+- Tindak lanjut: BE (`/pos/snapshot` + riwayat, `/auth/device-sync`, `/pos/sync/*`, `retiring`) · FE (Dexie v2, pengirim, pemulihan,
+  PWA) · DevOps (`vite-plugin-pwa`, CSP `_headers`, runbook Quick Tunnel). Setelah diterima, ARCH §7 + KEPUTUSAN §5 diperbarui dalam commit
+  yang sama (disetujui orchestrator), lalu ROADMAP §6 dan BACKLOG F1-OFF.
 
 ## Sumber
-[1] majoo, kasir online & mode online: https://majoo.id/aplikasi-kasir-online · https://majoo.id/panduan-pengguna/detail/154 ·
-[2] Pawoon POS (App Store): https://apps.apple.com/id/app/pawoon-pos/id1546031246 ·
+[1] majoo: https://majoo.id/aplikasi-kasir-online · https://majoo.id/panduan-pengguna/detail/154 ·
+[2] Pawoon (App Store): https://apps.apple.com/id/app/pawoon-pos/id1546031246 ·
 [3] Square offline: https://squareup.com/help/ca/en/article/7775-process-offline-payments-faq ·
 [4] https://caniuse.com/background-sync · https://bugs.webkit.org/show_bug.cgi?id=201866 ·
-[5] https://bugs.webkit.org/show_bug.cgi?id=181849 · [6] https://webkit.org/?p=10218 (klarifikasi Home Screen) ·
+[5] https://bugs.webkit.org/show_bug.cgi?id=181849 · [6] https://webkit.org/?p=10218 ·
 [7] WebKit "Updates to Storage Policy": https://webkit.org/?p=14403 · [8] https://bugs.webkit.org/show_bug.cgi?id=271401 ·
 [9] OWASP Password Storage: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html ·
 [10] https://playwright.dev/docs/service-workers · https://playwright.dev/docs/network ·
-[11] Quick Tunnel: https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/
+[11] https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/
