@@ -56,7 +56,8 @@ facade dalam transaksi yang sama**, searah tepi keras (satu-satunya antar modul 
 
 | Event | Pemancar | Pendengar |
 |---|---|---|
-| `TenantProvisioned`, `OutletCreated` | platform / core-iam | core-pos (setelan pajak & metode bayar default), core-shift (setelan shift default) |
+| `TenantProvisioned` | platform | — (Fase 1 tanpa pendengar; setelan bawaan level outlet) |
+| `OutletCreated` | core-iam | core-pos (setelan pajak & metode bayar bawaan), core-shift (setelan shift bawaan) — CORE_POS-004 |
 | `OutletModuleEnabled`, `OutletModuleDisabled` | platform (aktivasi `outlet_module`, dicek matrix `packages/contracts` — direncanakan F1-PLT-5, BR-01-3) | cache ModuleGuard, POS (snapshot), modul yang bersangkutan menyiapkan data awal idempoten (mod-kds: stasiun bawaan, BR-05-1) |
 | `TaxSettingsChanged` | core-pos | POS (snapshot) |
 | `DevicePaired`, `DeviceRevoked` | core-device | core-pos (flag sinkron). core-iam tidak mendengar: status outlet & cabut sesi lewat facade `CoreIam.recordPosDevicePaired` / `revokeDeviceSessions` di transaksi yang sama (hindari siklus core-device ↔ core-iam) |
