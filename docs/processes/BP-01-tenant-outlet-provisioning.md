@@ -14,7 +14,7 @@ flowchart LR
 | Langkah | Uraian | Modul pemilik |
 |---|---|---|
 | BP-01.S1 | Operator membuat tenant, langganan trial, akun global owner + keanggotaan tenant (fungsi teraudit `SECURITY DEFINER` milik `sys_fn`, ADR-002, dengan batas per jam), peran bawaan (facade core-iam), dalam satu transaksi | platform, core-iam |
-| BP-01.S2 | Owner membuat outlet (alamat, zona waktu, jam tutup hari, NPWPD, header/footer struk) → `OutletCreated` | core-iam |
+| BP-01.S2 | Outlet dibuat (kode, nama, zona waktu, jam tutup hari, NPWPD, header/footer struk berisi alamat) berstatus `setup` → audit + `OutletCreated`. Fase 1: operator lewat CLI teraudit atas permintaan Owner (CORE_IAM-004); form Owner ditunda. Pendengar `OutletCreated` mengisi setelan bawaan (S3, S7) | core-iam |
 | BP-01.S3 | Owner meninjau setelan outlet yang terisi default (ERD §5): pajak & SC (BR-01-7), setelan shift & hari usaha (kas awal, toleransi selisih, batas kas keluar, hitung buta, tutup hari otomatis). Semua field `outlet_tax_settings` dalam satu form | core-pos, core-shift |
 | BP-01.S4 | Aktivasi modul opsional per outlet (Fase 1: operator lewat CLI teraudit atas permintaan Owner; toggle backoffice ditunda) menulis `platform.outlet_module`, dicek terhadap matrix di `packages/contracts` (satu sumber, direncanakan F1-PLT-5; BR-01-3), diaudit, dan memancarkan outbox `OutletModuleEnabled`/`OutletModuleDisabled` dalam transaksi yang sama; modul pendengar menyiapkan data awalnya secara idempoten (mod-kds: stasiun bawaan, BR-05-1). Owner lalu mengisi konfigurasinya: setelan modul (`outlet_module.config`), denah area & meja + QR, stasiun KDS, koneksi aggregator, bagan akun & aturan posting akuntansi | platform, mod-* |
 | BP-01.S5 | Owner/manager mengundang staf (akun global bila perlu backoffice), peran, izin, PIN, penugasan outlet | core-iam, platform |
@@ -24,7 +24,7 @@ flowchart LR
 
 ## Aturan bisnis
 - **BR-01-1** Tenant = brand. Menu, resep, pelanggan, staf, pemasok milik tenant; transaksi, shift, stok, meja, perangkat milik outlet.
-- **BR-01-2** Jumlah outlet aktif ≤ kuota langganan tenant (`subscription.outlet_quota`, default 1, diatur admin Seduhin per tenant). Outlet baru berstatus `setup` sampai ada ≥1 perangkat POS dan ≥1 kasir.
+- **BR-01-2** Jumlah outlet yang belum `closed` (`setup`, `active`, `temporarily_closed`) ≤ kuota langganan tenant (`subscription.outlet_quota`, default 1, diatur admin Seduhin per tenant); dicek saat outlet dibuat, sehingga kuota tidak bisa dilewati lewat outlet `setup`. Outlet baru berstatus `setup` sampai ada ≥1 perangkat POS dan ≥1 kasir.
   Transisi `setup → active` hanya dilakukan core-iam: core-device memanggil facade `CoreIam.recordPosDevicePaired(tx)` di transaksi pairing
   POS (mengisi `outlet.first_pos_paired_at`), dan penugasan kasir di core-iam memeriksa ulang syarat yang sama. `active` tidak turun otomatis.
 - **BR-01-3** Modul inti selalu aktif. Modul opsional mengikuti Module Dependency Matrix (satu sumber: `packages/contracts`, direncanakan di F1-PLT-5, belum ada di kode): mengaktifkan
