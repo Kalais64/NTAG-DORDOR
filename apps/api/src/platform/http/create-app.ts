@@ -7,6 +7,7 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 
 import { ApiErrorFilter } from './error.filter.js';
 import { assertExplicitInjection } from './explicit-injection.js';
+import { registerSecurityHeaders } from './security-headers.js';
 
 export interface CreateAppOptions {
   corsOrigins: string[];
@@ -16,7 +17,8 @@ export interface CreateAppOptions {
 
 /**
  * Membuat aplikasi Nest + Fastify (dipakai `main.ts` dan test e2e `inject`): prefix `/api` (kecuali `/health`),
- * CORS untuk Vite dev, filter galat kontrak. `abortOnError: false` → galat DI/startup dilempar, bukan `process.exit`.
+ * CORS untuk Vite dev, filter galat kontrak, header keamanan di semua respons (QA-E1-01).
+ * `abortOnError: false` → galat DI/startup dilempar, bukan `process.exit`.
  */
 export async function createApp(
   rootModule: unknown,
@@ -33,6 +35,7 @@ export async function createApp(
   );
   try {
     assertExplicitInjection(app);
+    registerSecurityHeaders(app.getHttpAdapter().getInstance());
     app.setGlobalPrefix(API_PREFIX.replace(/^\//, ''), { exclude: ['health'] });
     app.useGlobalFilters(new ApiErrorFilter());
     app.enableCors({

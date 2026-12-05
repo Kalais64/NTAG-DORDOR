@@ -33,7 +33,13 @@ export const ERROR_STATUS = {
   NOT_FOUND: 404,
   SHIFT_ALREADY_OPEN: 409,
   BUSINESS_DAY_CLOSED: 409,
+  /** @deprecated Tidak lagi dikirim API (QA-E1-02); ganti `ID_UNAVAILABLE`. Dihapus setelah FE berpindah. */
   ID_CONFLICT: 409,
+  /**
+   * ID buatan klien (UUIDv7) tidak dapat dipakai: satu kode + pesan generik untuk semua sebab (dipakai perangkat lain,
+   * dipakai di tempat yang tidak terlihat pemanggil), tanpa `details`. Klien membuat ID baru lalu mengirim ulang.
+   */
+  ID_UNAVAILABLE: 409,
   NO_OPEN_SHIFT: 409,
   IDEMPOTENCY_IN_PROGRESS: 409,
   VARIANT_NOT_FOUND: 422,

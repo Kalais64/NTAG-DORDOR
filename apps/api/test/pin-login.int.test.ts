@@ -124,6 +124,12 @@ describe('AC1 pin-login.success', () => {
   it('Sari di A·SNP·K1 → 200, JWT tid/oid/did/sub, exp +15 mnt, izin kasir', async () => {
     const res = await login(dev.A_SNP_K1 ?? '', I.user.Sari, '111111');
     expect(res.statusCode).toBe(200);
+    // Respons pembawa token tidak boleh di-cache / bocor lewat Referer (QA-E1-01).
+    expect(res.headers).toMatchObject({
+      'cache-control': 'no-store',
+      'referrer-policy': 'no-referrer',
+      'x-content-type-options': 'nosniff',
+    });
     const body = PinLoginResponseSchema.parse(res.json());
     expect(body.user).toEqual({
       id: I.user.Sari,

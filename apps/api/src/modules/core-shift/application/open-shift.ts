@@ -27,7 +27,12 @@ export interface OpenShiftResult {
   shift: ShiftRecord;
 }
 
-const idConflict = () => new ApiException('ID_CONFLICT', 'ID shift sudah dipakai');
+/**
+ * ID shift tidak dapat dipakai (QA-E1-02): satu kode + pesan generik tanpa `details` untuk semua sebab — dipakai
+ * perangkat lain di tenant ini atau oleh baris yang tidak terlihat RLS — agar respons tidak menyebut sebab/lokasinya.
+ */
+const idUnavailable = () =>
+  new ApiException('ID_UNAVAILABLE', 'ID tidak dapat dipakai; buat ID baru lalu kirim ulang');
 
 /**
  * Buka shift online (CORE_SHIFT-001, BR-03-1/3/11, BR-09-1). Satu transaksi `withTenant`: izin `shift.open` →
@@ -76,7 +81,7 @@ export class OpenShift {
         // Kalah balapan dengan permintaan paralel: periksa ulang setelah transaksi lain commit.
         const raced = await this.replayOrReject(tx, deviceId, req.id);
         if (raced) return { created: false, shift: raced };
-        throw idConflict(); // ID dipakai tenant lain (tidak terlihat RLS)
+        throw idUnavailable(); // ID dipakai baris yang tidak terlihat RLS
       }
       const shift: ShiftRecord = { ...row, businessDate, openedOffline: false, status: 'open' };
       await tx.insert(outboxEvent).values({
@@ -100,7 +105,7 @@ export class OpenShift {
   }
 
   /**
-   * ID sama dari perangkat ini → shift asli. ID dipakai perangkat lain → `ID_CONFLICT` (tanpa data).
+   * ID sama dari perangkat ini → shift asli. ID dipakai perangkat lain → `ID_UNAVAILABLE` (tanpa data).
    * Perangkat sudah punya shift `open` lain → `SHIFT_ALREADY_OPEN {shiftId}`.
    *
    * Dua SELECT = dua snapshot (READ COMMITTED). Permintaan paralel ber-ID sama (ketuk ganda/retry) bisa commit di
@@ -115,7 +120,7 @@ export class OpenShift {
     const same = await findShiftById(tx, id);
     if (same) {
       if (same.deviceId === deviceId) return same;
-      throw idConflict();
+      throw idUnavailable();
     }
     const open = await findOpenShiftForShare(tx, deviceId);
     if (open) {
