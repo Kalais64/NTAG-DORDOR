@@ -4,7 +4,7 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-05 06:15',
+  updated: '2026-12-05 08:59',
   start: '2026-12-01',
   weeks: 40,
 
@@ -66,6 +66,7 @@ window.SEDUHIN_GANTT = {
             { name: 'UI staff E1: login PIN, buka shift, layar kasir', owner: 'Frontend', plan: ['2026-12-03', '2026-12-06'], actual: ['2026-12-02', '2026-12-04'], status: 'done', progress: 100, stories: ['CORE_IAM-001 (FE)', 'CORE_SHIFT-001 (FE)', 'CORE_POS-003'], note: 'APPROVED supervisor, PR #5 MERGED (48f7170): API nyata, 4 profil tablet (portrait + landscape), Uang pas + Bayar terlihat tanpa gulir, Playwright 20/20. Sebelum pilot: auto-scroll ke item baru + ringkas rincian pajak di layar pendek' },
             { name: 'Dokumen tertunda E1: ERD aktor POS, CORE_IAM-002 lockout PIN, ADR-001 Amandemen 1, migrasi immutable, runbook kid JWT', owner: 'BA + PM (akun 2)', plan: ['2026-12-04', '2026-12-05'], actual: ['2026-12-04', '2026-12-05'], status: 'done', progress: 100, note: 'PR #7 MERGED (b3f1258) setelah APPROVED supervisor. SIT-00 menyusul di akun kedua' },
             { name: 'Perbaiki balapan buka shift ID sama serentak (ditemukan CI)', owner: 'Backend', plan: ['2026-12-05', '2026-12-05'], actual: ['2026-12-05', '2026-12-05'], status: 'done', progress: 100, stories: ['CORE_SHIFT-001'], note: 'PR #9 MERGED (64c7a35): 1 baris + unit test deterministik; 300/300 lulus. Lanjutan: test kunci GET dibuat stabil + header keamanan + ID_CONFLICT generik' },
+            { name: 'Pengerasan E1: header keamanan, ID_UNAVAILABLE generik, test kunci deterministik', owner: 'Backend + Frontend + QA', plan: ['2026-12-05', '2026-12-05'], actual: ['2026-12-05', '2026-12-05'], status: 'done', progress: 100, note: 'PR #10 (cf599a4) + #11 (9042919) MERGED: QA-E1-01/02 ditutup, SIT-00 47/47. Sisa Minor: QA-E1-03 header SSE + HSTS di edge' },
           ],
         },
         {

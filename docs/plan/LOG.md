@@ -61,6 +61,8 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-05 | chore/ai-team-planning | b3f1258 (#7) | ERD, CORE_IAM-002, ADR-001 Am.1, METODE | Dokumen tertunda E1 (aktor POS, lockout PIN, sys_boss, migrasi immutable, runbook kid) | merged |
 | 2026-12-05 | chore/ai-team-planning | 64c7a35 (#9) | CORE_SHIFT-001 | Fix balapan buka shift ID sama serentak (ditemukan CI oleh test balapan supervisor) | merged |
 | 2026-12-05 | chore/ai-team-planning | 1477fdb (#8) | QA SIT-00 | SIT-00 lulus bersyarat 44/47 (3 gagal = QA-E1-01/02), rekomendasi CSP | merged |
+| 2026-12-05 | chore/ai-team-planning | cf599a4 (#10) | CORE_SHIFT-001, QA-E1-01/02 | Header keamanan API, kode galat generik ID_UNAVAILABLE, test kunci deterministik; FE UUIDv7 baru setelah ID_UNAVAILABLE | merged |
+| 2026-12-05 | chore/ai-team-planning | 9042919 (#11) | CORE_SHIFT-001 story, QA | Dokumen pendamping: AC ID_UNAVAILABLE, QA-E1-01/02 ditutup, QA-E1-03 baru | merged |
 
 ## 3. Log run agen
 | Tanggal | Story/tugas | Peran | Token | Durasi | Siklus review | Hasil | Catatan |
