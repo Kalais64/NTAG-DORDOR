@@ -13,6 +13,8 @@ const ALLOWLIST = ['platform.tenant', 'platform.platform_setting', 'platform.acc
 const RUNTIME_ROLES = ['app', 'sys_relay', 'sys_fn'];
 /** Tabel append-only (ERD §1): role runtime tanpa UPDATE/DELETE/TRUNCATE. Ledger modul lain ditambahkan di sini. */
 const APPEND_ONLY = ['platform.audit_log'];
+/** View/matview tanpa security_invoker yang sudah di-review (QA-E3-05). Menambah = review supervisor. */
+const VIEW_ALLOWLIST: string[] = [];
 
 let h: Harness;
 let admin: pg.Client;
@@ -70,6 +72,38 @@ describe('AC1 katalog RLS (rls-catalog)', () => {
         t: t.fqn,
         runtimeOwner: false,
       });
+    }
+  });
+
+  it('QA-E3-05: setiap view security_invoker=true; matview hanya lewat allowlist ber-review', async () => {
+    // View dieksekusi dengan hak pemiliknya (migrator, policy USING(true) di tabel allowlist) kecuali
+    // security_invoker → RLS tabel dasar terlewati. Matview tidak bisa security_invoker: wajib di-review.
+    const badViews = async (c: pg.Client) =>
+      (
+        await c.query<{ fqn: string }>(
+          `select n.nspname || '.' || c.relname || ' (' || c.relkind::text || ')' as fqn
+             from pg_class c join pg_namespace n on n.oid = c.relnamespace
+            where c.relkind in ('v', 'm') and ${SCHEMA_FILTER}
+              and not (n.nspname || '.' || c.relname = any($2::text[]))
+              and (c.relkind = 'm' or not coalesce('security_invoker=true' = any(c.reloptions)
+                                                   or 'security_invoker=on' = any(c.reloptions), false))
+            order by 1`,
+          [EXCLUDED_SCHEMAS, VIEW_ALLOWLIST],
+        )
+      ).rows.map((r) => r.fqn);
+    expect(await badViews(admin)).toEqual([]);
+
+    // Cegah lulus kosong (belum ada view): query di atas harus menangkap mutan drill E3 #8.
+    await admin.query('begin');
+    try {
+      await admin.query(
+        `create view platform.e3_probe as select id from platform.tenant;
+         create view platform.e3_probe_ok with (security_invoker = true) as select id from platform.tenant;
+         create materialized view platform.e3_probe_mv as select id from platform.tenant`,
+      );
+      expect(await badViews(admin)).toEqual(['platform.e3_probe (v)', 'platform.e3_probe_mv (m)']);
+    } finally {
+      await admin.query('rollback');
     }
   });
 

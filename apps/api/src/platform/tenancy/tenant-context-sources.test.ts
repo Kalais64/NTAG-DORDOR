@@ -63,3 +63,35 @@ describe('sumber TenantContext', () => {
     expect(offenders).toEqual([]);
   });
 });
+
+// QA-E3-01 (drill E3, keputusan supervisor): akses DB tenant hanya lewat TenantDb.withTenant. Driver/pool dan
+// pengubah konteks sesi (set_config, SET ROLE/search_path, GUC app.*) hanya di platform/** (+ akar komposisi CLI).
+const DRIVER_ALLOWED = (p: string) =>
+  p.startsWith('platform/') || p === 'cli.ts' || p === 'seed/e1-cli.ts';
+const DRIVER =
+  /from\s+['"](pg|pg-pool|postgres|drizzle-orm\/(node-postgres|postgres-js))['"]|\bnew\s+(pg\.)?(Pool|Client)\s*\(/;
+const SESSION_STATE =
+  /\bset_config\b|\bsearch_path\b|\b(re)?set\s+(local\s+|session\s+)?(role|session\s+authorization)\b/i;
+const TENANT_GUC = /\bapp\.(tenant|outlet|user|device)_id\b/;
+
+describe('akses DB hanya lewat TenantDb (QA-E3-01)', () => {
+  const offenders = (re: RegExp, allowed: (p: string) => boolean) =>
+    prodFiles.filter((f) => re.test(f.text) && !allowed(f.path)).map((f) => f.path);
+
+  it('PG_POOL hanya di platform/platform.module.ts dan tidak di-exports Nest', () => {
+    expect(offenders(/\bPG_POOL\b/, (p) => p === 'platform/platform.module.ts')).toEqual([]);
+    const platform = prodFiles.find((f) => f.path === 'platform/platform.module.ts')?.text ?? '';
+    expect(platform).toMatch(/exports\s*:\s*\[[^\]]*\bTenantDb\b/); // cegah lulus kosong
+    expect(platform).not.toMatch(/exports\s*:\s*\[[^\]]*\bPG_POOL\b/);
+  });
+
+  it('driver/pool Postgres hanya di platform/** dan akar komposisi CLI', () => {
+    expect(prodFiles.some((f) => DRIVER.test(f.text))).toBe(true); // cegah lulus kosong
+    expect(offenders(DRIVER, DRIVER_ALLOWED)).toEqual([]);
+  });
+
+  it('set_config / SET ROLE / search_path hanya di platform/**; GUC app.* hanya di with-tenant.ts', () => {
+    expect(offenders(TENANT_GUC, () => false)).toEqual(['platform/tenancy/with-tenant.ts']);
+    expect(offenders(SESSION_STATE, (p) => p.startsWith('platform/'))).toEqual([]);
+  });
+});

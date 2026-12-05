@@ -16,6 +16,10 @@ import { IdempotencyNestInterceptor } from './idempotency/idempotency.nest.js';
 import { PlatformSettings } from './settings/platform-settings.js';
 import { TenantDb } from './tenancy/with-tenant.js';
 
+/**
+ * Pool role `app`: privat untuk PlatformModule (tidak di-`exports` Nest). Modul ERP hanya memakai `TenantDb`;
+ * pagar: `tenant-context-sources.test.ts` (QA-E3-01). Simbol diekspor TS hanya untuk test integrasi.
+ */
 export const PG_POOL = Symbol('PG_POOL');
 
 export interface PlatformOptions {
@@ -66,7 +70,7 @@ export class PlatformModule implements OnApplicationShutdown {
         { provide: APP_INTERCEPTOR, useExisting: IdempotencyNestInterceptor },
         { provide: APP_GUARD, useClass: AuthGuard },
       ],
-      exports: [API_CONFIG, CLOCK, PG_POOL, TenantDb, PlatformSettings, TokenService],
+      exports: [API_CONFIG, CLOCK, TenantDb, PlatformSettings, TokenService],
     };
   }
 
