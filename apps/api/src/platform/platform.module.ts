@@ -13,6 +13,7 @@ import type { ApiConfig } from './config/api-config.js';
 import { HealthController } from './http/health.controller.js';
 import { IdempotencyInterceptor } from './idempotency/idempotency.interceptor.js';
 import { IdempotencyNestInterceptor } from './idempotency/idempotency.nest.js';
+import { InProcessRelayWaker, OutboxHandlerRegistry, OutboxRelayHost } from './outbox/index.js';
 import { PlatformSettings } from './settings/platform-settings.js';
 import { TenantDb } from './tenancy/with-tenant.js';
 
@@ -53,10 +54,19 @@ export class PlatformModule implements OnApplicationShutdown {
           provide: PG_POOL,
           useFactory: () => new pg.Pool({ connectionString: config.databaseUrl }),
         },
+        { provide: InProcessRelayWaker, useValue: new InProcessRelayWaker() },
+        { provide: OutboxHandlerRegistry, useValue: new OutboxHandlerRegistry() },
+        {
+          provide: OutboxRelayHost,
+          useFactory: (waker: InProcessRelayWaker, handlers: OutboxHandlerRegistry) =>
+            new OutboxRelayHost(config.relayDatabaseUrl, config.outboxPollMs, waker, handlers),
+          inject: [InProcessRelayWaker, OutboxHandlerRegistry],
+        },
         {
           provide: TenantDb,
-          useFactory: (pool: pg.Pool) => new TenantDb(drizzle({ client: pool })),
-          inject: [PG_POOL],
+          useFactory: (pool: pg.Pool, waker: InProcessRelayWaker) =>
+            new TenantDb(drizzle({ client: pool }), waker),
+          inject: [PG_POOL, InProcessRelayWaker],
         },
         { provide: PlatformSettings, useValue: new PlatformSettings(clock) },
         { provide: TokenService, useValue: new TokenService(config.keyring, clock) },
@@ -70,7 +80,15 @@ export class PlatformModule implements OnApplicationShutdown {
         { provide: APP_INTERCEPTOR, useExisting: IdempotencyNestInterceptor },
         { provide: APP_GUARD, useClass: AuthGuard },
       ],
-      exports: [API_CONFIG, CLOCK, TenantDb, PlatformSettings, TokenService],
+      exports: [
+        API_CONFIG,
+        CLOCK,
+        TenantDb,
+        PlatformSettings,
+        TokenService,
+        OutboxHandlerRegistry,
+        OutboxRelayHost,
+      ],
     };
   }
 

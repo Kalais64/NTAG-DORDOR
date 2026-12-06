@@ -4,3 +4,5 @@ export type { OutboxAddOptions, OutboxEventInput } from './outbox.js';
 export { OutboxHandlerRegistry } from './handler-registry.js';
 export { InProcessRelayWaker } from './relay-waker.js';
 export type { RelayWaker } from './relay-waker.js';
+export { OutboxRelayHost } from './relay-host.js';
+export type { RelayPublished } from './relay.js';
