@@ -39,11 +39,28 @@ const isPlainObject = (v: unknown): v is Record<string, unknown> => {
   return proto === Object.prototype || proto === null;
 };
 
-/** Salinan dalam dengan nilai kunci rahasia (seluruh nilainya, bertingkat) diganti `"[redacted]"`. Murni. */
-export function redactSecrets<T>(value: T): T {
-  if (Array.isArray(value)) return value.map((v: unknown) => redactSecrets(v)) as T;
+/**
+ * Normalisasi ke JSON polos persis seperti yang akan disimpan: instance kelas, `toJSON`, dan objek berprototipe
+ * diserialisasi dulu (agar tidak lolos redaksi), `bigint` → string. Melempar bila tidak bisa (mis. siklus).
+ */
+export function toPlainJson(value: unknown): unknown {
+  // Tipe lib salah: stringify(undefined / fungsi / toJSON→undefined) menghasilkan undefined.
+  const text = JSON.stringify(value, (_k, x: unknown) =>
+    typeof x === 'bigint' ? x.toString() : x,
+  ) as string | undefined;
+  if (text === undefined) throw new TypeError('nilai tidak bisa diserialisasi ke JSON');
+  return JSON.parse(text) as unknown;
+}
+
+function redactPlain(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(redactPlain);
   if (!isPlainObject(value)) return value;
   const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(value)) out[k] = isSecretKey(k) ? REDACTED : redactSecrets(v);
-  return out as T;
+  for (const [k, v] of Object.entries(value)) out[k] = isSecretKey(k) ? REDACTED : redactPlain(v);
+  return out;
+}
+
+/** Salinan JSON polos dengan nilai kunci rahasia (seluruh nilainya, bertingkat) diganti `"[redacted]"`. Murni. */
+export function redactSecrets(value: unknown): unknown {
+  return redactPlain(toPlainJson(value));
 }

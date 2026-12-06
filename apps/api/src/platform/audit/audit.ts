@@ -48,6 +48,21 @@ const OptionsSchema = z.strictObject({ outletId: z.uuid().optional() });
 
 const present = (v: unknown) => v !== undefined && v !== null;
 
+/** JSON polos → redaksi (urutan ini wajib: lihat `toPlainJson`); hasil harus objek JSON. */
+function sanitize(value: Record<string, unknown> | undefined): Record<string, unknown> | null {
+  if (value === undefined) return null;
+  let out: unknown;
+  try {
+    out = redactSecrets(value);
+  } catch {
+    throw new AuditError('before/after tidak bisa diserialisasi ke JSON');
+  }
+  if (typeof out !== 'object' || out === null || Array.isArray(out)) {
+    throw new AuditError('before/after harus objek JSON');
+  }
+  return out as Record<string, unknown>;
+}
+
 /**
  * Satu-satunya penulis `platform.audit_log` dari TypeScript (PLATFORM-011). Ditulis di transaksi pemanggil
  * (commit/rollback bersama). Tenant, outlet, dan pelaku dari `TenantContext` tx; validasi gagal → galat sebelum
@@ -77,8 +92,8 @@ async function record(
   if (ctx.outletId !== undefined && outletId !== undefined && outletId !== ctx.outletId) {
     throw new AuditError('outletId berbeda dengan outlet konteks');
   }
-  const before = e.data.before === undefined ? null : redactSecrets(e.data.before);
-  const after = e.data.after === undefined ? null : redactSecrets(e.data.after);
+  const before = sanitize(e.data.before);
+  const after = sanitize(e.data.after);
   const size = Buffer.byteLength(JSON.stringify(before) + JSON.stringify(after), 'utf8');
   if (size > AUDIT_MAX_BYTES) throw new AuditError(`before+after ${String(size)} B > 16 KB`);
 

@@ -15,20 +15,37 @@ const prodFiles = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
     text: stripComments(readFileSync(SRC + f, 'utf8')),
   }));
 
-const WRITE = /\.insert\s*\(\s*auditLog\b|\binsert\s+into\s+"?platform"?\s*\.\s*"?audit_log\b/i;
-const WRITERS_ALLOWED = ['platform/audit/audit.ts'];
+const WRITE =
+  /\.insert\s*\(\s*(?:[\w$]+\s*\.\s*)?auditLog\b|\binsert\s+into\s+"?platform"?\s*\.\s*"?audit_log\b/i;
+/** Alias impor (`auditLog as a`, `* as s`) lolos dari WRITE; maka impor schema audit pun dibatasi. */
+const SCHEMA_IMPORT =
+  /from\s+['"][^'"]*\/audit\/schema(\.js)?['"]|import\(\s*['"][^'"]*\/audit\/schema/;
+const inAudit = (p: string) => p.startsWith('platform/audit/');
 
 describe('penulis audit_log (PLATFORM-011)', () => {
   it('insert(auditLog) hanya di platform/audit/audit.ts', () => {
     const writers = prodFiles.filter((f) => WRITE.test(f.text)).map((f) => f.path);
     expect(writers).toContain('platform/audit/audit.ts'); // cegah lulus kosong
-    expect(writers.filter((p) => !WRITERS_ALLOWED.includes(p))).toEqual([]);
+    expect(writers.filter((p) => p !== 'platform/audit/audit.ts')).toEqual([]);
   });
 
-  it('pola menangkap penulis drizzle dan SQL mentah', () => {
+  it('platform/audit/schema hanya diimpor dari platform/audit/', () => {
+    const importers = prodFiles.filter((f) => SCHEMA_IMPORT.test(f.text)).map((f) => f.path);
+    expect(prodFiles.map((f) => f.path)).toContain('platform/audit/schema.ts'); // cegah lulus kosong
+    expect(importers.filter((p) => !inAudit(p))).toEqual([]);
+  });
+
+  it('pola menangkap penulis drizzle, SQL mentah, dan impor schema', () => {
     expect(WRITE.test('await tx.insert(auditLog).values({})')).toBe(true);
     expect(WRITE.test('tx.insert(\n  auditLog,\n)')).toBe(true);
+    expect(WRITE.test('tx.insert(s.auditLog).values({})')).toBe(true);
     expect(WRITE.test('sql`INSERT INTO "platform"."audit_log" (id)`')).toBe(true);
     expect(WRITE.test('select * from platform.audit_log')).toBe(false);
+    expect(
+      SCHEMA_IMPORT.test("import { auditLog as a } from '../../platform/audit/schema.js';"),
+    ).toBe(true);
+    expect(SCHEMA_IMPORT.test("import * as s from '../audit/schema';")).toBe(true);
+    expect(SCHEMA_IMPORT.test("const m = await import('../audit/schema.js');")).toBe(true);
+    expect(SCHEMA_IMPORT.test("import { audit } from '../audit/index.js';")).toBe(false);
   });
 });

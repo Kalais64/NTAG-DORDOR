@@ -70,6 +70,45 @@ describe('redactSecrets', () => {
   });
 });
 
+describe('redactSecrets: nilai non-polos dinormalisasi ke JSON dulu (review supervisor)', () => {
+  class Staff {
+    constructor(
+      readonly name: string,
+      readonly pinHash: string,
+    ) {}
+  }
+
+  it('instance kelas, toJSON, Object.create, bigint tidak lolos redaksi', () => {
+    const proto = Object.assign(Object.create({ inherited: 'x' }) as object, {
+      apiKey: 'k',
+      note: 'n',
+    });
+    expect(
+      redactSecrets({
+        staff: new Staff('Sari', 'h'),
+        viaToJson: { toJSON: () => ({ password: 'p', ok: 1 }) },
+        proto,
+        amount: 12_345_678_901_234_567_890n,
+        at: new Date('2026-12-06T00:00:00.000Z'),
+      }),
+    ).toEqual({
+      staff: { name: 'Sari', pinHash: REDACTED },
+      viaToJson: { password: REDACTED, ok: 1 },
+      proto: { apiKey: REDACTED, note: 'n' },
+      amount: '12345678901234567890',
+      at: '2026-12-06T00:00:00.000Z',
+    });
+    expect(redactSecrets(new Staff('Sari', 'h'))).toEqual({ name: 'Sari', pinHash: REDACTED });
+  });
+
+  it('tidak bisa diserialisasi (siklus, undefined) → melempar', () => {
+    const loop: Record<string, unknown> = {};
+    loop.self = loop;
+    expect(() => redactSecrets(loop)).toThrow();
+    expect(() => redactSecrets(undefined)).toThrow();
+  });
+});
+
 describe('katalog action', () => {
   it('isi awal = action yang dipakai di apps/api; lookup tidak tertipu prototipe', () => {
     expect(Object.keys(AUDIT_ACTIONS).sort()).toEqual(['auth.pin_locked', 'tenant.provision']);

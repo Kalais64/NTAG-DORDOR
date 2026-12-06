@@ -127,6 +127,44 @@ describe('audit.record.validation (AC2)', () => {
     expect(await rows(marker)).toEqual([]);
   });
 
+  it('nilai non-polos: kelas/toJSON/Object.create diredaksi, bigint → string', async () => {
+    class Staff {
+      constructor(readonly pinHash: string) {}
+    }
+    const proto = Object.assign(Object.create({}) as object, { apiKey: 'k' });
+    const id = uuidv7();
+    await rec(
+      ctxA(),
+      locked(id, {
+        after: {
+          staff: new Staff('h'),
+          viaToJson: { toJSON: () => ({ password: 'p' }) },
+          proto,
+          amount: 9_007_199_254_740_993n,
+        },
+      }),
+    );
+    expect((await rows(id))[0]?.after).toEqual({
+      staff: { pinHash: REDACTED },
+      viaToJson: { password: REDACTED },
+      proto: { apiKey: REDACTED },
+      amount: '9007199254740993',
+    });
+  });
+
+  it('before/after tidak bisa diserialisasi → AuditError, transaksi gagal', async () => {
+    const loop: Record<string, unknown> = {};
+    loop.self = loop;
+    const marker = uuidv7();
+    await expect(
+      h.tenantDb.withTenant(ctxA(), async (tx) => {
+        await audit.record(tx, locked(marker));
+        await audit.record(tx, locked('x', { after: { loop } }));
+      }),
+    ).rejects.toThrow(AuditError);
+    expect(await rows(marker)).toEqual([]);
+  });
+
   it('tx di luar withTenant → galat', async () => {
     await expect(audit.record({} as never, locked('x'))).rejects.toThrow();
   });
@@ -155,12 +193,12 @@ describe('audit.record.tenant-isolation (AC3)', () => {
 
     const cliId = uuidv7();
     const cli = forProvisioning();
-    await rec(cli, locked(cliId), { outletId: A.outlet });
+    await rec(cli, locked(cliId));
     expect(await rows(cliId)).toEqual([
       expect.objectContaining({
         tenant_id: cli.tenantId,
         actor_label: 'platform-cli',
-        outlet_id: A.outlet,
+        outlet_id: null,
       }),
     ]);
   });
