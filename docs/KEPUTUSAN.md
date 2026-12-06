@@ -1,5 +1,5 @@
 # Keputusan Final — Seduhin (Modular Multi-Tenant Cafe ERP)
-_Berlaku per 2026-12-01, diperbarui 2026-12-02 (ADR-001, model cetak), 2026-12-04 (koreksi fakta cetak iPad §3). Hanya berisi keputusan yang sudah fix. Draf riset dan anggaran yang sudah tidak berlaku
+_Berlaku per 2026-12-01, diperbarui 2026-12-02 (ADR-001, model cetak), 2026-12-04 (koreksi fakta cetak iPad §3), 2026-12-06 (ADR-003 POS offline, §3/§5). Hanya berisi keputusan yang sudah fix. Draf riset dan anggaran yang sudah tidak berlaku
 dihapus dari folder (masih ada di riwayat git branch `chore/ai-team-planning`). Detail arsitektur: `docs/architecture/ARCHITECTURE.md`._
 
 ## 1. Batasan bisnis
@@ -25,7 +25,7 @@ dihapus dari folder (masih ada di riwayat git branch `chore/ai-team-planning`). 
 | Hal | Android (Chrome, PWA) | iPad (Safari, PWA) |
 |---|---|---|
 | Kasir, KDS, backoffice | Ya | Ya |
-| Offline order + tunai | Ya | Ya, **wajib dipasang ke Home Screen** (storage tidak dihapus Safari) |
+| Offline order + tunai (ADR-003) | Ya | Ya, **hanya di app Home Screen** (standalone + `persist()`); di tab Safari order hanya online |
 | Cetak struk/tiket | Langsung ke printer ESC/POS via Web Bluetooth/WebUSB | iOS tidak punya Web Bluetooth/USB → cetak otomatis/tanpa ketukan (struk otomatis, tiket stasiun, laporan shift) lewat **Print Station** (perangkat Android di outlet yang menerima job dari server). AirPrint hanya untuk cetak yang diketuk di iPad itu: tombol "Cetak" setelah lunas + dialog Safari. Safari memblokir cetak otomatis; panggil `window.print()` sinkron di handler ketukan (blokir cetak otomatis: [Apple Developer Forums 87624](https://developer.apple.com/forums/thread/87624); gestur hilang setelah kerja async: [WebKit bug 225559](https://bugs.webkit.org/show_bug.cgi?id=225559)); diuji di iPad nyata (AC G1-10) |
 | App native iOS | Tidak perlu | Ditunda sampai ada klien berbayar (Apple Developer Program berbayar) |
 
@@ -55,7 +55,7 @@ AirPrint lewat ketukan "Bayar"); **iPad tanpa printer AirPrint tidak bisa mencet
 | Auth | Built-in: JWT 15 mnt + refresh berotasi + argon2id + PIN kasir |
 | Kontrak | Zod v4 di `packages/contracts`, diimpor langsung frontend |
 | Frontend | React 19 + Vite, TanStack Router/Query, Tailwind v4 + shadcn/ui. 2 app: `apps/staff`, `apps/order` |
-| Offline POS | Order + bayar tunai (UUIDv7 + idempotency), buka shift dan login PIN dengan syarat ARCHITECTURE §7, cetak ke printer tersambung. Tanpa QRIS, void/refund, tutup shift saat offline |
+| Offline POS | **ADR-003**: local-first order tunai (antrean Dexie, UUIDv7 = idempotency key), server menghitung ulang harga dari riwayat snapshot, buka shift dan login PIN dengan syarat ARCHITECTURE §7, cetak ke printer tersambung. PWA `vite-plugin-pwa` tanpa cache `/api`. Tanpa QRIS, void/refund, tutup shift, open bill saat offline |
 | Testing | Vitest, Testcontainers (Postgres asli), Playwright smoke (Chrome Android + Safari iPad) |
 | **Tidak dipakai / ditunda** | orval, LISTEN/NOTIFY (sampai >1 instance), Redis, PgBouncer, Kubernetes |
 
