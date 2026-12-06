@@ -20,6 +20,9 @@ export class TenantContextError extends Error {
 }
 
 const minted = new WeakSet<object>();
+/** `actor_label` audit per konteks: hanya sumber non-pengguna (CLI, job) yang memberi label (PLATFORM-011). */
+const labels = new WeakMap<object, string>();
+const ACTOR_LABEL = /^(platform-cli|job:[a-z0-9][a-z0-9._-]{0,62})$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function checkId(field: string, value: string | undefined): string | undefined {
@@ -33,7 +36,10 @@ function checkId(field: string, value: string | undefined): string | undefined {
  * @internal Hanya dipanggil sumber sah di `platform/tenancy` (dan kelak AuthGuard, job, provisioning).
  * Ditegakkan test `tenant-context-sources.test.ts`.
  */
-export function mintTenantContext(fields: TenantContextFields): TenantContext {
+export function mintTenantContext(fields: TenantContextFields, actorLabel?: string): TenantContext {
+  if (actorLabel !== undefined && !ACTOR_LABEL.test(actorLabel)) {
+    throw new TenantContextError('actorLabel tidak sah');
+  }
   const tenantId = checkId('tenantId', fields.tenantId);
   if (tenantId === undefined) throw new TenantContextError('tenantId wajib');
   // Salin hanya field yang dikenal: properti tambahan dari objek masukan tidak ikut.
@@ -44,7 +50,13 @@ export function mintTenantContext(fields: TenantContextFields): TenantContext {
     deviceId: checkId('deviceId', fields.deviceId),
   }) as TenantContext;
   minted.add(ctx);
+  if (actorLabel !== undefined) labels.set(ctx, actorLabel);
   return ctx;
+}
+
+/** Label pelaku non-pengguna (`platform-cli`, `job:<nama>`); konteks token/seed tidak punya label. */
+export function actorLabelOf(ctx: TenantContext): string | undefined {
+  return labels.get(ctx);
 }
 
 export function assertTenantContext(ctx: unknown): asserts ctx is TenantContext {
