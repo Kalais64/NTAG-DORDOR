@@ -81,3 +81,8 @@ allowBuilds:
   esbuild: false
   protobufjs: false
   ssh2: false
+# pnpm 12: paket bisa menawarkan "agent skills" (folder skills/) yang di-link ke direktori agen. Ditolak eksplisit:
+# skill agen dikelola orchestrator (.claude/), bukan dependensi. Lihat infra/DEPS.md.
+permissions:
+  '@tanstack/react-router':
+    skills: false

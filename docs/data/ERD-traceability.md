@@ -1,5 +1,7 @@
 # Traceability Langkah BP → Entitas
-_2026-12-02 · business-analyst · validasi `ERD.md` terhadap `docs/processes/`. W = ditulis, R = dibaca._
+_2026-12-02, rev. 2026-12-05 (Fase 1 gelombang 1) · business-analyst · validasi `ERD.md` terhadap `docs/processes/`. W = ditulis, R = dibaca._
+Lintas langkah (tidak diulang per baris): refresh sesi PIN = BP-03.S1 (`auth_session`); SSE membaca `outbox_event` di setiap langkah yang
+memancarkan event; ModuleGuard membaca `outlet_module` di setiap endpoint modul opsional.
 Tulisan ke entitas modul lain selalu lewat facade pemiliknya dalam transaksi yang sama dan ditandai "via facade <pemilik>";
 "handler <modul>" = ditulis pendengar event (event antar modul opsional hanya mengikuti tepi matrix, `docs/processes/README.md`). Setiap handler juga menulis `processed_event` dan membaca `outlet_module` (dicantumkan pada langkah utama).
 
@@ -7,9 +9,9 @@ Tulisan ke entitas modul lain selalu lewat facade pemiliknya dalam transaksi yan
 | Langkah | W | R |
 |---|---|---|
 | BP-01.S1 | tenant, subscription, account, user_tenant_membership, user, role, role_permission, user_outlet_role, audit_log, outbox_event | account, tenant, platform_setting |
-| BP-01.S2 | outlet, outbox_event; handler core-pos: outlet_tax_settings, outlet_payment_method; handler core-shift: outlet_shift_settings; processed_event | tenant, subscription, processed_event |
+| BP-01.S2 | outlet, audit_log, outbox_event; handler core-pos: outlet_tax_settings, outlet_payment_method; handler core-shift: outlet_shift_settings; processed_event | tenant, subscription, outlet, audit_log (rate-limit resolver CLI), platform_setting, outbox_event, processed_event |
 | BP-01.S3 | outlet_tax_settings, outlet_shift_settings, audit_log, outbox_event | outlet, outlet_tax_settings, outlet_shift_settings |
-| BP-01.S4 | outlet_module, audit_log, outbox_event (`OutletModuleEnabled/Disabled`); handler mod-kds: station (bawaan), processed_event; area, dining_table, station, aggregator_connection, gl_account, posting_rule, fiscal_period | outlet_module, outlet, gl_account, station |
+| BP-01.S4 | outlet_module, audit_log, outbox_event (`OutletModuleEnabled/Disabled`); handler mod-kds: station (bawaan), processed_event (`skipped_module_inactive` bila modul pendengar nonaktif); area, dining_table, station, aggregator_connection, gl_account, posting_rule, fiscal_period | outlet_module, outlet, tenant, audit_log (rate-limit resolver CLI), platform_setting, gl_account, station |
 | BP-01.S5 | account, user_tenant_membership, user, role, role_permission, user_outlet_role, audit_log | account, outlet, role |
 | BP-01.S6 | pairing_code, device, printer, print_route, outbox_event; via facade core-iam: outlet (`setup → active`), auth_session (cabut) | pairing_code, platform_setting, outlet, device |
 | BP-01.S7 | outlet_payment_method, payment_credential, audit_log | outlet, payment_credential |

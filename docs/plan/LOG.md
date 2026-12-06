@@ -63,6 +63,10 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-05 | chore/ai-team-planning | 1477fdb (#8) | QA SIT-00 | SIT-00 lulus bersyarat 44/47 (3 gagal = QA-E1-01/02), rekomendasi CSP | merged |
 | 2026-12-05 | chore/ai-team-planning | cf599a4 (#10) | CORE_SHIFT-001, QA-E1-01/02 | Header keamanan API, kode galat generik ID_UNAVAILABLE, test kunci deterministik; FE UUIDv7 baru setelah ID_UNAVAILABLE | merged |
 | 2026-12-05 | chore/ai-team-planning | 9042919 (#11) | CORE_SHIFT-001 story, QA | Dokumen pendamping: AC ID_UNAVAILABLE, QA-E1-01/02 ditutup, QA-E1-03 baru | merged |
+| 2026-12-05 | chore/ai-team-planning | 5e42f18 (#12) | plan, METODE | Evaluasi Sprint 0: ±8 story/mg, go-live tentatif 27 Jan–2 Feb (pangkas QR), metode M1–M8 | merged |
+| 2026-12-05 | chore/ai-team-planning | c4c56f1 (#13) | devops | Pengesahan 22 dependensi FE, skrip test:sit | merged |
+| 2026-12-05 | chore/ai-team-planning | d0135fa (#14) | QA E3 | Drill RLS: 6/10 mutan tertangkap, temuan pagar QA-E3-01..05. Catatan: repo publik & branch protection main belum ada (keputusan pemilik) | merged |
+| 2026-12-06 | chore/ai-team-planning | de5a97a (#17) | PLATFORM-005..011, CORE_IAM-004, CORE_POS-004 | 9 story Fase 1 gelombang 1 APPROVED (PM + supervisor) | merged |
 
 ## 3. Log run agen
 | Tanggal | Story/tugas | Peran | Token | Durasi | Siklus review | Hasil | Catatan |
