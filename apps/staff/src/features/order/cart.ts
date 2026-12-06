@@ -72,6 +72,18 @@ export function changeQty(cart: Cart, variantId: string, delta: number): Cart {
   return { ...cart, lines };
 }
 
+/**
+ * Baris yang baru ditambah atau jumlahnya berubah dari `prev` ke `next` (yang terakhir bila lebih dari satu);
+ * null bila tidak ada (mis. baris dihapus atau keranjang dikosongkan). Dipakai layar kasir untuk menggulir ke
+ * baris itu dan menyorotnya.
+ */
+export function changedLine(prev: readonly CartLine[], next: readonly CartLine[]): string | null {
+  const before = new Map(prev.map((l) => [l.variantId, l.qty]));
+  let found: string | null = null;
+  for (const l of next) if (before.get(l.variantId) !== l.qty) found = l.variantId;
+  return found;
+}
+
 /** Pratinjau total memakai fungsi domain kontrak yang sama dengan server (CORE_POS-001). */
 export function previewTotals(lines: readonly CartLine[], tax: TaxSettingsSnapshot) {
   if (lines.length === 0) return null;

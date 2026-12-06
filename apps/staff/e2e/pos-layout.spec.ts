@@ -107,3 +107,57 @@ test('layar kasir 10 item: daftar menggulir, Uang pas + Bayar tetap terlihat', a
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await expectTabletLayout(page);
 });
+
+// Pra-pilot (review PR #5): di Galaxy Tab S4 landscape daftar hanya memuat ±1,5 baris sehingga item baru bisa tak
+// terlihat → risiko salah order. Item yang ditambah selalu digulir ke dalam layar dan disorot.
+test('keranjang 3 item + item ke-4: baris baru terlihat, Uang pas + Bayar tetap terlihat', async ({
+  page,
+}, info) => {
+  await cashierWithLines(page, 3);
+  await page.getByRole('button', { name: /^Tambah Aren Palm Latte Medium/ }).click();
+  const rows = page.getByRole('list', { name: 'Item' }).getByRole('listitem');
+  await expect(rows).toHaveCount(4);
+  await expect(rows.nth(3)).toContainText('Aren Palm Latte');
+  await expect(rows.nth(3)).toBeInViewport({ ratio: 1 });
+  const dir = process.env.E2E_EVIDENCE_DIR;
+  if (dir)
+    await page.screenshot({ path: `${dir}/${info.project.name}-item-ke-4.jpg`, quality: 80 });
+  await expect(page.getByRole('button', { name: 'Uang pas', exact: true })).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(page.getByRole('button', { name: /^Bayar/ })).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expectTabletLayout(page);
+});
+
+// Layar pendek (tinggi ≤760px, mis. Galaxy Tab S4 landscape): rincian SC/PB1/pembulatan diringkas menjadi satu
+// baris "Total" yang bisa dibuka, sehingga ≥3 baris item terlihat. Layar tinggi tetap menampilkan rincian penuh.
+test('≥3 baris item terlihat; rincian total ringkas di layar pendek', async ({ page }, info) => {
+  await cashierWithLines(page, 10);
+  const rows = page.getByRole('list', { name: 'Item' }).getByRole('listitem');
+  for (const i of [0, 1, 2]) await expect(rows.nth(i)).toBeInViewport({ ratio: 1 });
+  const exact = page.getByRole('button', { name: 'Uang pas', exact: true });
+  const pay = page.getByRole('button', { name: /^Bayar/ });
+  const total = page.getByRole('group', { name: 'Total' });
+  const dir = process.env.E2E_EVIDENCE_DIR;
+  if ((page.viewportSize()?.height ?? 0) <= 760) {
+    const toggle = total.getByRole('button', { name: /^Total/ });
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(total.getByText('Subtotal')).toHaveCount(0);
+    if (dir)
+      await page.screenshot({ path: `${dir}/${info.project.name}-ringkas.jpg`, quality: 80 });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(total.getByText('Subtotal')).toBeVisible();
+    await expect(total.getByText('PB1 10%')).toBeVisible();
+    if (dir)
+      await page.screenshot({ path: `${dir}/${info.project.name}-rincian.jpg`, quality: 80 });
+  } else {
+    await expect(total.getByRole('button')).toHaveCount(0);
+    await expect(total.getByText('Subtotal')).toBeVisible();
+  }
+  await expect(exact).toBeInViewport({ ratio: 1 });
+  await expect(pay).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expectTabletLayout(page);
+});
