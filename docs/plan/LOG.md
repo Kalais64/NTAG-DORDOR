@@ -67,6 +67,10 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-05 | chore/ai-team-planning | c4c56f1 (#13) | devops | Pengesahan 22 dependensi FE, skrip test:sit | merged |
 | 2026-12-05 | chore/ai-team-planning | d0135fa (#14) | QA E3 | Drill RLS: 6/10 mutan tertangkap, temuan pagar QA-E3-01..05. Catatan: repo publik & branch protection main belum ada (keputusan pemilik) | merged |
 | 2026-12-06 | chore/ai-team-planning | de5a97a (#17) | PLATFORM-005..011, CORE_IAM-004, CORE_POS-004 | 9 story Fase 1 gelombang 1 APPROVED (PM + supervisor) | merged |
+| 2026-12-06 | chore/ai-team-planning | #18 | CI | Job e2e Playwright (Chromium + WebKit, MSW) di CI | merged |
+| 2026-12-06 | chore/ai-team-planning | #19 | QA-E3-01..05 | Pagar isolasi tenant dari drill E3 (159/159) | merged |
+| 2026-12-06 | chore/ai-team-planning | #15 | CORE_POS-003 | Item baru selalu terlihat + total ringkas (e2e WebKit CI hijau) | merged |
+| 2026-12-06 | chore/ai-team-planning | #16 | ADR-003, ADR-004 | ADR offline + cetak Diterima; CLAUDE.md: open bill dilarang offline | merged |
 
 ## 3. Log run agen
 | Tanggal | Story/tugas | Peran | Token | Durasi | Siklus review | Hasil | Catatan |

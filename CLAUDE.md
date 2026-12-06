@@ -37,7 +37,7 @@ referensi UX dan seed data. Jangan dikembangkan lebih lanjut; kode baru masuk ke
   `PrinterAdapter` + modul `core-device` (Print Station Android / AirPrint). Uji setiap fitur di kedua perangkat.
 - POS offline (route `/pos` saja): katalog read-only di IndexedDB (Dexie), antrean order + bayar tunai
   dengan UUIDv7 sebagai idempotency key; buka shift dan login PIN bersyarat (ARCHITECTURE §7); cetak struk ke
-  printer lokal, dicatat `origin=offline_local` saat sinkron. Dilarang offline: QRIS/non-tunai, void/refund, tutup shift.
+  printer lokal, dicatat `origin=offline_local` saat sinkron. Dilarang offline: QRIS/non-tunai, void/refund, open bill, tutup shift (ADR-003; cetak ADR-004).
 - Testing: Vitest, Testcontainers (Postgres asli, role non-superuser), Playwright smoke.
 - Infra uji coba: server founder + Cloudflare Tunnel, tanpa kartu kredit; VPS lokal saat klien pertama bayar;
   AWS Jakarta hanya saat pemicu klien besar (lihat `docs/KEPUTUSAN.md` §6).

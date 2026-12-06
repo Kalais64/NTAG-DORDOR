@@ -4,7 +4,7 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-06 10:10',
+  updated: '2026-12-06 10:19',
   start: '2026-12-01',
   weeks: 40,
 
@@ -117,7 +117,7 @@ window.SEDUHIN_GANTT = {
         },
         {
           id: 'W1.5', name: 'Offline, laporan, dapur', tasks: [
-            { name: 'POS offline (snapshot Dexie, antrean + sinkron, shift/PIN offline, cetak lokal)', owner: 'Frontend + Backend', planW: [3, 5], status: 'todo', progress: 0, note: '5 story; ADR offline + cetak sebelum mulai' },
+            { name: 'POS offline (snapshot Dexie, antrean + sinkron, shift/PIN offline, cetak lokal)', owner: 'Frontend + Backend', planW: [3, 5], status: 'todo', progress: 0, note: 'ADR-003 offline + ADR-004 cetak DITERIMA (PR #16, 6 Des). DoR: amandemen CORE_POS-002/CORE_IAM-001/ERD oleh BA (review supervisor) sebelum spec F1-OFF/G1-10' },
             { name: 'CORE_REPORT rekap harian', owner: 'Backend + Frontend', planW: [7, 7], status: 'todo', progress: 0, note: '2 story; pangkas ke-3; ekspor CSV (F1-REP-3) dikerjakan saat pilot mg 12–13' },
             { name: 'MOD_KDS layar/tiket', owner: 'Backend + Frontend', planW: [7, 8], status: 'todo', progress: 0, note: '3 story; pangkas ke-2. Bila dipangkas penuh: kafe pilot harus bisa jalan tanpa tiket' },
           ],

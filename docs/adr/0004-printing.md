@@ -1,5 +1,5 @@
 # ADR-004 — Cetak: `PrinterAdapter`, `print_job`, Print Station
-_2026-12-05, revisi r2 (review supervisor PR #16) · Status: **Diusulkan** (project-manager) · Terkait: ARCHITECTURE §7b (K6, K20), KEPUTUSAN §3/§8,
+_2026-12-05, revisi r2 (review supervisor PR #16) · Status: **Diterima** 2026-12-06 (project-manager, disetujui supervisor r3 + orchestrator; syarat Definition of Ready G1-10 sama dengan ADR-003) · Terkait: ARCHITECTURE §7b (K6, K20), KEPUTUSAN §3/§8,
 ERD core-device (`printer`, `print_route`, `print_job`) + §5 `auto_print`, BR-03 laci, BR-04-12/15, BR-05-10, ADR-001 (outbox/SSE), ADR-003,
 BACKLOG G1-10 ×2, METODE M5/M8_
 
