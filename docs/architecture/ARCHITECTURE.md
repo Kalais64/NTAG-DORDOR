@@ -146,18 +146,27 @@ sequenceDiagram
 - **SSE** per outlet: `GET /outlets/:id/stream?since=<seq>`. Kursor = `outbox_event.seq`, nomor urut yang diberikan relay
   tunggal saat publish (bukan UUIDv7: urutan id ≠ urutan commit), jadi catch-up setelah putus tidak melewatkan event.
   Push terjadi saat relay publish. Heartbeat 25 dtk. Detail: ADR-001.
-- **POS offline** (hanya `apps/staff` route `/pos`):
-  1. Snapshot katalog + konfigurasi outlet berversi (integer `version`) disimpan di IndexedDB.
-  2. Order + bayar tunai ditulis ke antrean lokal dengan UUIDv7; nomor struk `OUTLET-DEVICE-seq`. Server menyimpan
-     `device.last_receipt_seq` dan mengirimnya saat login; bila storage terhapus dan nomor bentrok, server menambah
-     sufiks + flag `receipt_no_conflict` (tidak menolak order).
-  3. Sinkron: `POST /pos/orders` dengan `Idempotency-Key`; server **tidak pernah menolak** order yang sudah dibayar, selisih harga/stok minus diberi flag.
-  4. **Buka shift offline** boleh hanya bila status terakhir dari server = tidak ada shift terbuka; tumpang tindih
+- **POS offline** (hanya `apps/staff` route `/pos`; cara lengkap: **ADR-003**, Diterima):
+  1. **Local-first** untuk order tunai, online maupun offline: ditulis ke antrean Dexie (UUIDv7 = `Idempotency-Key` = `order.id`)
+     lalu dikirim FIFO oleh satu pengirim per perangkat. Non-tunai, open bill, void/refund tetap langsung online.
+  2. Snapshot outlet (menu, `outlet_tax_settings`+versi, staf, setelan `auth.*`, status shift, `lastReceiptSeq`) dari
+     `GET /pos/snapshot` (ETag). Server menyimpan **riwayat snapshot** (milik core-catalog) untuk hitung ulang order versi lama.
+  3. Nomor nota diusulkan klien (`lastReceiptSeq`+1); bentrok/di luar `last+1000` → server memakai urutan berikutnya + sufiks,
+     flag `receipt_no_conflict`, nomor klien disimpan.
+  4. Sinkron: server **menghitung ulang** harga (nilai resmi) dan **tidak pernah menolak** order lunas; selisih → flag
+     `price_mismatch`, kedua nilai disimpan. Tanpa token PIN, token perangkat ditukar `POST /auth/device-sync` → `scope=pos.sync`
+     (hanya `/pos/sync/{shift-open,order-cash,offline-log}`, diaudit + dibatasi laju).
+  5. **Buka shift offline** boleh hanya bila status terakhir dari server = tidak ada shift terbuka; tumpang tindih
      diterima dengan flag `shift_overlap`; kas awal ditandai `opened_offline`. `business_day` tidak pernah dibuat
      klien: server meng-upsert dari `opened_at` + jam tutup hari.
-  5. **PIN offline** hanya untuk staf yang login online di perangkat itu ≤24 jam terakhir (verifier PIN lokal + lockout).
-  6. Saat offline dilarang: QRIS/non-tunai, void/refund, tutup shift.
-  7. Cetak offline: struk + salinan pesanan langsung ke printer yang tersambung (§7b).
+  6. **PIN offline** hanya untuk staf yang login online di perangkat itu dalam `auth.offline_pin_window_hours` (default 24 j);
+     verifier PBKDF2 lokal + lockout, PIN tidak disimpan.
+  7. Saat offline dilarang: QRIS/non-tunai, void/refund, tutup shift, open bill. Tutup shift (online) membereskan `draft`
+     lewat dialog pemulihan dulu, menunggu `pending` = 0; `needs_attention` jadi pengecualian yang disetujui (PIN + audit).
+  8. Perangkat dicabut: **pensiun** (`retiring`, antrean dikuras ≤ `device.retire_drain_hours`) atau **dicuri** (`revoked` + `ver` naik → 401).
+  9. PWA: `vite-plugin-pwa`, precache app shell, **tanpa cache `/api`**; CSP via `_headers`.
+  10. Cetak offline: struk + salinan pesanan langsung ke printer yang tersambung (§7b).
+  - Berlaku untuk F1-OFF setelah amandemen CORE_POS-002/CORE_IAM-001/ERD (DoR, ADR-003 Syarat). E1 tetap CORE_POS-002 kini.
 
 ## 7b. Perangkat, cetak, KDS, payment, pajak
 - **`core-device`** (modul inti, bukan di dokumen awal): registri perangkat outlet (POS, layar KDS, Print Station),
@@ -191,8 +200,8 @@ sequenceDiagram
   proporsional terhadap bagian yang kena PB1. Perubahan setting tercatat di audit log dan hanya berlaku untuk order baru.
 - **Tipe angka:** uang = `Rupiah` bigint; biaya per unit = `UnitCost` numeric(18,4) (mis. Rp18/ml), hasil qty×biaya
   dibulatkan ke Rupiah; kuantitas = numeric(14,4).
-- **iPad offline**: PWA wajib terpasang di Home Screen + `navigator.storage.persist()`; tanpa itu antrean
-  offline bisa dihapus Safari.
+- **iPad offline**: mode offline hanya aktif bila PWA berjalan standalone (Home Screen) + `navigator.storage.persist()`;
+  di tab Safari tampil banner pasang dan order hanya online (ADR-003 #17).
 
 ## 8. Struktur repo
 ```

@@ -1,5 +1,5 @@
 # ADR-003 — POS offline: snapshot, antrean, sinkron, PWA
-_2026-12-05, revisi r2 (review supervisor PR #16) · Status: **Diusulkan** (project-manager) · Terkait: ARCHITECTURE §7/§7b, KEPUTUSAN §3/§5,
+_2026-12-05, revisi r3 (review supervisor PR #16) · Status: **Diterima** 2026-12-06 (project-manager, disetujui orchestrator; syarat di bawah) · Terkait: ARCHITECTURE §7/§7b, KEPUTUSAN §3/§5,
 ERD §3–§5 (`catalog_version`, `pos.order.flags`, `device.*`), BR-03-8/11/12, BR-04-9..12, BR-05-10, CORE_IAM-001/002/003, CORE_POS-002,
 PLATFORM-003, SIT-00, ADR-004, METODE M5/M8_
 
@@ -24,10 +24,10 @@ PLATFORM-003, SIT-00, ADR-004, METODE M5/M8_
 | 5 | Nomor nota | Klien selalu mengusulkan `receiptSeq` = `lastReceiptSeq`+1, online maupun offline. Server menerima bila `last < seq ≤ last+1000` dan nomor belum dipakai, lalu `last_receipt_seq` = max. Bila bentrok atau di luar batas, server memakai urutan berikutnya + sufiks, flag `receipt_no_conflict`, dan menyimpan nomor klien |
 | 6 | Harga (nilai resmi) | Harga dan total dari klien **bukan nilai resmi**. Server menghitung ulang dengan fungsi pricing murni dari riwayat snapshot versi yang dirujuk (atau versi kini bila versi itu tidak dikenal). Total klien hanya dipakai untuk mendeteksi selisih: bila berbeda, order tetap diterima dengan flag `price_mismatch` + audit, dan **kedua nilai disimpan**. Selisih kas ikut tampil di variance shift. Order lunas tidak pernah ditolak karena alasan bisnis (BR-04-11) |
 | 7 | Sinkron | Satu pengirim per perangkat (Web Locks), FIFO, satu request in-flight. Pemicu: item baru, event `online`, `visibilitychange`, dan tiap 15 dtk selama ada `pending`. Status koneksi diambil dari hasil request atau `GET /health` (timeout 8 dtk). Galat jaringan/5xx/429 → backoff 1→60 dtk + jitter ±20%, mengikuti `Retry-After`. 401 → token baru. 2xx/replay → `sent`. 4xx non-bisnis (skema, `kind` tidak dikenal, konflik isi idempotensi) → `needs_attention`, item tetap disimpan dan dicoba ulang otomatis setelah versi app baru. Item yang lebih tua dari masa simpan idempotensi (30 hari) tetap diterima: server mengenali `order.id` (replay), dan order baru diberi flag `late_sync` |
-| 8 | Hitungan & tutup shift | Perangkat melapor `pending_offline_count` (`draft`+`pending`) dan `attention_count` secara terpisah. Tutup shift (online) menunggu `pending` = 0, yang terkuras dalam hitungan detik saat online. `needs_attention` > 0 **tidak menahan** tutup shift: daftar pengecualian (nota, nominal) tampil di laporan tutup shift, wajib disetujui pemegang `shift.variance.approve` dengan PIN, dan dicatat di audit `shift.close_with_exceptions`. Item itu masuk nanti dengan flag `shift_closed`, sehingga omzet tidak hilang dan shift tidak macet |
-| 9 | Auth sinkron | Item dikirim dengan token PIN kasirnya bila masih ada (`POST /pos/orders`, semua guard). Bila tidak ada, token perangkat ditukar lewat `POST /auth/device-sync` menjadi JWT 15 mnt `scope=pos.sync`. Token ini hanya berlaku untuk `POST /pos/sync/{shift-open,order-cash,offline-log}`, yaitu jenis `shift.open`, `order.cash` (tunai lunas), dan `auth.offline_log`. Aksi lain (void, refund, tutup shift, open bill, setelan) tidak boleh lewat token ini. Setiap penukaran diaudit (`auth.device_sync_token`) dan dibatasi laju (setelan `auth.device_sync_max_per_hour`, default 30). Kasir harus anggota outlet, dan login PIN online-nya di perangkat itu (`auth_session`) harus tercatat dalam `auth.offline_pin_window_hours` sebelum `last_seen_at` perangkat sebelum sinkron (jam server). Bila tidak → flag `unverified_actor`. Kasir nonaktif/tanpa izin → flag `staff_inactive` (tidak macet di 401) |
-| 10 | Token perangkat | JWT `{typ: device, tid, oid, did, ver}`, `exp` 90 hari. Token diterbitkan ulang (rotasi, `ver` tetap) saat login PIN online bila sisa umurnya < 60 hari. Token kedaluwarsa → pairing ulang. Pencabutan ada dua jenis (#11) |
-| 11 | Cabut perangkat | **Pensiun**: status `retiring` → hanya `/auth/device-sync` + `/pos/sync/*` yang diterima, sampai antrean kosong atau `device.retire_drain_hours` habis (default 72 j, dihitung dari `retiring_at` server), lalu `revoked`. Order diberi flag `device_revoked`. **Dicuri**: langsung `revoked` + `ver` naik, sehingga semua request termasuk sync ditolak 401 (CORE_IAM-001 AC3); antrean di perangkat dianggap hilang dan Manager mencatat kas manual. Selain itu, semua staf dengan `auth_session` di perangkat itu dalam jendela offline wajib reset PIN (`pin_reset_required`, audit) |
+| 8 | Hitungan & tutup shift | Perangkat melapor `pending_offline_count` (`draft`+`pending`) dan `attention_count` secara terpisah. Tutup shift (online) dimulai dengan membereskan `draft` di perangkat penutup lewat dialog pemulihan (#4); tombol tutup shift nonaktif selama masih ada `draft`. Lalu tutup shift menunggu `pending` = 0, yang terkuras dalam hitungan detik saat online. `needs_attention` > 0 **tidak menahan** tutup shift: daftar pengecualian (nota, nominal) tampil di laporan tutup shift, wajib disetujui pemegang `shift.variance.approve` dengan PIN, dan dicatat di audit `shift.close_with_exceptions`. Item itu masuk nanti dengan flag `shift_closed`, sehingga omzet tidak hilang dan shift tidak macet |
+| 9 | Auth sinkron | Item dikirim dengan token PIN kasirnya bila masih ada (`POST /pos/orders`, semua guard). Bila tidak ada, token perangkat ditukar lewat `POST /auth/device-sync` menjadi JWT 15 mnt `scope=pos.sync`. Token ini hanya berlaku untuk `POST /pos/sync/{shift-open,order-cash,offline-log}`, yaitu jenis `shift.open`, `order.cash` (tunai lunas), dan `auth.offline_log`. Aksi lain (void, refund, tutup shift, open bill, setelan) tidak boleh lewat token ini. Setiap penukaran diaudit (`auth.device_sync_token`) dan dibatasi laju (setelan `auth.device_sync_max_per_hour`, default 30). Kasir harus anggota outlet, dan login PIN online-nya di perangkat itu (`auth_session`) harus tercatat dalam `auth.offline_pin_window_hours` sebelum `last_seen_at` perangkat sebelum sinkron (jam server). Bila tidak → flag `unverified_actor`. Kasir nonaktif/tanpa izin → flag `staff_inactive` (tidak macet di 401). |
+| 10 | Token perangkat | JWT `{typ: device, tid, oid, did, ver}`, `exp` 90 hari. Token diterbitkan ulang (rotasi) saat login PIN online bila sisa umurnya < 60 hari; rotasi **tidak** menaikkan `token_version` (`ver` tetap), sehingga token lama tetap sah sampai `exp` dan antrean tidak macet. `ver` hanya naik saat dicabut "dicuri" (#11). Token kedaluwarsa → pairing ulang. Amandemen CORE_IAM-001 |
+| 11 | Cabut perangkat | **Pensiun**: status `retiring` → hanya `/auth/device-sync` + `/pos/sync/*` yang diterima, sampai antrean kosong atau `device.retire_drain_hours` habis (default 72 j, dihitung dari `retiring_at` server), lalu `revoked`. Order diberi flag `device_revoked`. Siklus `active`→`retiring`→`revoked` = amandemen CORE_IAM-001. **Dicuri**: langsung `revoked` + `ver` naik, sehingga semua request termasuk sync ditolak 401 (CORE_IAM-001 AC3); antrean di perangkat dianggap hilang dan Manager mencatat kas manual. Selain itu, semua staf dengan `auth_session` di perangkat itu dalam jendela offline wajib reset PIN (`pin_reset_required`, audit) |
 | 12 | Shift offline | Hanya boleh bila status terakhir di snapshot = tidak ada shift terbuka. Item `shift.open` (`opened_offline`) masuk antrean sebelum order shift itu. `business_day` tetap dibuat server (BR-03-11) |
 | 13 | PIN offline | Setiap login PIN online yang sukses membuat verifier lokal: PBKDF2-SHA256 WebCrypto, salt 16 B, iterasi dikalibrasi ≤500 ms di tablet acuan (target 600k [9], minimum 100k). Verifier berlaku `auth.offline_pin_window_hours` (24 j) dan dihapus bila staf `blocked`, nonaktif, atau hilang dari snapshot. Lockout lokal memakai `auth.pin_*` (BR-03-12, CORE_IAM-002). Log offline diunggah ke audit `auth.pin_offline_*`. **PIN tidak disimpan**, termasuk di memori: begitu online, staf memasukkan PIN lagi untuk mendapat sesi online. Sinkron tidak menunggu langkah ini (#9) |
 | 14 | Dilarang offline | QRIS/EDC, void/refund, tutup shift, dan open bill dinonaktifkan dengan alasan tertulis. Modifier dan diskon manual boleh bila datanya ada di snapshot; server menghitung ulang (#6) |
@@ -71,11 +71,37 @@ PLATFORM-003, SIT-00, ADR-004, METODE M5/M8_
   dan verifier PIN 6 digit (yang bisa di-brute-force offline) ikut bocor. Diterima untuk Fase 1, dengan pembatas: CSP, jendela 24 j,
   kunci layar Android/iPad di SOP outlet, batas laju PIN di server (CORE_IAM-002), serta reset PIN saat dicabut "dicuri". Pengikatan
   token ke perangkat (WebCrypto non-extractable/DPoP) ditunda.
-- (−) Perlu amandemen story **CORE_POS-002 (Approved)** oleh BA + review supervisor: `order.id` = `Idempotency-Key`, `receiptSeq`
-  dari klien, versi snapshot, total klien, `clientCreatedAt`. CORE_IAM-001 tidak berubah: status `retiring` baru, `revoked` tetap 401.
+- (−) Perlu amandemen story oleh BA + review supervisor: **CORE_POS-002 (Approved)**: `order.id` = `Idempotency-Key`, `receiptSeq`
+  dari klien, versi snapshot, total klien, `clientCreatedAt`. **CORE_IAM-001**: status perangkat `retiring` (+`retiring_at`), rotasi
+  token dengan `ver` tetap (`token_version` tidak naik), `revoked` tetap 401 (AC3).
 - Tindak lanjut: BE (`/pos/snapshot` + riwayat, `/auth/device-sync`, `/pos/sync/*`, `retiring`) · FE (Dexie v2, pengirim, pemulihan,
-  PWA) · DevOps (`vite-plugin-pwa`, CSP `_headers`, runbook Quick Tunnel). Setelah diterima, ARCH §7 + KEPUTUSAN §5 diperbarui dalam commit
-  yang sama (disetujui orchestrator), lalu ROADMAP §6 dan BACKLOG F1-OFF.
+  PWA) · DevOps (`vite-plugin-pwa`, CSP `_headers`, runbook Quick Tunnel) · PM (ROADMAP §6, BACKLOG F1-OFF).
+
+## Syarat "Diterima"
+| # | Syarat |
+|---|---|
+| S1 | ARCHITECTURE §7/§7b dan KEPUTUSAN §3/§5 diperbarui dalam commit yang sama dengan status Diterima (ringkas, merujuk ADR ini) |
+| S2 | Amandemen CORE_POS-002, CORE_IAM-001, dan ERD oleh BA, direview supervisor, adalah **Definition of Ready** untuk F1-OFF dan G1-10 |
+| S3 | Sampai S2 selesai, CORE_POS-002 versi sekarang tetap berlaku untuk E1: klien **tidak** mengirim harga/total; server menghitung dari katalog kini |
+
+## Permintaan ERD ke BA (`docs/data/ERD.md`, milik BA)
+| Area | Isi |
+|---|---|
+| `device` | Siklus `active`→`retiring`→`revoked` + kolom `retiring_at`; `last_seen_at`, `app_version`, `last_receipt_seq` |
+| `pos.order.flags` | `unverified_actor`, `staff_inactive` (+ yang sudah ada di ADR: `price_mismatch`, `receipt_no_conflict`, `late_sync`, `shift_closed`, `device_revoked`) |
+| Staf | `pin_reset_required` (boolean + audit) |
+| Laporan perangkat | `pending_offline_count` dan `attention_count` terpisah |
+| `pos.order` | Total klien (`client_total`) dan nomor nota klien (`client_receipt_no`) disimpan di samping nilai resmi server |
+| core-catalog | Entitas riwayat snapshot per (outlet, `catalog_version`, `tax.version`), milik core-catalog, append-only |
+| Katalog setelan §5 | `device.retire_drain_hours` = 72 (outlet) · `auth.device_sync_max_per_hour` = 30 (outlet) · `auth.offline_pin_window_hours` = 24 (sudah ada) |
+
+## Setelan vs konstanta
+| Nilai | Status | Alasan |
+|---|---|---|
+| `device.retire_drain_hours` 72, `auth.device_sync_max_per_hour` 30 | Setelan (Katalog setelan) | Bergantung pola operasional kafe (jam buka, jumlah kasir/perangkat) |
+| `exp` token perangkat 90 hari, rotasi bila sisa < 60 hari | Konstanta (kode auth) | Parameter keamanan platform, bukan kebijakan kafe; keduanya saling terkait (rotasi < `exp`) dan diubah lewat ADR + test |
+| Retensi idempotensi 30 hari | Konstanta (kode) | Terkait logika replay/`late_sync` (#7); bila berbeda per kafe, perilaku sinkron jadi tak seragam |
+| Batas nota `last+1000` | Konstanta | Pagar integritas nomor nota, bukan kebijakan |
 
 ## Sumber
 [1] majoo: https://majoo.id/aplikasi-kasir-online · https://majoo.id/panduan-pengguna/detail/154 ·
