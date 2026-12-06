@@ -1,9 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { forSeed } from './for-seed.js';
-import { TenantContextError, assertTenantContext } from './tenant-context.js';
+import {
+  TenantContextError,
+  actorLabelOf,
+  assertTenantContext,
+  mintTenantContext,
+} from './tenant-context.js';
 import type { TenantContext } from './tenant-context.js';
-import { TenantDb } from './with-tenant.js';
+import { TenantDb, tenantContextOf } from './with-tenant.js';
 import type { Db } from './with-tenant.js';
 
 const TENANT = '0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b';
@@ -39,6 +44,22 @@ describe('TenantContext', () => {
   });
 });
 
+describe('actorLabel (PLATFORM-011)', () => {
+  it('hanya sumber yang memberi label; field masukan tidak bisa menyelipkan label', () => {
+    expect(actorLabelOf(mintTenantContext({ tenantId: TENANT }, 'platform-cli'))).toBe(
+      'platform-cli',
+    );
+    expect(actorLabelOf(mintTenantContext({ tenantId: TENANT }, 'job:close-day'))).toBe(
+      'job:close-day',
+    );
+    expect(actorLabelOf(forSeed(TENANT, { ...({ actorLabel: 'platform-cli' } as object) }))).toBe(
+      undefined,
+    );
+    for (const bad of ['', 'Sari', 'job:', 'platform-cli ', 'job:A B'])
+      expect(() => mintTenantContext({ tenantId: TENANT }, bad)).toThrow(TenantContextError);
+  });
+});
+
 describe('TenantDb.withTenant', () => {
   it.each([
     ['tanpa ctx', undefined],
@@ -58,8 +79,10 @@ describe('TenantDb.withTenant', () => {
     const tx = { execute };
     const { db, transaction } = fakeDb();
     transaction.mockImplementation((cb: (t: unknown) => Promise<unknown>) => cb(tx));
-    const result = await new TenantDb(db).withTenant(forSeed(TENANT), (t) => {
+    const ctx = forSeed(TENANT);
+    const result = await new TenantDb(db).withTenant(ctx, (t) => {
       expect(t).toBe(tx);
+      expect(tenantContextOf(t)).toBe(ctx);
       return Promise.resolve('ok');
     });
     expect(result).toBe('ok');
@@ -68,5 +91,9 @@ describe('TenantDb.withTenant', () => {
     expect(query).toContain("set_config('app.tenant_id'");
     expect(query).toContain(', true)');
     expect(query).toContain(TENANT);
+  });
+
+  it('tenantContextOf menolak tx yang bukan dari withTenant', () => {
+    expect(() => tenantContextOf({} as never)).toThrow(TenantContextError);
   });
 });

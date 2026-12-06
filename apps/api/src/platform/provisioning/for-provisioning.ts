@@ -8,5 +8,5 @@ import type { TenantContext } from '../tenancy/tenant-context.js';
  * (dependency-cruiser `for-provisioning-only-cli`).
  */
 export function forProvisioning(): TenantContext {
-  return mintTenantContext({ tenantId: uuidv7() });
+  return mintTenantContext({ tenantId: uuidv7() }, 'platform-cli');
 }

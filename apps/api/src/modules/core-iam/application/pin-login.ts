@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, sql } from 'drizzle-orm';
 
-import { auditLog } from '../../../platform/audit/schema.js';
+import { audit } from '../../../platform/audit/index.js';
 import { CLOCK } from '../../../platform/clock/clock.js';
 import type { Clock } from '../../../platform/clock/clock.js';
 import { verifyArgon2id } from '../../../platform/crypto/argon2id.js';
@@ -106,11 +106,8 @@ export class PinLogin {
         };
       }
       if (row.lockedUntil && row.lockedUntil > now) {
-        await tx.insert(auditLog).values({
-          tenantId: ctx.tenantId,
-          outletId,
-          actorUserId: userId,
-          actorDeviceId: ctx.deviceId,
+        // Tenant/outlet/perangkat dari konteks token; user yang dikunci = entity (pelaku = perangkat, PLATFORM-011).
+        await audit.record(tx, {
           action: 'auth.pin_locked',
           entityType: 'iam.user',
           entityId: userId,

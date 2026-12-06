@@ -320,7 +320,14 @@ describe('pagar hak & policy tambahan (review supervisor PLATFORM-001)', () => {
     expect(rows.filter((r) => r.has_tenant || !ALLOWLIST.includes(r.fqn))).toEqual([]);
   });
 
-  it('M8: app dan sys_relay tanpa UPDATE/DELETE/TRUNCATE pada tabel append-only', async () => {
+  it('M8: role runtime (app, sys_relay, sys_fn, sys_boss) tanpa UPDATE/DELETE/TRUNCATE pada tabel append-only', async () => {
+    // sys_boss (ADR-001 Amandemen 1) ikut diperiksa begitu role-nya dibuat; yang lain wajib ada.
+    const { rows: roles } = await admin.query<{ rolname: string }>(
+      `select rolname from pg_roles where rolname = any($1) order by 1`,
+      [['app', 'sys_relay', 'sys_fn', 'sys_boss']],
+    );
+    const present = roles.map((r) => r.rolname);
+    expect(present).toEqual(expect.arrayContaining(['app', 'sys_fn', 'sys_relay']));
     for (const fqn of APPEND_ONLY) {
       const { rows } = await admin.query<{
         role: string;
@@ -332,15 +339,12 @@ describe('pagar hak & policy tambahan (review supervisor PLATFORM-001)', () => {
                 has_any_column_privilege(r, $1::regclass, 'UPDATE') as upd,
                 has_table_privilege(r, $1::regclass, 'DELETE') as del,
                 has_table_privilege(r, $1::regclass, 'TRUNCATE') as trunc
-           from unnest(array['app', 'sys_relay']) as r order by 1`,
-        [fqn],
+           from unnest($2::text[]) as r order by 1`,
+        [fqn, present],
       );
       expect({ fqn, rows }).toEqual({
         fqn,
-        rows: [
-          { role: 'app', upd: false, del: false, trunc: false },
-          { role: 'sys_relay', upd: false, del: false, trunc: false },
-        ],
+        rows: present.map((role) => ({ role, upd: false, del: false, trunc: false })),
       });
     }
   });
