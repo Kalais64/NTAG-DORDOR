@@ -4,7 +4,7 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-05 11:42',
+  updated: '2026-12-06 10:10',
   start: '2026-12-01',
   weeks: 40,
 
@@ -85,7 +85,7 @@ window.SEDUHIN_GANTT = {
       waves: [
         {
           id: 'W1.1', name: 'Platform lanjutan & provisioning', tasks: [
-            { name: 'Platform: refresh token, relay outbox seq (×2), SSE, ModuleGuard, audit', owner: 'Backend + DevOps', planW: [2, 3], status: 'todo', progress: 0, note: '6 story' },
+            { name: 'Platform: audit, relay outbox, worker pg-boss, ModuleGuard, refresh token, SSE (PLATFORM-005..011)', owner: 'Backend + DevOps', planW: [2, 3], status: 'todo', progress: 10, stories: ['PLATFORM-005','PLATFORM-006','PLATFORM-007','PLATFORM-008','PLATFORM-009','PLATFORM-010','PLATFORM-011'], note: 'Story APPROVED + merged (PR #17, 6 Des). Urutan PM: 011 → 006 → 007 → CORE_IAM-004 → 009 → CORE_POS-004 → 010; CORE_IAM-003 → 005 → 008. Prasyarat: pagar E3 (PR #19) merge dulu' },
             { name: 'PLATFORM-004 provisioning tenant (CLI) — G1-0', owner: 'Backend + DevOps', planW: [1, 1], actual: ['2026-12-03', '2026-12-04'], status: 'done', progress: 100, stories: ['PLATFORM-004'], note: 'Merged lewat PR #4' },
           ],
         },
