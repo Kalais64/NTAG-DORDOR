@@ -1,20 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
-import {
-  ORDER_PAID,
-  ORDER_SUBMITTED,
-  OrderPaidV1Schema,
-  OrderSubmittedV1Schema,
-  PERMISSION,
+import { ORDER_PAID, ORDER_SUBMITTED, PERMISSION } from '@seduhin/contracts';
+import type {
+  CreateCashOrderRequest,
+  CreateCashOrderResponse,
+  OrderPaidV1,
+  OrderSubmittedV1,
 } from '@seduhin/contracts';
-import type { CreateCashOrderRequest, CreateCashOrderResponse } from '@seduhin/contracts';
-import { z } from 'zod';
 
 import type { AuthPrincipal } from '../../../platform/auth/index.js';
 import { CLOCK } from '../../../platform/clock/clock.js';
 import type { Clock } from '../../../platform/clock/clock.js';
 import { uuidv7 } from '../../../platform/db/uuidv7.js';
 import { ApiException } from '../../../platform/http/api-exception.js';
-import { outboxEvent } from '../../../platform/outbox/schema.js';
+import { outbox } from '../../../platform/outbox/index.js';
 import type { Tx } from '../../../platform/tenancy/index.js';
 import { CoreCatalog } from '../../core-catalog/index.js';
 import { CoreDevice } from '../../core-device/index.js';
@@ -120,42 +118,34 @@ export class CreateCashOrder {
       payment: pay,
       at,
     });
-    await tx.insert(outboxEvent).values([
-      {
-        tenantId,
+    await outbox.add(tx, {
+      ...ORDER_SUBMITTED,
+      payload: {
+        orderId,
         outletId,
-        type: ORDER_SUBMITTED.type,
-        version: ORDER_SUBMITTED.version,
-        payload: z.encode(OrderSubmittedV1Schema, {
-          orderId,
-          outletId,
-          businessDate: shift.businessDate,
-          lines: lines.map((l) => ({
-            orderLineId: l.id,
-            productId: l.productId,
-            variantId: l.variantId,
-            qty: l.qty,
-          })),
-        }),
-      },
-      {
-        tenantId,
+        businessDate: shift.businessDate,
+        lines: lines.map((l) => ({
+          orderLineId: l.id,
+          productId: l.productId,
+          variantId: l.variantId,
+          qty: l.qty,
+        })),
+      } satisfies OrderSubmittedV1,
+    });
+    await outbox.add(tx, {
+      ...ORDER_PAID,
+      payload: {
+        orderId,
         outletId,
-        type: ORDER_PAID.type,
-        version: ORDER_PAID.version,
-        payload: z.encode(OrderPaidV1Schema, {
-          orderId,
-          outletId,
-          shiftId: shift.id,
-          businessDate: shift.businessDate,
-          grandTotal: priced.totals.grandTotal,
-          taxTotal: priced.totals.tax,
-          serviceCharge: priced.totals.serviceCharge,
-          rounding: priced.totals.rounding,
-          payments: [{ kind: 'cash', amount: pay.amount }],
-        }),
-      },
-    ]);
+        shiftId: shift.id,
+        businessDate: shift.businessDate,
+        grandTotal: priced.totals.grandTotal,
+        taxTotal: priced.totals.tax,
+        serviceCharge: priced.totals.serviceCharge,
+        rounding: priced.totals.rounding,
+        payments: [{ kind: 'cash', amount: pay.amount }],
+      } satisfies OrderPaidV1,
+    });
 
     return {
       order: {

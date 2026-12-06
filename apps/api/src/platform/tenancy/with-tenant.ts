@@ -8,6 +8,18 @@ export type Db = NodePgDatabase;
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 const contexts = new WeakMap<object, TenantContext>();
+/** Transaksi yang menulis outbox: setelah commit relay dibangunkan sekali (PLATFORM-006). */
+const wakeAfterCommit = new WeakSet<object>();
+
+/** Penerima sinyal pasca-commit (`RelayWaker` di `platform/outbox`); struktural agar tenancy tidak mengimpor outbox. */
+export interface CommitSignal {
+  wake(): void;
+}
+
+/** @internal Hanya `outbox.add`: tandai `tx` agar relay dibangunkan setelah commit (rollback = tidak). */
+export function markWakeAfterCommit(tx: Tx): void {
+  wakeAfterCommit.add(tx);
+}
 
 /** Konteks yang dipasang `withTenant` untuk `tx` ini (penulis platform, mis. `audit.record`). */
 export function tenantContextOf(tx: Tx): TenantContext {
@@ -22,11 +34,15 @@ export function tenantContextOf(tx: Tx): TenantContext {
  * Repository wajib menerima `tx`, bukan `db`.
  */
 export class TenantDb {
-  constructor(private readonly db: Db) {}
+  /** `signal` kosong (CLI, seed, test) = tanpa bangun in-process; event terbit lewat poll relay. */
+  constructor(
+    private readonly db: Db,
+    private readonly signal?: CommitSignal,
+  ) {}
 
   async withTenant<T>(ctx: TenantContext, fn: (tx: Tx) => Promise<T>): Promise<T> {
     assertTenantContext(ctx); // gagal sebelum query apa pun
-    return this.db.transaction(async (tx) => {
+    const [result, wake] = await this.db.transaction(async (tx): Promise<[T, boolean]> => {
       await tx.execute(
         sql`select set_config('app.tenant_id', ${ctx.tenantId}, true),
                    set_config('app.outlet_id', ${ctx.outletId ?? ''}, true),
@@ -34,7 +50,10 @@ export class TenantDb {
                    set_config('app.device_id', ${ctx.deviceId ?? ''}, true)`,
       );
       contexts.set(tx, ctx);
-      return fn(tx);
+      const out = await fn(tx);
+      return [out, wakeAfterCommit.has(tx)];
     });
+    if (wake) this.signal?.wake(); // setelah COMMIT berhasil; galat/rollback melempar sebelum baris ini
+    return result;
   }
 }

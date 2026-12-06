@@ -1,0 +1,6 @@
+// API publik outbox (PLATFORM-006). Penulisan event hanya lewat `outbox.add` (pagar: outbox-writers.test.ts).
+export { outbox, OutboxEventError } from './outbox.js';
+export type { OutboxAddOptions, OutboxEventInput } from './outbox.js';
+export { OutboxHandlerRegistry } from './handler-registry.js';
+export { InProcessRelayWaker } from './relay-waker.js';
+export type { RelayWaker } from './relay-waker.js';
