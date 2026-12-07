@@ -22,3 +22,8 @@ Butuh `postgresql@16` (Homebrew) atau `SEDUHIN_PG_BIN`. Password diambil dari `.
 **Catatan.** Satu port = satu cluster: worktree lain cukup memakai cluster yang sudah berjalan (`up` di sana
 akan menolak bila port terpakai). Sandbox Claude Code memblokir shared memory dan bind port Postgres,
 jadi `db:local:*` dan test lokal dijalankan di luar sandbox. Log server: `.local/pg.log`.
+
+**Migrasi & seed dari root.** Pakai `pnpm db:migrate` dan `pnpm db:seed:e1` (turbo `dependsOn: ^build` →
+`@seduhin/contracts` dkk. dibangun dulu). `pnpm --filter @seduhin/api db:migrate` langsung melewati turbo dan gagal
+di checkout bersih (`Cannot find module '@seduhin/contracts'`) kecuali `pnpm build:libs` dijalankan lebih dulu.
+CLI membaca env proses, bukan `.env`: muat dulu, mis. `set -a; . ./.env; set +a` (bash/zsh).

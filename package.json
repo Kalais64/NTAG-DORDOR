@@ -15,6 +15,7 @@
     "test": "turbo run test",
     "test:integration": "turbo run test:integration",
     "db:migrate": "turbo run db:migrate",
+    "db:seed:e1": "turbo run db:seed:e1",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
     "db:local:up": "bash infra/local-pg/local-pg.sh up",
