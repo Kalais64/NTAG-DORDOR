@@ -44,6 +44,11 @@
       "cache": false,
       "env": ["MIGRATOR_DATABASE_URL"]
     },
+    "db:seed:e1": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "passThroughEnv": ["MIGRATOR_DATABASE_URL", "DATABASE_URL", "AUTH_JWT_KEYS"]
+    },
     "dev": {
       "cache": false,
       "persistent": true
