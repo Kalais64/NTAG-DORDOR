@@ -80,6 +80,20 @@ module.exports = {
       to: { path: '^apps/api/src/platform/tenancy/for-seed\\.ts$' },
     },
     {
+      // Memperketat (PLATFORM-011): audit_log append-only, ditulis hanya lewat facade `audit.record`
+      // (platform/audit/index.ts). Melengkapi audit-writers.test.ts (regex) dengan resolusi import sungguhan.
+      // Bukti penolakan: infra/ci/depcruise-negative.sh (dijalankan di CI).
+      name: 'audit-schema-only-audit',
+      severity: 'error',
+      comment:
+        'Tabel audit_log (platform/audit/schema.ts) hanya boleh diimpor dari platform/audit/** dan test; ' +
+        'kode lain menulis audit lewat facade platform/audit (audit.record).',
+      from: {
+        pathNot: ['^apps/api/src/platform/audit/', '^apps/api/test/', '\\.(test|spec)\\.ts$'],
+      },
+      to: { path: '^apps/api/src/platform/audit/schema\\.ts$' },
+    },
+    {
       name: 'no-app-to-app',
       severity: 'error',
       comment: 'App tidak saling import. Kode bersama masuk packages/* (mis. packages/contracts).',
