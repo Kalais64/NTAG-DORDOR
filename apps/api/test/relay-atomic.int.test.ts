@@ -65,9 +65,9 @@ async function state(eventId: string) {
 beforeAll(async () => {
   h = await startHarness();
   admin = await h.db.connect('admin');
-  // Queue dibuat pemilik schema pg-boss (migrator), bukan relay.
+  // Queue dibuat pemilik schema pg-boss (sys_boss, ADR-001 Amandemen 1), bukan relay.
   const owner = new PgBoss({
-    connectionString: h.db.url('migrator'),
+    connectionString: h.db.url('sys_boss'),
     supervise: false,
     schedule: false,
     registerInstance: false,

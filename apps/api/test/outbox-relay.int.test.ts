@@ -98,7 +98,7 @@ beforeAll(async () => {
   h = await startHarness();
   admin = await h.db.connect('admin');
   const owner = new PgBoss({
-    connectionString: h.db.url('migrator'),
+    connectionString: h.db.url('sys_boss'),
     schema: PGBOSS_SCHEMA,
     supervise: false,
     schedule: false,
