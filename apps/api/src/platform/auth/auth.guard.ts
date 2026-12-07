@@ -7,11 +7,14 @@ import type { FastifyRequest } from 'fastify';
 import { ApiException } from '../http/api-exception.js';
 import { setRequestTenant } from '../http/request-context.js';
 import { mintTenantContext } from '../tenancy/tenant-context.js';
+import { TenantDb } from '../tenancy/with-tenant.js';
 import { AUTH_SCHEMES, PUBLIC_ROUTE, setPrincipal } from './auth.decorators.js';
 import type { AuthPrincipal, AuthScheme } from './auth.decorators.js';
 import { DEVICE_STATUS_PORT } from './device-status.port.js';
 import type { DeviceStatusPort } from './device-status.port.js';
 import { TokenService } from './tokens.js';
+import { USER_STATUS_PORT } from './user-status.port.js';
+import type { UserStatus, UserStatusPort } from './user-status.port.js';
 
 const SCHEME_OF: Record<string, AuthScheme> = {
   [AUTH_SCHEME.device.toLowerCase()]: 'device',
@@ -20,15 +23,19 @@ const SCHEME_OF: Record<string, AuthScheme> = {
 
 /**
  * AuthGuard global (ARCHITECTURE §5): satu-satunya sumber `TenantContext` request, dari token yang diverifikasi.
- * Status perangkat dicek di SETIAP request (token perangkat maupun access token PIN) lewat `DeviceStatusPort`,
- * jadi perangkat dicabut / `ver` usang ditolak tanpa menunggu access token kedaluwarsa.
+ * Status perangkat dicek di SETIAP request (token perangkat maupun access token PIN) lewat `DeviceStatusPort`;
+ * request `Bearer` juga mengecek status + penugasan outlet user lewat `UserStatusPort` (CORE_IAM-003). Keduanya
+ * dalam SATU transaksi `withTenant` konteks token, tanpa cache: perangkat dicabut / `ver` usang / staf nonaktif /
+ * dicabut dari outlet ditolak di request berikutnya, tanpa menunggu access token kedaluwarsa.
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
     @Inject(Reflector) private readonly reflector: Reflector,
     @Inject(TokenService) private readonly tokens: TokenService,
+    @Inject(TenantDb) private readonly db: TenantDb,
     @Inject(DEVICE_STATUS_PORT) private readonly devices: DeviceStatusPort,
+    @Inject(USER_STATUS_PORT) private readonly users: UserStatusPort,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -61,10 +68,21 @@ export class AuthGuard implements CanActivate {
       deviceId: claims.did,
       userId,
     });
-    const status = await this.devices.check(ctx, claims.did, claims.ver);
-    if (status === 'revoked') throw new ApiException('DEVICE_REVOKED', 'Perangkat dicabut');
-    if (status === 'stale')
+    // Status dibaca di transaksi, galat dilempar sesudahnya (pembaruan `last_seen_at` perangkat tetap tersimpan).
+    const { device, user } = await this.db.withTenant(ctx, async (tx) => {
+      const d = await this.devices.check(tx, claims.did, claims.ver, claims.oid);
+      const u: UserStatus | undefined =
+        d === 'active' && userId !== undefined
+          ? await this.users.check(tx, userId, claims.oid)
+          : undefined;
+      return { device: d, user: u };
+    });
+    if (device === 'revoked') throw new ApiException('DEVICE_REVOKED', 'Perangkat dicabut');
+    if (device === 'stale')
       throw new ApiException('DEVICE_INVALID', 'Token perangkat tidak berlaku');
+    // Pesan umum (alasan hanya di log adapter): FE kembali ke daftar staf.
+    if (user === 'inactive')
+      throw new ApiException('UNAUTHENTICATED', 'Sesi tidak sah atau kedaluwarsa');
 
     const principal: AuthPrincipal = {
       scheme,

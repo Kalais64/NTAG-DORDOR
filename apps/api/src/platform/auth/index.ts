@@ -4,6 +4,8 @@ export { AuthSchemes, CurrentAuth, Public } from './auth.decorators.js';
 export type { AuthPrincipal, AuthScheme } from './auth.decorators.js';
 export { DEVICE_STATUS_PORT } from './device-status.port.js';
 export type { DeviceStatus, DeviceStatusPort } from './device-status.port.js';
+export { USER_STATUS_PORT } from './user-status.port.js';
+export type { UserStatus, UserStatusPort } from './user-status.port.js';
 export { parseKeyring } from './keyring.js';
 export type { Keyring } from './keyring.js';
 export { TokenService } from './tokens.js';
