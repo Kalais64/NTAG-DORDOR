@@ -13,7 +13,7 @@ export const ERP_MODULES = [CoreDeviceModule, CoreIamModule, CoreShiftModule, Co
 
 /**
  * Akar komposisi: satu-satunya tempat yang merangkai `platform/` dengan modul ERP. Akar = `PlatformModule`
- * (global) yang mengimpor modul ERP, sehingga AuthGuard global melihat `DEVICE_STATUS_PORT` dari core-device.
+ * (global) yang mengimpor modul ERP, sehingga AuthGuard global melihat `DEVICE_STATUS_PORT` (core-device) dan `USER_STATUS_PORT` (core-iam).
  */
 export function appModule(
   config: ApiConfig,

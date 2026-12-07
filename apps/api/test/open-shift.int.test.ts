@@ -10,6 +10,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
 import { appModule } from '../src/app.module.js';
+import { CoreIam } from '../src/modules/core-iam/index.js';
 import { CoreShift } from '../src/modules/core-shift/index.js';
 import { TokenService } from '../src/platform/auth/index.js';
 import { uuidv7 } from '../src/platform/db/uuidv7.js';
@@ -271,12 +272,22 @@ describe('AC4 open-shift.tenant-isolation', () => {
     expect((await shiftRows(id)).rows).toHaveLength(0);
   });
 
-  it('izin dibaca ulang per request: Joko dinonaktifkan → 403 walau access token masih berlaku', async () => {
+  // CORE_IAM-003: staf nonaktif kini ditolak AuthGuard (401) sebelum cek izin; cek status di facade izin tetap
+  // diuji langsung (lapis kedua bila facade dipanggil di luar jalur HTTP).
+  it('Joko dinonaktifkan → 401 UNAUTHENTICATED walau access token masih berlaku; hasPermission → false', async () => {
     await closeAll();
     await admin.query(`update iam."user" set status = 'disabled' where id = $1`, [I.user.Joko]);
     try {
       const res = await open(JOKO, { id: uuidv7() });
-      expect(res.statusCode).toBe(403);
+      expect([res.statusCode, err(res).code]).toEqual([401, 'UNAUTHENTICATED']);
+      const { rows } = await admin.query<{ n: number }>(
+        `select count(*)::int as n from shift.shift where status = 'open'`,
+      );
+      expect(rows[0]?.n).toBe(0);
+      const can = await h.tenantDb.withTenant(forSeed(I.tenant.A), (tx) =>
+        CoreIam.hasPermission(tx, I.user.Joko, I.outlet.A_KMG, 'shift.open'),
+      );
+      expect(can).toBe(false);
     } finally {
       await admin.query(`update iam."user" set status = 'active' where id = $1`, [I.user.Joko]);
     }

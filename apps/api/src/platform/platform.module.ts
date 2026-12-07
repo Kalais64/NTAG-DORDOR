@@ -33,7 +33,7 @@ export interface PlatformOptions {
  * Fondasi bersama (global) sekaligus modul akar: pool role `app`, `TenantDb` (satu-satunya pintu data tenant),
  * jam, setelan platform, token, AuthGuard global, idempotensi, health. Tidak mengimpor modul ERP sendiri
  * (dependency-cruiser `platform-not-to-modules`); modul ERP dirangkai lewat `options.imports` oleh `app.module.ts`.
- * AuthGuard butuh `DEVICE_STATUS_PORT`: tanpa modul penyedianya, app gagal saat startup.
+ * AuthGuard butuh `DEVICE_STATUS_PORT` + `USER_STATUS_PORT`: tanpa modul penyedianya, app gagal saat startup.
  */
 @Global()
 @Module({})
