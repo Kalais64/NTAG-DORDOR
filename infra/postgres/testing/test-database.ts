@@ -2,7 +2,8 @@
 // jadi file test bisa paralel dan diulang tanpa sisa.
 //   - TEST_DATABASE_URL terisi (cluster lokal, `pnpm test:integration:local`): CREATE DATABASE unik di cluster
 //     itu, dikeraskan oleh infra/postgres/init/10-roles.sh (SEDUHIN_INIT_ROLES=0), di-DROP saat stop().
-//     Password role dari env DB_MIGRATOR_PASSWORD / DB_APP_PASSWORD / DB_SYS_RELAY_PASSWORD.
+//     Password role dari env DB_MIGRATOR_PASSWORD / DB_APP_PASSWORD / DB_SYS_RELAY_PASSWORD /
+//     DB_SYS_BOSS_PASSWORD.
 //   - Tidak terisi (CI): container Postgres baru via Testcontainers, image sama dengan docker-compose.yml,
 //     skrip init yang sama.
 import { execFile } from 'node:child_process';
@@ -14,7 +15,7 @@ import { promisify } from 'node:util';
 
 import pg from 'pg';
 
-export type DbRole = 'admin' | 'migrator' | 'app' | 'sys_relay';
+export type DbRole = 'admin' | 'migrator' | 'app' | 'sys_relay' | 'sys_boss';
 
 export interface TestDatabase {
   readonly mode: 'local' | 'testcontainers';
@@ -30,7 +31,7 @@ export interface TestDatabase {
 const INIT_SCRIPT = fileURLToPath(new URL('../init/10-roles.sh', import.meta.url));
 const COMPOSE_FILE = fileURLToPath(new URL('../../../docker-compose.yml', import.meta.url));
 const DEFAULT_PG_BIN = '/opt/homebrew/opt/postgresql@16/bin';
-const APP_ROLES = ['migrator', 'app', 'sys_relay', 'sys_fn'] as const;
+const APP_ROLES = ['migrator', 'app', 'sys_relay', 'sys_fn', 'sys_boss'] as const;
 
 interface Target {
   host: string;
@@ -98,6 +99,7 @@ async function startLocal(adminUrl: string): Promise<TestDatabase> {
     migrator: { user: 'migrator', password: requireEnv('DB_MIGRATOR_PASSWORD') },
     app: { user: 'app', password: requireEnv('DB_APP_PASSWORD') },
     sys_relay: { user: 'sys_relay', password: requireEnv('DB_SYS_RELAY_PASSWORD') },
+    sys_boss: { user: 'sys_boss', password: requireEnv('DB_SYS_BOSS_PASSWORD') },
   };
 
   const adminClient = new pg.Client({ connectionString: adminUrl });
@@ -153,6 +155,7 @@ async function startContainer(): Promise<TestDatabase> {
     migrator: { user: 'migrator', password: 'test-migrator-pw' },
     app: { user: 'app', password: 'test-app-pw' },
     sys_relay: { user: 'sys_relay', password: 'test-relay-pw' },
+    sys_boss: { user: 'sys_boss', password: 'test-boss-pw' },
   };
   const { PostgreSqlContainer } = await import('@testcontainers/postgresql');
   const container = await new PostgreSqlContainer(image)
@@ -163,6 +166,7 @@ async function startContainer(): Promise<TestDatabase> {
       DB_MIGRATOR_PASSWORD: users.migrator.password,
       DB_APP_PASSWORD: users.app.password,
       DB_SYS_RELAY_PASSWORD: users.sys_relay.password,
+      DB_SYS_BOSS_PASSWORD: users.sys_boss.password,
     })
     .withCopyFilesToContainer([
       { source: INIT_SCRIPT, target: '/docker-entrypoint-initdb.d/10-roles.sh', mode: 0o755 },
@@ -177,7 +181,7 @@ async function startContainer(): Promise<TestDatabase> {
   );
 }
 
-/** Database Postgres 16 asli dengan role migrator/app/sys_relay/sys_fn, terisolasi per pemanggilan. */
+/** Database Postgres 16 asli dengan role migrator/app/sys_relay/sys_fn/sys_boss, terisolasi per pemanggilan. */
 export async function startTestDatabase(): Promise<TestDatabase> {
   const adminUrl = process.env.TEST_DATABASE_URL;
   return adminUrl ? startLocal(adminUrl) : startContainer();

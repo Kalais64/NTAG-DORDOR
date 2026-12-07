@@ -2,7 +2,7 @@
 # Uji restore (WAJIB lulus sebelum data kafe nyata masuk; ulangi tiap bulan).
 #  A. WAL-G: base backup terakhir + replay WAL dari disk USB → Postgres sementara (tanpa jaringan).
 #  B. pg_dump: unduh dump terbaru dari Google Drive (rclone crypt) → pg_restore ke Postgres sementara.
-# Keduanya memeriksa: database terbuka, role migrator/app/sys_relay tetap non-superuser & NOBYPASSRLS,
+# Keduanya memeriksa: database terbuka, role migrator/app/sys_relay/sys_boss tetap non-superuser & NOBYPASSRLS,
 # dan jumlah tabel. Hasil dicatat ke $BACKUP_USB_PATH/drill/. Exit 0 hanya bila A dan B lulus.
 set -euo pipefail
 # shellcheck source-path=SCRIPTDIR source=lib.sh
@@ -37,9 +37,9 @@ wait_ready() { # container
 verify() { # container label
   local c=$1 label=$2 bad tables
   bad="$(docker exec "$c" psql -U postgres -d "$DB_NAME" -tAc \
-    "select count(*) from pg_roles where rolname in ('migrator','app','sys_relay')
+    "select count(*) from pg_roles where rolname in ('migrator','app','sys_relay','sys_boss')
        and not rolsuper and not rolbypassrls")"
-  [ "$bad" = "3" ] || die "$label: role migrator/app/sys_relay tidak lengkap atau punya hak berlebih"
+  [ "$bad" = "4" ] || die "$label: role migrator/app/sys_relay/sys_boss tidak lengkap atau punya hak berlebih"
   tables="$(docker exec "$c" psql -U postgres -d "$DB_NAME" -tAc \
     "select count(*) from pg_tables where schemaname not in ('pg_catalog','information_schema')")"
   log "$label: LULUS — $tables tabel, role aman"
@@ -77,7 +77,7 @@ rclone copy "${RCLONE_REMOTE}dumps/$latest" "$work/"
 pw="$(openssl rand -hex 16)"
 docker run -d --name "$dump_ctr" --network none \
   -e POSTGRES_DB="$DB_NAME" -e POSTGRES_PASSWORD="$pw" -e DB_MIGRATOR_PASSWORD="$pw" \
-  -e DB_APP_PASSWORD="$pw" -e DB_SYS_RELAY_PASSWORD="$pw" \
+  -e DB_APP_PASSWORD="$pw" -e DB_SYS_RELAY_PASSWORD="$pw" -e DB_SYS_BOSS_PASSWORD="$pw" \
   -v "$HS_DIR/../postgres/init":/docker-entrypoint-initdb.d:ro \
   "$PG_IMAGE" >/dev/null
 for _ in $(seq 1 60); do

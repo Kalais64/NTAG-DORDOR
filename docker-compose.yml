@@ -13,6 +13,7 @@ services:
       DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?isi DB_MIGRATOR_PASSWORD di .env}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?isi DB_APP_PASSWORD di .env}
       DB_SYS_RELAY_PASSWORD: ${DB_SYS_RELAY_PASSWORD:?isi DB_SYS_RELAY_PASSWORD di .env}
+      DB_SYS_BOSS_PASSWORD: ${DB_SYS_BOSS_PASSWORD:?isi DB_SYS_BOSS_PASSWORD di .env}
       TZ: Asia/Jakarta
     ports:
       # Hanya localhost; jangan buka Postgres ke jaringan.

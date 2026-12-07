@@ -17,6 +17,7 @@ services:
       DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?wajib}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?wajib}
       DB_SYS_RELAY_PASSWORD: ${DB_SYS_RELAY_PASSWORD:?wajib}
+      DB_SYS_BOSS_PASSWORD: ${DB_SYS_BOSS_PASSWORD:?wajib}
       TZ: Asia/Jakarta
       # WAL-G (dibaca archive_command dan skrip backup lewat `docker compose exec`).
       WALG_FILE_PREFIX: /backup/walg

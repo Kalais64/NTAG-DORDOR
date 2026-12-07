@@ -13,6 +13,8 @@
 #   sys_fn    : NOLOGIN NOBYPASSRLS, pemilik fungsi SECURITY DEFINER (ADR-002). migrator menjadi anggota
 #               dengan INHERIT FALSE: hanya bisa mengalihkan kepemilikan fungsi ke sys_fn, tidak mewarisi
 #               haknya. GRANT/REVOKE EXECUTE dilakukan SEBELUM alih pemilik (sesudahnya migrator tidak bisa).
+#   sys_boss  : login pemeliharaan pg-boss (supervise/schedule), pemilik schema pgboss (ADR-001 Amandemen 1).
+#               NOBYPASSRLS, tanpa hak di schema lain. migrator anggota INHERIT FALSE, SET TRUE (pola sys_fn).
 # GRANT per schema/tabel ditulis di migrasi (apps/api/drizzle), bukan di sini.
 #
 # Env:
@@ -20,7 +22,8 @@
 #   SEDUHIN_DATABASES           database (pisah spasi) yang dibuat bila belum ada lalu dikeraskan.
 #                               Default: POSTGRES_DB.
 #   SEDUHIN_INIT_ROLES          1 (default) = buat/selaraskan role; 0 = hanya database.
-#   DB_MIGRATOR_PASSWORD, DB_APP_PASSWORD, DB_SYS_RELAY_PASSWORD  wajib bila SEDUHIN_INIT_ROLES=1.
+#   DB_MIGRATOR_PASSWORD, DB_APP_PASSWORD, DB_SYS_RELAY_PASSWORD, DB_SYS_BOSS_PASSWORD
+#                               wajib bila SEDUHIN_INIT_ROLES=1.
 set -euo pipefail
 
 : "${POSTGRES_USER:?POSTGRES_USER wajib diisi}"
@@ -38,16 +41,18 @@ if [ "$init_roles" = "1" ]; then
   : "${DB_MIGRATOR_PASSWORD:?DB_MIGRATOR_PASSWORD wajib diisi}"
   : "${DB_APP_PASSWORD:?DB_APP_PASSWORD wajib diisi}"
   : "${DB_SYS_RELAY_PASSWORD:?DB_SYS_RELAY_PASSWORD wajib diisi}"
+  : "${DB_SYS_BOSS_PASSWORD:?DB_SYS_BOSS_PASSWORD wajib diisi}"
 
   run_psql "$POSTGRES_DB" \
     -v migrator_pw="$DB_MIGRATOR_PASSWORD" \
     -v app_pw="$DB_APP_PASSWORD" \
-    -v relay_pw="$DB_SYS_RELAY_PASSWORD" <<'SQL'
+    -v relay_pw="$DB_SYS_RELAY_PASSWORD" \
+    -v boss_pw="$DB_SYS_BOSS_PASSWORD" <<'SQL'
 SET client_min_messages = warning;
 
 -- Buat bila belum ada (CREATE ROLE polos = NOLOGIN tanpa hak apa pun), lalu atribut ditegaskan di bawah.
 SELECT format('CREATE ROLE %I', r)
-  FROM unnest(ARRAY['migrator', 'app', 'sys_relay', 'sys_fn']) AS r
+  FROM unnest(ARRAY['migrator', 'app', 'sys_relay', 'sys_fn', 'sys_boss']) AS r
  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r)
 \gexec
 
@@ -60,16 +65,21 @@ ALTER ROLE sys_relay LOGIN PASSWORD :'relay_pw'
   NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 ALTER ROLE sys_fn    NOLOGIN PASSWORD NULL
   NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+ALTER ROLE sys_boss  LOGIN PASSWORD :'boss_pw'
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 
 -- ADR-002: migrator boleh SET ROLE sys_fn (syarat alih pemilik fungsi ke sys_fn) tanpa mewarisi haknya.
 GRANT sys_fn TO migrator WITH INHERIT FALSE, SET TRUE;
+-- ADR-001 Amandemen 1: migrator memasang/upgrade pg-boss lewat SET ROLE sys_boss, tanpa mewarisi haknya.
+GRANT sys_boss TO migrator WITH INHERIT FALSE, SET TRUE;
 
 -- Batas aman default untuk role runtime (bisa di-override per transaksi oleh aplikasi).
 ALTER ROLE app       SET statement_timeout = '30s';
 ALTER ROLE app       SET idle_in_transaction_session_timeout = '60s';
 ALTER ROLE sys_relay SET idle_in_transaction_session_timeout = '60s';
+ALTER ROLE sys_boss  SET idle_in_transaction_session_timeout = '60s';
 SQL
-  echo "init: role migrator/app/sys_relay/sys_fn siap"
+  echo "init: role migrator/app/sys_relay/sys_fn/sys_boss siap"
 fi
 
 for db in $databases; do
@@ -83,7 +93,7 @@ SELECT format('CREATE DATABASE %I OWNER migrator', :'db')
 -- migrator memiliki database; public schema (pg_database_owner) ikut menjadi miliknya.
 ALTER DATABASE :"db" OWNER TO migrator;
 REVOKE ALL ON DATABASE :"db" FROM PUBLIC;
-GRANT CONNECT ON DATABASE :"db" TO app, sys_relay;
+GRANT CONNECT ON DATABASE :"db" TO app, sys_relay, sys_boss;
 
 \connect :"db"
 -- PG15+ sudah mencabut CREATE di public dari PUBLIC; ditegaskan ulang.

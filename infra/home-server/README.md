@@ -4,16 +4,17 @@ Topologi (`docs/KEPUTUSAN.md` §6): Ubuntu + Docker Compose (Postgres 16 + WAL-G
 Cloudflare Tunnel bernama (CLI, tanpa Zero Trust, tanpa port masuk) → `api.seduhin.biz.id`.
 Frontend di Cloudflare Pages. Pindah ke VPS = salin repo + `.env` + disk backup, jalankan langkah yang sama.
 
-| File                                                   | Fungsi                                                                                         |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| `compose.yml`, `postgres.Dockerfile`, `archive-wal.sh` | Postgres 16.16 + WAL-G 3.0.10 (checksum dikunci), archive WAL ke disk USB                      |
-| `../postgres/init/10-roles.sh`                         | Role `migrator` (owner), `app`/`sys_relay` (NOBYPASSRLS, bukan owner) — sama dengan lokal & CI |
-| `scripts/bootstrap-ubuntu.sh`                          | Docker, cloudflared, rclone, ufw (deny incoming), unattended-upgrades, matikan sleep           |
-| `scripts/tunnel-setup.sh`                              | `cloudflared tunnel login/create/route dns` — **founder sendiri, mengubah DNS**                |
-| `scripts/backup-base.sh`                               | Harian: `wal-g backup-push`, retensi 7 full, `wal-verify`, cek archiver                        |
-| `scripts/backup-dump.sh`                               | Harian: `pg_dump -Fc` → USB → Google Drive (rclone `crypt`), retensi 14/30 hari                |
-| `scripts/restore-drill.sh`                             | Restore WAL-G **dan** dump dari Drive ke container sementara + verifikasi                      |
-| `crontab.example`                                      | Jadwal backup & drill                                                                          |
+| File                                                   | Fungsi                                                                                                       |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `compose.yml`, `postgres.Dockerfile`, `archive-wal.sh` | Postgres 16.16 + WAL-G 3.0.10 (checksum dikunci), archive WAL ke disk USB                                    |
+| `../postgres/init/10-roles.sh`                         | Role `migrator` (owner), `app`/`sys_relay`/`sys_boss` (NOBYPASSRLS, bukan owner DB) — sama dengan lokal & CI |
+| `scripts/bootstrap-ubuntu.sh`                          | Docker, cloudflared, rclone, ufw (deny incoming), unattended-upgrades, matikan sleep                         |
+| `scripts/tunnel-setup.sh`                              | `cloudflared tunnel login/create/route dns` — **founder sendiri, mengubah DNS**                              |
+| `scripts/backup-base.sh`                               | Harian: `wal-g backup-push`, retensi 7 full, `wal-verify`, cek archiver                                      |
+| `scripts/backup-dump.sh`                               | Harian: `pg_dump -Fc` → USB → Google Drive (rclone `crypt`), retensi 14/30 hari                              |
+| `scripts/restore-drill.sh`                             | Restore WAL-G **dan** dump dari Drive ke container sementara + verifikasi                                    |
+| `crontab.example`                                      | Jadwal backup & drill                                                                                        |
+| `RUNBOOK-DLQ.md`                                       | Cek job pg-boss di dead letter queue `<handler>.dlq`                                                         |
 
 ## Langkah sekali jalan (founder)
 
@@ -32,6 +33,16 @@ Frontend di Cloudflare Pages. Pindah ke VPS = salin repo + `.env` + disk backup,
 6. `scripts/tunnel-setup.sh` (login browser, buat tunnel, konfirmasi DNS), lalu `docker compose --env-file .env up -d cloudflared`.
 7. `scripts/backup-base.sh && scripts/backup-dump.sh && scripts/restore-drill.sh` → **harus LULUS** sebelum data kafe nyata
    masuk. Pasang `crontab.example` (`sudo install -d -o $USER /var/log/seduhin`).
+
+## Env layanan `api` (saat ditambahkan)
+
+`DATABASE_URL` (`app`), `MIGRATOR_DATABASE_URL` (hanya langkah migrasi), `SYS_RELAY_DATABASE_URL` (`sys_relay`),
+`SYS_BOSS_DATABASE_URL` (`sys_boss`), `OUTBOX_RELAY=on` (wajib di server; `off` hanya test/e2e), `OUTBOX_POLL_MS`,
+`AUTH_JWT_KEYS` — arti & default di `.env.example` root. Host DB = `postgres` (jaringan `internal`), bukan `127.0.0.1`.
+
+**Role baru di volume lama.** Skrip init Docker hanya jalan saat volume kosong. Setelah role ditambah (mis. `sys_boss`):
+isi password-nya di `.env` → `docker compose --env-file .env up -d --wait postgres` (container dibuat ulang dengan env
+baru, data tetap) → `docker compose --env-file .env exec postgres bash /docker-entrypoint-initdb.d/10-roles.sh` (idempoten).
 
 ## Catatan risiko
 
