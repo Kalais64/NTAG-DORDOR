@@ -5,13 +5,17 @@ import {
   E1_DEVICE_CLAIMS,
   E1_IDS,
   E1_PIN_LOGIN_SARI,
+  E1_REFRESH_SARI,
   E1_STAFF,
 } from '../fixtures/e1.js';
 import {
   AccessTokenClaimsSchema,
   DeviceTokenClaimsSchema,
+  LogoutRequestSchema,
   PinLoginRequestSchema,
   PinLoginResponseSchema,
+  RefreshRequestSchema,
+  RefreshResponseSchema,
   StaffListResponseSchema,
 } from './index.js';
 
@@ -65,5 +69,33 @@ describe('iam contracts (CORE_IAM-001)', () => {
     expect(AccessTokenClaimsSchema.safeParse({ ...E1_ACCESS_CLAIMS_SARI, kind: 'x' }).success).toBe(
       false,
     );
+  });
+
+  it('PLATFORM-005: refresh token 43 karakter base64url; body refresh/logout strict; respons membawa refresh token', () => {
+    expect(RefreshResponseSchema.parse(E1_REFRESH_SARI)).toEqual(E1_REFRESH_SARI);
+    const token = E1_PIN_LOGIN_SARI.refreshToken;
+    for (const S of [RefreshRequestSchema, LogoutRequestSchema]) {
+      expect(S.parse({ refreshToken: token })).toEqual({ refreshToken: token });
+      const bad = [
+        {},
+        { refreshToken: token.slice(1) },
+        { refreshToken: `${token}A` },
+        { refreshToken: `${token.slice(1)}=` },
+        { refreshToken: `${token.slice(1)}+` },
+        { refreshToken: token, tenantId: E1_IDS.tenant.A },
+        { refreshToken: token, deviceId: E1_IDS.device.A_SNP_K1 },
+      ];
+      for (const b of bad) expect(S.safeParse(b).success).toBe(false);
+    }
+    // Transisi: boleh tidak ada (mock FE lama), tetapi bila ada harus sah.
+    expect(
+      PinLoginResponseSchema.safeParse({ ...E1_PIN_LOGIN_SARI, refreshToken: 'pendek' }).success,
+    ).toBe(false);
+    expect(
+      PinLoginResponseSchema.safeParse({ ...E1_PIN_LOGIN_SARI, refreshExpiresAt: 'besok' }).success,
+    ).toBe(false);
+    expect(
+      RefreshResponseSchema.safeParse({ ...E1_REFRESH_SARI, refreshExpiresAt: 'besok' }).success,
+    ).toBe(false);
   });
 });
