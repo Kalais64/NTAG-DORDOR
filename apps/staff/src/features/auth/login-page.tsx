@@ -55,6 +55,8 @@ function LoginForm({ device }: { device: DeviceRow }) {
   const [userId, setUserId] = useState<string | null>(null);
   const [pin, setPin] = useState('');
   const [message, setMessage] = useState<string | null>(null);
+  // Dibaca sekali saat layar dibuka: sesi sebelumnya ditolak server (CORE_IAM-003 AC5).
+  const [rejected] = useState(() => session.ended() === 'rejected');
   const auth = { device: device.token };
 
   const staff = useQuery(staffQuery(device));
@@ -89,6 +91,15 @@ function LoginForm({ device }: { device: DeviceRow }) {
 
   return (
     <Shell title="Masuk kasir">
+      {rejected && (
+        <p
+          role="status"
+          className="glass-panel mx-auto w-full max-w-4xl rounded-[20px] px-4 py-3 text-sm font-semibold"
+        >
+          Sesi berakhir atau akses staf dicabut. Pilih nama lalu masukkan PIN. Keranjang tetap
+          tersimpan.
+        </p>
+      )}
       <div className="mx-auto mt-2 grid w-full max-w-4xl gap-4 sm:grid-cols-2">
         <section
           className="glass-panel flex flex-col gap-3 rounded-[28px] p-4"
