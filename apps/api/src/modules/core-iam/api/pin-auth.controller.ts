@@ -1,27 +1,46 @@
 import { Body, Controller, Get, HttpCode, Inject, Post } from '@nestjs/common';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
+  LogoutRequestSchema,
   PinLoginRequestSchema,
   PinLoginResponseSchema,
+  RefreshRequestSchema,
+  RefreshResponseSchema,
   StaffListResponseSchema,
 } from '@seduhin/contracts';
-import type { PinLoginRequest } from '@seduhin/contracts';
+import type { LogoutRequest, PinLoginRequest, RefreshRequest } from '@seduhin/contracts';
 
 import { AuthSchemes, CurrentAuth, TokenService } from '../../../platform/auth/index.js';
 import type { AuthPrincipal } from '../../../platform/auth/index.js';
 import { ApiException } from '../../../platform/http/api-exception.js';
 import { ZodBody, encodeResponse } from '../../../platform/http/zod.js';
+import { AuthSessions } from '../application/auth-sessions.js';
 import { PinLogin } from '../application/pin-login.js';
 import { StaffDirectory } from '../application/staff-directory.js';
 
-/** CORE_IAM-001: daftar staf outlet perangkat + login PIN. Tenant/outlet hanya dari token (AuthGuard). */
+/**
+ * CORE_IAM-001: daftar staf outlet perangkat + login PIN; PLATFORM-005: refresh berotasi + logout (Kunci).
+ * Tenant/outlet/perangkat hanya dari token perangkat (AuthGuard), tidak pernah dari body.
+ */
 @Controller()
 export class PinAuthController {
   constructor(
     @Inject(PinLogin) private readonly pinLogin: PinLogin,
     @Inject(StaffDirectory) private readonly staff: StaffDirectory,
     @Inject(TokenService) private readonly tokens: TokenService,
+    @Inject(AuthSessions) private readonly sessions: AuthSessions,
   ) {}
+
+  /** Access token 15 mnt; klaim disalin dari token perangkat terkini (AuthGuard sudah memeriksa `ver`). */
+  private access(auth: AuthPrincipal, userId: string) {
+    return this.tokens.signAccess({
+      sub: userId,
+      tid: auth.tenantId,
+      oid: auth.outletId,
+      did: auth.deviceId,
+      ver: auth.ver,
+    });
+  }
 
   /** Token perangkat (layar pilih nama) atau access token PIN (memeriksa status perangkat tiap request). */
   @Get('pos/staff')
@@ -40,16 +59,12 @@ export class PinAuthController {
     const res = await this.pinLogin.execute(auth.ctx, body.userId, body.pin);
     switch (res.kind) {
       case 'ok': {
-        const { token } = await this.tokens.signAccess({
-          sub: res.user.id,
-          tid: auth.tenantId,
-          oid: auth.outletId,
-          did: auth.deviceId,
-          ver: auth.ver,
-        });
+        const { token } = await this.access(auth, res.user.id);
         return encodeResponse(PinLoginResponseSchema, {
           accessToken: token,
           expiresIn: ACCESS_TOKEN_TTL_SECONDS,
+          refreshToken: res.session.refreshToken,
+          refreshExpiresAt: res.session.refreshExpiresAt.toISOString(),
           user: res.user,
         });
       }
@@ -64,5 +79,37 @@ export class PinAuthController {
       case 'not_in_outlet':
         throw new ApiException('USER_NOT_IN_OUTLET', 'Staf tidak ditugaskan di outlet ini');
     }
+  }
+
+  /** Semua penolakan sesi → 401 umum (alasan di log), dibalas SETELAH pencabutan + audit ter-commit. */
+  @Post('auth/refresh')
+  @HttpCode(200)
+  @AuthSchemes('device')
+  async refresh(
+    @CurrentAuth() auth: AuthPrincipal,
+    @Body(new ZodBody(RefreshRequestSchema)) body: RefreshRequest,
+  ) {
+    const res = await this.sessions.refresh(auth.ctx, body.refreshToken);
+    if (res.kind !== 'ok') {
+      throw new ApiException('UNAUTHENTICATED', 'Sesi tidak sah atau kedaluwarsa');
+    }
+    const { token } = await this.access(auth, res.userId);
+    return encodeResponse(RefreshResponseSchema, {
+      accessToken: token,
+      expiresIn: ACCESS_TOKEN_TTL_SECONDS,
+      refreshToken: res.session.refreshToken,
+      refreshExpiresAt: res.session.refreshExpiresAt.toISOString(),
+    });
+  }
+
+  /** Tombol Kunci: family dicabut; idempoten (token tak dikenal tetap 204). */
+  @Post('auth/logout')
+  @HttpCode(204)
+  @AuthSchemes('device')
+  async logout(
+    @CurrentAuth() auth: AuthPrincipal,
+    @Body(new ZodBody(LogoutRequestSchema)) body: LogoutRequest,
+  ): Promise<void> {
+    await this.sessions.logout(auth.ctx, body.refreshToken);
   }
 }

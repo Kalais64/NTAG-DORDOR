@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   foreignKey,
+  index,
   integer,
   pgSchema,
   text,
@@ -136,5 +137,54 @@ export const userOutletRole = iamSchema.table(
       columns: [t.tenantId, t.outletId],
       foreignColumns: [outlet.tenantId, outlet.id],
     }).onDelete('cascade'),
+  ],
+);
+
+export const authSessionKind = iamSchema.enum('auth_session_kind', ['backoffice', 'pos_pin']);
+export const authSessionStatus = iamSchema.enum('auth_session_status', [
+  'active',
+  'rotated',
+  'revoked',
+]);
+
+/**
+ * Satu baris per refresh token, satu `family_id` per login (PLATFORM-005, ERD §3); hanya SHA-256 (hex) token disimpan.
+ * `device_id` tanpa FK (tabel core-device, tanpa FK lintas modul). Transisi status dijaga trigger (0008).
+ */
+export const authSession = iamSchema.table(
+  'auth_session',
+  {
+    id: idColumn(),
+    tenantId: tenantIdColumn(),
+    userId: uuid('user_id').notNull(),
+    deviceId: uuid('device_id'),
+    kind: authSessionKind('kind').notNull(),
+    familyId: uuid('family_id').notNull(),
+    refreshTokenHash: text('refresh_token_hash').notNull(),
+    status: authSessionStatus('status').notNull().default('active'),
+    graceUsed: boolean('grace_used').notNull().default(false),
+    rotatedAt: at('rotated_at'),
+    expiresAt: at('expires_at').notNull(),
+    familyExpiresAt: at('family_expires_at').notNull(),
+    revokedAt: at('revoked_at'),
+    ...timestamps(),
+  },
+  (t) => [
+    unique('auth_session_refresh_token_hash_uq').on(t.refreshTokenHash),
+    index('auth_session_family_idx').on(t.tenantId, t.familyId),
+    index('auth_session_user_idx').on(t.tenantId, t.userId),
+    index('auth_session_device_idx').on(t.tenantId, t.deviceId),
+    foreignKey({
+      name: 'auth_session_user_fk',
+      columns: [t.tenantId, t.userId],
+      foreignColumns: [user.tenantId, user.id],
+    }),
+    check('auth_session_hash_ck', sql`${t.refreshTokenHash} ~ '^[0-9a-f]{64}$'`),
+    check('auth_session_pos_device_ck', sql`${t.kind} <> 'pos_pin' or ${t.deviceId} is not null`),
+    check(
+      'auth_session_rotated_ck',
+      sql`(${t.status} <> 'rotated' or ${t.rotatedAt} is not null) and (not ${t.graceUsed} or ${t.rotatedAt} is not null)`,
+    ),
+    check('auth_session_revoked_ck', sql`${t.status} <> 'revoked' or ${t.revokedAt} is not null`),
   ],
 );

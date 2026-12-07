@@ -8,6 +8,10 @@ import type { Tx } from '../tenancy/with-tenant.js';
 const INT_SETTINGS = {
   'auth.pin_max_attempts': { fallback: 5, min: 3, max: 10 },
   'auth.pin_lock_minutes': { fallback: 15, min: 5, max: 60 },
+  // PLATFORM-005: sesi PIN POS (refresh token).
+  'auth.pos_refresh_idle_hours': { fallback: 4, min: 1, max: 12 },
+  'auth.pos_session_max_hours': { fallback: 16, min: 8, max: 24 },
+  'auth.refresh_reuse_grace_seconds': { fallback: 30, min: 0, max: 60 },
 } as const;
 export type IntSettingKey = keyof typeof INT_SETTINGS;
 const KEYS = Object.keys(INT_SETTINGS) as IntSettingKey[];

@@ -1,0 +1,196 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { and, eq, gt, ne, sql } from 'drizzle-orm';
+
+import { audit } from '../../../platform/audit/index.js';
+import {
+  USER_STATUS_PORT,
+  hashRefreshToken,
+  newRefreshToken,
+} from '../../../platform/auth/index.js';
+import type { UserStatusPort } from '../../../platform/auth/index.js';
+import { CLOCK } from '../../../platform/clock/clock.js';
+import type { Clock } from '../../../platform/clock/clock.js';
+import { uuidv7 } from '../../../platform/db/uuidv7.js';
+import { PlatformSettings } from '../../../platform/settings/platform-settings.js';
+import type { IntSettingKey } from '../../../platform/settings/platform-settings.js';
+import { TenantDb } from '../../../platform/tenancy/index.js';
+import type { TenantContext, Tx } from '../../../platform/tenancy/index.js';
+import { authSession } from '../infra/schema.js';
+
+const HOUR = 3_600_000;
+
+export interface IssuedSession {
+  refreshToken: string;
+  /** Batas pakai refresh token ini: min(`expires_at`, `family_expires_at`). */
+  refreshExpiresAt: Date;
+}
+
+/**
+ * Dikembalikan, bukan dilempar: pencabutan family + audit ter-commit dulu, controller membalas 401 sesudahnya.
+ * `invalid` = tak dikenal/tenant lain/perangkat lain/kedaluwarsa/sudah dicabut (tanpa perubahan data); `reuse_detected`
+ * = family dicabut + audit `auth.refresh_reuse`; `revoked` = staf nonaktif → family dicabut + `auth.session_revoked`.
+ */
+export type RefreshResult =
+  | { kind: 'ok'; userId: string; session: IssuedSession }
+  | { kind: 'invalid' | 'reuse_detected' | 'revoked' };
+
+type Session = typeof authSession.$inferSelect;
+type Limits = Record<IntSettingKey, number>;
+
+/**
+ * Sesi PIN POS (PLATFORM-005, ERD §3 `iam.auth_session`): terbit saat login PIN, rotasi sekali pakai, tenggang sekali
+ * untuk kirim ulang jaringan, deteksi pakai ulang → seluruh family `revoked`. Tenant/outlet/perangkat dari konteks
+ * token perangkat (AuthGuard); token di tenant lain tidak terlihat (RLS). Setiap transisi status = UPDATE bersyarat
+ * atomik, jadi permintaan paralel diserialkan oleh kunci baris Postgres (READ COMMITTED).
+ */
+@Injectable()
+export class AuthSessions {
+  private readonly logger = new Logger('AuthSessions');
+
+  constructor(
+    @Inject(TenantDb) private readonly db: TenantDb,
+    @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(PlatformSettings) private readonly settings: PlatformSettings,
+    @Inject(USER_STATUS_PORT) private readonly users: UserStatusPort,
+  ) {}
+
+  /** Family baru saat login PIN sukses, di transaksi login (`tx` konteks token perangkat). */
+  async start(tx: Tx, ctx: TenantContext, userId: string, limits: Limits): Promise<IssuedSession> {
+    const now = this.clock.now();
+    return this.issue(tx, ctx, now, limits, {
+      userId,
+      deviceId: ctx.deviceId ?? null,
+      familyId: uuidv7(),
+      familyExpiresAt: new Date(now.getTime() + limits['auth.pos_session_max_hours'] * HOUR),
+    });
+  }
+
+  async refresh(ctx: TenantContext, refreshToken: string): Promise<RefreshResult> {
+    const hash = hashRefreshToken(refreshToken);
+    const now = this.clock.now();
+    return this.db.withTenant(ctx, async (tx): Promise<RefreshResult> => {
+      const limits = await this.settings.ints(tx);
+      const s = await this.find(tx, ctx, hash);
+      const reject = (reason: string): RefreshResult => {
+        this.logger.warn(`refresh ditolak: ${reason}${s ? ` (sesi ${s.id})` : ''}`);
+        return { kind: 'invalid' };
+      };
+      if (!s) return reject('token tidak dikenal atau perangkat lain');
+      if (s.status === 'revoked') return reject('family sudah dicabut');
+      if (now >= s.familyExpiresAt) return reject('umur maksimum sesi lewat');
+      if (s.status === 'active' && now >= s.expiresAt) return reject('masa diam lewat');
+
+      if ((await this.users.check(tx, s.userId, ctx.outletId ?? '')) === 'inactive') {
+        const n = await this.revokeFamily(tx, s.familyId, now);
+        if (n === 0) return reject('family dicabut permintaan paralel');
+        await audit.record(tx, {
+          action: 'auth.session_revoked',
+          entityType: 'iam.user',
+          entityId: s.userId,
+          after: { familyId: s.familyId, reason: 'user_inactive', revokedSessions: n },
+        });
+        return { kind: 'revoked' };
+      }
+
+      const ok = async () => ({
+        kind: 'ok' as const,
+        userId: s.userId,
+        session: await this.issue(tx, ctx, now, limits, s),
+      });
+      // Rotasi: hanya satu pemenang per token `active`; yang kalah (UPDATE 0 baris) masuk jalur tenggang.
+      if (s.status === 'active') {
+        const [rotated] = await tx
+          .update(authSession)
+          .set({ status: 'rotated', rotatedAt: now, updatedAt: sql`now()` })
+          .where(and(eq(authSession.id, s.id), eq(authSession.status, 'active')))
+          .returning({ id: authSession.id });
+        if (rotated) return ok();
+      }
+      // Tenggang sekali pakai: token `rotated` < N detik memberi pengganti paling banyak satu kali (grace 0 = mati).
+      const graceFrom = new Date(now.getTime() - limits['auth.refresh_reuse_grace_seconds'] * 1000);
+      const [graced] = await tx
+        .update(authSession)
+        .set({ graceUsed: true, updatedAt: sql`now()` })
+        .where(
+          and(
+            eq(authSession.id, s.id),
+            eq(authSession.status, 'rotated'),
+            eq(authSession.graceUsed, false),
+            gt(authSession.rotatedAt, graceFrom),
+          ),
+        )
+        .returning({ id: authSession.id });
+      if (graced) return ok();
+
+      // Pakai ulang: seluruh family dicabut. 0 baris = sudah dicabut pemanggil paralel (audit cukup sekali).
+      const n = await this.revokeFamily(tx, s.familyId, now);
+      if (n === 0) return reject('family dicabut permintaan paralel');
+      await audit.record(tx, {
+        action: 'auth.refresh_reuse',
+        entityType: 'iam.user',
+        entityId: s.userId,
+        result: 'rejected',
+        after: { familyId: s.familyId, sessionId: s.id, revokedSessions: n },
+      });
+      this.logger.warn(
+        `pakai ulang refresh token: family ${s.familyId} dicabut (${String(n)} baris)`,
+      );
+      return { kind: 'reuse_detected' };
+    });
+  }
+
+  /** Tombol Kunci: seluruh family dicabut. Idempoten: token tak dikenal / perangkat lain / sudah dicabut → tanpa efek. */
+  async logout(ctx: TenantContext, refreshToken: string): Promise<void> {
+    const hash = hashRefreshToken(refreshToken);
+    const now = this.clock.now();
+    await this.db.withTenant(ctx, async (tx) => {
+      const s = await this.find(tx, ctx, hash);
+      if (s && s.status !== 'revoked') await this.revokeFamily(tx, s.familyId, now);
+    });
+  }
+
+  /** Token milik perangkat konteks saja (sesi `pos_pin` terikat `device_id`); tenant lain tidak terlihat (RLS). */
+  private async find(tx: Tx, ctx: TenantContext, hash: string): Promise<Session | undefined> {
+    const [s] = await tx.select().from(authSession).where(eq(authSession.refreshTokenHash, hash));
+    if (!s) return undefined;
+    if (s.kind !== 'pos_pin' || s.deviceId !== ctx.deviceId) {
+      this.logger.warn(
+        `refresh token sesi ${s.id} dikirim dari perangkat lain ${ctx.deviceId ?? '-'}`,
+      );
+      return undefined;
+    }
+    return s;
+  }
+
+  private async issue(
+    tx: Tx,
+    ctx: TenantContext,
+    now: Date,
+    limits: Limits,
+    family: Pick<Session, 'userId' | 'deviceId' | 'familyId' | 'familyExpiresAt'>,
+  ): Promise<IssuedSession> {
+    const { token, hash } = newRefreshToken();
+    const expiresAt = new Date(now.getTime() + limits['auth.pos_refresh_idle_hours'] * HOUR);
+    await tx.insert(authSession).values({
+      tenantId: ctx.tenantId,
+      userId: family.userId,
+      deviceId: family.deviceId,
+      kind: 'pos_pin',
+      familyId: family.familyId,
+      refreshTokenHash: hash,
+      expiresAt,
+      familyExpiresAt: family.familyExpiresAt,
+    });
+    const end = Math.min(expiresAt.getTime(), family.familyExpiresAt.getTime());
+    return { refreshToken: token, refreshExpiresAt: new Date(end) };
+  }
+
+  private async revokeFamily(tx: Tx, familyId: string, now: Date): Promise<number> {
+    const rows = await tx
+      .update(authSession)
+      .set({ status: 'revoked', revokedAt: now, updatedAt: sql`now()` })
+      .where(and(eq(authSession.familyId, familyId), ne(authSession.status, 'revoked')))
+      .returning({ id: authSession.id });
+    return rows.length;
+  }
+}

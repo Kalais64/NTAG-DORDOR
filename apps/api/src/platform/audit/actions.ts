@@ -19,6 +19,22 @@ export const AUDIT_ACTIONS = {
     requiresAfter: true,
     writer: 'app',
   },
+  /** PLATFORM-005: pakai ulang refresh token → family dicabut. Pelaku = perangkat pengirim; entity = pemilik sesi. */
+  'auth.refresh_reuse': {
+    entityType: 'iam.user',
+    requiresReason: false,
+    requiresBefore: false,
+    requiresAfter: true,
+    writer: 'app',
+  },
+  /** PLATFORM-005: sesi PIN dicabut server saat refresh (staf nonaktif / dicabut dari outlet). */
+  'auth.session_revoked': {
+    entityType: 'iam.user',
+    requiresReason: false,
+    requiresBefore: false,
+    requiresAfter: true,
+    writer: 'app',
+  },
   /** PLATFORM-004: `platform.provision_tenant` (0005_provision_tenant_fn.sql). */
   'tenant.provision': {
     entityType: 'tenant',

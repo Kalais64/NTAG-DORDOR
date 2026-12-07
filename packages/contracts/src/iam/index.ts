@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { TimestampSchema } from '../common/http.js';
+
 // CORE_IAM-001. Header `Authorization: Device <token>` (perangkat) atau `Bearer <accessToken>` (PIN).
 export const AUTH_SCHEME = { device: 'Device', bearer: 'Bearer' } as const;
 
@@ -34,9 +36,22 @@ export const PinLoginRequestSchema = z.strictObject({
 
 export const ACCESS_TOKEN_TTL_SECONDS = 900;
 
-export const PinLoginResponseSchema = z.object({
+/** Refresh token opaque sekali pakai (PLATFORM-005): 32 byte base64url = 43 karakter; klien simpan di IndexedDB. */
+export const RefreshTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+
+/** `refreshExpiresAt` = batas pakai refresh token (lewat → login PIN ulang); refresh proaktif ±1 mnt sebelum `exp`. */
+const PinSession = {
   accessToken: z.string().min(1),
   expiresIn: z.literal(ACCESS_TOKEN_TTL_SECONDS),
+  refreshToken: RefreshTokenSchema,
+  refreshExpiresAt: TimestampSchema,
+};
+
+/** `POST /auth/pin`. Server SELALU mengirim refresh*; opsional hanya selama transisi (wajib di PR FE PLATFORM-005). */
+export const PinLoginResponseSchema = z.object({
+  ...PinSession,
+  refreshToken: PinSession.refreshToken.optional(),
+  refreshExpiresAt: PinSession.refreshExpiresAt.optional(),
   user: z.object({
     id: z.uuid(),
     displayName: z.string().min(1),
@@ -44,6 +59,18 @@ export const PinLoginResponseSchema = z.object({
     permissions: z.array(z.string()),
   }),
 });
+
+/**
+ * `POST /auth/refresh` · `Authorization: Device <token perangkat yang sama dengan saat login>`. Strict: tenant/outlet
+ * hanya dari token perangkat. 401 `UNAUTHENTICATED` (token tak dikenal/kedaluwarsa/dipakai ulang/staf nonaktif →
+ * `/pos/login` dengan keranjang utuh), `DEVICE_REVOKED`/`DEVICE_INVALID` (perangkat). Satu permintaan sekaligus
+ * (single-flight); kirim ulang token yang sama dalam beberapa detik setelah respons hilang diterima sekali.
+ */
+export const RefreshRequestSchema = z.strictObject({ refreshToken: RefreshTokenSchema });
+export const RefreshResponseSchema = z.object(PinSession);
+
+/** `POST /auth/logout` (tombol Kunci) · header `Device` → 204, idempoten (token tak dikenal tetap 204). */
+export const LogoutRequestSchema = z.strictObject({ refreshToken: RefreshTokenSchema });
 
 /**
  * Klaim payload JWT (tanpa rahasia; tanda tangan hanya diverifikasi server). FE boleh membaca `tid`/`oid`
@@ -74,5 +101,8 @@ export type OutletTimezone = z.output<typeof OutletTimezoneSchema>;
 export type StaffListResponse = z.output<typeof StaffListResponseSchema>;
 export type PinLoginRequest = z.output<typeof PinLoginRequestSchema>;
 export type PinLoginResponse = z.output<typeof PinLoginResponseSchema>;
+export type RefreshRequest = z.output<typeof RefreshRequestSchema>;
+export type RefreshResponse = z.output<typeof RefreshResponseSchema>;
+export type LogoutRequest = z.output<typeof LogoutRequestSchema>;
 export type DeviceTokenClaims = z.output<typeof DeviceTokenClaimsSchema>;
 export type AccessTokenClaims = z.output<typeof AccessTokenClaimsSchema>;

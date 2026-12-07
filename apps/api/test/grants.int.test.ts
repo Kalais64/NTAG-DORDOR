@@ -16,6 +16,7 @@ const NO_DELETE = [
   'shift.business_day',
   'platform.audit_log',
   'platform.outbox_event', // QA-E3-03: outbox = jejak event; app hanya menambah, relay menandai terbit
+  'iam.auth_session', // PLATFORM-005: jejak sesi (deteksi pakai ulang); dicabut lewat status, tidak dihapus
 ];
 /** Pola ledger yang akan datang (refund*, cash_movement): otomatis ikut begitu tabelnya ada. */
 const LEDGER_PATTERN = `^(pos\\.(order|refund)[a-z_]*|pos\\.payment|shift\\.(shift|business_day|cash_movement))$`;

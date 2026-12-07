@@ -7,6 +7,7 @@ import type { ApiErrorSchema } from '../common/http.js';
 import type {
   AccessTokenClaimsSchema,
   PinLoginResponseSchema,
+  RefreshResponseSchema,
   StaffListResponseSchema,
 } from '../iam/index.js';
 import type { CreateCashOrderRequestSchema, CreateCashOrderResponseSchema } from '../pos/orders.js';
@@ -108,6 +109,8 @@ export const E1_ACCESS_CLAIMS_SARI = {
 export const E1_PIN_LOGIN_SARI = {
   accessToken: mockJwt(E1_ACCESS_CLAIMS_SARI),
   expiresIn: 900,
+  refreshToken: 'e1-mock-refresh-sari-000000000000000000000A',
+  refreshExpiresAt: '2026-12-02T05:00:00.000Z',
   user: {
     id: I.user.Sari,
     displayName: 'Sari',
@@ -115,6 +118,14 @@ export const E1_PIN_LOGIN_SARI = {
     permissions: ['shift.open', 'pos.order.create', 'pos.payment.cash'],
   },
 } satisfies Wire<typeof PinLoginResponseSchema>;
+
+/** `POST /auth/refresh` Sari 14 menit setelah login: access token baru +15 mnt, refresh token dirotasi. */
+export const E1_REFRESH_SARI = {
+  accessToken: mockJwt({ ...E1_ACCESS_CLAIMS_SARI, iat: 1796174040, exp: 1796174940 }),
+  expiresIn: 900,
+  refreshToken: 'e1-mock-refresh-sari-000000000000000000000B',
+  refreshExpiresAt: '2026-12-02T05:14:00.000Z',
+} satisfies Wire<typeof RefreshResponseSchema>;
 
 const tax = (o: Partial<OutletTaxSettings>) => ({
   ...DEFAULT_OUTLET_TAX_SETTINGS,
