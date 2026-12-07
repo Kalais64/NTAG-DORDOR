@@ -75,11 +75,25 @@ describe('loadApiConfig — worker event (PLATFORM-007)', () => {
   });
 
   it('OUTBOX_WORKER=off → URL boleh absen; bila ada pun worker tetap mati', () => {
-    expect(loadApiConfig({ ...noBoss, OUTBOX_WORKER: 'off' }).bossDatabaseUrl).toBeUndefined();
-    expect(
-      loadApiConfig({ ...noBoss, OUTBOX_WORKER: 'off', SYS_BOSS_DATABASE_URL: BOSS })
-        .bossDatabaseUrl,
-    ).toBeUndefined();
+    const off = { ...noBoss, OUTBOX_RELAY: 'off', OUTBOX_WORKER: 'off' };
+    expect(loadApiConfig(off).bossDatabaseUrl).toBeUndefined();
+    expect(loadApiConfig({ ...off, SYS_BOSS_DATABASE_URL: BOSS }).bossDatabaseUrl).toBeUndefined();
+  });
+
+  it('OUTBOX_WORKER=off wajib bersama OUTBOX_RELAY=off (relay tanpa queue = batch selalu rollback)', () => {
+    expect(() => loadApiConfig({ ...noBoss, OUTBOX_WORKER: 'off' })).toThrow(/OUTBOX_WORKER/);
+    expect(() =>
+      loadApiConfig({
+        ...noBoss,
+        OUTBOX_RELAY: 'on',
+        OUTBOX_WORKER: 'off',
+        SYS_BOSS_DATABASE_URL: BOSS,
+      }),
+    ).toThrow(/OUTBOX_WORKER/);
+    expect(loadApiConfig({ ...noBoss, OUTBOX_RELAY: 'off', OUTBOX_WORKER: 'off' })).toMatchObject({
+      relayDatabaseUrl: undefined,
+      bossDatabaseUrl: undefined,
+    });
   });
 
   it.each([

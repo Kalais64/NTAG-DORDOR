@@ -46,7 +46,9 @@ export async function runOutboxJob(
       .onConflictDoNothing()
       .returning({ id: processedEvent.id });
     if (fresh.length === 0) return 'duplicate';
-    const out = await h.handle(tx, { ...stored, payload });
+    const { id, tenantId: tenant, outletId, type, version, occurredAt } = stored;
+    const event = { id, tenantId: tenant, outletId, type, version, occurredAt, payload };
+    const out = await h.handle(tx, event);
     if (out instanceof PermanentError) throw out; // rollback efek + processed_event
     return 'done';
   });

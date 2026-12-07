@@ -1,6 +1,5 @@
 import { EVENT_REGISTRY } from '@seduhin/contracts';
 
-import type { StoredOutboxEvent } from '../outbox/index.js';
 import type { Tx } from '../tenancy/with-tenant.js';
 
 /**
@@ -15,8 +14,16 @@ export class OutboxHandlerConfigError extends Error {
   override readonly name = 'OutboxHandlerConfigError';
 }
 
-/** Event untuk handler: baris outbox dengan payload ter-decode ke bentuk domain skema registry. */
-export type OutboxEvent<P = unknown> = Omit<StoredOutboxEvent, 'payload'> & { readonly payload: P };
+/** Event untuk handler: payload sudah di-decode ke bentuk domain skema registry. */
+export interface OutboxEvent<P = unknown> {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly outletId: string | null;
+  readonly type: string;
+  readonly version: number;
+  readonly occurredAt: Date;
+  readonly payload: P;
+}
 
 export interface OutboxHandlerMeta {
   /** `Type@version` di `EVENT_REGISTRY`. */

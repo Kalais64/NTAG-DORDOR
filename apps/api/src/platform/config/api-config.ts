@@ -30,9 +30,12 @@ const EnvSchema = z.object({
 const CheckedEnvSchema = EnvSchema.refine(
   (e) => e.OUTBOX_RELAY === 'off' || e.SYS_RELAY_DATABASE_URL !== undefined,
   { path: ['SYS_RELAY_DATABASE_URL'] },
-).refine((e) => e.OUTBOX_WORKER === 'off' || e.SYS_BOSS_DATABASE_URL !== undefined, {
-  path: ['SYS_BOSS_DATABASE_URL'],
-});
+)
+  .refine((e) => e.OUTBOX_WORKER === 'off' || e.SYS_BOSS_DATABASE_URL !== undefined, {
+    path: ['SYS_BOSS_DATABASE_URL'],
+  })
+  // Worker mati = queue tidak dibuat; relay hidup akan gagal `send` dan me-rollback setiap batch.
+  .refine((e) => e.OUTBOX_WORKER === 'on' || e.OUTBOX_RELAY === 'off', { path: ['OUTBOX_WORKER'] });
 
 export interface ApiConfig {
   port: number;
