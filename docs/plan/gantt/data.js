@@ -4,7 +4,10 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-06 22:01',
+  updated: '2026-12-07 22:53',
+  // Checkpoint terakhir yang SELESAI (merge ke chore) + yang sedang dikerjakan — dibaca di header Gantt.
+  lastStep: 'PLATFORM-011 audit merged (PR #20); PLATFORM-006 relay outbox PR #21 + CORE_IAM-003 PR #22 dalam review',
+  nextSteps: 'PLATFORM-007 worker, PLATFORM-005 refresh token, story gelombang 2 (BA), panduan uji lokal (QA)',
   start: '2026-12-01',
   weeks: 40,
 

@@ -175,6 +175,7 @@ button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(
 
   const long = { day: 'numeric', month: 'long', year: 'numeric' };
   $('#sub').textContent = `Fase → wave → task · tanpa hari libur (tim AI bekerja terus) · data per ${D.updated} · sumber: docs/plan/gantt/data.js`;
+  if (D.lastStep) { const cp = document.createElement('div'); cp.id = 'checkpoint'; cp.style.cssText = 'margin:6px 0 0;font-size:13px;line-height:1.45;white-space:normal'; cp.textContent = `✔ Checkpoint terakhir: ${D.lastStep}` + (D.nextSteps ? ` · ▶ Berikutnya: ${D.nextSteps}` : ''); $('#sub').after(cp); }
 
   // Ringkasan
   const tasksOf = (p) => p.waves.flatMap((w) => w.tasks);
