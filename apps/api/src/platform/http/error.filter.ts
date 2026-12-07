@@ -50,7 +50,8 @@ export class ApiErrorFilter implements ExceptionFilter {
 
   catch(err: unknown, host: ArgumentsHost): void {
     const { status, body, cause } = toApiError(err);
-    if (status >= 500) this.logger.error(err instanceof Error ? (err.stack ?? err.message) : err);
+    if (body.code === 'INTERNAL')
+      this.logger.error(err instanceof Error ? (err.stack ?? err.message) : err);
     if (cause !== undefined) {
       // Penyebab encode gagal (mis. issue Zod pada `details`); tidak ditelan, tidak dikirim ke klien.
       this.logger.error(

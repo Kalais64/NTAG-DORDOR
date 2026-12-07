@@ -48,6 +48,8 @@ export const ERROR_STATUS = {
   IDEMPOTENCY_KEY_REUSED: 422,
   PIN_LOCKED: 423,
   INTERNAL: 500,
+  /** Batas stream SSE outlet/proses tercapai (PLATFORM-008); respons membawa `Retry-After` (detik). */
+  STREAM_LIMIT: 503,
 } as const;
 
 export type ApiErrorCode = keyof typeof ERROR_STATUS;

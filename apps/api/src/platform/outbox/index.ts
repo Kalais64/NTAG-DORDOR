@@ -6,3 +6,5 @@ export { InProcessRelayWaker } from './relay-waker.js';
 export type { RelayWaker } from './relay-waker.js';
 export { OutboxRelayHost } from './relay-host.js';
 export type { RelayPublished } from './relay.js';
+export { publishedEvents } from './published.js';
+export type { PublishedRow } from './published.js';

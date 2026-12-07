@@ -14,6 +14,9 @@ export interface RelayPublished {
   readonly outletId: string | null;
   readonly type: string;
   readonly version: number;
+  readonly occurredAt: Date;
+  /** Payload wire (jsonb); SSE hanya mengambil `ref` lewat proyeksi registry, tidak meneruskannya ke klien. */
+  readonly payload: unknown;
 }
 /** `PgBoss.send`; opsi `db` = koneksi transaksi relay, jadi job ikut commit/rollback (ADR-001 §7). */
 export type JobSender = Pick<PgBoss, 'send'>;
@@ -33,7 +36,7 @@ const PUBLISH_SQL = `with batch as (
   update platform.outbox_event e set seq = batch.seq, published_at = now()
     from batch where e.id = batch.id and e.seq is null
   returning e.id as "eventId", e.tenant_id as "tenantId", e.outlet_id as "outletId", e.type, e.version,
-            e.seq::text as seq`;
+            e.occurred_at as "occurredAt", e.payload, e.seq::text as seq`;
 const STALE_SQL = `select coalesce(min(occurred_at) < now() - interval '30 seconds', false) as stale
   from platform.outbox_event where seq is null`;
 

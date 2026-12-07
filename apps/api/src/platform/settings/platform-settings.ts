@@ -12,6 +12,9 @@ const INT_SETTINGS = {
   'auth.pos_refresh_idle_hours': { fallback: 4, min: 1, max: 12 },
   'auth.pos_session_max_hours': { fallback: 16, min: 8, max: 24 },
   'auth.refresh_reuse_grace_seconds': { fallback: 30, min: 0, max: 60 },
+  // PLATFORM-008: batas stream SSE.
+  'sse.max_streams_per_outlet': { fallback: 20, min: 5, max: 100 },
+  'sse.max_streams_per_process': { fallback: 500, min: 100, max: 5000 },
 } as const;
 export type IntSettingKey = keyof typeof INT_SETTINGS;
 const KEYS = Object.keys(INT_SETTINGS) as IntSettingKey[];
