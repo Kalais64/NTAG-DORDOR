@@ -100,8 +100,9 @@ export async function api<S extends z.ZodType>(path: string, r: Request<S>): Pro
 
   if (!res.ok) {
     const parsed = ApiErrorSchema.safeParse(json);
-    // Token PIN habis/dicabut → kembali ke layar PIN; keranjang tetap di IndexedDB.
-    if (res.status === 401 && 'bearer' in r.auth) session.clear();
+    // Token PIN habis, staf dinonaktifkan/dicabut dari outlet (CORE_IAM-003) → kembali ke layar PIN, tanpa
+    // kirim ulang otomatis; keranjang tetap di IndexedDB.
+    if (res.status === 401 && 'bearer' in r.auth) session.clear('rejected');
     throw new ApiFailure(res.status, parsed.success ? parsed.data : null, rawCodeOf(json));
   }
   const parsed = r.schema.safeParse(json);

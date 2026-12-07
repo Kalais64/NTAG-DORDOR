@@ -52,6 +52,8 @@ const state = {
   tokenGen: 0,
   failed: new Map<string, number>(),
   lockedUntil: new Map<string, number>(),
+  /** Staf yang dinonaktifkan/dicabut dari outlet (CORE_IAM-003). */
+  disabled: new Set<string>(),
 };
 const resetters: (() => void)[] = [];
 
@@ -59,6 +61,7 @@ export function resetMockState() {
   state.tokenGen = 0;
   state.failed.clear();
   state.lockedUntil.clear();
+  state.disabled.clear();
   for (const r of resetters) r();
 }
 export const onReset = (fn: () => void) => resetters.push(fn);
@@ -83,12 +86,27 @@ export interface MockSession {
   userId: string;
   permissions: string[];
 }
+/**
+ * CORE_IAM-003: staf dinonaktifkan/dicabut → token Bearer-nya 401 `UNAUTHENTICATED` pada request berikutnya,
+ * hilang dari `GET /pos/staff`, login PIN 401 `INVALID_CREDENTIALS` tanpa menghitung percobaan.
+ */
+export function disableMockUser(name: string) {
+  const id = Object.keys(USERS).find((k) => USERS[k]?.name === name);
+  if (id) state.disabled.add(id);
+}
+
 /** Access token tiruan: `mock.<gen>.<perangkat>.<userId>`. */
 export function sessionFrom(req: Request): MockSession | Response {
   const [scheme, token = ''] = (req.headers.get('Authorization') ?? '').split(' ');
   const [, gen, device, userId = ''] = token.split('.');
   const u = USERS[userId];
-  if (scheme !== 'Bearer' || gen !== String(state.tokenGen) || !u || !device)
+  if (
+    scheme !== 'Bearer' ||
+    gen !== String(state.tokenGen) ||
+    !u ||
+    !device ||
+    state.disabled.has(userId)
+  )
     return fail('UNAUTHENTICATED');
   return { device: device as DeviceKey, userId, permissions: permissionsOf(u) };
 }
@@ -98,7 +116,12 @@ const permissionsOf = (u: MockUser) =>
 const iamHandlers = [
   http.get('/api/pos/staff', ({ request }) => {
     const d = deviceFrom(request);
-    return d instanceof Response ? d : HttpResponse.json(E1_STAFF[outletOf(d)]);
+    if (d instanceof Response) return d;
+    const list = E1_STAFF[outletOf(d)];
+    return HttpResponse.json({
+      ...list,
+      staff: list.staff.filter((s) => !state.disabled.has(s.id)),
+    });
   }),
 
   http.post('/api/auth/pin', async ({ request }) => {
@@ -108,7 +131,7 @@ const iamHandlers = [
     if (!body.success) return fail('VALIDATION', { issues: [] });
     const { userId, pin } = body.data;
     const u = USERS[userId];
-    if (u?.tenant !== d.charAt(0))
+    if (u?.tenant !== d.charAt(0) || state.disabled.has(userId))
       return fail('INVALID_CREDENTIALS', { attemptsLeft: PIN_POLICY.maxAttempts });
     if (u.outlet !== null && u.outlet !== outletOf(d)) return fail('USER_NOT_IN_OUTLET');
 

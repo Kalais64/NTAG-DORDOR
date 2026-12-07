@@ -1,4 +1,4 @@
-import type { QueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   createRootRouteWithContext,
   createRoute,
@@ -9,13 +9,14 @@ import {
   redirect,
   type RouterHistory,
 } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 
 import { LoginPage } from './features/auth/login-page';
 import { CashierPage } from './features/order/cashier-page';
 import { OpenShiftPage } from './features/shift/open-shift-page';
-import { useCurrentShift } from './features/shift/use-current-shift';
-import { useSession } from './lib/session';
+import { CATALOG_KEY } from './features/order/use-catalog';
+import { SHIFT_KEY, useCurrentShift } from './features/shift/use-current-shift';
+import { session, useSession } from './lib/session';
 
 /** Halaman yang butuh login PIN. 401 di mana pun mengosongkan sesi → kembali ke layar PIN. */
 function RequireSession({ children }: { children: ReactNode }) {
@@ -29,8 +30,27 @@ function RequireShift({ children }: { children: ReactNode }) {
   return current.data?.shift ? children : <Navigate to="/pos/shift/open" />;
 }
 
+/**
+ * Sesi PIN berakhir → buang cache milik token itu (shift, katalog) tanpa refetch. Ditolak server (401: token
+ * habis atau staf dinonaktifkan/dicabut, CORE_IAM-003) → daftar staf diambil ulang agar nama itu hilang.
+ * Keranjang (IndexedDB) tidak disentuh.
+ */
+function SessionCacheReset() {
+  const queryClient = useQueryClient();
+  useEffect(
+    () =>
+      session.subscribe(() => {
+        if (session.get()) return;
+        for (const queryKey of [SHIFT_KEY, CATALOG_KEY]) queryClient.removeQueries({ queryKey });
+        if (session.ended() === 'rejected') queryClient.removeQueries({ queryKey: ['staff'] });
+      }),
+    [queryClient],
+  );
+  return <Outlet />;
+}
+
 const root = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  component: Outlet,
+  component: SessionCacheReset,
   notFoundComponent: () => <Navigate to="/pos" />,
 });
 
