@@ -6,9 +6,12 @@ import { describe, expect, it } from 'vitest';
 import { loadApiConfig } from './api-config.js';
 
 const der = generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'der' });
+const BOSS = 'postgres://sys_boss:x@127.0.0.1:5433/seduhin_dev';
+// Worker (PLATFORM-007) dikonfigurasi di BASE agar test relay hanya menguji relay.
 const BASE = {
   DATABASE_URL: 'postgres://app:x@127.0.0.1:5433/seduhin_dev',
   AUTH_JWT_KEYS: `k1:${der.toString('base64')}`,
+  SYS_BOSS_DATABASE_URL: BOSS,
 };
 const RELAY = 'postgres://sys_relay:x@127.0.0.1:5433/seduhin_dev';
 
@@ -53,5 +56,38 @@ describe('loadApiConfig — relay outbox', () => {
     }
     expect(msg).toMatch(/SYS_RELAY_DATABASE_URL/);
     expect(msg).not.toContain('rahasia');
+  });
+});
+
+describe('loadApiConfig — worker event (PLATFORM-007)', () => {
+  const noBoss = {
+    DATABASE_URL: BASE.DATABASE_URL,
+    AUTH_JWT_KEYS: BASE.AUTH_JWT_KEYS,
+    SYS_RELAY_DATABASE_URL: RELAY,
+  };
+
+  it('SYS_BOSS_DATABASE_URL wajib bila OUTBOX_WORKER tidak diset (default on)', () => {
+    expect(() => loadApiConfig(noBoss)).toThrow(/SYS_BOSS_DATABASE_URL/);
+    expect(() => loadApiConfig({ ...noBoss, OUTBOX_WORKER: 'on' })).toThrow(
+      /SYS_BOSS_DATABASE_URL/,
+    );
+    expect(loadApiConfig({ ...noBoss, SYS_BOSS_DATABASE_URL: BOSS }).bossDatabaseUrl).toBe(BOSS);
+  });
+
+  it('OUTBOX_WORKER=off → URL boleh absen; bila ada pun worker tetap mati', () => {
+    expect(loadApiConfig({ ...noBoss, OUTBOX_WORKER: 'off' }).bossDatabaseUrl).toBeUndefined();
+    expect(
+      loadApiConfig({ ...noBoss, OUTBOX_WORKER: 'off', SYS_BOSS_DATABASE_URL: BOSS })
+        .bossDatabaseUrl,
+    ).toBeUndefined();
+  });
+
+  it.each([
+    ['OUTBOX_WORKER', 'false'],
+    ['SYS_BOSS_DATABASE_URL', 'http://sys_boss@127.0.0.1/seduhin'],
+  ])('nilai tidak valid %s=%j ditolak saat parse', (key, value) => {
+    expect(() => loadApiConfig({ ...noBoss, SYS_BOSS_DATABASE_URL: BOSS, [key]: value })).toThrow(
+      new RegExp(key),
+    );
   });
 });
