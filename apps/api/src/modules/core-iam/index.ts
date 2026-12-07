@@ -1,5 +1,6 @@
 // Facade publik core-iam. Modul lain, seed, CLI, dan akar komposisi hanya mengimpor dari sini
 // (bukan domain/, application/, atau infra/).
+import { createOutlet } from './application/create-outlet.js';
 import { outletClock } from './application/outlet-clock.js';
 import { outletCode } from './application/outlet-code.js';
 import { hasPermission } from './application/permissions.js';
@@ -18,6 +19,7 @@ export type {
 } from './domain/default-roles.js';
 export { syncSystemRoles } from './application/sync-system-roles.js';
 export { TenantDefaultsAdapter } from './infra/tenant-defaults.adapter.js';
+export { OutletCreatorAdapter } from './infra/outlet-creator.adapter.js';
 export { CoreIamModule } from './core-iam.module.js';
 export { OutletNotFoundError } from './application/outlet-clock.js';
 export type { OutletClock } from './application/outlet-clock.js';
@@ -30,4 +32,6 @@ export const CoreIam = {
   outletCode,
   /** User aktif dan peran efektifnya di outlet memegang izin (mis. `shift.open`), dibaca ulang per panggilan. */
   hasPermission,
+  /** Buat outlet `setup` (kunci kuota, audit, `OutletCreated@1`); penolakan = `{ok:false, code}` teraudit. */
+  createOutlet,
 } as const;
