@@ -72,6 +72,7 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-06 | chore/ai-team-planning | #15 | CORE_POS-003 | Item baru selalu terlihat + total ringkas (e2e WebKit CI hijau) | merged |
 | 2026-12-06 | chore/ai-team-planning | #16 | ADR-003, ADR-004 | ADR offline + cetak Diterima; CLAUDE.md: open bill dilarang offline | merged |
 | 2026-12-06 | chore/ai-team-planning | db4a11e (#20) | PLATFORM-011 | audit.record + katalog aksi + redaksi (review 2 putaran) | merged |
+| 2026-12-07 | chore/ai-team-planning | ffff86d (#22) | CORE_IAM-003 | Cek status user per request (nonaktif/dicabut outlet → 401), +1 query; U1 port check(tx) diterima | merged |
 
 ## 3. Log run agen
 | Tanggal | Story/tugas | Peran | Token | Durasi | Siklus review | Hasil | Catatan |
