@@ -7,7 +7,7 @@ import { NIL_UUID } from '../src/platform/tenancy/tenant-context.js';
 import { forSeed } from '../src/platform/tenancy/for-seed.js';
 import { count } from './provisioning-support.js';
 import { makeOutlet, makeTenant, outletArgs, outletCli, rows } from './outlet-support.js';
-import { startHarness } from './support.js';
+import { sqlState, startHarness } from './support.js';
 import type { Harness } from './support.js';
 
 let h: Harness;
@@ -215,6 +215,37 @@ describe('cli.outlet.tenant-isolation (AC3)', () => {
         return rs[0]?.n;
       });
       expect(nil).toBe(0);
+    }
+  });
+
+  it('sentinel UUID nol: app dengan GUC nol → SELECT 0 baris + INSERT ditolak; migrator membaca baris sentinel saja', async () => {
+    const app = await h.db.connect('app');
+    try {
+      await app.query('begin');
+      await app.query(`select set_config('app.tenant_id', $1, true)`, [NIL_UUID]);
+      const seen = await app.query(`select count(*)::int as n from platform.audit_log`);
+      expect(seen.rows).toEqual([{ n: 0 }]);
+      const state = await sqlState(
+        app.query(
+          `insert into platform.audit_log (id, tenant_id, action, entity_type, entity_id)
+           values (gen_random_uuid(), $1, 'tenant.resolve', 'tenant', 'x')`,
+          [NIL_UUID],
+        ),
+      );
+      expect(state).toBe('42501');
+    } finally {
+      await app.query('rollback');
+      await app.end();
+    }
+
+    const migrator = await h.db.connect('migrator');
+    try {
+      const { rows: rs } = await migrator.query<{ tenant_id: string }>(
+        `select distinct tenant_id from platform.audit_log`,
+      );
+      expect(rs).toEqual([{ tenant_id: NIL_UUID }]); // baris tenant nyata tetap tidak terlihat
+    } finally {
+      await migrator.end();
     }
   });
 

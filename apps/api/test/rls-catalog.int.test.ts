@@ -477,8 +477,27 @@ describe('pagar hak & policy tambahan (review supervisor PLATFORM-001)', () => {
         where (select oid from pg_roles where rolname = 'migrator') = any(p.polroles)
         order by 1`,
     );
-    expect(rows.map((r) => r.fqn)).toEqual(['platform.platform_setting', 'platform.tenant']);
-    expect(rows.filter((r) => r.has_tenant || !ALLOWLIST.includes(r.fqn))).toEqual([]);
+    // Pengecualian ber-review (Adendum 3 A.2, supervisor): migrator membaca HANYA baris audit sentinel UUID nol.
+    const SENTINEL = 'platform.audit_log';
+    expect(rows.map((r) => r.fqn)).toEqual([
+      SENTINEL,
+      'platform.platform_setting',
+      'platform.tenant',
+    ]);
+    expect(
+      rows.filter((r) => r.fqn !== SENTINEL && (r.has_tenant || !ALLOWLIST.includes(r.fqn))),
+    ).toEqual([]);
+    const { rows: sentinel } = await admin.query(
+      `select policyname, cmd, qual from pg_policies
+        where schemaname = 'platform' and tablename = 'audit_log' and 'migrator' = any(roles)`,
+    );
+    expect(sentinel).toEqual([
+      {
+        policyname: 'audit_sentinel_operator_read',
+        cmd: 'SELECT',
+        qual: "(tenant_id = '00000000-0000-0000-0000-000000000000'::uuid)",
+      },
+    ]);
   });
 
   it('M8: role runtime (app, sys_relay, sys_fn, sys_boss) tanpa UPDATE/DELETE/TRUNCATE pada tabel append-only', async () => {

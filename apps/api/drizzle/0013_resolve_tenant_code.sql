@@ -19,6 +19,18 @@ CREATE POLICY sentinel_audit_insert ON platform.audit_log FOR INSERT TO sys_fn
   WITH CHECK (tenant_id = '00000000-0000-0000-0000-000000000000'
               AND action IN ('tenant.resolve') AND actor_label = 'platform-cli');
 
+-- ── Sentinel UUID nol (review supervisor atas Adendum 3 A.2):
+-- (1) GUC app.tenant_id = UUID nol diperlakukan sebagai "tanpa konteks" → semua policy `app` (tenant_id =
+--     current_tenant_id()) memberi 0 baris dan menolak INSERT baris UUID nol. Tetap SQL STABLE tanpa SET/SECURITY
+--     DEFINER agar bisa di-inline; GRANT tetap (CREATE OR REPLACE mempertahankan ACL).
+CREATE OR REPLACE FUNCTION platform.current_tenant_id() RETURNS uuid
+  LANGUAGE sql STABLE PARALLEL SAFE
+  AS $$ SELECT nullif(nullif(pg_catalog.current_setting('app.tenant_id', true), ''),
+                      '00000000-0000-0000-0000-000000000000')::uuid $$;
+-- (2) Operator membaca audit sentinel lewat shell server (`migrator`, NOBYPASSRLS + FORCE): hanya baris UUID nol.
+CREATE POLICY audit_sentinel_operator_read ON platform.audit_log FOR SELECT TO migrator
+  USING (tenant_id = '00000000-0000-0000-0000-000000000000');
+
 -- ── platform.platform_setting: kunci batas resolve per jam; default ERD §5 (60/jam, rentang 10–600).
 CREATE POLICY resolve_setting_read ON platform.platform_setting FOR SELECT TO sys_fn
   USING (key = 'cli.resolve_max_per_hour');
