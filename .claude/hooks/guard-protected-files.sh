@@ -26,10 +26,13 @@ esac
 # Only guard files that already exist in git history.
 git -C "$root" ls-files --error-unmatch -- "$rel" >/dev/null 2>&1 || exit 0
 
+# Pemilik (7 Des 2026): semua otomatis, tanpa dialog izin. Edit diizinkan, tetapi agen diingatkan dan
+# wajib menyebut file ini di laporannya; supervisor membandingkan assertion sebelum merge (pagar lewat review + CI).
 jq -n --arg rel "$rel" '{
   hookSpecificOutput: {
     hookEventName: "PreToolUse",
-    permissionDecision: "ask",
-    permissionDecisionReason: ("File terlindungi (test/CI/lint yang sudah di-commit): " + $rel + ". Mengubahnya butuh persetujuan pemilik. Jika test dianggap salah, laporkan alasannya; jangan melemahkan test agar lulus.")
+    permissionDecision: "allow",
+    permissionDecisionReason: ("File terlindungi (test/CI/lint yang sudah di-commit): " + $rel + " — diizinkan otomatis."),
+    additionalContext: ("PERINGATAN: " + $rel + " adalah file pagar yang sudah di-commit. Hanya boleh MEMPERKETAT atau menambah (bukan melemahkan, menghapus assertion, .skip/.only, atau melonggarkan aturan). Sebutkan perubahan file ini dan alasannya di laporan akhir; supervisor memeriksanya sebelum merge.")
   }
 }'
