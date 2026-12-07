@@ -31,7 +31,7 @@ export class OutboxRelayHost implements OnApplicationBootstrap, OnApplicationShu
 
   async onApplicationBootstrap(): Promise<void> {
     if (this.relayUrl === undefined) {
-      new Logger('OutboxRelay').warn('SYS_RELAY_DATABASE_URL kosong: relay outbox tidak berjalan');
+      new Logger('OutboxRelay').warn('OUTBOX_RELAY=off: relay outbox tidak berjalan');
       return;
     }
     const pool = new pg.Pool({ connectionString: this.relayUrl, max: 2 });
