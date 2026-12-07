@@ -4,10 +4,10 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-07 23:09',
+  updated: '2026-12-08 03:47',
   // Checkpoint terakhir yang SELESAI (merge ke chore) + yang sedang dikerjakan — dibaca di header Gantt.
-  lastStep: 'Paket devops CI (PR #23: persist-credentials false, ringkasan flaky, aturan depcruise audit, db:seed:e1 root) MERGED; sebelumnya PLATFORM-006 (#21), panduan uji lokal (#24)',
-  nextSteps: 'Dalam review/berjalan (terhenti limit akun utama): PLATFORM-005 refresh token PR #27, story gelombang 2 PR #26, PLATFORM-008 SSE, CORE_IAM-004, FE CORE_IAM-003; akun2: PLATFORM-007',
+  lastStep: 'PLATFORM-005 refresh token BE (PR #27: rotasi atomik, deteksi pakai ulang → cabut family + audit; 222/222 integrasi, 4 mutan tertangkap) MERGED; review PM story gelombang 2 (PR #26) selesai',
+  nextSteps: 'Review supervisor PR #26 + ADR-002 Adendum 3; berjalan: PLATFORM-008 SSE, CORE_IAM-004 outlet, FE CORE_IAM-003 → FE PLATFORM-005; akun2: PLATFORM-007 worker',
   start: '2026-12-01',
   weeks: 40,
 
@@ -88,7 +88,7 @@ window.SEDUHIN_GANTT = {
       waves: [
         {
           id: 'W1.1', name: 'Platform lanjutan & provisioning', tasks: [
-            { name: 'Platform: audit, relay outbox, worker pg-boss, ModuleGuard, refresh token, SSE (PLATFORM-005..011)', owner: 'Backend + DevOps', planW: [2, 3], status: 'active', progress: 45, stories: ['PLATFORM-005','PLATFORM-006','PLATFORM-007','PLATFORM-008','PLATFORM-009','PLATFORM-010','PLATFORM-011'], note: 'PLATFORM-011 (#20), CORE_IAM-003 (#22, FE AC5 menyusul), PLATFORM-006 (#21) MERGED; PLATFORM-006 relay outbox PR #21 menunggu review (kuota akun utama 91%, akun kedua perlu login ulang). Story APPROVED + merged (PR #17, 6 Des). Urutan PM: 011 → 006 → 007 → CORE_IAM-004 → 009 → CORE_POS-004 → 010; CORE_IAM-003 → 005 → 008. Prasyarat: pagar E3 (PR #19) merge dulu' },
+            { name: 'Platform: audit, relay outbox, worker pg-boss, ModuleGuard, refresh token, SSE (PLATFORM-005..011)', owner: 'Backend + DevOps', planW: [2, 3], status: 'active', progress: 55, stories: ['PLATFORM-005','PLATFORM-006','PLATFORM-007','PLATFORM-008','PLATFORM-009','PLATFORM-010','PLATFORM-011'], note: 'PLATFORM-011 (#20), CORE_IAM-003 (#22, FE AC5 menyusul), PLATFORM-006 (#21), PLATFORM-005 BE (#27, FE menyusul) MERGED. Story APPROVED + merged (PR #17, 6 Des). Urutan PM: 011 → 006 → 007 → CORE_IAM-004 → 009 → CORE_POS-004 → 010; CORE_IAM-003 → 005 → 008. Prasyarat: pagar E3 (PR #19) merge dulu' },
             { name: 'PLATFORM-004 provisioning tenant (CLI) — G1-0', owner: 'Backend + DevOps', planW: [1, 1], actual: ['2026-12-03', '2026-12-04'], status: 'done', progress: 100, stories: ['PLATFORM-004'], note: 'Merged lewat PR #4' },
           ],
         },
