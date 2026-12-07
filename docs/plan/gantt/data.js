@@ -4,9 +4,9 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-07 23:01',
+  updated: '2026-12-07 23:07',
   // Checkpoint terakhir yang SELESAI (merge ke chore) + yang sedang dikerjakan — dibaca di header Gantt.
-  lastStep: 'PLATFORM-006 relay outbox MERGED (PR #21) + panduan uji lokal pemilik docs/qa/UJI-LOKAL.md (PR #24), setelah CORE_IAM-003 (#22)',
+  lastStep: 'Paket devops CI (PR #23: persist-credentials false, ringkasan flaky, aturan depcruise audit, db:seed:e1 root) MERGED; sebelumnya PLATFORM-006 (#21), panduan uji lokal (#24)',
   nextSteps: 'PLATFORM-007 worker (akun2), PLATFORM-005 refresh token, CORE_IAM-004 buat outlet CLI, story gelombang 2 (BA), devops batch-1',
   start: '2026-12-01',
   weeks: 40,

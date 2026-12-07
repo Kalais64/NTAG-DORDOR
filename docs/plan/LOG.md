@@ -75,6 +75,8 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-07 | chore/ai-team-planning | ffff86d (#22) | CORE_IAM-003 | Cek status user per request (nonaktif/dicabut outlet → 401), +1 query; U1 port check(tx) diterima | merged |
 | 2026-12-07 | chore/ai-team-planning | 7078aed (#21) | PLATFORM-006 | Relay outbox seq + outbox.add + EVENT_REGISTRY, sys_relay minimal | merged |
 | 2026-12-07 | chore/ai-team-planning | af0b160 (#24) | QA | Panduan uji lokal pemilik docs/qa/UJI-LOKAL.md (diverifikasi dari checkout bersih) | merged |
+| 2026-12-07 | chore/ai-team-planning | c2f18f13 (#23) | devops | CI persist-credentials false, ringkasan Playwright flaky, aturan depcruise audit-schema, generator kunci bash 3.2, root db:seed:e1 | merged |
+| 2026-12-07 | chore/ai-team-planning | 86a96ee | .claude | Hook file terlindungi: izinkan otomatis (permintaan pemilik), peringatan + review supervisor tetap | pushed |
 
 ## 3. Log run agen
 | Tanggal | Story/tugas | Peran | Token | Durasi | Siklus review | Hasil | Catatan |
