@@ -78,6 +78,7 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-07 | chore/ai-team-planning | c2f18f13 (#23) | devops | CI persist-credentials false, ringkasan Playwright flaky, aturan depcruise audit-schema, generator kunci bash 3.2, root db:seed:e1 | merged |
 | 2026-12-07 | chore/ai-team-planning | 86a96ee | .claude | Hook file terlindungi: izinkan otomatis (permintaan pemilik), peringatan + review supervisor tetap | pushed |
 | 2026-12-08 | chore/ai-team-planning | 084d8d8 (#27) | backend | PLATFORM-005 refresh token: iam.auth_session (0007/0008, RLS+FORCE, tanpa DELETE, trigger transisi), rotasi atomik + tenggang sekali pakai, reuse/staf nonaktif → cabut family + audit; U1/U2 diterima spv; FE + wajibkan field menyusul | merged |
+| 2026-12-08 | chore/ai-team-planning | 735a86d (#28) | frontend | CORE_IAM-003 AC5 FE: 401 Bearer → akhiri sesi PIN tanpa retry, cache shift/katalog dibuang, keranjang Dexie tetap; MSW hanya DEV; Galaxy+iPad | merged |
 
 ## 3. Log run agen
 | Tanggal | Story/tugas | Peran | Token | Durasi | Siklus review | Hasil | Catatan |
