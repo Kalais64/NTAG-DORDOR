@@ -46,6 +46,10 @@ flowchart LR
   setelan pajak hanya berlaku untuk order baru.
 - **BR-01-9** Identitas login = **akun global** (email + kata sandi) yang punya keanggotaan di satu atau lebih tenant. Setelah login,
   pengguna memilih tenant dari keanggotaannya; token hanya memuat tenant yang keanggotaannya terverifikasi server.
+  Kata sandi minimal 15 karakter (setelan platform `auth.password_min_length`, rentang 15–64; NIST SP 800-63B-4 untuk sandi faktor
+  tunggal), tanpa aturan komposisi, ditolak bila ada di daftar sandi umum atau memuat email/nama brand. Salah kata sandi 10× (setelan
+  `auth.password_max_attempts`, 5–100) → akun dikunci 15 menit (`auth.password_lock_minutes`, 5–1.440). Kata sandi sementara (provisioning,
+  reset operator) wajib diganti sebelum akses apa pun; ganti/reset kata sandi mengakhiri sesi backoffice lain akun itu (CORE_IAM-005/006/008).
   Staf POS boleh tanpa akun global: pilih nama + PIN 6 digit (aturan sistem) di perangkat terpasang. Salah PIN
   sebanyak batas percobaan (default 5, rentang 3–10) → PIN terkunci selama durasi kunci (default 15 menit, rentang 5–60) atau dibuka lebih awal
   oleh pemegang izin `iam.pin.unlock` (BR-01-6, teraudit); batas dan durasi = setelan platform `auth.pin_*` yang diatur admin Seduhin (parameter keamanan, sama untuk semua kafe).
@@ -58,8 +62,11 @@ flowchart LR
 - **BR-01-10** Pairing: manager membuat kode sekali pakai (aturan sistem) untuk outlet tertentu; masa berlaku default 10 menit
   (rentang 5–30) dan batas percobaan default 5 (rentang 3–10), setelan platform yang diatur admin Seduhin. Server menukarnya lewat
   fungsi teraudit. Kode tenant/outlet saja tidak pernah memberi akses.
-- **BR-01-11** Satu perangkat terpasang ke tepat satu outlet. Perangkat yang dicabut tidak bisa login lagi; order tunai offline yang
-  dibuat sebelum waktu pencabutan tetap diterima saat sinkron dengan flag `device_revoked`.
+- **BR-01-11** Satu perangkat terpasang ke tepat satu outlet. Pencabutan ada dua jenis (ADR-003 #11): **pensiun** (`retiring`) — hanya
+  sinkron antrean yang diterima sampai antrean kosong atau masa kuras habis (default 72 jam, dapat diatur Owner per outlet, rentang 1–168),
+  lalu `revoked`; **dicuri** — langsung `revoked`, semua request ditolak, antrean di perangkat dianggap hilang (Manager mencatat kas
+  manual), dan staf yang login PIN di perangkat itu dalam jendela offline wajib reset PIN. Perangkat yang dicabut tidak bisa login lagi;
+  order tunai yang dibuat sebelum waktu pencabutan tetap diterima saat sinkron dengan flag `device_revoked`.
 - **BR-01-12** Kunci BYO disimpan terenkripsi, hanya owner yang mengubah, ditampilkan tersamar, tidak pernah dikirim ke perangkat.
   Metode Midtrans aktif hanya setelah verifikasi kunci berhasil.
 - **BR-01-13** Status langganan: `past_due` → banner peringatan selama masa tenggang (default 7 hari, rentang 0–30), operasi normal;

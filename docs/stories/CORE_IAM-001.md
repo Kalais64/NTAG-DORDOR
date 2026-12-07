@@ -1,5 +1,5 @@
 # CORE_IAM-001 — Login PIN kasir di perangkat terpasang + lockout
-**Modul:** CORE_IAM (+ AuthGuard & `DeviceStatusPort` di `platform/auth`, adapter di core-device) · **BP:** BP-03.S1, BR-01-9, BR-01-11 · **Estimasi:** ≤1 hari agen · **Status:** Approved
+**Modul:** CORE_IAM (+ AuthGuard & `DeviceStatusPort` di `platform/auth`, adapter di core-device) · **BP:** BP-03.S1, BR-01-9, BR-01-11 · **Estimasi:** ≤1 hari agen · **Status:** Approved (E1) · Amandemen ADR-003 di akhir: Draft (review)
 **Dependensi:** PLATFORM-001 · **Dibutuhkan oleh:** CORE_SHIFT-001 (`CoreIam.outletClock`), CORE_CATALOG-001, CORE_POS-002, CORE_POS-003
 **Konteks (≤5):** `CLAUDE.md`, `BP-01` (BR-01-9/11), `ERD.md` §4–5, `E1-seed.md`, `ARCHITECTURE.md` §4–5.
 
@@ -72,3 +72,22 @@ PR BE dan PR FE terpisah (METODE §Prinsip 4); PR FE mulai dari kontrak PR 1 den
 **Di luar scope:** refresh token & `auth_session` (story berikut; E1 meminta PIN ulang saat 401), buka kunci oleh manager + blokir gagal beruntun + throttle perangkat (CORE_IAM-002),
 tolak token staf nonaktif (CORE_IAM-003), PIN offline,
 UI pairing & endpoint cabut perangkat, login backoffice email.
+
+## Amandemen ADR-003 (rev. 2026-12-07) — Definition of Ready F1-OFF & G1-10
+Aturan E1 di atas tetap berlaku sampai story yang membangun delta ini merge (pairing G1-3 untuk D1–D3, F1-OFF untuk D4–D5). AC3 tidak berubah:
+perangkat `revoked` atau `ver` usang selalu 401, termasuk untuk sinkron.
+
+| # | Delta | Aturan |
+|---|---|---|
+| D1 | Status `retiring` | `DeviceStatusPort.check` → `'active' \| 'retiring' \| 'revoked' \| 'stale'`. `retiring` (pensiun, `retiring_at` jam server): hanya `POST /auth/device-sync` dan `POST /pos/sync/*` diterima; endpoint lain → 401 `DEVICE_RETIRING`. Menjadi `revoked` (`revoke_reason=retired`) saat perangkat melapor `pending_offline_count` = 0 **dan** `attention_count` = 0, atau saat `retiring_at` + `outlet_device_settings.retire_drain_hours` (default 72 j) lewat — ditulis core-device pada pemeriksaan berikutnya, dan pemeriksaan memperlakukannya `revoked` sejak tenggat walau belum ditulis |
+| D2 | Rotasi tanpa menaikkan `ver` | Token perangkat `exp` 90 hari (konstanta). `POST /auth/pin` sukses online dengan sisa umur token perangkat < 60 hari → respons menambah `deviceToken` (klaim sama, `ver` sama, `exp` baru); token lama tetap sah sampai `exp`, jadi antrean tidak macet. `token_version` **tidak** naik saat rotasi. Token kedaluwarsa → 401 `DEVICE_INVALID` → pairing ulang |
+| D3 | Cabut "dicuri" | Satu transaksi core-device: `revoked` + `revoke_reason=stolen` + `token_version`+1, lalu `CoreIam.revokeDeviceSessions(tx, deviceId, { stolen: true })`: semua `auth_session` perangkat itu `revoked`; staf yang punya `auth_session` `pos_pin` di perangkat itu dibuat dalam `auth.offline_pin_window_hours` terakhir (jam server) → `pin_reset_required = true` + audit `auth.pin_reset_required` per staf. Login PIN staf itu di perangkat mana pun → 423 `PIN_RESET_REQUIRED` sampai PIN direset (CORE_IAM-007); `GET /pos/staff` menampilkan `pinStatus: 'reset_required'` |
+| D4 | Token sinkron | `POST /auth/device-sync` (header `Device`, perangkat `active`/`retiring`) → JWT 15 mnt `{scope: 'pos.sync', tid, oid, did, ver}` tanpa `sub`, hanya diterima `POST /pos/sync/{shift-open,order-cash,offline-log}` (endpoint lain → 403 `FORBIDDEN`). Setiap penukaran diaudit `auth.device_sync_token`; batas `outlet_device_settings.device_sync_max_per_hour` (default 30) per perangkat per jam, dihitung dari audit itu → 429 `RATE_LIMITED {retryAt}` |
+| D5 | Laporan perangkat | `POST /device/heartbeat {appVersion, pendingOfflineCount, attentionCount}` (header `Device` atau Bearer, ≥ tiap 60 dtk saat online) menulis `app_version`, kedua hitungan, `counts_reported_at`, `last_seen_at` |
+
+| # | Given / When / Then (test di story pembangun) | Test |
+|---|---|---|
+| B1 | **Given** A·SNP·K1 `retiring` **When** `GET /pos/catalog` → 401 `DEVICE_RETIRING`; `POST /auth/device-sync` → 200 **Then** pada `retiring_at` + 72 j + 1 dtk (jam palsu) device-sync → 401 `DEVICE_REVOKED`, status `revoked`; dengan `retire_drain_hours` 24 (non-default) tenggat 24 j; heartbeat `pending 0, attention 0` → `revoked` seketika | `device-status.retiring` |
+| B2 | **Given** token K1 sisa 59 hari **When** login PIN online **Then** respons berisi `deviceToken` baru ber-`ver` sama, token lama tetap 200; sisa 61 hari → tanpa `deviceToken`; token lewat `exp` → 401 `DEVICE_INVALID` | `device-token.rotation` |
+| B3 | **Given** Sari dan Rina login PIN di K1 < 24 j lalu, Bima 30 j lalu **When** K1 dicabut "dicuri" **Then** `token_version` +1, semua sesi K1 `revoked`, Sari & Rina `pin_reset_required` (2 audit), Bima tidak; device-sync K1 → 401; Sari login di K2 → 423 `PIN_RESET_REQUIRED`. **Isolasi tenant:** pencabutan K1 (A) tidak mengubah sesi/staf tenant B | `device-revoke.stolen` |
+| B4 | **Given** token `pos.sync` K1 **When** `POST /pos/orders` atau `GET /pos/catalog` → 403; penukaran ke-31 dalam 1 jam → 429 + 31 audit (30 ok, 1 rejected). Token `pos.sync` B·SNP·K1 tidak bisa menulis ke outlet A (tenant hanya dari token) | `device-sync.scope`, `device-sync.rate-limit` |
