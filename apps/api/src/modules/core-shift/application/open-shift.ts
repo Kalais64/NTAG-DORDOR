@@ -1,13 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { PERMISSION, SHIFT_OPENED, ShiftOpenedV1Schema } from '@seduhin/contracts';
-import type { OpenShiftRequest } from '@seduhin/contracts';
-import { z } from 'zod';
+import { PERMISSION, SHIFT_OPENED } from '@seduhin/contracts';
+import type { OpenShiftRequest, ShiftOpenedV1 } from '@seduhin/contracts';
 
 import type { AuthPrincipal } from '../../../platform/auth/index.js';
 import { CLOCK } from '../../../platform/clock/clock.js';
 import type { Clock } from '../../../platform/clock/clock.js';
 import { ApiException } from '../../../platform/http/api-exception.js';
-import { outboxEvent } from '../../../platform/outbox/schema.js';
+import { outbox } from '../../../platform/outbox/index.js';
 import { TenantDb } from '../../../platform/tenancy/index.js';
 import type { Tx } from '../../../platform/tenancy/index.js';
 import { CoreIam } from '../../core-iam/index.js';
@@ -84,12 +83,9 @@ export class OpenShift {
         throw idUnavailable(); // ID dipakai baris yang tidak terlihat RLS
       }
       const shift: ShiftRecord = { ...row, businessDate, openedOffline: false, status: 'open' };
-      await tx.insert(outboxEvent).values({
-        tenantId,
-        outletId,
-        type: SHIFT_OPENED.type,
-        version: SHIFT_OPENED.version,
-        payload: z.encode(ShiftOpenedV1Schema, {
+      await outbox.add(tx, {
+        ...SHIFT_OPENED,
+        payload: {
           shiftId: shift.id,
           outletId,
           deviceId,
@@ -98,7 +94,7 @@ export class OpenShift {
           openingFloat,
           openedBy: userId,
           openedAt: openedAt.toISOString(),
-        }),
+        } satisfies ShiftOpenedV1,
       });
       return { created: true, shift };
     });

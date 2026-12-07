@@ -15,7 +15,18 @@ const EnvSchema = z.object({
   /** Keyring JWT `kid:<base64 PKCS#8 Ed25519>[,…]`, kunci pertama aktif (CORE_IAM-001). Wajib, tanpa default. */
   AUTH_JWT_KEYS: z.string().min(1),
   API_IDEMPOTENCY_LOCK_TIMEOUT_MS: z.coerce.number().int().min(10).max(60_000).default(5000),
+  /** Login `sys_relay` untuk relay outbox (PLATFORM-006). Wajib kecuali `OUTBOX_RELAY=off`. */
+  SYS_RELAY_DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }).optional(),
+  /** `off` hanya untuk test/e2e tanpa relay (event tidak terbit). */
+  OUTBOX_RELAY: z.enum(['on', 'off']).default('on'),
+  /** Poll cadangan relay; bangun utama = in-process setelah commit. */
+  OUTBOX_POLL_MS: z.coerce.number().int().min(100).max(60_000).default(1000),
 });
+/** Lupa set URL relay = gagal start, bukan event yang diam-diam tak pernah terbit. */
+const CheckedEnvSchema = EnvSchema.refine(
+  (e) => e.OUTBOX_RELAY === 'off' || e.SYS_RELAY_DATABASE_URL !== undefined,
+  { path: ['SYS_RELAY_DATABASE_URL'] },
+);
 
 export interface ApiConfig {
   port: number;
@@ -24,12 +35,15 @@ export interface ApiConfig {
   corsOrigins: string[];
   idempotencyLockTimeoutMs: number;
   keyring: Keyring;
+  /** `undefined` = relay dimatikan eksplisit (`OUTBOX_RELAY=off`). */
+  relayDatabaseUrl: string | undefined;
+  outboxPollMs: number;
 }
 
 export const API_CONFIG = Symbol('API_CONFIG');
 
 export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
-  const parsed = EnvSchema.safeParse(env);
+  const parsed = CheckedEnvSchema.safeParse(env);
   if (!parsed.success) {
     const fields = parsed.error.issues.map((i) => i.path.join('.')).join(', ');
     throw new Error(`Konfigurasi API tidak valid: ${fields}`);
@@ -44,5 +58,7 @@ export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
       .filter((o) => o !== ''),
     idempotencyLockTimeoutMs: e.API_IDEMPOTENCY_LOCK_TIMEOUT_MS,
     keyring: parseKeyring(e.AUTH_JWT_KEYS),
+    relayDatabaseUrl: e.OUTBOX_RELAY === 'off' ? undefined : e.SYS_RELAY_DATABASE_URL,
+    outboxPollMs: e.OUTBOX_POLL_MS,
   };
 }

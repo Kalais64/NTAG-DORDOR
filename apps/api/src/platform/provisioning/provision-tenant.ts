@@ -12,7 +12,7 @@ import { sql } from 'drizzle-orm';
 
 import { generateTempPassword, hashArgon2id } from '../crypto/argon2id.js';
 import { uuidv7 } from '../db/uuidv7.js';
-import { outboxEvent } from '../outbox/schema.js';
+import { outbox } from '../outbox/index.js';
 import type { TenantDb } from '../tenancy/with-tenant.js';
 import { forProvisioning } from './for-provisioning.js';
 import type { TenantDefaultsPort } from './tenant-defaults.port.js';
@@ -82,13 +82,7 @@ export class ProvisionTenant {
         ownerUserId,
         provisionedAt: this.now().toISOString(),
       };
-      await tx.insert(outboxEvent).values({
-        id: uuidv7(),
-        tenantId,
-        type: TENANT_PROVISIONED.type,
-        version: TENANT_PROVISIONED.version,
-        payload,
-      });
+      await outbox.add(tx, { ...TENANT_PROVISIONED, payload });
       return {
         ok: true,
         tenantId,
