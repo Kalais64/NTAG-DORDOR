@@ -111,7 +111,12 @@ describe('redactSecrets: nilai non-polos dinormalisasi ke JSON dulu (review supe
 
 describe('katalog action', () => {
   it('isi awal = action yang dipakai di apps/api; lookup tidak tertipu prototipe', () => {
-    expect(Object.keys(AUDIT_ACTIONS).sort()).toEqual(['auth.pin_locked', 'tenant.provision']);
+    expect(Object.keys(AUDIT_ACTIONS).sort()).toEqual([
+      'auth.pin_locked',
+      'auth.refresh_reuse',
+      'auth.session_revoked',
+      'tenant.provision',
+    ]);
     expect(auditActionSpec('tenant.provision')?.writer).toBe('sys_fn');
     expect(auditActionSpec('toString')).toBeUndefined();
     expect(auditActionSpec('__proto__')).toBeUndefined();

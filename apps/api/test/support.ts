@@ -88,6 +88,18 @@ export const FIXTURES: Record<string, (t: TenantIds, n: number) => Row> = {
     role_id: t.role,
     outlet_id: n === 1 ? t.outlet : null,
   }),
+  // PLATFORM-005: hash SHA-256 hex (64) unik dari dua UUID.
+  'iam.auth_session': (t) => ({
+    id: uuidv7(),
+    tenant_id: t.tenant,
+    user_id: t.user,
+    device_id: uuidv7(),
+    kind: 'pos_pin',
+    family_id: uuidv7(),
+    refresh_token_hash: (uuidv7() + uuidv7()).replaceAll('-', ''),
+    expires_at: day(),
+    family_expires_at: day(),
+  }),
   'device.device': (t, n) => ({
     id: uuidv7(),
     tenant_id: t.tenant,

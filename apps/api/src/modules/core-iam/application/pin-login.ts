@@ -9,6 +9,8 @@ import { PlatformSettings } from '../../../platform/settings/platform-settings.j
 import type { TenantContext } from '../../../platform/tenancy/index.js';
 import { TenantDb } from '../../../platform/tenancy/index.js';
 import { rolePermission, user } from '../infra/schema.js';
+import { AuthSessions } from './auth-sessions.js';
+import type { IssuedSession } from './auth-sessions.js';
 import { effectiveRole } from './permissions.js';
 
 export interface LoggedInUser {
@@ -19,7 +21,7 @@ export interface LoggedInUser {
 }
 
 export type PinLoginResult =
-  | { kind: 'ok'; user: LoggedInUser }
+  | { kind: 'ok'; user: LoggedInUser; session: IssuedSession }
   | { kind: 'invalid'; attemptsLeft: number }
   | { kind: 'locked'; lockedUntil: Date }
   | { kind: 'not_in_outlet' };
@@ -28,7 +30,7 @@ export type PinLoginResult =
  * Login PIN kasir (CORE_IAM-001, BR-01-9/11). Tenant/outlet dari konteks token perangkat. Urutan: user di tenant
  * (RLS) → penugasan outlet (403, tanpa menghitung) → kunci (423, tidak diperpanjang) → argon2id → satu
  * `UPDATE … RETURNING` atomik yang menghitung salah PIN / mengunci / mereset. Hasil dikembalikan, bukan dilempar,
- * agar penambahan hitungan + audit tetap ter-commit saat respons 401/423.
+ * agar penambahan hitungan + audit tetap ter-commit saat respons 401/423. Sukses → family refresh token baru.
  */
 @Injectable()
 export class PinLogin {
@@ -36,6 +38,7 @@ export class PinLogin {
     @Inject(TenantDb) private readonly db: TenantDb,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(PlatformSettings) private readonly settings: PlatformSettings,
+    @Inject(AuthSessions) private readonly sessions: AuthSessions,
   ) {}
 
   async execute(ctx: TenantContext, userId: string, pin: string): Promise<PinLoginResult> {
@@ -95,8 +98,10 @@ export class PinLogin {
         return { kind: 'locked', lockedUntil: cur?.lockedUntil ?? lockUntil };
       }
       if (ok) {
+        // Family sesi baru di transaksi yang sama dengan reset hitungan salah PIN (PLATFORM-005).
         return {
           kind: 'ok',
+          session: await this.sessions.start(tx, ctx, u.id, found.limits),
           user: {
             id: u.id,
             displayName: u.displayName,

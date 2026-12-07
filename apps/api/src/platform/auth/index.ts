@@ -9,4 +9,5 @@ export type { UserStatus, UserStatusPort } from './user-status.port.js';
 export { parseKeyring } from './keyring.js';
 export type { Keyring } from './keyring.js';
 export { TokenService } from './tokens.js';
+export { hashRefreshToken, newRefreshToken } from './refresh-token.js';
 export type { AccessClaimsInput, DeviceClaimsInput } from './tokens.js';

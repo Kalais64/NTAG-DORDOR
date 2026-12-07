@@ -26,6 +26,9 @@ const I = E1_IDS;
 export const E1_PLATFORM_SETTINGS: Record<string, number | string> = {
   'auth.pin_max_attempts': 5,
   'auth.pin_lock_minutes': 15,
+  'auth.pos_refresh_idle_hours': 4,
+  'auth.pos_session_max_hours': 16,
+  'auth.refresh_reuse_grace_seconds': 30,
   'auth.offline_pin_window_hours': 24,
   'pairing.code_ttl_minutes': 10,
   'pairing.max_attempts': 5,

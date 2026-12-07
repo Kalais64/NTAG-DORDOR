@@ -3,7 +3,7 @@
 //   search_path). Menangkap `set_config(…, false)` di mana pun, termasuk di dalam withTenant.
 // QA-E3-02 — `tenantId`/`outletId` di body setiap endpoint POST → 400 VALIDATION (bukan 500 / diterima).
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { ApiErrorSchema } from '@seduhin/contracts';
+import { ApiErrorSchema, RefreshTokenSchema } from '@seduhin/contracts';
 import { E1_IDS, E1_ORDER } from '@seduhin/contracts/fixtures/e1';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -44,10 +44,20 @@ const call = (method: 'GET' | 'POST', url: string, authorization: string, payloa
       headers: { authorization, 'idempotency-key': uuidv7() },
     });
 
+const PIN_LOGIN = { userId: I.user.Sari, pin: '111111' };
+/** Refresh token baru (login PIN Sari di K1) untuk satu panggilan refresh/logout. */
+const refreshBody = async (): Promise<[auth: string, body: object]> => {
+  const auth = `Device ${device.A ?? ''}`;
+  const res = await call('POST', '/api/auth/pin', auth, PIN_LOGIN);
+  const { refreshToken } = res.json<{ refreshToken: unknown }>();
+  return [auth, { refreshToken: RefreshTokenSchema.parse(refreshToken) }];
+};
+
 /** Satu panggilan sah per endpoint POST (tenant A); test menambah kunci tenant/outlet ke body-nya. */
 const POSTS: Record<string, () => Promise<[auth: string, body: object]>> = {
-  '/api/auth/pin': () =>
-    Promise.resolve([`Device ${device.A ?? ''}`, { userId: I.user.Sari, pin: '111111' }]),
+  '/api/auth/pin': () => Promise.resolve([`Device ${device.A ?? ''}`, PIN_LOGIN]),
+  '/api/auth/refresh': refreshBody,
+  '/api/auth/logout': refreshBody,
   // K2: K1 sudah punya shift terbuka (dibuka di awal test pool) → buka lagi di K1 = 409.
   '/api/shifts/open': async () => [
     await bearer({ ...SARI, did: I.device.A_SNP_K2 }),
@@ -94,7 +104,7 @@ describe('QA-E3-01 koneksi pool bersih setelah request', () => {
       expect((await call('POST', '/api/shifts/open', auth, { id: uuidv7() })).statusCode).toBe(201);
       for (const r of routes()) {
         const [method = 'GET', url = ''] = r.split(' ');
-        const useDevice = url === '/api/pos/staff' || url === '/api/auth/pin';
+        const useDevice = url === '/api/pos/staff' || url.startsWith('/api/auth/');
         await call(
           method as 'GET' | 'POST',
           url,
