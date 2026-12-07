@@ -34,6 +34,7 @@
         "DB_MIGRATOR_PASSWORD",
         "DB_APP_PASSWORD",
         "DB_SYS_RELAY_PASSWORD",
+        "DB_SYS_BOSS_PASSWORD",
         "SEDUHIN_PG_BIN",
         "AUTH_JWT_KEYS"
       ]
