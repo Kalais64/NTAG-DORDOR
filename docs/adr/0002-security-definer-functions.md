@@ -87,6 +87,41 @@ aktif/nonaktif modul per outlet (G1-11, C4). Daftar story: `docs/BACKLOG.md`.
    sambil mengaktifkan turunannya, atau dua reset kata sandi) berjalan berurutan, sehingga cek matrix BR-01-3 dan audit
    `before`/`after` tidak dibalap. Rate-limit di dalam fungsi `sys_fn` tetap memakai lock per `action` (Adendum 1 butir 2).
 
+## Adendum 3 — 2026-12-08 · **DRAF** (usulan PM dari CORE_IAM-004/005; menunggu uji supervisor + persetujuan orchestrator)
+Sumber `TenantContext` di luar token/job/CLI-baru dan baris audit tanpa tenant. Berlaku untuk CORE_IAM-004 (A) dan CORE_IAM-005/006/008 (B).
+Tidak ada pintu transaksi baru: semua tulisan tenant tetap lewat `withTenant`; fungsi `sys_fn` tanpa konteks tenant dipanggil sebagai
+**satu statement autocommit** di pool `app` tanpa `set_config`, sebelum `withTenant` dibuka, agar audit/hitungannya tidak ikut rollback.
+
+**A. CLI operator pada tenant yang ada (melengkapi Adendum 2)**
+1. `forOperator(tenantId)` di `platform/provisioning` (masuk `MINT_ALLOWED`) hanya menerima keluaran resolver `resolve_tenant_code`; konteks
+   tanpa outlet; outlet hanya lewat `outletId` eksplisit (PLATFORM-006/011). Dipakai CORE_IAM-004, PLATFORM-010, CORE_IAM-008, G1-11.
+2. **Sentinel UUID nol** untuk audit yang belum/tidak punya tenant (resolve gagal, kunci akun, ganti sandi wajib): `platform.tenant` CHECK
+   `id <> UUID nol`; `mintTenantContext` menolak UUID nol, jadi baris itu tidak terlihat `withTenant` mana pun. Baris UUID nol **hanya
+   ditulis fungsi `sys_fn`** lewat policy INSERT `TO sys_fn WITH CHECK (tenant_id = UUID nol AND action IN (<daftar fungsi itu>))`; `app`
+   tidak pernah. Dibaca operator lewat shell server (`migrator`), tidak lewat API.
+3. Lock kuota/invarian lintas baris tinggal di **facade modul pemilik** (mis. `iam.outlet-quota:<tenant>`), bukan di CLI, agar jalur UI kelak ikut terlindungi.
+
+**B. Login backoffice (akun global) — sumber `TenantContext` keempat**
+4. `forLogin(membership)` di `platform/auth` (masuk `MINT_ALLOWED`) membangun konteks `{tenantId, userId}` tanpa outlet/perangkat. Argumen
+   bertipe bermerek `VerifiedMembership` yang hanya bisa dibuat parser keluaran fungsi `account_memberships`/`account_login_record` di
+   `platform/account` (test sumber: konstruktor hanya di sana; `forLogin` hanya dipanggil use case login, select-tenant, dan ganti sandi wajib).
+   `tenantId` dari body (`select-tenant`) hanya pemilih; konteks selalu dari keluaran fungsi untuk `accountId` yang sudah lolos argon2id
+   atau tiket bertanda tangan (`aid` + `tokenVersion`). Fungsi hanya mengembalikan keanggotaan `active` pada tenant yang tidak `closed`.
+5. Konteks `forLogin` hanya untuk transaksi penerbitan sesi: baca `iam.user` (harus `active`), tulis `auth_session`, audit
+   `auth.backoffice_login`. Setelah sesi terbit, konteks berikutnya selalu dari token (`tid`), seperti biasa.
+6. **Pengecualian butir 3 Keputusan untuk fungsi login** (`account_login_lookup/record`, `account_auth_state`): (a) `lookup` boleh
+   mengembalikan `password_hash` satu akun yang diminta, karena argon2id diverifikasi di API; (b) audit per panggilan diganti hitungan
+   gagal di baris akun (`failed_login_count` → `login_locked_until`, rate-limit per kunci = akun) + audit saat terkunci (UUID nol) + audit
+   sesi terbit (tenant). Rate-limit per IP di tepi (Cloudflare) dan API. Fungsi yang **mengubah** akun (`account_change_password`,
+   `account_reset_password`) tetap mengaudit setiap panggilan.
+7. Penegakan: test katalog butir 5 Keputusan mencakup semua fungsi `account_*`/resolver (pemilik `sys_fn`, `search_path`, EXECUTE hanya
+   `app`); test sumber membatasi pemanggil fungsi `account_*` ke `platform/account/` (dan `platform/provisioning/` untuk reset operator).
+
+*Alternatif ditolak:* (i) token login sementara berisi `tid` lalu konteks "dari token" — tetap butuh membership yang diverifikasi, hanya
+memindahkan masalah dan menambah jenis token; (ii) fungsi `sys_fn` yang menulis `auth_session` sendiri — memperluas hak `sys_fn` ke tabel
+tenant dan menduplikasi logika rotasi PLATFORM-005; (iii) tabel audit platform terpisah untuk baris tanpa tenant — tabel/GRANT/redaksi
+kedua untuk ±3 action, ditinjau ulang bila action UUID nol > 10 atau saat UI admin (Adendum 1 butir 5).
+
 ## Sumber
 1. PostgreSQL 16, Row Security Policies (`FORCE ROW LEVEL SECURITY` untuk owner; `BYPASSRLS`):
    https://www.postgresql.org/docs/16/ddl-rowsecurity.html

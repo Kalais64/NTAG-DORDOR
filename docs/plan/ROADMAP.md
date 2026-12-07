@@ -41,13 +41,13 @@ KDS tiket saja → rekap harian. Seleksi fitur F1–F8 (FEATURES §7, supervisor
 | Blok Fase 1 | Sebelum → sesudah F1–F8 |
 |---|---|
 | Platform lanjutan (refresh, relay `seq` ×2, SSE, ModuleGuard, audit) + PLATFORM-004 + buka kunci PIN (F1-IAM-1) + cek status user (F1-IAM-2) + job idempotensi (F1-PLT-7) | 7 → 10 |
-| G1 onboarding (G1-1..7, G1-5b, G1-9, G1-10 ×2, G1-11; G1-8 = AC) | 10 → 12 |
+| G1 onboarding (G1-1..7, G1-5b, G1-9, G1-10 ×2, G1-11; G1-8 = AC; G1-2 dipecah IAM-005/006, 8 Des) | 10 → 12 → 13 |
 | CATALOG (modifier ×2, stok habis; jalur tulis harga outlet ditunda, F4) | 4 → 3 |
 | POS (modifier di keranjang, diskon, open bill ×2, QRIS statis/EDC, void, refund) + CASL outlet | 8 |
 | SHIFT (kas masuk/keluar, tutup shift + `ShiftTenderPort` ×2) | 3 |
 | Offline (snapshot Dexie, antrean + sinkron ×2, buka shift/PIN offline, cetak lokal) | 5 |
 | REPORT ×2 (+ ekspor CSV selama pilot) · KDS layar ×2 + tiket · TABLE_QR ±6 | 2 → 3 · 3 · 6 |
-| **Total** (48 + 4 − 1 + 2; di luar 9 story E1) | **48 → 53 (52 sebelum go-live)** |
+| **Total** (48 + 4 − 1 + 2 + 1; di luar 9 story E1) | **48 → 53 → 54 (53 sebelum go-live)** |
 
 **Kalibrasi 5 Des** (`EVAL-SPRINT-00.md` §4–5): batas kapasitas = **kuota token mingguan** 2 akun, bukan jam kerja. Minggu 1: 10 story
 Done (9 E1 + PLATFORM-004) memakai ±125/200 pp → 10 × 200/125 = ±16/mg (beban non-story dianggap tetap) → × 0,85 ÷ 1,3 ÷ 1,25 → Fase 1
@@ -57,10 +57,11 @@ Rumus: Fase 1 efektif mulai mg 2,5 (setelah E3), tanpa hari libur, +1 mg kesiapa
 
 | Skenario: sisa (sebelum go-live, termasuk PLATFORM-004) | 6/mg | **8/mg** | 10/mg |
 |---|---|---|---|
-| Tanpa pangkas lanjutan: 51 (52) | mg 12 (Ramadan) | mg 9–10 (±1–8 Feb, mepet Ramadan) | mg 8–9 |
-| Pangkas ke-1 QR: 45 (46) | mg 11 (Ramadan) | **jendela 27 Jan–2 Feb 2027 (mg 9)** | mg 8 |
-| QR + KDS tiket saja: 43 (44) | mg 10–11 (awal Ramadan) | mg 8–9 | mg 7–8 |
+| Tanpa pangkas lanjutan: 52 (53) | mg 12 (Ramadan) | mg 9–10 (±1–8 Feb, mepet Ramadan) | mg 8–9 |
+| Pangkas ke-1 QR: 46 (47) | mg 11 (Ramadan) | **jendela 27 Jan–2 Feb 2027 (mg 9)** | mg 8 |
+| QR + KDS tiket saja: 44 (45) | mg 10–11 (awal Ramadan) | mg 8–9 | mg 7–8 |
 
+_8 Des: +1 story (G1-2 → CORE_IAM-005 + 006) = +0,13 mg pada 8/mg; jendela per skenario tidak bergeser._
 Ramadan ±8 Feb–9/10 Mar 2027. **Gerbang scope mg 4 (28 Des)**, sah hanya bila mg 2–4 memuat ≥1 story offline/SSE/cetak Done (bila tidak:
 hitung pesimis 6/mg); laju nyata mg 2–4: ≥9,5/mg → QR tetap · 6–9,5 → pangkas QR (default) ·
 5–6 → + KDS tiket saja (hanya bila kafe pilot bersedia go-live awal Ramadan) · <5 → go-live setelah Lebaran (16 Mar 2027, mg 16).
