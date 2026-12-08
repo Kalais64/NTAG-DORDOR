@@ -11,6 +11,7 @@ const BOSS = 'postgres://sys_boss:x@127.0.0.1:5433/seduhin_dev';
 const BASE = {
   DATABASE_URL: 'postgres://app:x@127.0.0.1:5433/seduhin_dev',
   AUTH_JWT_KEYS: `k1:${der.toString('base64')}`,
+  LOGIN_LOG_HMAC_KEY: Buffer.alloc(32, 7).toString('base64'),
   SYS_BOSS_DATABASE_URL: BOSS,
 };
 const RELAY = 'postgres://sys_relay:x@127.0.0.1:5433/seduhin_dev';
@@ -63,6 +64,7 @@ describe('loadApiConfig — worker event (PLATFORM-007)', () => {
   const noBoss = {
     DATABASE_URL: BASE.DATABASE_URL,
     AUTH_JWT_KEYS: BASE.AUTH_JWT_KEYS,
+    LOGIN_LOG_HMAC_KEY: BASE.LOGIN_LOG_HMAC_KEY,
     SYS_RELAY_DATABASE_URL: RELAY,
   };
 
@@ -103,5 +105,14 @@ describe('loadApiConfig — worker event (PLATFORM-007)', () => {
     expect(() => loadApiConfig({ ...noBoss, SYS_BOSS_DATABASE_URL: BOSS, [key]: value })).toThrow(
       new RegExp(key),
     );
+  });
+});
+
+describe('loadApiConfig — LOGIN_LOG_HMAC_KEY (CORE_IAM-005)', () => {
+  const ok = { ...BASE, OUTBOX_RELAY: 'off', OUTBOX_WORKER: 'off' };
+  it('wajib, base64 ≥32 byte; nilai di-decode', () => {
+    expect(loadApiConfig(ok).loginLogHmacKey).toEqual(Buffer.alloc(32, 7));
+    for (const bad of [undefined, '', Buffer.alloc(31, 1).toString('base64'), 'bukan base64!!'])
+      expect(() => loadApiConfig({ ...ok, LOGIN_LOG_HMAC_KEY: bad })).toThrow(/LOGIN_LOG_HMAC_KEY/);
   });
 });

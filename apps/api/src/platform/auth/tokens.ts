@@ -1,9 +1,19 @@
 import {
   ACCESS_TOKEN_TTL_SECONDS,
   AccessTokenClaimsSchema,
+  BackofficeAccessClaimsSchema,
+  BackofficeRefreshClaimsSchema,
   DeviceTokenClaimsSchema,
+  LoginTicketClaimsSchema,
 } from '@seduhin/contracts';
-import type { AccessTokenClaims, DeviceTokenClaims } from '@seduhin/contracts';
+import type {
+  AccessTokenClaims,
+  BackofficeAccessClaims,
+  BackofficeRefreshClaims,
+  DeviceTokenClaims,
+  LoginTicketClaims,
+} from '@seduhin/contracts';
+import type { z } from 'zod';
 import { SignJWT, errors, jwtVerify } from 'jose';
 import type { JWTHeaderParameters, JWTPayload } from 'jose';
 
@@ -15,6 +25,8 @@ const ALG = 'EdDSA';
 /** Klaim yang ditandatangani (tanpa `iat`/`exp`; diisi penerbit). */
 export type DeviceClaimsInput = Omit<DeviceTokenClaims, 'iat' | 'exp'>;
 export type AccessClaimsInput = Omit<AccessTokenClaims, 'iat' | 'exp' | 'kind'>;
+/** Tiket login 5 mnt sejak login (CORE_IAM-005); konstanta keamanan, bukan setelan. */
+export const LOGIN_TICKET_TTL_SECONDS = 300;
 
 /**
  * Penerbit & pemverifikasi JWT (CORE_IAM-001): EdDSA (Ed25519), header `kid` dari keyring. Token perangkat tanpa
@@ -50,6 +62,53 @@ export class TokenService {
       token,
       expiresIn: ACCESS_TOKEN_TTL_SECONDS,
     }));
+  }
+
+  /** CORE_IAM-005: access token backoffice 15 mnt `{kind: backoffice, sub, tid, aid}`. */
+  signBackofficeAccess(
+    claims: Omit<BackofficeAccessClaims, 'iat' | 'exp' | 'kind'>,
+  ): Promise<string> {
+    const payload = BackofficeAccessClaimsSchema.parse({ ...claims, kind: 'backoffice' });
+    return this.sign({ ...payload }, this.nowSeconds() + ACCESS_TOKEN_TTL_SECONDS);
+  }
+
+  /** Tiket login 5 mnt; masa berlaku sebenarnya ditegakkan `expires_at` grant di DB (sekali pakai). */
+  signLoginTicket(claims: Omit<LoginTicketClaims, 'iat' | 'exp' | 'typ'>): Promise<string> {
+    const payload = LoginTicketClaimsSchema.parse({ ...claims, typ: 'login_ticket' });
+    return this.sign({ ...payload }, this.nowSeconds() + LOGIN_TICKET_TTL_SECONDS);
+  }
+
+  signBackofficeRefresh(
+    claims: Omit<BackofficeRefreshClaims, 'iat' | 'exp' | 'typ' | 'kind'>,
+    expiresAt: Date,
+  ): Promise<string> {
+    const payload = BackofficeRefreshClaimsSchema.parse({
+      ...claims,
+      typ: 'refresh',
+      kind: 'backoffice',
+    });
+    return this.sign({ ...payload }, Math.floor(expiresAt.getTime() / 1000));
+  }
+
+  /** Klaim `typ` apa pun (perangkat, tiket, refresh) ditolak: tidak bisa dipakai sebagai Bearer backoffice. */
+  async verifyBackofficeAccess(token: string): Promise<BackofficeAccessClaims | undefined> {
+    const payload = await this.verify(token, ['exp', 'iat']);
+    return payload?.typ === undefined
+      ? this.parse(BackofficeAccessClaimsSchema, payload)
+      : undefined;
+  }
+
+  async verifyLoginTicket(token: string): Promise<LoginTicketClaims | undefined> {
+    return this.parse(LoginTicketClaimsSchema, await this.verify(token, ['exp', 'iat']));
+  }
+
+  async verifyBackofficeRefresh(token: string): Promise<BackofficeRefreshClaims | undefined> {
+    return this.parse(BackofficeRefreshClaimsSchema, await this.verify(token, ['exp', 'iat']));
+  }
+
+  private parse<T>(schema: z.ZodType<T>, payload: JWTPayload | undefined): T | undefined {
+    const parsed = schema.safeParse(payload);
+    return parsed.success ? parsed.data : undefined;
   }
 
   /** `undefined` bila tanda tangan/kid/klaim tidak sah. */

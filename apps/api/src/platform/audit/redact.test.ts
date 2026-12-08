@@ -112,6 +112,7 @@ describe('redactSecrets: nilai non-polos dinormalisasi ke JSON dulu (review supe
 describe('katalog action', () => {
   it('isi awal = action yang dipakai di apps/api; lookup tidak tertipu prototipe', () => {
     expect(Object.keys(AUDIT_ACTIONS).sort()).toEqual([
+      'auth.backoffice_login',
       'auth.password_locked',
       'auth.pin_blocked', // CORE_IAM-002
       'auth.pin_device_throttled', // CORE_IAM-002
@@ -134,6 +135,7 @@ describe('katalog action', () => {
       requiresBefore: true,
     });
     expect(auditActionSpec('auth.password_locked')?.writer).toBe('sys_fn'); // CORE_IAM-005
+    expect(auditActionSpec('auth.backoffice_login')?.writer).toBe('app'); // CORE_IAM-005
     expect(auditActionSpec('toString')).toBeUndefined();
     expect(auditActionSpec('__proto__')).toBeUndefined();
   });

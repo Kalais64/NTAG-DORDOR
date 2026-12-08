@@ -2,9 +2,11 @@ import { Module } from '@nestjs/common';
 import type { DynamicModule } from '@nestjs/common';
 
 import { PERMISSION_PORT, USER_STATUS_PORT } from '../../platform/auth/index.js';
+import { BackofficeAuthController } from './api/backoffice-auth.controller.js';
 import { PinAuthController } from './api/pin-auth.controller.js';
 import { PinUnlockController } from './api/pin-unlock.controller.js';
 import { AuthSessions } from './application/auth-sessions.js';
+import { BackofficeLogin } from './application/backoffice-login.js';
 import { PinLogin } from './application/pin-login.js';
 import { PinUnlock } from './application/pin-unlock.js';
 import { StaffDirectory } from './application/staff-directory.js';
@@ -23,9 +25,10 @@ export class CoreIamModule {
   static forRoot(modules: readonly ModuleDefaultPermissions[]): DynamicModule {
     return {
       module: CoreIamModule,
-      controllers: [PinAuthController, PinUnlockController],
+      controllers: [PinAuthController, PinUnlockController, BackofficeAuthController],
       providers: [
         AuthSessions,
+        BackofficeLogin,
         PinLogin,
         PinUnlock,
         StaffDirectory,

@@ -1,8 +1,11 @@
+import { randomBytes } from 'node:crypto';
+
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, eq, gt, ne, sql } from 'drizzle-orm';
 
 import { audit } from '../../../platform/audit/index.js';
 import {
+  TokenService,
   USER_STATUS_PORT,
   hashRefreshToken,
   newRefreshToken,
@@ -36,6 +39,8 @@ export type RefreshResult =
 
 type Session = typeof authSession.$inferSelect;
 type Limits = Record<IntSettingKey, number>;
+type Family = Pick<Session, 'userId' | 'deviceId' | 'kind' | 'familyId' | 'familyExpiresAt'> &
+  Pick<Session, 'accountId' | 'accountTokenVersion'>;
 
 /**
  * Sesi PIN POS (PLATFORM-005, ERD §3 `iam.auth_session`): terbit saat login PIN, rotasi sekali pakai, tenggang sekali
@@ -57,6 +62,7 @@ export class AuthSessions {
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(PlatformSettings) private readonly settings: PlatformSettings,
     @Inject(USER_STATUS_PORT) private readonly users: UserStatusPort,
+    @Inject(TokenService) private readonly tokens: TokenService,
   ) {}
 
   /** Family baru saat login PIN sukses, di transaksi login (`tx` konteks token perangkat). */
@@ -65,8 +71,32 @@ export class AuthSessions {
     return this.issue(tx, ctx, now, limits, {
       userId,
       deviceId: ctx.deviceId ?? null,
+      kind: 'pos_pin',
+      accountId: null,
+      accountTokenVersion: null,
       familyId: uuidv7(),
       familyExpiresAt: new Date(now.getTime() + limits['auth.pos_session_max_hours'] * HOUR),
+    });
+  }
+
+  /** CORE_IAM-005: family backoffice baru di transaksi `withTenant(forLogin)`; terikat akun + `token_version`. */
+  async startBackoffice(
+    tx: Tx,
+    ctx: TenantContext,
+    userId: string,
+    account: { accountId: string; tokenVersion: number },
+  ): Promise<IssuedSession> {
+    const now = this.clock.now();
+    const limits = await this.settings.ints(tx);
+    const maxHours = limits['auth.backoffice_session_max_hours'];
+    return this.issue(tx, ctx, now, limits, {
+      userId,
+      deviceId: null,
+      kind: 'backoffice',
+      accountId: account.accountId,
+      accountTokenVersion: account.tokenVersion,
+      familyId: uuidv7(),
+      familyExpiresAt: new Date(now.getTime() + maxHours * HOUR),
     });
   }
 
@@ -190,22 +220,38 @@ export class AuthSessions {
     ctx: TenantContext,
     now: Date,
     limits: Limits,
-    family: Pick<Session, 'userId' | 'deviceId' | 'familyId' | 'familyExpiresAt'>,
+    family: Family,
   ): Promise<IssuedSession> {
-    const { token, hash } = newRefreshToken();
-    const expiresAt = new Date(now.getTime() + limits['auth.pos_refresh_idle_hours'] * HOUR);
+    const bo = family.kind === 'backoffice';
+    const idle = limits[bo ? 'auth.backoffice_refresh_idle_hours' : 'auth.pos_refresh_idle_hours'];
+    const expiresAt = new Date(now.getTime() + idle * HOUR);
+    const end = new Date(Math.min(expiresAt.getTime(), family.familyExpiresAt.getTime()));
+    // Backoffice: JWT bertanda tangan (tenant untuk refresh tanpa header `Device`); server menyimpan SHA-256-nya.
+    const token =
+      bo && family.accountId !== null
+        ? await this.tokens.signBackofficeRefresh(
+            {
+              tid: ctx.tenantId,
+              aid: family.accountId,
+              sid: family.familyId,
+              jti: randomBytes(32).toString('base64url'),
+            },
+            end,
+          )
+        : newRefreshToken().token;
     await tx.insert(authSession).values({
       tenantId: ctx.tenantId,
       userId: family.userId,
       deviceId: family.deviceId,
-      kind: 'pos_pin',
+      kind: family.kind,
+      accountId: family.accountId,
+      accountTokenVersion: family.accountTokenVersion,
       familyId: family.familyId,
-      refreshTokenHash: hash,
+      refreshTokenHash: hashRefreshToken(token),
       expiresAt,
       familyExpiresAt: family.familyExpiresAt,
     });
-    const end = Math.min(expiresAt.getTime(), family.familyExpiresAt.getTime());
-    return { refreshToken: token, refreshExpiresAt: new Date(end) };
+    return { refreshToken: token, refreshExpiresAt: end };
   }
 
   /** Kunci family diambil di sini juga (reentrant) agar pemanggil baru tidak bisa lupa; trigger 0020 = pagar DB. */

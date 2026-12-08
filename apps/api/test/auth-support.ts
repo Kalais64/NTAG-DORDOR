@@ -1,5 +1,5 @@
 // Kunci JWT uji (dibuat per proses test, tidak pernah disimpan) + konfigurasi API untuk test HTTP.
-import { generateKeyPairSync } from 'node:crypto';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
 
 import { loadApiConfig } from '../src/platform/config/api-config.js';
 import type { ApiConfig } from '../src/platform/config/api-config.js';
@@ -11,6 +11,8 @@ export function testKeyEntry(kid: string): string {
 }
 
 export const TEST_KEYS = testKeyEntry('test-1');
+/** Kunci HMAC log login uji (CORE_IAM-005). */
+export const TEST_LOG_KEY = randomBytes(32);
 
 /**
  * Relay & worker mati kecuali test memberi `OUTBOX_RELAY=on` + `SYS_RELAY_DATABASE_URL` (outbox-relay-host.int.test)
@@ -20,6 +22,7 @@ export function testConfig(databaseUrl: string, env: Record<string, string> = {}
   return loadApiConfig({
     DATABASE_URL: databaseUrl,
     AUTH_JWT_KEYS: TEST_KEYS,
+    LOGIN_LOG_HMAC_KEY: TEST_LOG_KEY.toString('base64'),
     OUTBOX_RELAY: 'off',
     OUTBOX_WORKER: 'off',
     ...env,
