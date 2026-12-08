@@ -272,6 +272,17 @@ describe('stream SSE outlet [PLATFORM-008]', () => {
     expect(session.ended()).toBe('rejected');
   });
 
+  it('refresh berhasil lalu 503/jaringan, kemudian 401 (token kedaluwarsa) → refresh lagi, bukan logout', async () => {
+    refreshAccess.mockResolvedValueOnce('tok1').mockResolvedValueOnce('tok1');
+    replies = [{ status: 401 }, { status: 503 }, 'network', { status: 401 }];
+    const s = open();
+    await tick(60_000);
+    expect(refreshAccess).toHaveBeenCalledTimes(2);
+    expect(session.get()).not.toBeNull();
+    expect(session.ended()).toBeNull();
+    s.stream.stop();
+  });
+
   it('refresh gagal jaringan → backoff, sesi tetap', async () => {
     refreshAccess.mockRejectedValueOnce(new Error('offline'));
     replies = [{ status: 401 }];

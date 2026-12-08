@@ -76,6 +76,10 @@ export function openOutletStream(o: OutletStreamOptions) {
 
   async function connect(token: string): Promise<'stop' | 'now' | number> {
     const c = (ctrl = new AbortController());
+    // Hanya 401 tepat pada percobaan sesudah refresh yang berarti staf dicabut; 503/jaringan di antaranya
+    // (lalu token kedaluwarsa saat tablet diam) harus memicu refresh baru, bukan logout.
+    const afterRefresh = refreshed;
+    refreshed = false;
     let watchdog: ReturnType<typeof setTimeout> | undefined;
     const arm = () => {
       lastByteAt = Date.now();
@@ -89,7 +93,7 @@ export function openOutletStream(o: OutletStreamOptions) {
       if (f.event === SSE_CONTROL.hello || f.event === SSE_CONTROL.reset) {
         const { headSeq } = SseHelloSchema.parse(JSON.parse(f.data));
         reset = f.event === SSE_CONTROL.reset;
-        if (!reset) [attempt, refreshed] = [0, false];
+        if (!reset) attempt = 0;
         status(!reset);
         if (!reset && cursors.has(o.outletId)) return;
         cursors.set(o.outletId, headSeq);
@@ -115,8 +119,8 @@ export function openOutletStream(o: OutletStreamOptions) {
       );
       if (res.status === 401 && !stopped) {
         // 401 lagi tepat setelah refresh = staf dinonaktifkan/dicabut → sesi berakhir (sama dengan `api()`).
-        if (refreshed) session.clear('rejected', sid);
-        const next = refreshed ? null : await refreshAccess(sid, token).catch(() => undefined);
+        if (afterRefresh) session.clear('rejected', sid);
+        const next = afterRefresh ? null : await refreshAccess(sid, token).catch(() => undefined);
         refreshed = typeof next === 'string';
         return next === null ? 'stop' : next === undefined ? backoff() : 'now';
       }
