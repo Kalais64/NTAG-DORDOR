@@ -159,6 +159,12 @@ describe('closeOnDisconnect (review #32)', () => {
     const dead = Object.assign(new EventEmitter(), { destroyed: true });
     closeOnDisconnect(dead, { close: onClose });
     expect(onClose).toHaveBeenCalledWith('client');
+    // stream asli: ditutup sebelum start() → start() tidak memasang heartbeat/kedaluwarsa
+    const early = open({ expiresInMs: 60_000 });
+    closeOnDisconnect(Object.assign(new EventEmitter(), { destroyed: true }), early.stream);
+    early.stream.start();
+    expect(early.stream.closedBy).toBe('client');
+    expect(vi.getTimerCount()).toBe(0);
 
     const live = Object.assign(new EventEmitter(), { destroyed: false });
     closeOnDisconnect(live, gone.stream);

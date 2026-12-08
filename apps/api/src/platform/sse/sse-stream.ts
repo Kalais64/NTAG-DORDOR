@@ -81,6 +81,7 @@ export class SseStream {
   ) {}
 
   start(): void {
+    if (this.closedBy) return; // sudah ditutup (socket putus sebelum start): jangan pasang timer yang tak dibersihkan
     this.timers.push(
       setInterval(() => {
         this.tick();
