@@ -64,3 +64,5 @@ walau keduanya masuk lewat backoffice yang sama.
 | QA | Manipulasi `outletId` path/body/header, outlet tenant lain, izin dicabut di tengah sesi, route tanpa cakupan | `tests/security/` |
 
 **Di luar scope:** editor peran/izin di backoffice (U2), blokir tulis saat tenant `suspended` (BR-01-13, per endpoint), cache izin.
+
+> Catatan implementasi (review supervisor PR #54): test pemindai metadata route juga menolak `@PermissionScope` tanpa `@RequiresPermission`; `hasAllAnyOutlet` mensyaratkan SEMUA izin dipegang di outlet yang sama (atau lewat penugasan semua outlet), bukan tersebar di beberapa outlet.
