@@ -29,6 +29,7 @@ const MIME_TYPES = {
   '.js': 'application/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.svg': 'image/svg+xml',
@@ -71,8 +72,8 @@ function createSeedStore() {
       stamps: 3, // out of 5 toward Free Signature Drink
       stampsTarget: 5,
       ggPayBalance: 250000,
-      favorites: ['matcha-nitro', 'spirulina-cake', 'biscoff-choco-frappe', 'aren-palm-latte'],
-      claimedVouchers: ['MATCHA20', 'FIRSTBREW', 'FREEPASTRY', 'GGVIP10'],
+      favorites: ['matcha-latte', 'gula-aren', 'berry-matcha-latte', 'sahabat-ice-tea'],
+      claimedVouchers: [],
       unlockedRewards: [], // dynamic vouchers redeemed from Rewards Store
     },
     orders: [
@@ -100,31 +101,31 @@ function createSeedStore() {
         },
         items: [
           {
-            sku: 'SIG-MNT-MED-ICE',
-            itemId: 'matcha-nitro',
-            name: 'MATCHA NITRO',
-            category: 'Signature Blends',
-            image: 'assets/matcha-nitro.png',
-            style: 'Nitro Ice',
-            size: 'Medium',
-            volume: '250 ML',
+            sku: 'SHA-MATCHA-LATTE-MED-ICE',
+            itemId: 'matcha-latte',
+            name: 'Matcha Latte',
+            category: 'Non Coffee',
+            image: 'assets/sahabat/matcha-latte.webp',
+            style: 'Dingin',
+            size: 'Reguler',
+            volume: '',
             milk: 'Fresh Dairy',
             addons: [],
             sugar: 'Normal',
             ice: 'Normal',
             note: '',
             qty: 1,
-            unitPrice: 42000,
-            lineTotal: 42000,
+            unitPrice: 30000,
+            lineTotal: 30000,
           },
         ],
         pricing: {
-          subtotal: 42000,
+          subtotal: 30000,
           deliveryFee: 0,
           voucherCode: null,
           discount: 0,
-          total: 42000,
-          pointsEarned: 42,
+          total: 30000,
+          pointsEarned: 30,
         },
         payment: {
           method: 'QRIS',
@@ -673,7 +674,7 @@ function serveStatic(req, res, parsedUrl) {
     const mime = MIME_TYPES[ext] || 'application/octet-stream';
     res.writeHead(200, {
       'Content-Type': mime,
-      'Cache-Control': ext === '.png' || ext === '.jpg' ? 'public, max-age=3600' : 'no-store, no-cache, must-revalidate',
+      'Cache-Control': ['.png', '.jpg', '.webp'].includes(ext) ? 'public, max-age=3600' : 'no-store, no-cache, must-revalidate',
     });
     fs.createReadStream(safePath).pipe(res);
   });

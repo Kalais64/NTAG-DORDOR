@@ -5856,3 +5856,8 @@ html[data-theme="light"] .event-story {
     height: calc(100dvh - env(safe-area-inset-top, 10px) - 24px) !important;
   }
 }
+
+.size-selector-glass[hidden],
+.size-selector-glass .size-option[hidden] {
+  display: none;
+}

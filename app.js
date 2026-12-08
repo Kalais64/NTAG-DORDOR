@@ -26,7 +26,7 @@
     previousTab: 'home',
     detailOpen: false,
     eventOpen: false,
-    activeEventId: 'berry-cheesecake-series',
+    activeEventId: 'seoul-special',
     activeCategory: 'all',
     searchQuery: '',
     outletId: initialOutlet,
@@ -39,7 +39,7 @@
     ratingDraftStars: 5,
 
     detail: {
-      itemId: 'matcha-nitro',
+      itemId: 'matcha-latte',
       styleId: 'ice',
       sizeKey: 'medium',
       milkId: 'dairy',
@@ -541,6 +541,7 @@
 
   function openItemDetail(itemId, editItem) {
     const item = DATA.getItemById(itemId);
+    if (!item) return;
     if (!POS.isItemAvailable(item.id) && !editItem) {
       showToast(`${item.shortName} is currently Sold Out`);
       return;
@@ -590,7 +591,9 @@
   function computeDetailUnitPrice() {
     const d = state.detail;
     const item = DATA.getItemById(d.itemId);
-    let unit = item.sizes[d.sizeKey].price;
+    const size = item.sizes[d.sizeKey];
+    if (!size) return null;
+    let unit = size.price;
     if (item.hasMilk) {
       const m = DATA.MILK_OPTIONS.find((x) => x.id === d.milkId);
       if (m) unit += m.price;
@@ -660,8 +663,8 @@
 
     const online = POS.isBackendOnline();
     el.homeSyncLabel.textContent = online
-      ? 'KOTA Coffee • Live Multi-Device POS Connected'
-      : 'KOTA Coffee • Live Browser POS Sync';
+      ? 'Sahabat • Live Multi-Device POS Connected'
+      : 'Sahabat • Live Browser POS Sync';
 
     const activeOrder = POS.getActiveOrder();
     const hasRunning = activeOrder && activeOrder.status !== 'complete' && activeOrder.status !== 'cancelled';
@@ -689,6 +692,7 @@
   }
 
   function quickAddToBag(item, btnEl) {
+    if (!item || DATA.getBasePrice(item) === null) return;
     if (!POS.isItemAvailable(item.id)) {
       showToast(`${item.shortName} is Sold Out`);
       return;
@@ -741,6 +745,7 @@
   function saveDetailToBag() {
     const d = state.detail;
     const item = DATA.getItemById(d.itemId);
+    if (!item.sizes[d.sizeKey]) return;
     if (!POS.isItemAvailable(item.id)) {
       showToast(`${item.shortName} was just marked Sold Out at POS`);
       return;
@@ -893,7 +898,7 @@
       const rewardNode = document.createElement('div');
       rewardNode.className = 'stamp-node is-reward';
       rewardNode.innerHTML = `
-        <div class="stamp-circle"><img src="assets/matcha-nitro.png" alt="Free drink" /></div>
+        <div class="stamp-circle"><img src="assets/sahabat/matcha-latte.webp" alt="Free drink" /></div>
         <span>Gratis</span>
       `;
       el.homeStampTrack.appendChild(rewardNode);
@@ -910,7 +915,7 @@
         card.className = `special-card ${available ? '' : 'is-soldout'}`;
         card.innerHTML = `
           <div class="special-card-media" style="--card-top:${item.theme.cardTop};--card-bot:${item.theme.cardBot}">
-            <span class="special-ribbon ${item.isNew ? '' : 'is-promo'}">${available ? (item.isNew ? 'NEW' : 'PROMO') : 'SOLD OUT'}</span>
+            ${available ? '' : '<span class="special-ribbon">SOLD OUT</span>'}
             <img src="${item.image}" alt="${escapeHtml(item.shortName)}" draggable="false" />
           </div>
           <div class="special-card-body">
@@ -920,13 +925,13 @@
                 ${item.originalPrice ? `<span class="price-old">${DATA.formatRp(item.originalPrice)}</span>` : ''}
                 <span class="price-now">${DATA.formatRp(price)}</span>
               </div>
-              <button type="button" class="special-plus-btn" ${available ? '' : 'disabled'} aria-label="Quick add ${escapeHtml(item.shortName)}">+</button>
+              <button type="button" class="special-plus-btn" ${available && price !== null ? '' : 'disabled'} aria-label="Quick add ${escapeHtml(item.shortName)}">+</button>
             </div>
           </div>
         `;
         card.querySelector('.special-plus-btn').addEventListener('click', (e) => {
           e.stopPropagation();
-          quickAddToBag(item, null);
+          openItemDetail(item.id);
         });
         card.addEventListener('click', () => openItemDetail(item.id));
         el.homeSpecialsRow.appendChild(card);
@@ -969,9 +974,10 @@
     el.eventSubtitle.textContent = ev.subtitle;
     el.eventPriceTag.textContent = ev.priceTag;
     el.eventStory.textContent = ev.story;
+    el.eventClaimVoucherBtn.hidden = !ev.voucherCode;
     el.eventClaimVoucherBtn.textContent =
       state.appliedVoucher === ev.voucherCode ? `Voucher ${ev.voucherCode} Aktif ✓` : `Klaim Voucher ${ev.voucherCode}`;
-    el.eventClaimVoucherBtn.dataset.voucher = ev.voucherCode;
+    el.eventClaimVoucherBtn.dataset.voucher = ev.voucherCode || '';
 
     el.eventHeroLineup.innerHTML = (ev.heroImages || [])
       .slice(0, 3)
@@ -993,7 +999,7 @@
           <div class="notched-glass-surface" style="--card-top:${item.theme.cardTop};--card-bot:${item.theme.cardBot}">
             <span class="card-badge-chip">${available ? escapeHtml(item.badge) : 'SOLD OUT'}</span>
             <img src="${item.image}" alt="${escapeHtml(item.shortName)}" class="card-item-img" draggable="false" />
-            <button type="button" class="notched-add-btn" ${available ? '' : 'disabled'} aria-label="Quick add ${escapeHtml(item.shortName)}">
+            <button type="button" class="notched-add-btn" ${available && price !== null ? '' : 'disabled'} aria-label="Quick add ${escapeHtml(item.shortName)}">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
             </button>
           </div>
@@ -1002,7 +1008,7 @@
           <h3 class="menu-card-name">${escapeHtml(item.shortName)}</h3>
           <p class="menu-card-sub">${escapeHtml(item.tags.slice(0, 2).map((t) => t.label).join(' • '))}</p>
           <div class="menu-price-line">
-            <p class="menu-card-price">${available ? DATA.formatRp(price) : 'Temporarily Out'}</p>
+            <p class="menu-card-price">${available ? DATA.getMenuPriceLabel(item) : 'Temporarily Out'}</p>
             ${available && item.originalPrice ? `<span class="menu-card-price-old">${DATA.formatRp(item.originalPrice)}</span>` : ''}
           </div>
         </div>
@@ -1010,7 +1016,8 @@
       const addBtn = card.querySelector('.notched-add-btn');
       addBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        quickAddToBag(item, addBtn);
+        if (Object.keys(item.sizes).length > 1) openItemDetail(item.id);
+        else quickAddToBag(item, addBtn);
       });
       card.addEventListener('click', () => openItemDetail(item.id));
       el.eventItemsGrid.appendChild(card);
@@ -1023,9 +1030,10 @@
     const recentItems = [];
     for (const o of orders) {
       for (const it of o.items || []) {
-        if (!seen.has(it.itemId) && POS.isItemAvailable(it.itemId)) {
+        const item = DATA.getItemById(it.itemId);
+        if (item && !seen.has(it.itemId) && DATA.getBasePrice(item) !== null && POS.isItemAvailable(it.itemId)) {
           seen.add(it.itemId);
-          recentItems.push(DATA.getItemById(it.itemId));
+          recentItems.push(item);
           if (recentItems.length >= 6) break;
         }
       }
@@ -1094,13 +1102,13 @@
     el.menuGridHeading.textContent = q
       ? 'SEARCH RESULTS'
       : state.activeCategory === 'all'
-      ? 'ALL BOTANICAL MENU'
+      ? 'ALL SAHABAT MENU'
       : catObj.label.toUpperCase();
     el.menuGridCount.textContent = `${filtered.length} ${filtered.length === 1 ? 'item' : 'items'}`;
 
     el.menuGrid.innerHTML = '';
     if (filtered.length === 0) {
-      el.menuGrid.innerHTML = `<div class="menu-empty">No menu items match "${escapeHtml(q)}". Try "matcha", "aren", "croissant", or "panini".</div>`;
+      el.menuGrid.innerHTML = `<div class="menu-empty">No menu items match "${escapeHtml(q)}". Try "matcha", "aren", "yuzu", or "chai".</div>`;
       return;
     }
 
@@ -1118,7 +1126,7 @@
           <div class="notched-glass-surface" style="--card-top:${item.theme.cardTop};--card-bot:${item.theme.cardBot}">
             <span class="card-badge-chip">${available ? escapeHtml(item.badge) : 'SOLD OUT'}</span>
             <img src="${item.image}" alt="${escapeHtml(item.shortName)}" class="card-item-img" draggable="false" />
-            <button type="button" class="notched-add-btn" ${available ? '' : 'disabled'} aria-label="Quick add ${escapeHtml(item.shortName)}">
+            <button type="button" class="notched-add-btn" ${available && price !== null ? '' : 'disabled'} aria-label="Quick add ${escapeHtml(item.shortName)}">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
                 <path d="M12 5v14M5 12h14" />
               </svg>
@@ -1129,7 +1137,7 @@
           <h3 class="menu-card-name">${escapeHtml(item.shortName)}</h3>
           <p class="menu-card-sub">${escapeHtml(item.tags.slice(0, 2).map((t) => t.label).join(' • '))}</p>
           <div class="menu-price-line">
-            <p class="menu-card-price">${available ? DATA.formatRp(price) : 'Temporarily Out'}</p>
+            <p class="menu-card-price">${available ? DATA.getMenuPriceLabel(item) : 'Temporarily Out'}</p>
             ${available && item.originalPrice ? `<span class="menu-card-price-old">${DATA.formatRp(item.originalPrice)}</span>` : ''}
           </div>
         </div>
@@ -1138,7 +1146,8 @@
       const addBtn = card.querySelector('.notched-add-btn');
       addBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        quickAddToBag(item, addBtn);
+        if (Object.keys(item.sizes).length > 1) openItemDetail(item.id);
+        else quickAddToBag(item, addBtn);
       });
       card.addEventListener('click', () => openItemDetail(item.id));
       el.menuGrid.appendChild(card);
@@ -1160,8 +1169,8 @@
 
     el.detailCategoryPill.textContent = item.categoryLabel;
     el.detailTitle.textContent = item.name;
-    el.detailVolume.textContent = sizeObj.volume;
-    el.detailUnitPrice.textContent = DATA.formatRp(unitPrice);
+    el.detailVolume.textContent = sizeObj?.label || '';
+    el.detailUnitPrice.textContent = unitPrice === null ? DATA.getMenuPriceLabel(item) : DATA.formatRp(unitPrice);
     el.detailDescText.textContent = d.descExpanded ? item.fullDesc : item.shortDesc;
     el.detailReadMoreBtn.textContent = d.descExpanded ? 'Show less' : 'Read more';
     el.detailReadMoreBtn.setAttribute('aria-expanded', String(d.descExpanded));
@@ -1199,13 +1208,18 @@
     renderDetailFlavorNote(item);
 
     // Size segmented control
-    const sizeKeys = ['small', 'medium', 'large'];
-    const idx = sizeKeys.indexOf(d.sizeKey);
-    el.detailSizeThumb.style.transform = `translateX(${idx * 100}%)`;
+    const sizeKeys = Object.keys(item.sizes);
+    const selector = document.getElementById('detailSizeSelector');
+    selector.hidden = sizeKeys.length < 2;
+    selector.style.gridTemplateColumns = `repeat(${Math.max(sizeKeys.length, 1)}, 1fr)`;
+    el.detailSizeThumb.style.width = `calc((100% - 8px) / ${Math.max(sizeKeys.length, 1)})`;
+    el.detailSizeThumb.style.transform = `translateX(${Math.max(0, sizeKeys.indexOf(d.sizeKey)) * 100}%)`;
     el.detailSizeOptions.forEach((opt) => {
-      const k = opt.dataset.size;
-      opt.textContent = item.sizes[k].label;
-      const active = k === d.sizeKey;
+      const size = item.sizes[opt.dataset.size];
+      opt.hidden = !size;
+      if (!size) return;
+      opt.textContent = `${size.label} · ${DATA.formatRp(size.price)}`;
+      const active = opt.dataset.size === d.sizeKey;
       opt.classList.toggle('is-active', active);
       opt.setAttribute('aria-checked', String(active));
     });
@@ -1273,7 +1287,10 @@
 
     const lineTotal = unitPrice * d.qty;
     const prefix = d.editingCartKey ? 'Update Item' : 'Add to My Bag';
-    el.detailAddLabel.textContent = `${prefix} • ${DATA.formatRp(lineTotal)}`;
+    el.detailAddBtn.disabled = unitPrice === null || !POS.isItemAvailable(item.id);
+    el.detailAddLabel.textContent = unitPrice === null
+      ? DATA.getMenuPriceLabel(item)
+      : POS.isItemAvailable(item.id) ? `${prefix} • ${DATA.formatRp(lineTotal)}` : 'Sold Out';
   }
 
   function renderDetailFlavorNote(item) {
@@ -1515,7 +1532,7 @@
     // Smart Bag Upsell (Pastries & Brunch not yet in Bag)
     const inBagIds = new Set(state.cart.map((c) => c.itemId));
     const upsells = DATA.MENU_ITEMS.filter(
-      (i) => (i.category === 'pastry' || i.category === 'food') && !inBagIds.has(i.id) && POS.isItemAvailable(i.id)
+      (i) => !inBagIds.has(i.id) && DATA.getBasePrice(i) !== null && POS.isItemAvailable(i.id)
     ).slice(0, 4);
 
     el.bagUpsellRow.innerHTML = '';
@@ -1544,7 +1561,7 @@
       el.bagVoucherSub.textContent = metrics.voucherRes.reason || 'Tap to pick another voucher';
     } else {
       el.bagVoucherTitle.textContent = 'Have a voucher?';
-      el.bagVoucherSub.textContent = 'Tap to pick MATCHA20, FIRSTBREW, or redeemed rewards';
+      el.bagVoucherSub.textContent = 'Tap to see available vouchers';
     }
 
     el.bagSubtotal.textContent = DATA.formatRp(metrics.subtotal);
@@ -1662,8 +1679,8 @@
       el.payGatewayPanel.innerHTML = `
         <div class="qris-box">
           <span class="qris-header-pill">QRIS • NATIONAL STANDARD</span>
-          <div class="qris-svg-frame">${buildQrisSvg(`KOTACOFFEE-${finalAmount}-${metrics.count}`)}</div>
-          <div style="font-size:12px;color:var(--text-secondary);">Merchant: <strong>KOTA COFFEE &amp; BOTANICAL BAR</strong></div>
+          <div class="qris-svg-frame">${buildQrisSvg(`SAHABAT-${finalAmount}-${metrics.count}`)}</div>
+          <div style="font-size:12px;color:var(--text-secondary);">Merchant: <strong>SAHABAT</strong></div>
           <div class="qris-timer">Expires in <strong id="qrisCountdownVal">${mm}:${ss}</strong></div>
         </div>
       `;
@@ -1777,7 +1794,7 @@
         return;
       }
       methodLabel = 'GG Pay';
-      providerLabel = 'KOTA Member Balance';
+      providerLabel = 'Sahabat Member Balance';
     }
 
     const posItems = state.cart.map((c) => ({
@@ -1902,7 +1919,7 @@
 
     // Pairing carousel (Pastry & Food!)
     el.pairingCarousel.innerHTML = '';
-    DATA.MENU_ITEMS.filter((i) => i.category === 'pastry' || i.category === 'food').forEach((item) => {
+    DATA.MENU_ITEMS.filter((i) => i.category === 'refreshers' && DATA.getBasePrice(i) !== null).forEach((item) => {
       const available = POS.isItemAvailable(item.id);
       const card = document.createElement('article');
       card.className = `pairing-card ${available ? '' : 'is-soldout'}`;
@@ -1918,7 +1935,7 @@
           </div>
         </div>
         <h3 class="pairing-card-name">${escapeHtml(item.shortName)}</h3>
-        <p class="pairing-card-sub">${escapeHtml(item.sizes.small.volume)} • ${DATA.formatRp(item.sizes.small.price)}</p>
+        <p class="pairing-card-sub">${DATA.getMenuPriceLabel(item)}</p>
       `;
       const addBtn = card.querySelector('.notched-add-btn');
       addBtn.addEventListener('click', (e) => {
@@ -2251,7 +2268,7 @@
       const code = (el.promoCodeInput.value || '').trim().toUpperCase();
       const found = DATA.getAllVouchers(POS.getMember()).find((v) => v.code === code);
       if (!found) {
-        showToast(`Invalid code "${code}". Try MATCHA20 or FIRSTBREW`);
+        showToast(`Invalid code "${code}".`);
         return;
       }
       state.appliedVoucher = found.code;
@@ -2558,7 +2575,7 @@
 
     // Home & Event Navigation Controls
     if (el.homeEventBellBtn) {
-      el.homeEventBellBtn.addEventListener('click', () => openEventSheet('berry-cheesecake-series'));
+      el.homeEventBellBtn.addEventListener('click', () => openEventSheet('seoul-special'));
     }
     if (el.homeOrderNowBtn) {
       el.homeOrderNowBtn.addEventListener('click', () => switchView('menu'));
@@ -2615,7 +2632,7 @@
 
     el.dialNowBtn.addEventListener('click', () => {
       closeModal('call');
-      showToast('Calling KOTA Coffee & Botanical Bar...');
+      showToast('Calling Sahabat & Botanical Bar...');
     });
     el.pingBaristaBtn.addEventListener('click', () => {
       closeModal('call');
@@ -2643,7 +2660,7 @@
       if (state.eventOpen) renderEventSheet();
       if (evt.type === 'STOCK_UPDATED') {
         const item = DATA.getItemById(evt.itemId);
-        showToast(`${item.shortName} is now ${evt.available ? 'back In Stock!' : 'Sold Out'}`);
+        if (item) showToast(`${item.shortName} is now ${evt.available ? 'back In Stock!' : 'Sold Out'}`);
       } else if (evt.type === 'ORDER_STATUS_UPDATED' && evt.actor === 'POS_BARISTA') {
         const meta = POS.STATUS_META[evt.status];
         showToast(`POS Update: #${evt.orderId} is now ${meta.heading}!`);
