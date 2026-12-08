@@ -1,8 +1,16 @@
 # Disalin otomatis ke config.yml oleh scripts/tunnel-setup.sh (config.yml & *.json di-.gitignore).
+# Tunnel BERNAMA wajib untuk SSE (PLATFORM-008): Quick Tunnel (trycloudflare) tidak mendukung SSE.
 tunnel: <TUNNEL-UUID>
 credentials-file: /etc/cloudflared/<TUNNEL-UUID>.json
 ingress:
   - hostname: api.seduhin.biz.id
     service: http://api:3000
+    # SSE `GET /api/outlets/:id/stream` tidak butuh opsi khusus (dicek di kode cloudflared, README §SSE):
+    # - Protokol QUIC (bawaan) menulis langsung ke stream; fallback HTTP/2 mem-flush tiap tulisan bila
+    #   Content-Type `text/event-stream` atau tanpa Content-Length (connection.go `shouldFlush`).
+    # - JANGAN set `disableChunkedEncoding: true`: hanya mengubah body REQUEST (untuk server WSGI), tidak
+    #   membantu SSE. `noHappyEyeballs` tak relevan (origin `api` = satu IPv4 jaringan Docker).
+    # - Idle: edge Cloudflare memutus bila origin diam >125 dtk (Proxy Read Timeout, 524); heartbeat API 25 dtk.
+    #   Header buffering/transform dipasang API sendiri: `cache-control: no-store, no-transform`, `x-accel-buffering: no`.
   # Wajib: aturan terakhir menangkap semua hostname lain.
   - service: http_status:404
