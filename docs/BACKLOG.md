@@ -14,11 +14,12 @@ PLATFORM-001/002/003, CORE_IAM-001, CORE_CATALOG-001, CORE_SHIFT-001, CORE_POS-0
 |---|---|---|---|---|---|---|---|
 | G1-0 | PLATFORM-004 | Provisioning tenant (CLI) · ADR-002 + Adendum 1 | platform, IAM | BP-01.S1 | BE, DO | E1 | Done (PR #4, 4 Des) |
 | G1-1 | CORE_IAM-004 | Buat outlet (CLI) · kuota, status `setup`, `OutletCreated` | CORE_IAM | BP-01.S2, BR-01-2 | BE | G1-0, PLATFORM-006/011, ADR-002 Ad. 3 | Approved (#17); implementasi berjalan; Ready penuh saat Ad. 3 merge |
-| G1-2a | CORE_IAM-005 | Login backoffice, pilih tenant, kunci akun, sesi backoffice · fungsi `sys_fn` + `forLogin(AuthenticatedAccount)`, challenge + `loginTicket` sekali pakai, respons gagal seragam 401 tanpa 423 (ADR-002 Ad. 3 r2 B4–B8) | CORE_IAM, platform | BP-01.S5, BR-01-9 | BE, FE, DO | G1-0, PLATFORM-005 (BE Done #27), CORE_IAM-003 (Done), ADR-002 Ad. 3 r2 | Draft (PR #26) |
+| G1-2a | CORE_IAM-005 | Login backoffice, pilih tenant, kunci akun, sesi backoffice · fungsi `sys_fn` + `forLogin(AuthenticatedAccount)`, challenge + `loginTicket` sekali pakai, respons gagal seragam 401 `LOGIN_FAILED` tanpa 423, tiket per tenant (ADR-002 Ad. 3 r2 B4–B8 + Am. 1) | CORE_IAM, platform | BP-01.S5, BR-01-9 | BE, FE, DO | G1-0, PLATFORM-005 (BE Done #27), CORE_IAM-003 (Done), ADR-002 Ad. 3 r2 | Draft (PR #26) |
 | G1-2b | CORE_IAM-006 | Ganti kata sandi wajib + sukarela, kebijakan sandi (NIST) · dipecah dari G1-2 (8 Des, +1) | CORE_IAM, platform | BP-01.S1/S5, BR-01-9 | BE, FE | G1-2a | Draft (PR #26) |
 | G1-3 | — | Pairing perangkat · fungsi `sys_fn`, token perangkat; AC: `CoreIam.recordPosDevicePaired` (U3) | CORE_DEVICE | BP-01.S6 | BE, FE | G1-1, G1-2a, domain | Belum ditulis |
 | G1-4 | CORE_POS-004 | Setelan default outlet: handler `OutletCreated` idempoten di core-pos (pajak; seed metode bayar `code`: `cash`/`qris_static`/`edc` aktif, ojol nonaktif, F7) dan core-shift | CORE_POS, CORE_SHIFT | BP-01.S3/S7, BR-01-7 | BE | G1-1, F1-PLT-2/3, F1-PLT-5 | Approved (#17) |
-| G1-5 | CORE_POS-005 | Form setelan pajak outlet, satu form semua field `outlet_tax_settings` (U4) · audit, berlaku order baru; tulis `pos.tax_settings_history` dalam transaksi PUT (ADR-003 Am. 1) · kerangka halaman setelan | CORE_POS | BP-01.S3, BR-01-7 | BE, FE | G1-2a, G1-4 | Draft (PR #26) |
+| G1-5a | — | Pola izin per outlet untuk backoffice: outlet target eksplisit per request (bukan dari token), `@RequiresPermission` dicek atas peran user di outlet itu; sampai merge, route backoffice berizin 403 fail-closed + test CI pemindai metadata route (ADR-002 Ad. 3 Am. 1 butir 4). **Prasyarat endpoint backoffice berizin pertama** (G1-5/5b/5c/5d, G1-7, `autoPrint` G1-10) | CORE_IAM, platform | BR-01-3/6 | BE, FE | G1-2a, F1-IAM-1 (registry izin) | Belum ditulis (+1, 8 Des) |
+| G1-5 | CORE_POS-005 | Form setelan pajak outlet, satu form semua field `outlet_tax_settings` (U4) · audit, berlaku order baru; tulis `pos.tax_settings_history` dalam transaksi PUT (ADR-003 Am. 1) · kerangka halaman setelan | CORE_POS | BP-01.S3, BR-01-7 | BE, FE | G1-2a, G1-4, G1-5a | Draft (PR #26) |
 | G1-5b | CORE_POS-006 | Setelan metode bayar outlet (aktif, `requiresReference`, label; `cash` selalu aktif) · bagian di halaman G1-5. **G1-5b dipecah 8 Des per modul pemilik (METODE Prinsip 4), +2;** `auto_print` pindah ke G1-10; tertinggal → turun ke CLI | CORE_POS | BR-01-8, BR-04-7 | BE, FE | G1-4, G1-5 | Draft (PR #26) |
 | G1-5c | CORE_IAM-009 | Profil outlet & teks struk, `day_cutoff_next` + `outletClock(businessDate)` (izin `iam.outlet.manage`, Owner) | CORE_IAM | BP-01.S3, BR-09-1/2 | BE, FE | G1-5, F1-IAM-1 (registry izin) | Draft (PR #26) |
 | G1-5d | CORE_SHIFT-002 | Setelan shift & kas (kas awal default, toleransi, batas kas keluar, hitung buta, jeda tutup hari; izin `shift.settings.manage`, Owner saja; Manager lewat G1-11) | CORE_SHIFT | BR-03-3/5/6/7 | BE, FE | G1-5, CORE_SHIFT-001 | Draft (PR #26) |
@@ -53,14 +54,14 @@ Story dihitung Done bila BE dan FE (bila ada) sudah merge. Semua di luar 9 story
 
 | Ukuran | Tanpa pangkas | Pangkas QR (−6) | QR + KDS tiket saja (−2) |
 |---|---|---|---|
-| Hitungan Fase 1 = G1-0 (1) + G1 lain (15) + C (41) | 55 (57) | 49 (51) | 47 (49) |
-| Sisa per 8 Des (Done: PLATFORM-004/006/011, CORE_IAM-003; PLATFORM-005 baru BE) | **51 (53)** | **45 (47)** | 43 (45) |
+| Hitungan Fase 1 = G1-0 (1) + G1 lain (16) + C (41) | 56 (58) | 50 (52) | 48 (50) |
+| Sisa per 8 Des (Done: PLATFORM-004/006/011, CORE_IAM-003; PLATFORM-005 baru BE) | **52 (54)** | **46 (48)** | 44 (46) |
 
-Perubahan 8 Des: G1-2 dipecah (+1), G1-5b dipecah per modul (+2), F1-PLT-8 (+1, selama pilot). Gerbang scope minggu 4 (28 Des). Kalibrasi:
+Perubahan 8 Des: G1-2 dipecah (+1), G1-5b dipecah per modul (+2), F1-PLT-8 (+1, selama pilot), G1-5a izin backoffice per outlet (+1, ADR-002 Ad. 3 Am. 1). Gerbang scope minggu 4 (28 Des). Kalibrasi:
 `plan/EVAL-SPRINT-00.md`; skenario go-live: ROADMAP §2b.
 
 ## D. Urutan & paralel
-G1-11 setelah G1-0 (pola CLI + `sys_fn` sama), paralel dengan G1-9 · G1-5b/5c/5d setelah G1-5 (kerangka halaman; 5b juga setelah G1-4) · F1-IAM-1 (CORE_IAM-002) merge sebelum G1-5c/G1-6 (registry izin, kolom PIN) · F1-IAM-2 Done ·
+G1-11 setelah G1-0 (pola CLI + `sys_fn` sama), paralel dengan G1-9 · G1-5b/5c/5d setelah G1-5 (kerangka halaman; 5b juga setelah G1-4) · F1-IAM-1 (CORE_IAM-002) merge sebelum G1-5c/G1-6 (registry izin, kolom PIN) · F1-IAM-2 Done · G1-5a sebelum endpoint backoffice berizin pertama (G1-5) ·
 F1-PLT-5 sebelum G1-4 · F1-PLT-7 setelah F1-PLT-2/3 · F1-PLT-8 setelah F1-PLT-7 ·
 F1-CAT-1/2 (F3) sebelum G1-7 · F1-PLT-5 + G1-11 satu branch (guard tanpa jalur aktivasi tak bisa diuji) · kontrak Zod disepakati
 sebelum FE mulai (MSW). **Blok berisiko lebih awal (mg 2–4):** ADR offline + cetak → ≥1 story offline/SSE/cetak Done sebelum gerbang scope 28 Des (SSE/pairing setelah domain). Target ketuk diukur Playwright Chromium + WebKit, lalu dikonfirmasi di tablet Android dan iPad nyata.

@@ -88,6 +88,7 @@ aktif/nonaktif modul per outlet (G1-11, C4). Daftar story: `docs/BACKLOG.md`.
    `before`/`after` tidak dibalap. Rate-limit di dalam fungsi `sys_fn` tetap memakai lock per `action` (Adendum 1 butir 2).
 
 ## Adendum 3 — 2026-12-08 · **Diterima r2** (usulan PM dari CORE_IAM-004/005; r2 = perbaikan atas CHANGES REQUESTED supervisor PR #26; APPROVED supervisor pada uji ulang, disahkan orchestrator 2026-12-08 saat merge PR #26)
+_Butir 4, 5c, 8 diubah **Amandemen 1 atas Adendum 3** (di bawah); bila bertentangan, Amandemen 1 yang berlaku._
 Sumber `TenantContext` di luar token/job/CLI-baru dan baris audit tanpa tenant. Berlaku untuk CORE_IAM-004 (A) dan CORE_IAM-005/006/008 (B).
 Tidak ada pintu transaksi baru: semua tulisan tenant tetap lewat `withTenant`; fungsi `sys_fn` tanpa konteks tenant dipanggil sebagai
 **satu statement autocommit** di pool `app` tanpa `set_config`, sebelum `withTenant` dibuka, agar audit/hitungannya tidak ikut rollback.
@@ -149,7 +150,7 @@ Tidak ada pintu transaksi baru: semua tulisan tenant tetap lewat `withTenant`; f
    - (b) Audit per panggilan diganti hitungan gagal di baris akun (`failed_login_count` → `login_locked_until`, rate-limit per kunci = akun) +
      audit saat terkunci (UUID nol) + audit sesi terbit (tenant). Rate-limit per IP di tepi (Cloudflare) dan API.
    - (c) **Setiap gagal login dicatat di log aplikasi** (OWASP Logging [5]): IP, `HMAC-SHA256(email ternormalisasi, kunci log)` (bukan email
-     mentah; bukan hash tanpa kunci yang bisa dikamus), alasan internal (`unknown`/`bad_password`/`locked`/`disabled`), id permintaan; tanpa sandi
+     mentah; bukan hash tanpa kunci yang bisa dikamus), alasan internal (`unknown`/`bad_password`/`locked`/`disabled`; sumbernya `reason` dari `lookup`/`record`, Am. 1 butir 2), id permintaan; tanpa sandi
      atau hash. Kunci log = rahasia env `LOGIN_LOG_HMAC_KEY` (base64, ≥32 byte, berbeda per lingkungan; divalidasi EnvSchema saat
      CORE_IAM-005; didokumentasikan di `.env.example` + runbook, PR #42).
    - (d) Keluaran `email` hanya untuk akun yang dibuktikan (tiket di 5c, atau `aid` dari Bearer backoffice terverifikasi untuk
@@ -172,6 +173,33 @@ memindahkan masalah dan menambah jenis token; (ii) fungsi `sys_fn` yang menulis 
 tenant dan menduplikasi logika rotasi PLATFORM-005; (iii) tabel audit platform terpisah untuk baris tanpa tenant — tabel/GRANT/redaksi
 kedua untuk ±3 action, ditinjau ulang bila action UUID nol > 10 atau saat UI admin (Adendum 1 butir 5); (iv) verifikasi sandi di DB
 (`pgcrypto crypt`) — hanya bcrypt/MD5, bukan argon2id (keputusan stack).
+
+## Amandemen 1 atas Adendum 3 — 2026-12-08 · **Diterima** (review supervisor CORE_IAM-005, PR #46/#49/#50; disahkan orchestrator 2026-12-08)
+Mengganti butir 4 (cara memilih tenant), 5c (signature `account_ticket_redeem`), dan 8 (nama kode galat); menambah aturan izin backoffice.
+1. **Pilih tenant lewat tiket bertanda tangan per tenant (mengganti butir 4, kalimat `tenantId` dari body).** `POST /auth/login` yang butuh
+   pilih tenant mengembalikan `tenants[]`; tiap elemen membawa `loginTicket` yang ditandatangani server dengan klaim `{aid, tokenVersion, jti,
+   tid}`. `tid` hanya diambil dari keanggotaan yang dibuktikan DB (keluaran `record`, butir 5a); semua tiket satu login berbagi **satu `jti`
+   sekali pakai**, jadi menukar satu tiket membatalkan yang lain. `POST /auth/select-tenant {loginTicket}` **tanpa `tenantId` di body**
+   (QA-E3-02 tetap tertutup: tenant tidak pernah dari input pengguna). Redeem mengecek ulang keanggotaan `active` + tenant tidak `closed` pada
+   `tid` → bukan anggota lagi → **403 `NOT_A_MEMBER`** (tiket tetap terkonsumsi). `forLogin(account, tid)` menerima `tid` dari tiket terverifikasi.
+2. **Signature fungsi (mengganti butir 5c).** `account_ticket_redeem(jti, aid, tokenVersion, next)`: `tokenVersion` dari tiket bertanda tangan
+   (DB membandingkannya dengan `account.token_version`, bukan nilai dari API di luar tiket); `next` = boolean, tiket pengganti (`nextJti`) hanya
+   ditulis bila `true` (langkah boleh diulang, mis. 422 ganti sandi wajib), sehingga tidak ada baris tiket pengganti yatim. `lookup`/`record`
+   mengembalikan `reason` internal (`unknown`/`bad_password`/`locked`/`disabled`) **hanya untuk log butir 7c**; tidak pernah masuk respons,
+   dan test membuktikan body + status identik untuk keempat alasan. Refresh JWT backoffice membawa klaim `aid`; rotasi refresh menolak bila
+   `aid` ≠ `auth_session.account_id`.
+3. **Kode galat login backoffice = `LOGIN_FAILED` (mengganti nama kode di butir 8; isi lain tetap).** Tetap 401, body dan pesan identik untuk
+   semua kegagalan, tanpa `details`, tanpa 423, hash tiruan tetap. `INVALID_CREDENTIALS` tetap milik login PIN (bentuk `details`
+   `{attemptsLeft}`, CORE_IAM-001/002). Prinsip: **satu kode galat = satu bentuk `details`**. CORE_IAM-006 (sandi lama salah) memakai `LOGIN_FAILED`.
+4. **Route backoffice berizin ditolak fail-closed.** Token backoffice tidak membawa outlet, sedangkan `@RequiresPermission` dievaluasi per
+   outlet. Sampai pola izin per outlet untuk backoffice dijadwalkan (BACKLOG G1-5a, prasyarat endpoint backoffice berizin pertama), route
+   ber-audience backoffice dengan `@RequiresPermission` → **403** fail-closed, tidak pernah lolos tanpa cek. Test CI memindai metadata semua
+   route terdaftar: route backoffice + `@RequiresPermission` tanpa penanganan pola itu → test gagal.
+
+*Alternatif ditolak:* (i) `tenantId` di body + cek keanggotaan (Adendum 3 r2) — tenant tetap berasal dari input pengguna, bertentangan dengan
+aturan wajib dan QA-E3-02; (ii) satu tiket berisi daftar `tid` — butuh pemilih dari body lagi; (iii) mempertahankan `INVALID_CREDENTIALS`
+dengan `details` opsional — klien tidak bisa memvalidasi satu skema per kode; (iv) izin backoffice = izin di semua outlet tenant — memberi
+Manager satu outlet hak di outlet lain.
 
 ## Sumber
 1. PostgreSQL 16, Row Security Policies (`FORCE ROW LEVEL SECURITY` untuk owner; `BYPASSRLS`):
