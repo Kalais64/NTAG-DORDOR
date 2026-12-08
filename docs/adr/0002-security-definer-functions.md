@@ -150,7 +150,8 @@ Tidak ada pintu transaksi baru: semua tulisan tenant tetap lewat `withTenant`; f
      audit saat terkunci (UUID nol) + audit sesi terbit (tenant). Rate-limit per IP di tepi (Cloudflare) dan API.
    - (c) **Setiap gagal login dicatat di log aplikasi** (OWASP Logging [5]): IP, `HMAC-SHA256(email ternormalisasi, kunci log)` (bukan email
      mentah; bukan hash tanpa kunci yang bisa dikamus), alasan internal (`unknown`/`bad_password`/`locked`/`disabled`), id permintaan; tanpa sandi
-     atau hash. Kunci log = rahasia env baru (devops: `.env.example`, runbook).
+     atau hash. Kunci log = rahasia env `LOGIN_LOG_HMAC_KEY` (base64, ≥32 byte, berbeda per lingkungan; divalidasi EnvSchema saat
+     CORE_IAM-005; didokumentasikan di `.env.example` + runbook, PR #42).
    - (d) Keluaran `email` hanya untuk akun yang dibuktikan (tiket di 5c, atau `aid` dari Bearer backoffice terverifikasi untuk
      `account_auth_state`, dipakai ganti sandi sukarela → `lookup`); tidak pernah dicatat mentah di log (pakai HMAC butir 7c).
    - Fungsi yang **mengubah** akun (`account_change_password`, `account_reset_password`) tetap mengaudit setiap panggilan.
