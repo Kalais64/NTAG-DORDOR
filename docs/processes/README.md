@@ -32,7 +32,7 @@ tujuan bila tujuan aktif di outlet itu, tanpa mensyaratkan aktivasi.
 |---|---|---|---|
 | MOD_TABLE_QR, MOD_CRM, MOD_DELIVERY | CORE_POS (selalu aktif) | — | — |
 | MOD_KDS | CORE_POS, CORE_DEVICE (selalu aktif) | — | Status KDS ke TABLE_QR lewat core: facade `CorePos.markLinesReady/Served` → `OrderReady`/`OrderServed`; rute stasiun & cetak tiket lewat core-device |
-| MOD_INVENTORY | CORE_CATALOG (selalu aktif) | CORE_POS — ditambah bersama listener Fase 2 | Konsumsi stok dari `OrderPaid`/`OrderRefunded`; tepi lunak masuk `EDGES` bersama handler-nya |
+| MOD_INVENTORY | CORE_CATALOG (selalu aktif) | CORE_POS (Fase 2, belum di `EDGES`; ditambah bersama listener-nya) | Konsumsi stok dari `OrderPaid`/`OrderRefunded`; tepi lunak masuk `EDGES` bersama handler-nya |
 | MOD_PROCUREMENT | MOD_INVENTORY | — | Memanggil facade `Inventory.receiveStock(tx)`; mendengar `StockLow` |
 | MOD_ACCOUNTING | CORE_POS (selalu aktif), MOD_INVENTORY | MOD_PROCUREMENT | HPP butuh biaya konsumsi stok; mendengar `StockAdjusted`, `StockReceived`; jurnal hutang hanya bila Procurement aktif |
 
