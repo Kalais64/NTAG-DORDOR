@@ -113,16 +113,63 @@
       ["dalgona-latte", "Dalgona Latte", null, 32, "Latte lembut dengan topping permen honeycomb."],
       ["pong-pong-latte", "Pong Pong Latte", null, 32, "Latte susu manis dengan topping sereal Korea."],
     ],
+    // Demo prices for Plain Yogurt, Avocado Nana, ABC Juice, and Boost Green.
     "Smoothies": [
-      ["plain-yogurt", "Plain Yogurt", null, null],
+      ["plain-yogurt", "Plain Yogurt", null, 28],
       ["berry-yogurt", "Berry Yogurt", null, 33],
       ["berry-nana", "Berry Nana", null, 33],
-      ["avocado-nana", "Avocado Nana", null, null],
+      ["avocado-nana", "Avocado Nana", null, 35],
     ],
     "Juice": [
-      ["abc-juice", "ABC Juice", null, null, "Jus apel, bit, dan wortel."],
-      ["boost-green", "Boost Green", null, null, "Jus bayam, mentimun, seledri, dan lemon."],
+      ["abc-juice", "ABC Juice", 30, null, "Jus apel, bit, dan wortel."],
+      ["boost-green", "Boost Green", 30, null, "Jus bayam, mentimun, seledri, dan lemon."],
     ],
+  };
+
+  const DRINK_COLORS = {
+    'espresso': ['#ebb86c', '#8e5237'],
+    'americano': ['#d6c6b7', '#80624e'],
+    'flat-white': ['#f5c976', '#bd7d3c'],
+    'latte': ['#f3dec1', '#cc9760'],
+    'cappuccino': ['#f6e9d4', '#be9167'],
+    'cafe-mocha': ['#e2baaa', '#985944'],
+    'dirty-chai': ['#f9c190', '#c77c52'],
+    'caramel-latte': ['#ffdb91', '#d99849'],
+    'vanilla-latte': ['#fff0b8', '#cba87b'],
+    'hazelnut-latte': ['#e9d5b8', '#aa8661'],
+    'gula-aren': ['#f7bc79', '#ae6a32'],
+    'chocolate-latte': ['#dcad92', '#925742'],
+    'strawberry-latte': ['#ffc7d8', '#e86489'],
+    'matcha-latte': ['#d7eea1', '#80ab46'],
+    'berry-matcha-latte': ['#d4e8a3', '#d75b7b'],
+    'coconut-matcha': ['#e7f1c4', '#83ac61'],
+    'brown-sugar': ['#f5ce89', '#a26f42'],
+    'earl-grey-milk': ['#ffe0bb', '#c98445'],
+    'thai-tea': ['#ffd596', '#ec914c'],
+    'black-tea': ['#f3c6a3', '#9c513a'],
+    'green-tea': ['#e9ef9f', '#a0bb4b'],
+    'hibiscus': ['#f7c3d4', '#c34d72'],
+    'earl-grey': ['#f6cca4', '#a96642'],
+    'chamomile': ['#fff1ae', '#d6af50'],
+    'peppermint': ['#d5f1bd', '#72ab6e'],
+    'yuju-mint': ['#f0efac', '#89b97a'],
+    'honey-ginger': ['#ffe0a4', '#dfa357'],
+    'honey-lemon': ['#fff3a2', '#e1bf48'],
+    'yuzu-garden': ['#ffea9a', '#ebb74b'],
+    'sahabat-ice-tea': ['#e5ceff', '#a78add'],
+    'sweet-summer-cloud': ['#ffc5bd', '#e87882'],
+    'lychee-love': ['#ffd1c9', '#ed8c9a'],
+    'peach-beach': ['#ffcc8e', '#eb895a'],
+    'perfume-lemonade': ['#ffdae6', '#ec95bd'],
+    'a-shot-chu': ['#ffc779', '#bd6142'],
+    'dalgona-latte': ['#ffe1ab', '#d39152'],
+    'pong-pong-latte': ['#f7dcab', '#b28a5d'],
+    'plain-yogurt': ['#fff6dc', '#bdcad8'],
+    'berry-yogurt': ['#fbd5ee', '#d27db5'],
+    'berry-nana': ['#ffd3dc', '#ef9b8e'],
+    'avocado-nana': ['#e3eea8', '#8aad57'],
+    'abc-juice': ['#f6b6c4', '#ba4869'],
+    'boost-green': ['#d7f2b0', '#6cb66b'],
   };
 
   const categoryId = (label) => label.toLowerCase().replaceAll(' ', '-');
@@ -133,6 +180,7 @@
 
   const MENU_ITEMS = Object.entries(SAHABAT_MENU).flatMap(([categoryLabel, drinks]) =>
     drinks.map(([id, name, regular, large, desc = categoryLabel]) => {
+      const [top, bottom] = DRINK_COLORS[id];
       const sizes = {};
       if (regular != null) sizes.medium = { label: 'Reguler', volume: '', price: regular * 1000 };
       if (large != null) sizes.large = { label: 'Large', volume: '', price: large * 1000 };
@@ -158,17 +206,17 @@
         styles: [{ id: chilled ? 'ice' : 'hot', label: chilled ? 'Dingin' : 'Hangat', icon: chilled ? 'ice' : 'hot' }],
         sizes,
         theme: {
-          topBg: '#a8d89a',
-          topBg2: '#497b61',
+          topBg: top,
+          topBg2: bottom,
           sheetTop: 'rgba(24, 58, 42, 0.80)',
           sheetMid: 'rgba(25, 49, 38, 0.65)',
           sheetBot: 'rgba(10, 34, 29, 0.84)',
-          glowTop: 'rgba(152, 207, 129, 0.38)',
-          glowBot: 'rgba(43, 112, 73, 0.40)',
-          accent: '#bfe9ae',
-          cardTint: 'rgba(142, 210, 137, 0.16)',
-          cardTop: 'rgba(152, 207, 129, 0.38)',
-          cardBot: 'rgba(43, 112, 73, 0.40)',
+          glowTop: `${top}70`,
+          glowBot: `${bottom}70`,
+          accent: top,
+          cardTint: `${top}29`,
+          cardTop: `${top}b0`,
+          cardBot: `${bottom}80`,
         },
       };
     }),
