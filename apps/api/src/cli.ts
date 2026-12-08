@@ -12,6 +12,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 
 import { OutletCreatorAdapter, TenantDefaultsAdapter } from './modules/core-iam/index.js';
+import { permissionRegistry } from './permission-registry.js';
 import {
   CreateOutlet,
   ProvisionTenant,
@@ -71,7 +72,10 @@ const isCommand = (c: string | undefined): c is Command =>
 
 function run(command: Command, v: Record<string, string | undefined>, deps: CliDeps) {
   if (command === 'provision:tenant') {
-    return new ProvisionTenant(deps.tenantDb, new TenantDefaultsAdapter()).execute({
+    return new ProvisionTenant(
+      deps.tenantDb,
+      new TenantDefaultsAdapter(permissionRegistry()),
+    ).execute({
       code: v.code,
       name: v.name,
       ownerEmail: v['owner-email'],

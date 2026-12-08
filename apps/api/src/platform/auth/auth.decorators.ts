@@ -30,6 +30,15 @@ export const AuthSchemes = (...schemes: [AuthScheme, ...AuthScheme[]]) =>
 /** Route tanpa autentikasi (mis. `/health`). */
 export const Public = () => SetMetadata(PUBLIC_ROUTE, true);
 
+export const REQUIRED_PERMISSIONS = 'seduhin:required-permissions';
+
+/**
+ * Route hanya untuk user (access token PIN/backoffice) yang peran efektifnya di outlet token memegang SEMUA izin ini
+ * (CORE_IAM-002); selain itu 403 `FORBIDDEN`. Token perangkat tanpa user selalu 403. Dicek AuthGuard per request.
+ */
+export const RequiresPermission = (...permissions: [string, ...string[]]) =>
+  SetMetadata(REQUIRED_PERMISSIONS, permissions);
+
 const principals = new WeakMap<object, AuthPrincipal>();
 
 export function setPrincipal(req: object, p: AuthPrincipal): void {

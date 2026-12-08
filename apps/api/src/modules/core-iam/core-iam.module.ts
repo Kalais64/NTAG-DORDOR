@@ -1,25 +1,38 @@
 import { Module } from '@nestjs/common';
+import type { DynamicModule } from '@nestjs/common';
 
-import { USER_STATUS_PORT } from '../../platform/auth/index.js';
+import { PERMISSION_PORT, USER_STATUS_PORT } from '../../platform/auth/index.js';
 import { PinAuthController } from './api/pin-auth.controller.js';
 import { AuthSessions } from './application/auth-sessions.js';
 import { PinLogin } from './application/pin-login.js';
 import { StaffDirectory } from './application/staff-directory.js';
+import { buildPermissionRegistry } from './domain/default-roles.js';
+import type { ModuleDefaultPermissions } from './domain/default-roles.js';
+import { PERMISSION_REGISTRY, PermissionAdapter } from './infra/permission.adapter.js';
 import { UserStatusAdapter } from './infra/user-status.adapter.js';
 
 /**
- * Modul inti core-iam (E1: login PIN kasir + daftar staf outlet, CORE_IAM-001; sesi refresh token PLATFORM-005) dan
- * penyedia `UserStatusPort` untuk AuthGuard (CORE_IAM-003).
+ * Modul inti core-iam (E1: login PIN kasir + daftar staf outlet, CORE_IAM-001; sesi refresh token PLATFORM-005),
+ * penyedia `UserStatusPort` (CORE_IAM-003) dan `PermissionPort` untuk AuthGuard. `forRoot` menerima izin bawaan
+ * semua modul dari akar komposisi (CORE_IAM-002); registry tidak sah → app gagal start.
  */
-@Module({
-  controllers: [PinAuthController],
-  providers: [
-    AuthSessions,
-    PinLogin,
-    StaffDirectory,
-    UserStatusAdapter,
-    { provide: USER_STATUS_PORT, useExisting: UserStatusAdapter },
-  ],
-  exports: [USER_STATUS_PORT],
-})
-export class CoreIamModule {}
+@Module({})
+export class CoreIamModule {
+  static forRoot(modules: readonly ModuleDefaultPermissions[]): DynamicModule {
+    return {
+      module: CoreIamModule,
+      controllers: [PinAuthController],
+      providers: [
+        AuthSessions,
+        PinLogin,
+        StaffDirectory,
+        UserStatusAdapter,
+        { provide: USER_STATUS_PORT, useExisting: UserStatusAdapter },
+        { provide: PERMISSION_REGISTRY, useFactory: () => buildPermissionRegistry(modules) },
+        PermissionAdapter,
+        { provide: PERMISSION_PORT, useExisting: PermissionAdapter },
+      ],
+      exports: [USER_STATUS_PORT, PERMISSION_PORT, PERMISSION_REGISTRY],
+    };
+  }
+}

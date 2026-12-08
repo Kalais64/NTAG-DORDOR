@@ -2,7 +2,7 @@
 // transaksi, advisory lock), RelayWaker pasca-commit + poll cadangan, isolasi tenant & outlet.
 import { TENANT_PROVISIONED } from '@seduhin/contracts';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import pg from 'pg';
+import type pg from 'pg';
 import { PgBoss } from 'pg-boss';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -20,7 +20,7 @@ import type { JobSender } from '../src/platform/outbox/relay.js';
 import { forSeed } from '../src/platform/tenancy/for-seed.js';
 import { TenantDb } from '../src/platform/tenancy/with-tenant.js';
 import type { CommitSignal } from '../src/platform/tenancy/with-tenant.js';
-import { A, B, startHarness } from './support.js';
+import { A, B, startHarness, testPool } from './support.js';
 import type { Harness } from './support.js';
 
 const QA = 'test.relay-a';
@@ -47,7 +47,7 @@ const event = (tenantId: string): OutboxEventInput => ({
   },
 });
 const relayPool = () => {
-  const p = new pg.Pool({ connectionString: h.db.url('sys_relay'), max: 2 });
+  const p = testPool(h.db.url('sys_relay'), 2);
   pools.push(p);
   return p;
 };

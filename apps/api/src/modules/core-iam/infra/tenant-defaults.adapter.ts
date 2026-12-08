@@ -7,16 +7,18 @@ import type {
 } from '../../../platform/provisioning/index.js';
 import type { Tx } from '../../../platform/tenancy/index.js';
 import { syncSystemRoles } from '../application/sync-system-roles.js';
-import { defaultRoles } from '../domain/default-roles.js';
-import type { DefaultRole } from '../domain/default-roles.js';
+import type { PermissionRegistry } from '../domain/default-roles.js';
 import { role, user, userOutletRole } from './schema.js';
 
-/** Data bawaan tenant baru (role `app`, RLS biasa): peran sistem, user owner, Owner untuk semua outlet (BR-01-5). */
+/**
+ * Data bawaan tenant baru (role `app`, RLS biasa): peran sistem + izin bawaan registry (CORE_IAM-002), user owner,
+ * Owner untuk semua outlet (BR-01-5).
+ */
 export class TenantDefaultsAdapter implements TenantDefaultsPort {
-  constructor(private readonly roles: readonly DefaultRole[] = defaultRoles) {}
+  constructor(private readonly registry: PermissionRegistry) {}
 
   async apply(tx: Tx, input: TenantDefaultsInput): Promise<void> {
-    await syncSystemRoles(tx, this.roles);
+    await syncSystemRoles(tx, this.registry);
     await tx.insert(user).values({
       id: input.ownerUserId,
       tenantId: input.tenantId,

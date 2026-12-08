@@ -4,6 +4,7 @@ import { findOpenShiftForShare } from './infra/shift.repository.js';
 import type { ShiftRecord } from './infra/shift.repository.js';
 
 export { CoreShiftModule } from './core-shift.module.js';
+export { CORE_SHIFT_DEFAULT_PERMISSIONS } from './domain/default-permissions.js';
 export type { ShiftRecord } from './infra/shift.repository.js';
 
 /** Facade sinkron core-shift; dipanggil di dalam transaksi `withTenant` pemanggil (`tx`), tenant dari RLS. */

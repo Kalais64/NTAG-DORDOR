@@ -4,6 +4,7 @@ import pg from 'pg';
 import { PgBoss } from 'pg-boss';
 
 import { PGBOSS_SCHEMA } from '../db/migrate.js';
+import { withPoolErrorLog } from '../db/pool-errors.js';
 import type { OutboxHandlerRegistry } from './handler-registry.js';
 import { OutboxRelay } from './relay.js';
 import type { RelayPublished } from './relay.js';
@@ -34,7 +35,10 @@ export class OutboxRelayHost implements OnApplicationBootstrap, OnApplicationShu
       new Logger('OutboxRelay').warn('OUTBOX_RELAY=off: relay outbox tidak berjalan');
       return;
     }
-    const pool = new pg.Pool({ connectionString: this.relayUrl, max: 2 });
+    const pool = withPoolErrorLog(
+      new pg.Pool({ connectionString: this.relayUrl, max: 2 }),
+      'relay',
+    );
     const boss = new PgBoss({
       connectionString: this.relayUrl,
       schema: PGBOSS_SCHEMA,

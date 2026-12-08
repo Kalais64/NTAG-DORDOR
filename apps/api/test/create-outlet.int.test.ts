@@ -1,6 +1,6 @@
 // CORE_IAM-004 AC4 (lock kuota di facade) + AC6 (UUID nol, jam outlet, CHECK DB).
 import { drizzle } from 'drizzle-orm/node-postgres';
-import pg from 'pg';
+import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { CoreIam } from '../src/modules/core-iam/index.js';
@@ -10,7 +10,7 @@ import { NIL_UUID } from '../src/platform/tenancy/tenant-context.js';
 import { TenantDb } from '../src/platform/tenancy/with-tenant.js';
 import { count } from './provisioning-support.js';
 import { makeOutlet, makeTenant, outletArgs, outletCli } from './outlet-support.js';
-import { sqlState, startHarness } from './support.js';
+import { sqlState, startHarness, testPool } from './support.js';
 import type { Harness } from './support.js';
 
 let h: Harness;
@@ -36,7 +36,7 @@ describe('create-outlet.concurrency (AC4)', () => {
   it('kuota 2, 1 outlet: dua createOutlet paralel lewat facade (tanpa lock CLI) → tepat satu berhasil', async () => {
     const t = await makeTenant(admin, 'KONK', { quota: 2 });
     await makeOutlet(admin, t, 'SNP');
-    const pool = new pg.Pool({ connectionString: h.db.url('app'), max: 2 });
+    const pool = testPool(h.db.url('app'), 2);
     try {
       const db = new TenantDb(drizzle({ client: pool }));
       const out = await Promise.all(

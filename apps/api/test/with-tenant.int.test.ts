@@ -1,12 +1,12 @@
 // AC3 PLATFORM-001: tanpa konteks = 0 baris / insert ditolak; konteks set_config(…, true) tidak bocor di pool.
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import pg from 'pg';
+import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { forSeed } from '../src/platform/tenancy/for-seed.js';
 import { TenantDb } from '../src/platform/tenancy/with-tenant.js';
-import { A, FIXTURES, insertSql, sqlState, startHarness } from './support.js';
+import { A, FIXTURES, insertSql, sqlState, startHarness, testPool } from './support.js';
 import type { Harness } from './support.js';
 
 let h: Harness;
@@ -17,7 +17,7 @@ const quoted = (fqn: string) => fqn.replace(/\.(.+)$/, '."$1"');
 
 beforeAll(async () => {
   h = await startHarness();
-  single = new pg.Pool({ connectionString: h.db.url('app'), max: 1 });
+  single = testPool(h.db.url('app'), 1);
   singleDb = new TenantDb(drizzle({ client: single }));
 });
 afterAll(async () => {

@@ -80,7 +80,6 @@ export const role = iamSchema.table(
     name: text('name').notNull(),
     isSystem: boolean('is_system').notNull().default(false),
     manualDiscountLimitBp: integer('manual_discount_limit_bp').notNull().default(0),
-    defaultsVersion: integer('defaults_version').notNull().default(0),
     ...timestamps(),
   },
   (t) => [
@@ -103,6 +102,29 @@ export const rolePermission = iamSchema.table(
     unique('role_permission_uq').on(t.tenantId, t.roleId, t.permission),
     foreignKey({
       name: 'role_permission_role_fk',
+      columns: [t.tenantId, t.roleId],
+      foreignColumns: [role.tenantId, role.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+/**
+ * Buku izin bawaan yang pernah diterapkan (CORE_IAM-002): append-only (`app` SELECT/INSERT), tanpa `updated_at`.
+ * `syncSystemRoles` hanya menambah `role_permission` untuk baris yang baru tercatat, jadi izin dicabut tidak kembali.
+ */
+export const roleDefaultGrant = iamSchema.table(
+  'role_default_grant',
+  {
+    id: idColumn(),
+    tenantId: tenantIdColumn(),
+    roleId: uuid('role_id').notNull(),
+    permission: text('permission').notNull(),
+    createdAt: at('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique('role_default_grant_uq').on(t.tenantId, t.roleId, t.permission),
+    foreignKey({
+      name: 'role_default_grant_role_fk',
       columns: [t.tenantId, t.roleId],
       foreignColumns: [role.tenantId, role.id],
     }).onDelete('cascade'),

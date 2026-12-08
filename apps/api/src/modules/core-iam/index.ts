@@ -6,17 +6,21 @@ import { outletCode } from './application/outlet-code.js';
 import { hasPermission } from './application/permissions.js';
 
 export {
-  MODULE_DEFAULT_PERMISSIONS,
+  CORE_IAM_DEFAULT_PERMISSIONS,
+  PermissionRegistryError,
+  buildPermissionRegistry,
   defaultRoles,
-  defaultsVersionOf,
-  withModulePermissions,
+  grantTo,
 } from './domain/default-roles.js';
 export type {
-  DefaultPermission,
+  DefaultGrant,
   DefaultRole,
   ModuleDefaultPermissions,
+  ModuleId,
+  PermissionRegistry,
   SystemRoleCode,
 } from './domain/default-roles.js';
+export { PERMISSION_REGISTRY } from './infra/permission.adapter.js';
 export { syncSystemRoles } from './application/sync-system-roles.js';
 export { TenantDefaultsAdapter } from './infra/tenant-defaults.adapter.js';
 export { OutletCreatorAdapter } from './infra/outlet-creator.adapter.js';

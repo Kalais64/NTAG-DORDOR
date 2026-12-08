@@ -1,12 +1,12 @@
 // PLATFORM-004 AC6 (bagian 1): advisory lock menyerialkan sesi paralel sebelum menghitung rate-limit.
 import { drizzle } from 'drizzle-orm/node-postgres';
-import pg from 'pg';
+import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { uuidv7 } from '../src/platform/db/uuidv7.js';
 import { TenantDb } from '../src/platform/tenancy/with-tenant.js';
 import { callFn, count } from './provisioning-support.js';
-import { adminInsert, startHarness } from './support.js';
+import { adminInsert, startHarness, testPool } from './support.js';
 import type { Harness } from './support.js';
 
 let h: Harness;
@@ -16,7 +16,7 @@ let pool: pg.Pool;
 beforeAll(async () => {
   h = await startHarness({ seed: false });
   admin = await h.db.connect('admin');
-  pool = new pg.Pool({ connectionString: h.db.url('app'), max: 3 }); // 3 koneksi = 3 sesi paralel sungguhan
+  pool = testPool(h.db.url('app'), 3); // 3 koneksi = 3 sesi paralel sungguhan
 });
 afterAll(async () => {
   await pool.end();

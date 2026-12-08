@@ -120,6 +120,27 @@
       "when": 1796730299529,
       "tag": "0016_outlet_module_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796731174134,
+      "tag": "0017_role_default_grant",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796731174546,
+      "tag": "0018_role_default_grant_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796731181335,
+      "tag": "0019_drop_role_defaults_version",
+      "breakpoints": true
     }
   ]
 }

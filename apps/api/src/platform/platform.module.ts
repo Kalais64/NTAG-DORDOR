@@ -12,6 +12,7 @@ import pg from 'pg';
 
 import { AuthGuard } from './auth/auth.guard.js';
 import { TokenService } from './auth/tokens.js';
+import { withPoolErrorLog } from './db/pool-errors.js';
 import { CLOCK, systemClock } from './clock/clock.js';
 import type { Clock } from './clock/clock.js';
 import { API_CONFIG } from './config/api-config.js';
@@ -46,7 +47,8 @@ export interface PlatformOptions {
  * Fondasi bersama (global) sekaligus modul akar: pool role `app`, `TenantDb` (satu-satunya pintu data tenant),
  * jam, setelan platform, token, AuthGuard global, idempotensi, health. Tidak mengimpor modul ERP sendiri
  * (dependency-cruiser `platform-not-to-modules`); modul ERP dirangkai lewat `options.imports` oleh `app.module.ts`.
- * AuthGuard butuh `DEVICE_STATUS_PORT` + `USER_STATUS_PORT`: tanpa modul penyedianya, app gagal saat startup.
+ * AuthGuard butuh `DEVICE_STATUS_PORT` + `USER_STATUS_PORT` + `PERMISSION_PORT`: tanpa modul penyedianya, app gagal
+ * saat startup.
  */
 @Global()
 @Module({})
@@ -64,7 +66,8 @@ export class PlatformModule implements OnApplicationShutdown {
         { provide: CLOCK, useValue: clock },
         {
           provide: PG_POOL,
-          useFactory: () => new pg.Pool({ connectionString: config.databaseUrl }),
+          useFactory: () =>
+            withPoolErrorLog(new pg.Pool({ connectionString: config.databaseUrl }), 'app'),
         },
         { provide: InProcessRelayWaker, useValue: new InProcessRelayWaker() },
         { provide: OutboxHandlerRegistry, useValue: new OutboxHandlerRegistry() },

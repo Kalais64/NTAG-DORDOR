@@ -8,10 +8,17 @@ import { ApiException } from '../http/api-exception.js';
 import { setRequestTenant } from '../http/request-context.js';
 import { mintTenantContext } from '../tenancy/tenant-context.js';
 import { TenantDb } from '../tenancy/with-tenant.js';
-import { AUTH_SCHEMES, PUBLIC_ROUTE, setPrincipal } from './auth.decorators.js';
+import {
+  AUTH_SCHEMES,
+  PUBLIC_ROUTE,
+  REQUIRED_PERMISSIONS,
+  setPrincipal,
+} from './auth.decorators.js';
 import type { AuthPrincipal, AuthScheme } from './auth.decorators.js';
 import { DEVICE_STATUS_PORT } from './device-status.port.js';
 import type { DeviceStatusPort } from './device-status.port.js';
+import { PERMISSION_PORT } from './permission.port.js';
+import type { PermissionPort } from './permission.port.js';
 import { TokenService } from './tokens.js';
 import { USER_STATUS_PORT } from './user-status.port.js';
 import type { UserStatus, UserStatusPort } from './user-status.port.js';
@@ -27,6 +34,8 @@ const SCHEME_OF: Record<string, AuthScheme> = {
  * request `Bearer` juga mengecek status + penugasan outlet user lewat `UserStatusPort` (CORE_IAM-003). Keduanya
  * dalam SATU transaksi `withTenant` konteks token, tanpa cache: perangkat dicabut / `ver` usang / staf nonaktif /
  * dicabut dari outlet ditolak di request berikutnya, tanpa menunggu access token kedaluwarsa.
+ * Route ber-`@RequiresPermission` juga mengecek izin peran efektif user lewat `PermissionPort` di transaksi yang sama
+ * (CORE_IAM-002); tanpa user (token perangkat) atau tanpa izin → 403 `FORBIDDEN`.
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -36,6 +45,7 @@ export class AuthGuard implements CanActivate {
     @Inject(TenantDb) private readonly db: TenantDb,
     @Inject(DEVICE_STATUS_PORT) private readonly devices: DeviceStatusPort,
     @Inject(USER_STATUS_PORT) private readonly users: UserStatusPort,
+    @Inject(PERMISSION_PORT) private readonly permissions: PermissionPort,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -45,6 +55,8 @@ export class AuthGuard implements CanActivate {
       AUTH_SCHEMES,
       targets,
     ) ?? ['bearer'];
+    const required =
+      this.reflector.getAllAndOverride<string[] | undefined>(REQUIRED_PERMISSIONS, targets) ?? [];
     const req = context.switchToHttp().getRequest<FastifyRequest>();
     const [rawScheme = '', token = '', ...rest] = (req.headers.authorization ?? '').split(' ');
     const scheme = SCHEME_OF[rawScheme.toLowerCase()];
@@ -69,13 +81,18 @@ export class AuthGuard implements CanActivate {
       userId,
     });
     // Status dibaca di transaksi, galat dilempar sesudahnya (pembaruan `last_seen_at` perangkat tetap tersimpan).
-    const { device, user } = await this.db.withTenant(ctx, async (tx) => {
+    const { device, user, permitted } = await this.db.withTenant(ctx, async (tx) => {
       const d = await this.devices.check(tx, claims.did, claims.ver, claims.oid);
       const u: UserStatus | undefined =
         d === 'active' && userId !== undefined
           ? await this.users.check(tx, userId, claims.oid)
           : undefined;
-      return { device: d, user: u };
+      const p =
+        required.length === 0 ||
+        (u === 'active' &&
+          userId !== undefined &&
+          (await this.permissions.hasAll(tx, userId, claims.oid, required)));
+      return { device: d, user: u, permitted: p };
     });
     if (device === 'revoked') throw new ApiException('DEVICE_REVOKED', 'Perangkat dicabut');
     if (device === 'stale')
@@ -83,6 +100,7 @@ export class AuthGuard implements CanActivate {
     // Pesan umum (alasan hanya di log adapter): FE kembali ke daftar staf.
     if (user === 'inactive')
       throw new ApiException('UNAUTHENTICATED', 'Sesi tidak sah atau kedaluwarsa');
+    if (!permitted) throw new ApiException('FORBIDDEN', 'Tidak berizin untuk aksi ini');
 
     const principal: AuthPrincipal = {
       scheme,
