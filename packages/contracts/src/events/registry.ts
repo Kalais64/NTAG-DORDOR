@@ -93,7 +93,8 @@ const define = (
  */
 export const EVENT_REGISTRY: ReadonlyMap<string, EventDefinition> = new Map([
   define(TENANT_PROVISIONED, { emitter: 'platform' }),
-  define(OUTLET_CREATED, { emitter: 'core-iam' }),
+  // CORE_POS-004: setelan bawaan outlet (handler `core-pos.outlet-defaults`, `core-shift.outlet-defaults`).
+  define(OUTLET_CREATED, { emitter: 'core-iam', listeners: ['CORE_POS', 'CORE_SHIFT'] }),
   define(SHIFT_OPENED, { emitter: 'core-shift', sse: sseRef(ShiftOpenedV1Schema, 'shiftId') }),
   define(ORDER_SUBMITTED, { emitter: 'core-pos', sse: sseRef(OrderSubmittedV1Schema, 'orderId') }),
   define(ORDER_PAID, { emitter: 'core-pos', sse: sseRef(OrderPaidV1Schema, 'orderId') }),

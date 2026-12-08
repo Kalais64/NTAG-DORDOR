@@ -88,9 +88,15 @@ describe('AC5 startup worker (app.bootstrap)', () => {
       const { rows } = await admin.query(
         `select name, retry_limit, dead_letter from pgboss.queue where name like 'core-%' order by name`,
       );
+      // Handler inti asli (CORE_POS-004, pendengar OutletCreated@1) ikut ditemukan lewat DI.
+      const queue = (name: string): unknown[] => [
+        { name, retry_limit: 5, dead_letter: `${name}.dlq` },
+        expect.objectContaining({ name: `${name}.dlq`, dead_letter: null }) as unknown,
+      ];
       expect(rows).toEqual([
-        { name: ECHO, retry_limit: 5, dead_letter: `${ECHO}.dlq` },
-        expect.objectContaining({ name: `${ECHO}.dlq`, dead_letter: null }),
+        ...queue('core-pos.outlet-defaults'),
+        ...queue(ECHO),
+        ...queue('core-shift.outlet-defaults'),
       ]);
       const common = {
         schema: PGBOSS_SCHEMA,

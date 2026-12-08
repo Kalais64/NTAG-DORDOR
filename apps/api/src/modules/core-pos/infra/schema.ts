@@ -121,6 +121,8 @@ export const outletPaymentMethod = posSchema.table(
     id: idColumn(),
     tenantId: tenantIdColumn(),
     outletId: uuid('outlet_id').notNull(),
+    /** Kunci seed idempoten per outlet (CORE_POS-004), pola `PAYMENT_METHOD_CODE_PATTERN`. */
+    code: text('code').notNull(),
     kind: paymentMethodKind('kind').notNull(),
     label: text('label').notNull(),
     provider: paymentProvider('provider').notNull().default('manual'),
@@ -134,6 +136,8 @@ export const outletPaymentMethod = posSchema.table(
   (t) => [
     // (tenant, outlet, id): FK payment memaksa metode bayar dari outlet yang sama dengan pembayaran.
     unique('outlet_payment_method_outlet_id_uq').on(t.tenantId, t.outletId, t.id),
+    unique('outlet_payment_method_code_uq').on(t.tenantId, t.outletId, t.code),
+    check('outlet_payment_method_code_ck', sql`${t.code} ~ '^[a-z0-9_]{2,30}$'`),
     index('outlet_payment_method_outlet_idx').on(t.tenantId, t.outletId),
     check('outlet_payment_method_qris_ck', sql`${t.qrisExpiryMinutes} between 15 and 60`),
   ],

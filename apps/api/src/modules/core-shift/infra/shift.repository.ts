@@ -1,6 +1,7 @@
 import type { Rupiah } from '@seduhin/contracts';
 import { and, eq, sql } from 'drizzle-orm';
 
+import { ApiException } from '../../../platform/http/api-exception.js';
 import type { Tx } from '../../../platform/tenancy/index.js';
 import { businessDay, outletShiftSettings, shift } from './schema.js';
 
@@ -16,14 +17,6 @@ export interface ShiftRecord {
   openedAt: Date;
   openedOffline: boolean;
   status: 'open' | 'closed';
-}
-
-/** Outlet belum punya `outlet_shift_settings` (provisioning/seed belum jalan): gagal tertutup → 500, bukan tebakan. */
-export class ShiftSettingsNotFoundError extends Error {
-  override readonly name = 'ShiftSettingsNotFoundError';
-  constructor(readonly outletId: string) {
-    super(`outlet_shift_settings untuk outlet ${outletId} tidak ada`);
-  }
 }
 
 const shiftColumns = {
@@ -83,12 +76,14 @@ export async function findOpenShiftForShare(
   return row;
 }
 
+/** Kas awal default outlet; setelan shift belum ada (handler `OutletCreated` belum jalan) → 409 `OUTLET_NOT_READY`. */
 export async function defaultOpeningFloat(tx: Tx, outletId: string): Promise<Rupiah> {
   const [row] = await tx
     .select({ v: outletShiftSettings.defaultOpeningFloat })
     .from(outletShiftSettings)
     .where(eq(outletShiftSettings.outletId, outletId));
-  if (!row) throw new ShiftSettingsNotFoundError(outletId);
+  if (!row)
+    throw new ApiException('OUTLET_NOT_READY', 'Outlet belum siap: setelan shift belum dibuat');
   return row.v;
 }
 
