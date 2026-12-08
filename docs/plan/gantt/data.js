@@ -97,6 +97,7 @@ window.SEDUHIN_GANTT = {
             { name: 'G1-1 + G1-4 Buat outlet + setelan default (OutletCreated)', owner: 'Backend', planW: [2, 3], status: 'todo', progress: 0, note: '2 story; libur akhir tahun' },
             { name: 'G1-2 Login backoffice + ganti kata sandi wajib', owner: 'Backend + Frontend', planW: [3, 3], status: 'todo', progress: 0 },
             { name: 'G1-6 Staf + 5 peran bawaan BR-01-6 + PIN', owner: 'Backend + Frontend', planW: [3, 4], status: 'todo', progress: 0, note: 'U2: editor peran ditunda; izin lewat CLI operator' },
+            { name: 'G1-5a Izin per outlet untuk backoffice (prasyarat G1-5)', owner: 'Backend + Frontend', planW: [4, 4], status: 'todo', progress: 0, note: 'ADR-002 Ad. 3 Am. 1: sampai ada, route backoffice berizin 403' },
             { name: 'G1-5 Form setelan pajak (satu form semua field)', owner: 'Backend + Frontend', planW: [4, 4], status: 'todo', progress: 0, note: 'U4' },
             { name: 'G1-7 Katalog CSV ekspor → edit → impor (upsert per sku)', owner: 'Backend', planW: [4, 4], status: 'todo', progress: 0, note: 'U1: tanpa hapus, tanpa UI CRUD' },
             { name: 'G1-9 Reset kata sandi oleh operator (CLI)', owner: 'Backend', planW: [4, 4], status: 'todo', progress: 0, note: 'CLI --tenant-code (ADR-002 Adendum 2)' },

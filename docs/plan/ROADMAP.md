@@ -6,7 +6,7 @@ ADR-002, processes/README, ERD §2, METODE, SPRINT-00, LOG, stories. Minggu ke-1
 | Tahap | Tujuan | Modul | Gerbang lanjut | Pemicu biaya | Minggu |
 |---|---|---|---|---|---|
 | 0. Sprint 0 (E1) | BP + ERD disetujui (selesai), metode terbukti pada 1 alur tipis | platform (tenancy, idempotensi), IAM PIN, SHIFT buka, CATALOG baca, POS tunai | Gerbang metode (akhir mg 2): 9 story E1 DoD, E3 tertangkap, SIT-00 LULUS | Rp0. Uji perangkat lewat quick tunnel (satu origin, API di `/api`), hanya S0/E1 | 1–2 |
-| 1. Fase 1 MVP | Semua alur kafe kecil berjalan di Android + iPad | +platform (refresh, outbox relay `seq`, SSE, ModuleGuard, audit, **PLATFORM-004** provisioning tenant lewat fungsi teraudit, wajib sebelum onboarding pilot; E1 tetap seed), DEVICE (pairing, cetak online/offline), POS (modifier, diskon, open bill, QRIS statis/EDC, void/refund, offline), SHIFT tutup, REPORT, KDS, TABLE_QR | Gerbang scope mg 4: proyeksi pilot ≤ mg 10, bila tidak pangkas QR → KDS tiket → rekap harian. Keluar: SIT + regresi LULUS, uji restore backup lulus | Domain Rp9.900 wajib sebelum story SSE/offline/pairing pertama (waktu beli: **menunggu pemilik**); listrik ±Rp15rb/bln | mulai 8 Des (mg 2, setelah E3), blok berisiko lebih awal; sisa per 8 Des 51 sebelum go-live (53 total) → kesiapan ±1 Feb (akhir mg 9), atau 45 (47) dengan pangkas QR → ±27 Jan (mg 9) (dasar 8 story/mg, §2b) |
+| 1. Fase 1 MVP | Semua alur kafe kecil berjalan di Android + iPad | +platform (refresh, outbox relay `seq`, SSE, ModuleGuard, audit, **PLATFORM-004** provisioning tenant lewat fungsi teraudit, wajib sebelum onboarding pilot; E1 tetap seed), DEVICE (pairing, cetak online/offline), POS (modifier, diskon, open bill, QRIS statis/EDC, void/refund, offline), SHIFT tutup, REPORT, KDS, TABLE_QR | Gerbang scope mg 4: proyeksi pilot ≤ mg 10, bila tidak pangkas QR → KDS tiket → rekap harian. Keluar: SIT + regresi LULUS, uji restore backup lulus | Domain Rp9.900 wajib sebelum story SSE/offline/pairing pertama (waktu beli: **menunggu pemilik**); listrik ±Rp15rb/bln | mulai 8 Des (mg 2, setelah E3), blok berisiko lebih awal; sisa per 8 Des 52 sebelum go-live (54 total) → kesiapan ±1 Feb (akhir mg 9), atau 46 (48) dengan pangkas QR → ±27 Jan (mg 9) (dasar 8 story/mg, §2b) |
 | 2. Pilot 1 outlet | Data kafe nyata di server rumah, tanpa SLA | Fase 1 (setelah pangkas bila perlu) | ≥4 mg tanpa transaksi hilang, 0 bocor tenant, kas = laporan, kafe bersedia bayar | Maks Rp500rb akuisisi; kafe memakai tablet sendiri + 1 Android Print Station bila iPad | **go-live tentatif jendela 27 Jan–2 Feb 2027 (mg 9)**, pangkas QR, 8 story/mg; cadangan setelah Lebaran Selasa 16 Mar 2027 (mg 16) (§2b); G1 lengkap dulu (`BACKLOG.md` §B); ekspor CSV sebelum akhir bulan kalender pertama pilot |
 | 3. Klien berbayar pertama | Operasi stabil di VPS lokal | Midtrans (`PaymentProvider`, BYO-keys); hardening | Invoice pertama dibayar → pindah VPS lewat latihan restore; server rumah jadi staging | Urutan KEPUTUSAN §8: VPS Rp80–109rb/bln → merek → .com → printer → Apple Dev | ±14 (±1 Mar 2027, setelah ≥4 mg pilot) |
 | 4. Fase 2–3 | Modul opsional sesuai permintaan klien berbayar | INVENTORY → CRM → PROCUREMENT → ACCOUNTING → DELIVERY | Per modul: tepi matrix sesuai ADR-001, story Ready, klien meminta | Tidak ada infra baru; aggregator bisa butuh kemitraan/badan usaha | F2 ±8–12 mg, F3 ±6–10 mg |
@@ -41,13 +41,13 @@ KDS tiket saja → rekap harian. Seleksi fitur F1–F8 (FEATURES §7, supervisor
 | Blok Fase 1 | Sebelum → sesudah F1–F8 |
 |---|---|
 | Platform lanjutan (refresh, relay `seq` ×2, SSE, ModuleGuard, audit) + PLATFORM-004 + buka kunci PIN (F1-IAM-1) + cek status user (F1-IAM-2) + job idempotensi (F1-PLT-7) + job sesi (F1-PLT-8, selama pilot) | 7 → 10 → 11 |
-| G1 onboarding (G1-1..7, G1-5b/5c/5d, G1-9, G1-10 ×2, G1-11; G1-8 = AC; 8 Des: G1-2 dipecah IAM-005/006, G1-5b dipecah per modul) | 10 → 12 → 13 → 15 |
+| G1 onboarding (G1-1..7, G1-5b/5c/5d, G1-9, G1-10 ×2, G1-11; G1-8 = AC; 8 Des: G1-2 dipecah IAM-005/006, G1-5b dipecah per modul; G1-5a izin backoffice per outlet) | 10 → 12 → 13 → 15 → 16 |
 | CATALOG (modifier ×2, stok habis; jalur tulis harga outlet ditunda, F4) | 4 → 3 |
 | POS (modifier di keranjang, diskon, open bill ×2, QRIS statis/EDC, void, refund) + CASL outlet | 8 |
 | SHIFT (kas masuk/keluar, tutup shift + `ShiftTenderPort` ×2) | 3 |
 | Offline (snapshot Dexie, antrean + sinkron ×2, buka shift/PIN offline, cetak lokal) | 5 |
 | REPORT ×2 (+ ekspor CSV selama pilot) · KDS layar ×2 + tiket · TABLE_QR ±6 | 2 → 3 · 3 · 6 |
-| **Total** (di luar 9 story E1; format: sebelum go-live (total)) | **48 → 53 → 54 → 55 (57)** |
+| **Total** (di luar 9 story E1; format: sebelum go-live (total)) | **48 → 53 → 54 → 55 (57) → 56 (58)** |
 
 **Kalibrasi 5 Des** (`EVAL-SPRINT-00.md` §4–5): batas kapasitas = **kuota token mingguan** 2 akun, bukan jam kerja. Minggu 1: 10 story
 Done (9 E1 + PLATFORM-004) memakai ±125/200 pp → 10 × 200/125 = ±16/mg (beban non-story dianggap tetap) → × 0,85 ÷ 1,3 ÷ 1,25 → Fase 1
@@ -58,12 +58,12 @@ Done per 8 Des (BE+FE merge), angka utama sebelum go-live, dalam kurung total Fa
 
 | Skenario: sisa per 8 Des, sebelum go-live (total) | 6/mg | **8/mg** | 10/mg |
 |---|---|---|---|
-| Tanpa pangkas lanjutan: 51 (53) | mg 12 (Ramadan) | mg 9–10 (±1–8 Feb, mepet Ramadan) | mg 8–9 |
-| Pangkas ke-1 QR: 45 (47) | mg 11 (Ramadan) | **jendela 27 Jan–2 Feb 2027 (mg 9)** | mg 8 |
-| QR + KDS tiket saja: 43 (45) | mg 10–11 (awal Ramadan) | mg 8–9 | mg 7–8 |
+| Tanpa pangkas lanjutan: 52 (54) | mg 12 (Ramadan) | mg 9–10 (±1–8 Feb, mepet Ramadan) | mg 8–9 |
+| Pangkas ke-1 QR: 46 (48) | mg 11 (Ramadan) | **jendela 27 Jan–2 Feb 2027 (mg 9)** | mg 8 |
+| QR + KDS tiket saja: 44 (46) | mg 10–11 (awal Ramadan) | mg 8–9 | mg 7–8 |
 
 _8 Des: G1-2 dipecah (+1), G1-5b dipecah per modul (+2), F1-PLT-8 (+1, selama pilot), 4 story Done → sisa 51 (53); basis lama 52 (53) memakai
-dasar berbeda (hanya PLATFORM-004 dikurangi). Jendela per skenario tidak bergeser._
+dasar berbeda (hanya PLATFORM-004 dikurangi). Jendela per skenario tidak bergeser. 8 Des (ADR-002 Ad. 3 Am. 1): G1-5a izin backoffice per outlet +1 → 52 (54); jendela tetap (+0,125 mg pada 8/mg)._
 Ramadan ±8 Feb–9/10 Mar 2027. **Gerbang scope mg 4 (28 Des)**, sah hanya bila mg 2–4 memuat ≥1 story offline/SSE/cetak Done (bila tidak:
 hitung pesimis 6/mg); laju nyata mg 2–4: ≥9,5/mg → QR tetap · 6–9,5 → pangkas QR (default) ·
 5–6 → + KDS tiket saja (hanya bila kafe pilot bersedia go-live awal Ramadan) · <5 → go-live setelah Lebaran (16 Mar 2027, mg 16).
