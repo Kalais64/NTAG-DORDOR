@@ -28,3 +28,16 @@ export async function tenantStanding(tx: Tx): Promise<TenantStanding> {
   const live = t?.status === 'trial' || t?.status === 'active';
   return { active: live && s !== undefined, outletQuota: s?.quota ?? 0 };
 }
+
+/** Identitas tenant konteks `tx` (CORE_IAM-005 `/bo/me`); RLS `app` hanya memperlihatkan baris tenant sendiri. */
+export async function tenantProfile(
+  tx: Tx,
+): Promise<{ id: string; name: string; status: 'trial' | 'active' | 'suspended' | 'closed' }> {
+  const { tenantId } = tenantContextOf(tx);
+  const [t] = await tx
+    .select({ id: tenant.id, name: tenant.name, status: tenant.status })
+    .from(tenant)
+    .where(eq(tenant.id, tenantId));
+  if (!t) throw new Error('tenant konteks tidak ditemukan');
+  return t;
+}

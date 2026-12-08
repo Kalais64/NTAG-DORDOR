@@ -3,7 +3,11 @@ import type { ExecutionContext } from '@nestjs/common';
 
 import type { TenantContext } from '../tenancy/tenant-context.js';
 
-export type AuthScheme = 'device' | 'bearer';
+/**
+ * `bearer` = access token PIN POS; `backoffice` = `Bearer` access token backoffice (CORE_IAM-005);
+ * `backoffice_refresh` = tanpa header `Authorization`, refresh token backoffice (JWT) di body (`/auth/refresh|logout`).
+ */
+export type AuthScheme = 'device' | 'bearer' | 'backoffice' | 'backoffice_refresh';
 
 /** Identitas request yang lolos AuthGuard (dari token, tidak pernah dari input). */
 export interface AuthPrincipal {
@@ -18,6 +22,15 @@ export interface AuthPrincipal {
   userId?: string;
   /** `exp` access token PIN (detik epoch); stream SSE ditutup saat itu. Token perangkat tanpa `exp`. */
   expiresAt?: number;
+}
+
+/** Identitas sesi backoffice (CORE_IAM-005), dari access token (`userId`) atau refresh token (`familyId`). */
+export interface BackofficePrincipal {
+  ctx: TenantContext;
+  tenantId: string;
+  accountId: string;
+  userId?: string;
+  familyId?: string;
 }
 
 export const AUTH_SCHEMES = 'seduhin:auth-schemes';
@@ -40,6 +53,7 @@ export const RequiresPermission = (...permissions: [string, ...string[]]) =>
   SetMetadata(REQUIRED_PERMISSIONS, permissions);
 
 const principals = new WeakMap<object, AuthPrincipal>();
+const backoffice = new WeakMap<object, BackofficePrincipal>();
 
 export function setPrincipal(req: object, p: AuthPrincipal): void {
   principals.set(req, p);
@@ -50,11 +64,27 @@ export function principalOf(req: object): AuthPrincipal | undefined {
   return principals.get(req);
 }
 
-/** Principal request ini; route tanpa AuthGuard (Public) → galat konfigurasi. */
+export function setBackofficePrincipal(req: object, p: BackofficePrincipal): void {
+  backoffice.set(req, p);
+}
+
+/**
+ * Principal request ini; route tanpa AuthGuard (Public) → galat konfigurasi. `@CurrentAuth(true)` = opsional (route
+ * yang juga menerima skema backoffice).
+ */
 export const CurrentAuth = createParamDecorator(
-  (_: unknown, ctx: ExecutionContext): AuthPrincipal => {
+  (optional: boolean | undefined, ctx: ExecutionContext): AuthPrincipal | undefined => {
     const p = principals.get(ctx.switchToHttp().getRequest<object>());
-    if (!p) throw new Error('@CurrentAuth dipakai di route tanpa autentikasi');
+    if (!p && optional !== true) throw new Error('@CurrentAuth dipakai di route tanpa autentikasi');
+    return p;
+  },
+);
+
+/** Principal backoffice; `@CurrentBackoffice(true)` = opsional. */
+export const CurrentBackoffice = createParamDecorator(
+  (optional: boolean | undefined, ctx: ExecutionContext): BackofficePrincipal | undefined => {
+    const p = backoffice.get(ctx.switchToHttp().getRequest<object>());
+    if (!p && optional !== true) throw new Error('@CurrentBackoffice tanpa sesi backoffice');
     return p;
   },
 );

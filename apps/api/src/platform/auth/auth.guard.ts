@@ -12,6 +12,7 @@ import {
   AUTH_SCHEMES,
   PUBLIC_ROUTE,
   REQUIRED_PERMISSIONS,
+  setBackofficePrincipal,
   setPrincipal,
 } from './auth.decorators.js';
 import type { AuthPrincipal, AuthScheme } from './auth.decorators.js';
@@ -58,11 +59,23 @@ export class AuthGuard implements CanActivate {
     const required =
       this.reflector.getAllAndOverride<string[] | undefined>(REQUIRED_PERMISSIONS, targets) ?? [];
     const req = context.switchToHttp().getRequest<FastifyRequest>();
+    // Sesi backoffice tanpa outlet di token: izin outlet dicek per endpoint (CoreIam.hasPermission), bukan di sini.
+    // `@RequiresPermission` pada route backoffice = salah konfigurasi → tolak (fail closed).
+    const backofficeRoute =
+      allowed.includes('backoffice') || allowed.includes('backoffice_refresh');
+    if (backofficeRoute && required.length > 0) {
+      throw new ApiException('FORBIDDEN', 'Tidak berizin untuk aksi ini');
+    }
+    if (req.headers.authorization === undefined && allowed.includes('backoffice_refresh')) {
+      return this.backofficeRefresh(req);
+    }
     const [rawScheme = '', token = '', ...rest] = (req.headers.authorization ?? '').split(' ');
-    const scheme = SCHEME_OF[rawScheme.toLowerCase()];
+    const header = SCHEME_OF[rawScheme.toLowerCase()];
+    const scheme = header === 'bearer' && allowed.includes('backoffice') ? 'backoffice' : header;
     if (!scheme || !allowed.includes(scheme) || token === '' || rest.length > 0) {
       throw new ApiException('UNAUTHENTICATED', 'Autentikasi wajib');
     }
+    if (scheme === 'backoffice') return this.backoffice(req, token);
 
     const claims =
       scheme === 'device'
@@ -113,6 +126,37 @@ export class AuthGuard implements CanActivate {
       expiresAt: 'exp' in claims ? claims.exp : undefined,
     };
     setPrincipal(req, principal);
+    setRequestTenant(req, ctx);
+    return true;
+  }
+
+  /** CORE_IAM-005: access token backoffice; tanpa outlet/perangkat, user harus `active` (UserStatusPort tanpa outlet). */
+  private async backoffice(req: FastifyRequest, token: string): Promise<boolean> {
+    const claims = await this.tokens.verifyBackofficeAccess(token);
+    if (!claims) throw new ApiException('UNAUTHENTICATED', 'Sesi tidak sah atau kedaluwarsa');
+    const ctx = mintTenantContext({ tenantId: claims.tid, userId: claims.sub });
+    const user = await this.db.withTenant(ctx, (tx) => this.users.check(tx, claims.sub));
+    if (user === 'inactive')
+      throw new ApiException('UNAUTHENTICATED', 'Sesi tidak sah atau kedaluwarsa');
+    const p = { ctx, tenantId: claims.tid, accountId: claims.aid, userId: claims.sub };
+    setBackofficePrincipal(req, p);
+    setRequestTenant(req, ctx);
+    return true;
+  }
+
+  /** Refresh/logout backoffice: tenant dari refresh token JWT bertanda tangan server di body (bukan dari input bebas). */
+  private async backofficeRefresh(req: FastifyRequest): Promise<boolean> {
+    const raw = (req.body as { refreshToken?: unknown } | undefined)?.refreshToken;
+    const claims =
+      typeof raw === 'string' ? await this.tokens.verifyBackofficeRefresh(raw) : undefined;
+    if (!claims) throw new ApiException('UNAUTHENTICATED', 'Sesi tidak sah atau kedaluwarsa');
+    const ctx = mintTenantContext({ tenantId: claims.tid });
+    setBackofficePrincipal(req, {
+      ctx,
+      tenantId: claims.tid,
+      accountId: claims.aid,
+      familyId: claims.sid,
+    });
     setRequestTenant(req, ctx);
     return true;
   }

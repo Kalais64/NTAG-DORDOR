@@ -7,10 +7,12 @@ import {
   ApiErrorSchema,
   BACKOFFICE_LOGIN_FAILED_MESSAGE,
   BackofficeLoginResponseSchema,
+  BackofficeMeResponseSchema,
   BackofficeSessionSchema,
 } from '@seduhin/contracts';
 import { E1_IDS } from '@seduhin/contracts/fixtures/e1';
 import argon2 from 'argon2';
+import { sql } from 'drizzle-orm';
 import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -20,9 +22,12 @@ import { TokenService } from '../src/platform/auth/index.js';
 import { hashArgon2id } from '../src/platform/crypto/argon2id.js';
 import { uuidv7 } from '../src/platform/db/uuidv7.js';
 import { createApp } from '../src/platform/http/create-app.js';
+import { forSeed } from '../src/platform/tenancy/for-seed.js';
+import { deviceTokenLines } from '../src/seed/device-tokens.js';
+import { e1SeedDevices } from '../src/seed/e1.js';
 import { TEST_LOG_KEY, testConfig } from './auth-support.js';
 import { seedIam } from './iam-support.js';
-import { startHarness } from './support.js';
+import { sqlState, startHarness } from './support.js';
 import type { Harness } from './support.js';
 
 const I = E1_IDS;
@@ -42,6 +47,7 @@ let h: Harness;
 let app: NestFastifyApplication;
 let admin: pg.Client;
 let tokens: TokenService;
+let deviceK1 = '';
 
 const inject = (method: 'GET' | 'POST', url: string, payload?: object, auth?: string) =>
   app
@@ -75,6 +81,13 @@ async function account(
     );
   return id;
 }
+async function setSetting(key: string, value: number) {
+  await admin.query(`update platform.platform_setting set value = $2::jsonb where key = $1`, [
+    key,
+    JSON.stringify(value),
+  ]);
+  advance(2 * MIN); // cache setelan ≤60 dtk
+}
 async function session(email: string) {
   const res = await login(email);
   expect(res.statusCode).toBe(200);
@@ -92,6 +105,10 @@ beforeAll(async () => {
   await seedIam(h, h.tenantDb);
   admin = await h.db.connect('admin');
   tokens = app.get(TokenService);
+  const devices = e1SeedDevices();
+  const lines = await deviceTokenLines(tokens, devices);
+  deviceK1 =
+    lines[devices.findIndex((d) => d.deviceId === I.device.A_SNP_K1)]?.split('\t')[1] ?? '';
   await account('rina@kota.id', [[I.tenant.A, I.user.Rina]]);
 });
 afterAll(async () => {
@@ -104,7 +121,7 @@ afterEach(() => {
 });
 
 describe('bo-login.success (AC1)', () => {
-  it('email dinormalkan → sesi tid=A 15 mnt, audit, hitungan 0', async () => {
+  it('email dinormalkan → sesi tid=A 15 mnt, audit, hitungan 0; /bo/me tenant A + SNP & KMG + izin', async () => {
     const s = await session(' Rina@Kota.id');
     const claims = await tokens.verifyBackofficeAccess(s.accessToken);
     expect(claims).toMatchObject({ kind: 'backoffice', sub: I.user.Rina, tid: I.tenant.A });
@@ -118,6 +135,16 @@ describe('bo-login.success (AC1)', () => {
       [I.tenant.A, I.user.Rina, sha(s.refreshToken)],
     );
     expect(rows[0]).toEqual({ audits: 1, n: 0, row: 'backoffice:-' });
+
+    const me = await inject('GET', '/api/bo/me', undefined, `Bearer ${s.accessToken}`);
+    expect(me.statusCode).toBe(200);
+    const body = BackofficeMeResponseSchema.parse(me.json());
+    expect(body.tenant.id).toBe(I.tenant.A);
+    expect(body.account.email).toBe('rina@kota.id');
+    expect(body.outlets.map((o) => o.id).sort()).toEqual([I.outlet.A_SNP, I.outlet.A_KMG].sort());
+    expect(body.outlets.every((o) => o.roleCode === 'owner' && o.permissions.length > 0)).toBe(
+      true,
+    );
   });
 });
 
@@ -172,7 +199,7 @@ describe('bo-login.enumeration (AC1, Adendum 3 butir 8)', () => {
 });
 
 describe('bo-login.must-change / grant (AC3)', () => {
-  it('must_change_password → 403 + changeTicket tanpa token; tiket sebagai Bearer → 401', async () => {
+  it('must_change_password → 403 + changeTicket tanpa token; tiket sebagai Bearer /pos/orders & /bo/me → 401', async () => {
     await account('baru@kota.id', [[I.tenant.A, I.user.Joko]], { must: true });
     const res = await login('baru@kota.id');
     expect(code(res)).toEqual([403, 'PASSWORD_CHANGE_REQUIRED']);
@@ -180,6 +207,7 @@ describe('bo-login.must-change / grant (AC3)', () => {
     const ticket = e.code === 'PASSWORD_CHANGE_REQUIRED' ? e.details.changeTicket : '';
     expect(res.body).not.toContain('accessToken');
     expect(code(await inject('POST', '/api/pos/orders', {}, `Bearer ${ticket}`))[0]).toBe(401);
+    expect(code(await inject('GET', '/api/bo/me', undefined, `Bearer ${ticket}`))[0]).toBe(401);
     // changeTicket (tanpa tid) bukan tiket pilih brand
     expect(code(await inject('POST', '/api/auth/select-tenant', { loginTicket: ticket }))).toEqual([
       401,
@@ -256,5 +284,78 @@ describe('bo-login.select-tenant (AC3)', () => {
     const t5 = await pick('dua@kota.id');
     await admin.query(`update platform.account set token_version = 2 where id = $1`, [id]);
     expect(code(await select(t5.get(I.tenant.A)))).toEqual([401, 'UNAUTHENTICATED']);
+  });
+});
+
+describe('bo-session.refresh / tenant-isolation (AC4)', () => {
+  const refresh = (refreshToken: string) => inject('POST', '/api/auth/refresh', { refreshToken });
+
+  it('refresh tanpa Device berotasi; masa diam 1 j → 401; token_version naik → 401 + family revoked', async () => {
+    const s = await session('rina@kota.id');
+    const r1 = await refresh(s.refreshToken);
+    expect(r1.statusCode).toBe(200);
+    const s1 = BackofficeSessionSchema.parse(r1.json());
+    expect((await tokens.verifyBackofficeAccess(s1.accessToken))?.tid).toBe(I.tenant.A);
+
+    await setSetting('auth.backoffice_refresh_idle_hours', 1);
+    const s2 = await session('rina@kota.id');
+    advance(60 * MIN + 1000);
+    expect(code(await refresh(s2.refreshToken))).toEqual([401, 'UNAUTHENTICATED']);
+    await setSetting('auth.backoffice_refresh_idle_hours', 168);
+
+    const s3 = await session('rina@kota.id');
+    await admin.query(
+      `update platform.account set token_version = token_version + 1 where email = 'rina@kota.id'`,
+    );
+    expect(code(await refresh(s3.refreshToken))).toEqual([401, 'UNAUTHENTICATED']);
+    const { rows } = await admin.query<{ status: string }>(
+      `select status::text from iam.auth_session where family_id =
+         (select family_id from iam.auth_session where refresh_token_hash = $1)`,
+      [sha(s3.refreshToken)],
+    );
+    expect(rows.map((r) => r.status)).toEqual(['revoked']);
+    const logout = await inject('POST', '/api/auth/logout', { refreshToken: s1.refreshToken });
+    expect(logout.statusCode).toBe(204);
+  });
+
+  it('lintas kind ditolak; withTenant(B) tidak melihat sesi A; trigger/CHECK kolom akun', async () => {
+    const s = await session('rina@kota.id');
+    const bo = `Bearer ${s.accessToken}`;
+    expect(code(await inject('POST', '/api/pos/orders', {}, bo))[0]).toBe(401);
+    const pin = await inject(
+      'POST',
+      '/api/auth/pin',
+      { userId: I.user.Sari, pin: '111111' },
+      `Device ${deviceK1}`,
+    );
+    const pinToken = pin.json<{ accessToken: string }>().accessToken;
+    expect(code(await inject('GET', '/api/bo/me', undefined, `Bearer ${pinToken}`))[0]).toBe(401);
+
+    const seen = await h.tenantDb.withTenant(forSeed(I.tenant.B), (tx) =>
+      tx.execute(
+        sql`select count(*)::int as n from iam.auth_session where refresh_token_hash = ${sha(s.refreshToken)}`,
+      ),
+    );
+    expect(seen.rows).toEqual([{ n: 0 }]);
+
+    expect(
+      await sqlState(
+        h.tenantDb.withTenant(forSeed(I.tenant.A), (tx) =>
+          tx.execute(
+            sql`update iam.auth_session set account_token_version = 99 where refresh_token_hash = ${sha(s.refreshToken)}`,
+          ),
+        ),
+      ),
+    ).toBe('23514');
+    expect(
+      await sqlState(
+        h.tenantDb.withTenant(forSeed(I.tenant.A), (tx) =>
+          tx.execute(sql`insert into iam.auth_session (id, tenant_id, user_id, device_id, kind, family_id,
+              refresh_token_hash, expires_at, family_expires_at, account_id, account_token_version)
+            values (${uuidv7()}, ${I.tenant.A}, ${I.user.Rina}, ${I.device.A_SNP_K1}, 'backoffice', ${uuidv7()},
+              ${sha('x')}, now(), now(), ${uuidv7()}, 1)`),
+        ),
+      ),
+    ).toBe('23514');
   });
 });
