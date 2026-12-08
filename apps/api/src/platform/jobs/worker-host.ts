@@ -9,8 +9,9 @@ import type { OutboxHandlerRegistry } from '../outbox/index.js';
 import type { TenantDb } from '../tenancy/with-tenant.js';
 import { OutboxHandlerConfigError, PermanentError } from './outbox-handler.js';
 import { assertHandlers, outboxHandlerMetaOf } from './outbox-handler.js';
-import type { BoundOutboxHandler, OutboxHandlerFn } from './outbox-handler.js';
+import type { BoundOutboxHandler, EventCatalog, OutboxHandlerFn } from './outbox-handler.js';
 import { runOutboxJob } from './run-job.js';
+import type { ModuleGate } from './run-job.js';
 
 /** Aturan sistem (bukan setelan kafe): 5 retry dengan backoff, lalu `<handler>.dlq`. */
 export const RETRY_LIMIT = 5;
@@ -79,6 +80,12 @@ export function discoverOutboxHandlers(
   return found;
 }
 
+/** PLATFORM-009: status modul per outlet (bawaan `ModuleStatus`) + katalog startup (bawaan `EVENT_REGISTRY`). */
+export interface WorkerMatrix {
+  readonly modules?: ModuleGate;
+  readonly catalog?: EventCatalog;
+}
+
 /**
  * Worker event (PLATFORM-007). Saat init: handler didaftarkan ke registry relay, lalu instance pemeliharaan
  * `sys_boss` (supervise + schedule, tanpa work) membuat queue + DLQ. Saat bootstrap: instance worker `app`
@@ -98,11 +105,12 @@ export class OutboxWorkerHost
     private readonly urls: WorkerUrls | undefined,
     private readonly discover: () => BoundOutboxHandler[],
     private readonly tuning: WorkerTuning = {},
+    private readonly matrix: WorkerMatrix = {},
   ) {}
 
   async onModuleInit(): Promise<void> {
     this.handlers = this.discover();
-    assertHandlers(this.handlers);
+    assertHandlers(this.handlers, this.matrix.catalog);
     for (const { meta } of this.handlers) this.registry.register(meta.event, meta.name);
     if (!this.urls) {
       this.log.warn('OUTBOX_WORKER=off: worker event tidak berjalan');
@@ -172,7 +180,7 @@ export class OutboxWorkerHost
   private async process(h: BoundOutboxHandler, job: Job<unknown>): Promise<JobResult> {
     const ref = `eventId=${eventIdOf(job.data)} handler=${h.meta.name}`;
     try {
-      await runOutboxJob(this.db, h, job.data);
+      await runOutboxJob(this.db, h, job.data, this.matrix.modules);
       return { id: job.id, status: 'completed' };
     } catch (err) {
       const output = { message: message(err) };

@@ -1,5 +1,17 @@
-import { EVENT_REGISTRY } from '@seduhin/contracts';
-import type { EventKey, EventPayload } from '@seduhin/contracts';
+import {
+  EDGES,
+  EVENT_REGISTRY,
+  MODULES,
+  ModuleCodeSchema,
+  validateMatrix,
+} from '@seduhin/contracts';
+import type {
+  CatalogEntry,
+  EventKey,
+  EventPayload,
+  ModuleCode,
+  ModuleEdge,
+} from '@seduhin/contracts';
 
 import type { Tx } from '../tenancy/with-tenant.js';
 
@@ -31,8 +43,11 @@ export interface OutboxHandlerMeta<K extends EventKey = EventKey> {
   readonly event: K;
   /** `<modul>.<aksi>`, mis. `core-pos.outlet-defaults` = nama queue pg-boss (+ `.dlq`). */
   readonly name: string;
-  /** PLATFORM-007 hanya modul inti (selalu aktif); modul opsional + cek `outlet_module` di PLATFORM-009. */
-  readonly module: `CORE_${string}`;
+  /**
+   * Modul pemilik (PLATFORM-009): harus pendengar `event` di katalog (`listeners`). Modul opsional dilewati untuk
+   * outlet yang modulnya nonaktif (`processed_event.outcome = skipped_module_inactive`).
+   */
+  readonly module: ModuleCode;
 }
 
 export type OutboxHandlerFn = (tx: Tx, event: OutboxEvent) => Promise<unknown>;
@@ -49,7 +64,10 @@ export interface BoundOutboxHandler {
 }
 
 const meta = new WeakMap<object, Map<string | symbol, OutboxHandlerMeta>>();
-const NAME = /^core-[a-z]+\.[a-z0-9][a-z0-9-]{0,40}$/;
+const NAME = /^(?:core|mod)-[a-z]+(?:-[a-z]+)*\.[a-z0-9][a-z0-9-]{0,40}$/;
+
+/** Katalog event yang diperiksa saat startup; produksi = `EVENT_REGISTRY` (test boleh memberi fixture). */
+export type EventCatalog = ReadonlyMap<string, CatalogEntry>;
 
 /**
  * Tandai method `handle(tx, event)` sebagai handler outbox; queue + DLQ dibuat saat startup. Tipe ketat:
@@ -77,18 +95,33 @@ export function outboxHandlerMetaOf(
   return meta.get(target)?.get(method);
 }
 
-/** Pagar startup: nama unik + sah, modul inti, prefiks nama = modul, event terdaftar. */
-export function assertHandlers(handlers: readonly BoundOutboxHandler[]): void {
+/**
+ * Pagar startup (PLATFORM-007/009): matrix + katalog sah (`validateMatrix`), modul terdaftar dan tersedia, nama unik
+ * ber-prefiks modul, event terdaftar, dan pasangan (event, modul) ada di `listeners` (tepi pendengar → pemancar
+ * dijamin `validateMatrix`). Melanggar = app gagal start.
+ */
+export function assertHandlers(
+  handlers: readonly BoundOutboxHandler[],
+  catalog: EventCatalog = EVENT_REGISTRY,
+  edges: readonly ModuleEdge[] = EDGES,
+): void {
+  const fail = (msg: string) => new OutboxHandlerConfigError(msg);
+  const matrix = validateMatrix(MODULES, edges, catalog.values());
+  if (matrix.length) throw fail(`matrix modul/katalog event tidak sah: ${matrix.join('; ')}`);
   const seen = new Set<string>();
   for (const { meta: m } of handlers) {
-    const slug = m.module.toLowerCase().replaceAll('_', '-');
-    if (!/^CORE_[A-Z]+$/.test(m.module))
-      throw new OutboxHandlerConfigError(`${m.name}: hanya handler modul inti (PLATFORM-009)`);
+    const code = ModuleCodeSchema.safeParse(m.module);
+    if (!code.success) throw fail(`${m.name}: modul ${m.module} tidak terdaftar di MODULES`);
+    if (!MODULES[code.data].available)
+      throw fail(`${m.name}: modul ${code.data} belum tersedia (available: false)`);
+    const slug = code.data.toLowerCase().replaceAll('_', '-');
     if (!NAME.test(m.name) || !m.name.startsWith(`${slug}.`))
-      throw new OutboxHandlerConfigError(`${m.name}: nama handler harus '${slug}.<aksi>'`);
-    if (!EVENT_REGISTRY.has(m.event))
-      throw new OutboxHandlerConfigError(`${m.name}: event ${m.event} tidak terdaftar`);
-    if (seen.has(m.name)) throw new OutboxHandlerConfigError(`nama handler ganda: ${m.name}`);
+      throw fail(`${m.name}: nama handler harus '${slug}.<aksi>'`);
+    const ev = catalog.get(m.event);
+    if (!ev) throw fail(`${m.name}: event ${m.event} tidak terdaftar`);
+    if (!ev.listeners.includes(code.data))
+      throw fail(`${m.name}: ${code.data} bukan pendengar ${m.event} (EVENT_REGISTRY listeners)`);
+    if (seen.has(m.name)) throw fail(`nama handler ganda: ${m.name}`);
     seen.add(m.name);
   }
 }

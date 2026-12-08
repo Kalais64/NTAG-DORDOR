@@ -14,6 +14,7 @@ import type { Harness } from './support.js';
 import {
   ECHO,
   FAST,
+  TEST_CATALOG,
   addShiftOpened,
   counts,
   echo,
@@ -44,6 +45,7 @@ describe('AC5 restart saat job aktif (worker.restart)', () => {
       { app: h.db.url('app'), boss: h.db.url('sys_boss') },
       () => [handler],
       { ...FAST, expireInSeconds: 1 },
+      { catalog: TEST_CATALOG },
     );
     const relay = await startRelay(h, new OutboxHandlerRegistry());
     const stopFastForward = fastForwardRetries(await h.db.connect('admin'));

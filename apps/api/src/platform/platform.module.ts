@@ -21,6 +21,7 @@ import { HealthController } from './http/health.controller.js';
 import { IdempotencyInterceptor } from './idempotency/idempotency.interceptor.js';
 import { IdempotencyNestInterceptor } from './idempotency/idempotency.nest.js';
 import { OutboxWorkerHost, discoverOutboxHandlers } from './jobs/index.js';
+import type { EventCatalog } from './jobs/index.js';
 import { InProcessRelayWaker, OutboxHandlerRegistry, OutboxRelayHost } from './outbox/index.js';
 import { ModuleGuard, ModulesController, ModuleStatus } from './modules/index.js';
 import { PlatformSettings } from './settings/platform-settings.js';
@@ -39,6 +40,8 @@ export interface PlatformOptions {
   clock?: Clock;
   /** Test: heartbeat SSE lebih pendek, dsb. (produksi = aturan sistem `DEFAULT_SSE_OPTIONS`). */
   sse?: Partial<SseOptions>;
+  /** Test: katalog event fixture untuk pagar startup handler (produksi = `EVENT_REGISTRY`, PLATFORM-009). */
+  eventCatalog?: EventCatalog;
   /** Modul yang dirangkai akar komposisi (`app.module.ts`), mis. CoreDeviceModule penyedia `DeviceStatusPort`. */
   imports?: NonNullable<DynamicModule['imports']>;
 }
@@ -90,6 +93,7 @@ export class PlatformModule implements OnApplicationShutdown {
             handlers: OutboxHandlerRegistry,
             discovery: DiscoveryService,
             scanner: MetadataScanner,
+            modules: ModuleStatus,
           ) =>
             new OutboxWorkerHost(
               db,
@@ -98,8 +102,16 @@ export class PlatformModule implements OnApplicationShutdown {
                 ? undefined
                 : { app: config.databaseUrl, boss: config.bossDatabaseUrl },
               () => discoverOutboxHandlers(discovery, scanner),
+              {},
+              { modules, catalog: options.eventCatalog },
             ),
-          inject: [TenantDb, OutboxHandlerRegistry, DiscoveryService, MetadataScanner],
+          inject: [
+            TenantDb,
+            OutboxHandlerRegistry,
+            DiscoveryService,
+            MetadataScanner,
+            ModuleStatus,
+          ],
         },
         { provide: PlatformSettings, useValue: new PlatformSettings(clock) },
         { provide: SSE_OPTIONS, useValue: { ...DEFAULT_SSE_OPTIONS, ...options.sse } },
