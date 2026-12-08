@@ -88,6 +88,7 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-08 | chore/ai-team-planning | 8d10038 (#29) | backend | CORE_IAM-004 outlet:create CLI operator, forOperator, current_tenant_id menolak UUID nol (uuid), policy audit_sentinel_read, tenantStanding — migrasi 0012/0013; Usulan 2/3 diterima spv | merged |
 | 2026-12-08 | chore/ai-team-planning | c046c84 (#32) | backend | PLATFORM-008 SSE 3/3: endpoint stream per outlet, default setelan batas (migrasi 0014), tutup stream bila socket sudah putus tanpa timer bocor | merged |
 | 2026-12-08 | chore/ai-team-planning | 27b2e53 (branch #40) | orchestrator | Prototipe: katalog Sahabat + 43 foto (karya Kalas Yuoko) digabung; konflik CSS/cache-buster dipertahankan kedua sisi, server.js→server.cjs | merged |
+| 2026-12-08 | chore/ai-team-planning | 3f3eca4 (#42) | devops | Runbook outlet:create, tunnel SSE + HSTS (langkah pemilik), env OUTBOX_WORKER/LOGIN_LOG_HMAC_KEY + cek env-example di CI, depcruise-negative ke temp dir | merged |
 
 ## 3. Log run agen
 | Tanggal | Story/tugas | Peran | Token | Durasi | Siklus review | Hasil | Catatan |
