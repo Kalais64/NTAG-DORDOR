@@ -85,6 +85,8 @@ describe('provision-catalog (AC5)', () => {
       'audit_log.occurred_at:SELECT',
       'platform_setting.key:SELECT',
       'platform_setting.value:SELECT',
+      'tenant.code:SELECT', // CORE_IAM-004: resolver kode tenant
+      'tenant.id:SELECT',
     ]);
     expect(g).not.toContain('account.password_hash:SELECT');
     expect(g.filter((x) => x.startsWith('outbox_event') || x.startsWith('idempotency'))).toEqual(

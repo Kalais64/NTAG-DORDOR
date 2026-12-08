@@ -18,11 +18,15 @@ const prodFiles = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
     text: stripComments(readFileSync(SRC + f, 'utf8')),
   }));
 
-/** Sumber konteks sah: AuthGuard (token, CORE_IAM-001), forProvisioning (PLATFORM-004, ADR-002 Adendum 1 §4), payload job (forJob, PLATFORM-007). */
+/**
+ * Sumber konteks sah: AuthGuard (token, CORE_IAM-001), forProvisioning (PLATFORM-004, ADR-002 Adendum 1 §4),
+ * payload job (forJob, PLATFORM-007), forOperator (CORE_IAM-004, Adendum 2).
+ */
 const MINT_ALLOWED = [
   'platform/tenancy/tenant-context.ts',
   'platform/tenancy/for-seed.ts',
   'platform/provisioning/for-provisioning.ts',
+  'platform/provisioning/for-operator.ts',
   'platform/auth/auth.guard.ts',
   'platform/jobs/for-job.ts',
 ];
@@ -62,6 +66,26 @@ describe('sumber TenantContext', () => {
     expect(
       callers.filter((p) => p !== 'platform/jobs/run-job.ts' && p !== 'platform/jobs/for-job.ts'),
     ).toEqual([]);
+  });
+
+  it('forOperator hanya dipanggil platform/provisioning/** (CORE_IAM-004, Adendum 2)', () => {
+    const callers = prodFiles.filter((f) => /\bforOperator\s*\(/.test(f.text)).map((f) => f.path);
+    expect(callers).toContain('platform/provisioning/create-outlet.ts'); // cegah lulus kosong
+    expect(callers.filter((p) => !p.startsWith('platform/provisioning/'))).toEqual([]);
+  });
+
+  it('resolver kode tenant (resolve_tenant_code / TenantCodeResolver) hanya dari platform/provisioning/** + akar CLI (Adendum 2 butir 5)', () => {
+    const RESOLVER = /resolve_tenant_code|\bTenantCodeResolver\b/;
+    const users = prodFiles.filter((f) => RESOLVER.test(f.text)).map((f) => f.path);
+    expect(users).toContain('platform/provisioning/resolve-tenant-code.ts'); // cegah lulus kosong
+    // cli.ts hanya menyusun dependensi (akar komposisi); pemanggilan fungsi SQL hanya di resolve-tenant-code.ts.
+    expect(users.filter((p) => !p.startsWith('platform/provisioning/') && p !== 'cli.ts')).toEqual(
+      [],
+    );
+    const sqlCallers = prodFiles
+      .filter((f) => f.text.includes('resolve_tenant_code'))
+      .map((f) => f.path);
+    expect(sqlCallers).toEqual(['platform/provisioning/resolve-tenant-code.ts']);
   });
 
   it('mintTenantContext hanya dipakai sumber sah', () => {

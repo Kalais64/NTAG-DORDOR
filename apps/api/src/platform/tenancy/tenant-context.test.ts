@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { forSeed } from './for-seed.js';
 import {
+  NIL_UUID,
   TenantContextError,
   actorLabelOf,
   assertTenantContext,
@@ -26,6 +27,11 @@ describe('TenantContext', () => {
     }).not.toThrow();
     expect(Object.isFrozen(ctx)).toBe(true);
     expect(ctx).not.toHaveProperty('isAdmin');
+  });
+
+  it('tenant-context.nil (CORE_IAM-004 AC6): UUID nol (sentinel audit) ditolak sebagai tenantId', () => {
+    expect(() => mintTenantContext({ tenantId: NIL_UUID }, 'platform-cli')).toThrow(/UUID nol/);
+    expect(() => forSeed(NIL_UUID)).toThrow(TenantContextError);
   });
 
   it('menolak tenantId/outletId bukan UUID', () => {

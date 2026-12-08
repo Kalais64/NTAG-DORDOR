@@ -9,6 +9,7 @@ describe('EVENT_REGISTRY (PLATFORM-006)', () => {
     expect([...EVENT_REGISTRY.keys()].sort()).toEqual([
       'OrderPaid@1',
       'OrderSubmitted@1',
+      'OutletCreated@1',
       'ShiftOpened@1',
       'TenantProvisioned@1',
     ]);

@@ -39,6 +39,8 @@ export const tenant = platformSchema.table(
   (t) => [
     unique('tenant_code_uq').on(t.code),
     check('tenant_code_ck', sql`${t.code} ~ '^[A-Z0-9]{2,12}$'`),
+    // UUID nol = sentinel audit `tenant.resolve` tidak ditemukan (CORE_IAM-004): tidak pernah tenant sungguhan.
+    check('tenant_id_not_nil_ck', sql`${t.id} <> '00000000-0000-0000-0000-000000000000'`),
   ],
 );
 
