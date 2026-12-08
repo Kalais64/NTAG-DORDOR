@@ -107,6 +107,8 @@ beforeAll(async () => {
   const config = testConfig(h.db.url('app'), {
     OUTBOX_RELAY: 'on',
     SYS_RELAY_DATABASE_URL: h.db.url('sys_relay'),
+    OUTBOX_WORKER: 'on', // relay hidup wajib bersama worker (PLATFORM-007)
+    SYS_BOSS_DATABASE_URL: h.db.url('sys_boss'),
     OUTBOX_POLL_MS: '60000', // invalidasi hanya lewat waker pasca-commit, bukan poll
   });
   app = await createApp(appModule(config, { clock, extraImports: [KdsTestModule] }), {
