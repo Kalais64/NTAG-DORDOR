@@ -105,7 +105,7 @@ Tidak ada pintu transaksi baru: semua tulisan tenant tetap lewat `withTenant`; f
      AND action IN (<daftar action fungsi itu>))`.
    - (c) Baca operator: policy `audit_sentinel_read ON platform.audit_log FOR SELECT TO migrator USING (tenant_id = UUID nol)`, dibaca dari
      shell server. `FORCE RLS` berlaku bagi owner, jadi tanpa policy ini `migrator` melihat 0 baris. Ini pengecualian sempit dari alternatif
-     ditolak baris 1 (hanya SELECT, hanya baris sentinel, hanya `audit_log`); test katalog gagal bila ada policy `TO migrator` lain.
+     ditolak baris 1 (hanya SELECT, hanya baris sentinel, hanya `audit_log`); test katalog mengunci daftar izin eksplisit policy `TO migrator`: `tenant_platform_write`, `platform_setting_platform_write` (0001) dan `audit_sentinel_read` — policy `TO migrator` lain membuat test gagal.
    - (d) Uji (Testcontainers, role non-superuser): `app` dengan `set_config` UUID nol dalam 3 ejaan → SELECT 0 baris, INSERT ditolak; `migrator`
      membaca baris sentinel tetapi 0 baris tenant; `sys_fn` tidak bisa INSERT `action` di luar daftar.
    - (e) Resolver dan fungsi `sys_fn` tanpa konteks tenant menolak dipanggil di dalam `withTenant`: GUC `app.tenant_id` terisi → `RAISE` 42501
