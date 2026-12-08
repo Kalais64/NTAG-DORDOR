@@ -9,27 +9,9 @@ export * from './outlet.js';
 // CORE_IAM-001. Header `Authorization: Device <token>` (perangkat) atau `Bearer <accessToken>` (PIN).
 export const AUTH_SCHEME = { device: 'Device', bearer: 'Bearer' } as const;
 
-/**
- * Kode izin (CORE_IAM-002): `<prefiks modul>.<aksi>`, prefiks = schema Postgres modul pendaftar (`iam` core-iam,
- * `pos` core-pos, `shift` core-shift, ...). Setiap izin bawaan wajib terdaftar di sini dan di registry modul
- * pemiliknya (API). Daftar izin di respons tetap `string[]` agar izin baru tidak breaking.
- */
-export const PERMISSION = {
-  // core-iam
-  iamPinUnlock: 'iam.pin.unlock',
-  // core-shift
-  shiftOpen: 'shift.open',
-  // core-pos
-  posOrderCreate: 'pos.order.create',
-  posPaymentCash: 'pos.payment.cash',
-} as const;
-export type Permission = (typeof PERMISSION)[keyof typeof PERMISSION];
-
-/** Bentuk kode izin: huruf kecil/angka/garis bawah per segmen, minimal dua segmen (`iam.pin.unlock`). */
-export const PermissionCodeSchema = z
-  .string()
-  .max(100)
-  .regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/);
+// CORE_IAM-002: kode izin + CLI `roles:sync`.
+export * from './permission.js';
+export * from './roles.js';
 
 /**
  * `GET /pos/staff`: staf aktif ber-PIN yang ditugaskan ke outlet perangkat, plus identitas outlet perangkat

@@ -51,6 +51,17 @@ export const AUDIT_ACTIONS = {
     requiresAfter: true,
     writer: 'app',
   },
+  /**
+   * CORE_IAM-002: CLI `roles:sync` menambah izin bawaan ke peran sistem tenant yang ada; satu entri per tenant hanya
+   * bila ada pasangan baru. Pelaku = operator (`platform-cli`), `after.added` = pasangan (peran, izin), `reason` = note.
+   */
+  'iam.role_defaults_synced': {
+    entityType: 'tenant',
+    requiresReason: true,
+    requiresBefore: false,
+    requiresAfter: true,
+    writer: 'app',
+  },
   /** CORE_IAM-004: `platform.resolve_tenant_code` (0008); tidak ditemukan → `tenant_id` UUID nol. */
   'tenant.resolve': {
     entityType: 'tenant',

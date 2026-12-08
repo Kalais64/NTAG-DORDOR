@@ -115,6 +115,7 @@ describe('katalog action', () => {
       'auth.pin_locked',
       'auth.refresh_reuse',
       'auth.session_revoked',
+      'iam.role_defaults_synced', // CORE_IAM-002 roles:sync
       'outlet.create',
       'tenant.provision',
       'tenant.resolve',

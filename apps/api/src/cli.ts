@@ -1,5 +1,6 @@
 // CLI operator di image API (PLATFORM-004, CORE_IAM-004), tanpa endpoint HTTP:
 //   node dist/cli.js provision:tenant --code KOPC --name "Kopi C" --owner-email a@b.id --owner-name Citra --note "pilot"
+//   node dist/cli.js roles:sync --tenant-code KOPC --note "rilis izin baru"
 //   node dist/cli.js outlet:create --tenant-code KOPC --code SNP --name "Kopi C Senopati" [--timezone Asia/Jakarta]
 //     [--day-cutoff 04:00] [--npwpd …] [--receipt-header …] [--receipt-footer …] --note "onboarding"
 // stdout: satu baris JSON (skema hasil di @seduhin/contracts); kata sandi sementara hanya di sini, sekali.
@@ -11,12 +12,17 @@ import { parseArgs } from 'node:util';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 
-import { OutletCreatorAdapter, TenantDefaultsAdapter } from './modules/core-iam/index.js';
+import {
+  OutletCreatorAdapter,
+  RoleDefaultsSyncAdapter,
+  TenantDefaultsAdapter,
+} from './modules/core-iam/index.js';
 import { permissionRegistry } from './permission-registry.js';
 import {
   CreateOutlet,
   ProvisionTenant,
   ProvisionUsageError,
+  SyncTenantRoles,
   TenantCodeResolver,
 } from './platform/provisioning/index.js';
 import { TenantDb } from './platform/tenancy/index.js';
@@ -55,6 +61,11 @@ const COMMANDS = {
       'note',
     ],
   },
+  // CORE_IAM-002: terapkan izin bawaan registry yang belum pernah diterapkan (setelah rilis menambah izin).
+  'roles:sync': {
+    usage: '--tenant-code <KODE> --note <catatan>',
+    options: ['tenant-code', 'note'],
+  },
 } as const;
 type Command = keyof typeof COMMANDS;
 const USAGE = Object.entries(COMMANDS)
@@ -84,6 +95,13 @@ function run(command: Command, v: Record<string, string | undefined>, deps: CliD
     });
   }
   const resolver = new TenantCodeResolver(deps.db);
+  if (command === 'roles:sync') {
+    return new SyncTenantRoles(
+      deps.tenantDb,
+      resolver,
+      new RoleDefaultsSyncAdapter(permissionRegistry()),
+    ).execute({ tenantCode: v['tenant-code'], note: v.note });
+  }
   return new CreateOutlet(deps.tenantDb, resolver, new OutletCreatorAdapter()).execute(
     Object.fromEntries(
       Object.entries({

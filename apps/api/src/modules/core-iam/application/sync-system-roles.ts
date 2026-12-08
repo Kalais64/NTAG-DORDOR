@@ -3,7 +3,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from '../../../platform/db/uuidv7.js';
 import type { Tx } from '../../../platform/tenancy/index.js';
 import { defaultRoles } from '../domain/default-roles.js';
-import type { PermissionRegistry } from '../domain/default-roles.js';
+import type { DefaultGrant, PermissionRegistry } from '../domain/default-roles.js';
 import { role, roleDefaultGrant, rolePermission } from '../infra/schema.js';
 
 const currentTenant = sql<string>`platform.current_tenant_id()`;
@@ -15,7 +15,11 @@ const currentTenant = sql<string>`platform.current_tenant_id()`;
  * Tidak pernah menghapus; izin bawaan yang sengaja dicabut operator tidak kembali (barisnya sudah ada di buku).
  * Sync paralel aman: unik buku membuat hanya satu transaksi yang menerima baris baru.
  */
-export async function syncSystemRoles(tx: Tx, registry: PermissionRegistry): Promise<void> {
+export async function syncSystemRoles(
+  tx: Tx,
+  registry: PermissionRegistry,
+): Promise<DefaultGrant[]> {
+  const added: DefaultGrant[] = [];
   for (const r of defaultRoles) {
     await tx
       .insert(role)
@@ -59,5 +63,7 @@ export async function syncSystemRoles(tx: Tx, registry: PermissionRegistry): Pro
         })),
       )
       .onConflictDoNothing();
+    added.push(...fresh.map(({ permission }) => ({ role: r.code, permission })));
   }
+  return added;
 }
