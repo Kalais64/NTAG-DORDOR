@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 
 import { lockSession } from '../features/auth/pin-session';
+import { useRealtimeDown } from '../features/realtime/realtime-sync';
 import { tzLabel, useOutlet } from '../features/auth/use-outlet';
 import { cn } from '../lib/cn';
 import { useOnline } from '../lib/online';
@@ -58,6 +59,8 @@ export function Shell({
   children: ReactNode;
 }) {
   const online = useOnline();
+  const realtimeDown = useRealtimeDown();
+  const net = !online ? 'OFFLINE' : realtimeDown ? 'ONLINE · REALTIME TERPUTUS' : 'ONLINE';
   const user = useSession()?.user;
   const outlet = useOutlet();
   return (
@@ -78,7 +81,7 @@ export function Shell({
                 className={cn('size-2 rounded-full', online ? 'bg-accent' : 'bg-amber')}
                 aria-hidden="true"
               />
-              <span role="status">SEDUHIN POS · {online ? 'ONLINE' : 'OFFLINE'}</span>
+              <span role="status">SEDUHIN POS · {net}</span>
             </p>
             <h1 className="text-base font-bold tracking-wide wrap-break-word uppercase">{title}</h1>
             {outlet && (

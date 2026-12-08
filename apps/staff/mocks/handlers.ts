@@ -87,6 +87,10 @@ export function resetMockState() {
 }
 export const onReset = (fn: () => void) => resetters.push(fn);
 
+/** Event domain tiruan yang diterbitkan handler (mis. `ShiftOpened`); `mocks/stream.ts` meneruskannya ke SSE. */
+const eventListeners: ((outlet: string, type: string, ref: Record<string, string>) => void)[] = [];
+export const onMockEvent = (fn: (typeof eventListeners)[number]) => eventListeners.push(fn);
+
 /** Mensimulasikan access token 15 menit yang habis. */
 export function expireMockSessions() {
   state.tokenGen += 1;
@@ -279,6 +283,7 @@ const shiftHandlers = [
       status: 'open',
     };
     shifts.set(s.device, shift);
+    for (const l of eventListeners) l(shift.outletId, 'ShiftOpened', { shiftId: id });
     return HttpResponse.json(shift, { status: 201 });
   }),
 ];

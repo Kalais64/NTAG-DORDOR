@@ -11,10 +11,10 @@ export interface Session {
   user: PinLoginResponse['user'];
 }
 
-/** `locked`: kasir mengunci layar. `rejected`: server menjawab 401 (token habis, staf dinonaktifkan/dicabut). */
 /** Jam tablet (ms) saat access token yang baru diterima habis. */
 export const accessExpiry = (expiresInSeconds: number) => Date.now() + expiresInSeconds * 1000;
 
+/** `locked`: kasir mengunci layar. `rejected`: server menjawab 401 (token habis, staf dinonaktifkan/dicabut). */
 export type SessionEnd = 'locked' | 'rejected';
 
 let current: Session | null = null;
