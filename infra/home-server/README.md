@@ -37,12 +37,64 @@ Frontend di Cloudflare Pages. Pindah ke VPS = salin repo + `.env` + disk backup,
 ## Env layanan `api` (saat ditambahkan)
 
 `DATABASE_URL` (`app`), `MIGRATOR_DATABASE_URL` (hanya langkah migrasi), `SYS_RELAY_DATABASE_URL` (`sys_relay`),
-`SYS_BOSS_DATABASE_URL` (`sys_boss`), `OUTBOX_RELAY=on` (wajib di server; `off` hanya test/e2e), `OUTBOX_POLL_MS`,
-`AUTH_JWT_KEYS` — arti & default di `.env.example` root. Host DB = `postgres` (jaringan `internal`), bukan `127.0.0.1`.
+`SYS_BOSS_DATABASE_URL` (`sys_boss`), `OUTBOX_RELAY=on` + `OUTBOX_WORKER=on` (wajib di server; `off` hanya test/e2e),
+`OUTBOX_POLL_MS`, `AUTH_JWT_KEYS`, `LOGIN_LOG_HMAC_KEY` (CORE_IAM-005) — arti, default & cara generate di `.env.example`
+root (CI memeriksa setiap env di `api-config.ts` terdokumentasi di sana). Host DB = `postgres` (jaringan `internal`),
+bukan `127.0.0.1`. Secret (`AUTH_JWT_KEYS`, `LOGIN_LOG_HMAC_KEY`) dibuat per lingkungan, tidak pernah disalin dari dev.
 
 **Role baru di volume lama.** Skrip init Docker hanya jalan saat volume kosong. Setelah role ditambah (mis. `sys_boss`):
 isi password-nya di `.env` → `docker compose --env-file .env up -d --wait postgres` (container dibuat ulang dengan env
 baru, data tetap) → `docker compose --env-file .env exec postgres bash /docker-entrypoint-initdb.d/10-roles.sh` (idempoten).
+
+## Onboarding kafe: `provision:tenant` → `outlet:create`
+
+CLI operator di image API (PLATFORM-004, CORE_IAM-004), tanpa endpoint HTTP, role `app`. Sebelum layanan `api` ada di
+compose, jalankan dari checkout: `cd apps/api && pnpm build && node --env-file=../../.env dist/cli.js …`.
+
+```bash
+cli() { docker compose --env-file .env exec -T api node dist/cli.js "$@"; }
+cli provision:tenant --code KOPC --name "Kopi C" --owner-email owner@kopic.id --owner-name Citra --note "pilot #1"
+cli outlet:create --tenant-code KOPC --code SNP --name "Kopi C Senopati" --note "onboarding pilot #1"
+#   opsional: --timezone Asia/Jakarta|Asia/Makassar|Asia/Jayapura  --day-cutoff 04:00 (00:00–12:00)
+#             --npwpd …  --receipt-header …  --receipt-footer …
+```
+
+| Exit | Arti                                                                                                                                                                                    | Tindakan                                                                                                     |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| 0    | stdout satu baris JSON `ok:true` (`tenantId`/`outletId`; outlet `status:"setup"`)                                                                                                       | lanjut pairing POS + kasir (outlet → `active`)                                                               |
+| 1    | ditolak, **teraudit**: `RATE_LIMITED`, `VALIDATION`, `TENANT_CONFLICT` (tenant) · `NOT_FOUND`, `TENANT_INACTIVE`, `OUTLET_QUOTA_EXCEEDED`, `OUTLET_CODE_TAKEN`, `RATE_LIMITED` (outlet) | perbaiki data / naikkan kuota langganan; jangan diulang membabi buta (rate-limit `cli.resolve_max_per_hour`) |
+| 2    | argumen salah (kode `[A-Z]{2,6}`, zona di luar WIB/WITA/WIT, `--note` kosong); tanpa transaksi & audit                                                                                  | perbaiki argumen                                                                                             |
+| 3    | galat teknis, transaksi dibatalkan                                                                                                                                                      | cek log/DB, ulangi setelah penyebab diperbaiki                                                               |
+
+- `tempPassword` dari `provision:tenant` muncul **sekali** di stdout: serahkan ke Owner lewat kanal privat; jangan `tee` ke file/log.
+- `--tenant-code` di-resolve server (kode → id, teraudit `tenant.resolve`); `tenant_id` tidak pernah diketik operator.
+- Kode tenant tak dikenal → audit sentinel UUID nol, dibaca hanya sebagai `migrator` (ADR-002 Adendum 3 A.2c).
+
+## SSE lewat tunnel + HSTS di edge (PLATFORM-008)
+
+Stream `GET /api/outlets/:id/stream` hanya lewat **tunnel bernama** (Quick Tunnel tidak mendukung SSE [1]). Tidak ada opsi
+`originRequest` khusus: cloudflared mem-flush `text/event-stream` [2], Cloudflare tidak mengompresi `text/event-stream` [3],
+API memasang `no-transform` + `x-accel-buffering: no` (untuk reverse proxy nginx/Caddy bila kelak dipakai di VPS). Batas idle
+edge 125 dtk (Proxy Read Timeout → 524) [4] > heartbeat API 25 dtk. Fitur yang menginspeksi body (mis. aturan _Response
+Body Buffering_) jangan dipasang untuk `api.` [5].
+
+**Langkah pemilik (dashboard Cloudflare, gratis; butuh akses akun — tidak dilakukan agen):**
+
+1. SSL/TLS → Edge Certificates: _Always Use HTTPS_ = On, _Minimum TLS Version_ = 1.2.
+2. Edge Certificates → **HTTP Strict Transport Security (HSTS)** → Enable [6]: _Max Age_ = **1 bulan**, _includeSubDomains_
+   = Off, _Preload_ = Off, _No-Sniff_ = On. Naikkan ke 6–12 bulan + includeSubDomains setelah semua subdomain (Pages, `api.`)
+   HTTPS stabil ≥1 bulan [7][8]; _Preload_ ditunda (sulit dibatalkan). HSTS di edge, bukan di API (`security-headers.ts`).
+3. Verifikasi: `curl -sI https://api.seduhin.biz.id/health | grep -i strict-transport` → `max-age=2592000`;
+   `curl -sN -H "Authorization: Bearer <token>" https://api.seduhin.biz.id/api/outlets/<id>/stream` → `event: hello`
+   seketika, `: hb` tiap ±25 dtk, tidak putus setelah >125 dtk. Hasil uji tablet Android + iPad dicatat di log run (AC5).
+
+[1] https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/ ·
+[2] https://github.com/cloudflare/cloudflared/blob/master/connection/connection.go (`shouldFlush`), `connection/quic_connection.go` ·
+[3] https://developers.cloudflare.com/speed/optimization/content/compression/ ·
+[4] https://developers.cloudflare.com/fundamentals/reference/connection-limits/ ·
+[5] https://developers.cloudflare.com/rules/configuration-rules/response-body-inspection/ ·
+[6] https://developers.cloudflare.com/ssl/edge-certificates/additional-options/http-strict-transport-security/ ·
+[7] https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security · [8] https://hstspreload.org/
 
 ## Catatan risiko
 
