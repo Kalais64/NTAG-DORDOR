@@ -221,10 +221,16 @@ describe('cli.outlet.tenant-isolation (AC3)', () => {
   it('sentinel UUID nol: app dengan GUC nol → SELECT 0 baris + INSERT ditolak; migrator membaca baris sentinel saja', async () => {
     const app = await h.db.connect('app');
     try {
+      // Semua ejaan UUID nol yang diterima Postgres (perbandingan uuid, bukan teks).
+      for (const spelling of [NIL_UUID, NIL_UUID.replaceAll('-', ''), `{${NIL_UUID}}`]) {
+        await app.query('begin');
+        await app.query(`select set_config('app.tenant_id', $1, true)`, [spelling]);
+        const seen = await app.query(`select count(*)::int as n from platform.audit_log`);
+        expect({ spelling, rows: seen.rows }).toEqual({ spelling, rows: [{ n: 0 }] });
+        await app.query('rollback');
+      }
       await app.query('begin');
       await app.query(`select set_config('app.tenant_id', $1, true)`, [NIL_UUID]);
-      const seen = await app.query(`select count(*)::int as n from platform.audit_log`);
-      expect(seen.rows).toEqual([{ n: 0 }]);
       const state = await sqlState(
         app.query(
           `insert into platform.audit_log (id, tenant_id, action, entity_type, entity_id)

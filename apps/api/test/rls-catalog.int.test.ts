@@ -488,13 +488,14 @@ describe('pagar hak & policy tambahan (review supervisor PLATFORM-001)', () => {
       rows.filter((r) => r.fqn !== SENTINEL && (r.has_tenant || !ALLOWLIST.includes(r.fqn))),
     ).toEqual([]);
     const { rows: sentinel } = await admin.query(
-      `select policyname, cmd, qual from pg_policies
+      `select policyname, cmd, roles::text[] as roles, qual from pg_policies
         where schemaname = 'platform' and tablename = 'audit_log' and 'migrator' = any(roles)`,
     );
     expect(sentinel).toEqual([
       {
         policyname: 'audit_sentinel_operator_read',
         cmd: 'SELECT',
+        roles: ['migrator'],
         qual: "(tenant_id = '00000000-0000-0000-0000-000000000000'::uuid)",
       },
     ]);

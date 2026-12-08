@@ -20,13 +20,14 @@ CREATE POLICY sentinel_audit_insert ON platform.audit_log FOR INSERT TO sys_fn
               AND action IN ('tenant.resolve') AND actor_label = 'platform-cli');
 
 -- ── Sentinel UUID nol (review supervisor atas Adendum 3 A.2):
--- (1) GUC app.tenant_id = UUID nol diperlakukan sebagai "tanpa konteks" → semua policy `app` (tenant_id =
+-- (1) GUC app.tenant_id = UUID nol (dibandingkan sebagai uuid, jadi ejaan apa pun: berstrip, tanpa strip, kurung
+--     kurawal, huruf besar) diperlakukan sebagai "tanpa konteks" → semua policy `app` (tenant_id =
 --     current_tenant_id()) memberi 0 baris dan menolak INSERT baris UUID nol. Tetap SQL STABLE tanpa SET/SECURITY
 --     DEFINER agar bisa di-inline; GRANT tetap (CREATE OR REPLACE mempertahankan ACL).
 CREATE OR REPLACE FUNCTION platform.current_tenant_id() RETURNS uuid
   LANGUAGE sql STABLE PARALLEL SAFE
-  AS $$ SELECT nullif(nullif(pg_catalog.current_setting('app.tenant_id', true), ''),
-                      '00000000-0000-0000-0000-000000000000')::uuid $$;
+  AS $$ SELECT nullif(nullif(pg_catalog.current_setting('app.tenant_id', true), '')::uuid,
+                      '00000000-0000-0000-0000-000000000000'::uuid) $$;
 -- (2) Operator membaca audit sentinel lewat shell server (`migrator`, NOBYPASSRLS + FORCE): hanya baris UUID nol.
 CREATE POLICY audit_sentinel_operator_read ON platform.audit_log FOR SELECT TO migrator
   USING (tenant_id = '00000000-0000-0000-0000-000000000000');
