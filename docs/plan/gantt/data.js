@@ -4,10 +4,10 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-08 19:13',
+  updated: '2026-12-08 19:42',
   // Checkpoint terakhir yang SELESAI (merge ke chore) + yang sedang dikerjakan — dibaca di header Gantt.
-  lastStep: 'Registry izin per modul CORE_IAM-002 bagian 1 (PR #45: buku role_default_grant 0017–0019, @RequiresPermission, fix pool pg 57P01) MERGED; dokumen BA penyelarasan (#44); sebelumnya PLATFORM-009 bagian 1 (#38)',
-  nextSteps: 'CORE_IAM-002 bagian 2 (roles:sync + audit, buka kunci PIN); CORE_IAM-005 login backoffice; perbaikan QA-P005-01 + uji keamanan #37; PLATFORM-009 AC4; lalu CORE_POS-004, PLATFORM-010',
+  lastStep: 'Bug balapan refresh token QA-P005-01 diperbaiki (PR #48: advisory lock per family + pagar DB, migrasi 0020) dan uji keamanan CORE_IAM-003/PLATFORM-005 (PR #37, 63/63) MERGED; sebelumnya registry izin (#45)',
+  nextSteps: 'Review keamanan CORE_IAM-005 login backoffice (PR #46/#49/#50, renumber migrasi + kunci family); registry izin bagian 2 roles:sync (akun2); aturan kunci family terurut di ERD §3; lalu CORE_POS-004, PLATFORM-009 AC4',
   start: '2026-12-01',
   weeks: 40,
 
