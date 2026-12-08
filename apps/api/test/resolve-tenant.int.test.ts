@@ -1,7 +1,7 @@
 // CORE_IAM-004 AC5: rate-limit resolver kode tenant + audit `tenant.resolve` ter-commit sebelum transaksi bisnis.
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import pg from 'pg';
+import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { OutletCreatorAdapter } from '../src/modules/core-iam/index.js';
@@ -9,7 +9,7 @@ import { CreateOutlet, TenantCodeResolver } from '../src/platform/provisioning/i
 import { forSeed } from '../src/platform/tenancy/for-seed.js';
 import { asSysFn, count } from './provisioning-support.js';
 import { makeTenant, outletArgs, outletCli } from './outlet-support.js';
-import { sqlState, startHarness } from './support.js';
+import { sqlState, startHarness, testPool } from './support.js';
 import type { Harness } from './support.js';
 
 let h: Harness;
@@ -68,7 +68,7 @@ describe('resolve-tenant.rate-limit (AC5)', () => {
 
   it('3 sesi paralel tepat di batas → tepat 1 lolos (advisory lock per action)', async () => {
     await setMax((await resolves()) + 1);
-    const pool = new pg.Pool({ connectionString: h.db.url('app'), max: 3 });
+    const pool = testPool(h.db.url('app'), 3);
     try {
       const resolver = new TenantCodeResolver(drizzle({ client: pool }));
       const out = await Promise.all([1, 2, 3].map(() => resolver.resolve('KOPR')));

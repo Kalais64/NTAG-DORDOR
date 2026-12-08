@@ -12,6 +12,8 @@ import {
   AccessTokenClaimsSchema,
   DeviceTokenClaimsSchema,
   LogoutRequestSchema,
+  PERMISSION,
+  PermissionCodeSchema,
   PinLoginRequestSchema,
   PinLoginResponseSchema,
   RefreshRequestSchema,
@@ -101,5 +103,18 @@ describe('iam contracts (CORE_IAM-001)', () => {
     expect(
       RefreshResponseSchema.safeParse({ ...E1_REFRESH_SARI, refreshExpiresAt: 'besok' }).success,
     ).toBe(false);
+  });
+});
+
+describe('PERMISSION (CORE_IAM-002)', () => {
+  it('setiap kode izin berbentuk <prefiks>.<aksi> dan unik', () => {
+    const codes = Object.values(PERMISSION);
+    for (const c of codes) expect(PermissionCodeSchema.safeParse(c).success).toBe(true);
+    expect(new Set(codes).size).toBe(codes.length);
+  });
+
+  it('menolak kode tanpa prefiks, huruf besar, atau segmen kosong', () => {
+    for (const bad of ['pos', 'Pos.order', 'pos..x', '.pos.x', 'pos.x.', 'pos.x-y'])
+      expect(PermissionCodeSchema.safeParse(bad).success).toBe(false);
   });
 });

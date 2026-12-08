@@ -81,6 +81,13 @@ export const FIXTURES: Record<string, (t: TenantIds, n: number) => Row> = {
     role_id: t.role,
     permission: `p.${String(n)}`,
   }),
+  // CORE_IAM-002: buku izin bawaan (append-only).
+  'iam.role_default_grant': (t, n) => ({
+    id: uuidv7(),
+    tenant_id: t.tenant,
+    role_id: t.role,
+    permission: `p.${String(n)}`,
+  }),
   'iam.user_outlet_role': (t, n) => ({
     id: uuidv7(),
     tenant_id: t.tenant,
@@ -281,6 +288,20 @@ export async function insertRow(tx: Tx, table: string, row: Row): Promise<void> 
   await tx.execute(insertSql(table, row));
 }
 
+/**
+ * Pool pg untuk test: 57P01 (`admin_shutdown`) dari koneksi idle saat database/container ditutup diabaikan.
+ * `pool.end()` selesai sebelum socket klien benar-benar tertutup, jadi `db.stop()` sesudahnya bisa memicu galat ini
+ * di event `error` pool; tanpa pendengar, Vitest mencatat Unhandled Error dan run gagal (CI flaky, PR #41).
+ * Galat lain tetap dilempar agar terlihat.
+ */
+export function testPool(url: string, max: number): pg.Pool {
+  const pool = new pg.Pool({ connectionString: url, max });
+  pool.on('error', (err: Error & { code?: string }) => {
+    if (err.code !== '57P01') throw err;
+  });
+  return pool;
+}
+
 export interface Harness {
   db: TestDatabase;
   appPool: pg.Pool;
@@ -292,7 +313,7 @@ export interface Harness {
 export async function startHarness({ seed = true } = {}): Promise<Harness> {
   const db = await startTestDatabase();
   await runMigrations(db.url('migrator'));
-  const appPool = new pg.Pool({ connectionString: db.url('app'), max: 2 });
+  const appPool = testPool(db.url('app'), 2);
   const tenantDb = new TenantDb(drizzle({ client: appPool }));
   if (seed) {
     const migrator = await db.connect('migrator');

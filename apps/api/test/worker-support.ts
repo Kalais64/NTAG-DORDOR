@@ -3,7 +3,7 @@
 // dengan interval kecil. Tanpa sleep tetap: semua tunggu memakai `waitFor` berbatas waktu.
 import { SHIFT_OPENED } from '@seduhin/contracts';
 import type { ShiftOpenedV1 } from '@seduhin/contracts';
-import pg from 'pg';
+import type pg from 'pg';
 import { PgBoss } from 'pg-boss';
 
 import { PGBOSS_SCHEMA } from '../src/platform/db/migrate.js';
@@ -15,7 +15,7 @@ import { OutboxHandlerRegistry, outbox } from '../src/platform/outbox/index.js';
 import { OutboxRelay } from '../src/platform/outbox/relay.js';
 import { forSeed } from '../src/platform/tenancy/for-seed.js';
 import type { TenantIds } from './support.js';
-import { insertRow } from './support.js';
+import { insertRow, testPool } from './support.js';
 import type { Harness } from './support.js';
 
 export const ECHO = 'core-pos.test-echo';
@@ -76,7 +76,7 @@ export async function startWorker(
 
 /** Relay `sys_relay` asli (seq + send dalam satu transaksi). `stop()` menutup pool + boss. */
 export async function startRelay(h: Harness, registry: OutboxHandlerRegistry) {
-  const pool = new pg.Pool({ connectionString: h.db.url('sys_relay'), max: 2 });
+  const pool = testPool(h.db.url('sys_relay'), 2);
   const boss = new PgBoss({
     connectionString: h.db.url('sys_relay'),
     schema: PGBOSS_SCHEMA,

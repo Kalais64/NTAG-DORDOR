@@ -1,14 +1,14 @@
 // Harness test PLATFORM-004: CLI provisioning dengan stdout tertangkap, panggilan fungsi SQL langsung, dan SET ROLE sys_fn.
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import pg from 'pg';
+import type pg from 'pg';
 
 import { runCli } from '../src/cli.js';
 import type { CliDeps } from '../src/cli.js';
 import { forSeed } from '../src/platform/tenancy/for-seed.js';
 import type { Db, TenantDb } from '../src/platform/tenancy/with-tenant.js';
 import { seedE1 } from '../src/seed/e1.js';
-import { sqlState } from './support.js';
+import { sqlState, testPool } from './support.js';
 import type { Harness } from './support.js';
 
 export interface CliRun {
@@ -119,7 +119,7 @@ export async function setMaxPerHour(admin: pg.Client, n: number): Promise<void> 
 }
 
 export async function seedE1Into(h: Harness): Promise<void> {
-  const pool = new pg.Pool({ connectionString: h.db.url('migrator'), max: 1 });
+  const pool = testPool(h.db.url('migrator'), 1);
   try {
     await seedE1({ migrator: drizzle({ client: pool }), tenantDb: h.tenantDb });
   } finally {

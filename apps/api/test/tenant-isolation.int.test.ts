@@ -95,7 +95,8 @@ describe('AC2 isolasi tenant (tenant-isolation)', () => {
       for (const priv of ['UPDATE', 'DELETE'] as const) {
         const stmt =
           priv === 'UPDATE'
-            ? sql`update ${ident(fqn)} set updated_at = now() where tenant_id = ${B.tenant}`
+            ? // tenant_id: kolom yang pasti ada di setiap tabel tenant (buku append-only tanpa updated_at, CORE_IAM-002)
+              sql`update ${ident(fqn)} set tenant_id = tenant_id where tenant_id = ${B.tenant}`
             : sql`delete from ${ident(fqn)} where tenant_id = ${B.tenant}`;
         const granted = await appHas(fqn, priv);
         const run = asA((tx) => tx.execute(stmt));

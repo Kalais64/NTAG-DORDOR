@@ -1,13 +1,13 @@
 // PLATFORM-007 AC1 (worker.idempotent): event terbit lewat relay, job yang sama dikirim 3× ke dua worker paralel →
 // efek tepat 1×, processed_event 1 baris; handler kedua pada event yang sama berjalan sendiri.
 import { drizzle } from 'drizzle-orm/node-postgres';
-import pg from 'pg';
+import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { OutboxWorkerHost } from '../src/platform/jobs/index.js';
 import { runOutboxJob } from '../src/platform/jobs/run-job.js';
 import { TenantDb } from '../src/platform/tenancy/with-tenant.js';
-import { A, startHarness } from './support.js';
+import { A, startHarness, testPool } from './support.js';
 import type { Harness } from './support.js';
 import {
   ECHO,
@@ -68,7 +68,7 @@ describe('AC1 handler idempoten (worker.idempotent)', () => {
   });
 
   it('tiga percobaan bersamaan pada event sama (dua pool) → tepat satu efek, sisanya duplicate', async () => {
-    const pool2 = new pg.Pool({ connectionString: h.db.url('app'), max: 2 });
+    const pool2 = testPool(h.db.url('app'), 2);
     try {
       const db2 = new TenantDb(drizzle({ client: pool2 }));
       const probe: Probe = { attempts: 0, steps: ['slow'] };

@@ -1,4 +1,4 @@
-import { and, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 
 import type { Tx } from '../../../platform/tenancy/index.js';
 import { role, rolePermission, user, userOutletRole } from '../infra/schema.js';
@@ -30,6 +30,25 @@ export async function effectiveRole(
     .orderBy(sql`${userOutletRole.outletId} is null`)
     .limit(1);
   return row;
+}
+
+/** Peran efektif user di outlet memegang semua izin (tanpa cek status user; AuthGuard sudah mengeceknya). */
+export async function roleHasAll(
+  tx: Tx,
+  userId: string,
+  outletId: string,
+  permissions: readonly string[],
+): Promise<boolean> {
+  const wanted = [...new Set(permissions)];
+  const assigned = await effectiveRole(tx, userId, outletId);
+  if (!assigned || wanted.length === 0) return false;
+  const rows = await tx
+    .select({ permission: rolePermission.permission })
+    .from(rolePermission)
+    .where(
+      and(eq(rolePermission.roleId, assigned.roleId), inArray(rolePermission.permission, wanted)),
+    );
+  return rows.length === wanted.length;
 }
 
 /**

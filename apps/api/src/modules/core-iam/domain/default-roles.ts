@@ -1,66 +1,102 @@
-import { PERMISSION } from '@seduhin/contracts';
+import { PERMISSION, PermissionCodeSchema } from '@seduhin/contracts';
 
-// BR-01-6: satu sumber peran & izin bawaan untuk provisioning (PLATFORM-004) dan seed E1. Izin baru di rilis
-// berikutnya ditambahkan dengan `sinceVersion` lebih tinggi; `syncSystemRoles` hanya menambah, tidak menghapus.
+// BR-01-6 + CORE_IAM-002: lima peran sistem (tanpa izin) + registry izin bawaan per modul pemilik. Setiap modul
+// mendaftarkan izinnya sendiri (`<MODUL>_DEFAULT_PERMISSIONS`, diekspor facade-nya); akar komposisi merangkai
+// daftar itu (arah modul → core-iam, ADR-001). `syncSystemRoles` mencatat yang pernah diterapkan di buku
+// `iam.role_default_grant`, jadi izin bawaan hanya ditambah sekali dan yang dicabut tidak kembali.
 export type SystemRoleCode = 'owner' | 'manager' | 'kasir' | 'barista' | 'pelayan';
-
-export interface DefaultPermission {
-  readonly permission: string;
-  readonly sinceVersion: number;
-}
 
 export interface DefaultRole {
   readonly code: SystemRoleCode;
   readonly name: string;
   readonly manualDiscountLimitBp: number;
-  readonly permissions: readonly DefaultPermission[];
 }
 
-const v1 = (...permissions: string[]): DefaultPermission[] =>
-  permissions.map((permission) => ({ permission, sinceVersion: 1 }));
-const SELL = [PERMISSION.shiftOpen, PERMISSION.posOrderCreate, PERMISSION.posPaymentCash];
-
-/** Matriks E1 (E1-seed.md §Peran & izin). Izin sensitif (void, refund, ...) masuk saat fiturnya dibangun. */
 export const defaultRoles: readonly DefaultRole[] = [
-  { code: 'owner', name: 'Owner', manualDiscountLimitBp: 10000, permissions: v1(...SELL) },
-  { code: 'manager', name: 'Manager', manualDiscountLimitBp: 10000, permissions: v1(...SELL) },
-  { code: 'kasir', name: 'Kasir', manualDiscountLimitBp: 0, permissions: v1(...SELL) },
-  { code: 'barista', name: 'Barista/Dapur', manualDiscountLimitBp: 0, permissions: [] },
-  {
-    code: 'pelayan',
-    name: 'Pelayan',
-    manualDiscountLimitBp: 0,
-    permissions: v1(PERMISSION.posOrderCreate),
-  },
+  { code: 'owner', name: 'Owner', manualDiscountLimitBp: 10000 },
+  { code: 'manager', name: 'Manager', manualDiscountLimitBp: 10000 },
+  { code: 'kasir', name: 'Kasir', manualDiscountLimitBp: 0 },
+  { code: 'barista', name: 'Barista/Dapur', manualDiscountLimitBp: 0 },
+  { code: 'pelayan', name: 'Pelayan', manualDiscountLimitBp: 0 },
 ];
 
-/** Versi rilis izin bawaan = `sinceVersion` tertinggi; disimpan di `role.defaults_version` setelah sync. */
-export function defaultsVersionOf(roles: readonly DefaultRole[]): number {
-  return Math.max(1, ...roles.flatMap((r) => r.permissions.map((p) => p.sinceVersion)));
+/**
+ * Prefiks izin = schema Postgres modul (ERD §2). Modul hanya boleh mendaftarkan izin berprefiks miliknya;
+ * modul baru menambah barisnya di sini (core-iam mengenal nama modul, bukan izinnya).
+ */
+export const MODULE_PERMISSION_PREFIX = {
+  'core-iam': 'iam',
+  'core-device': 'device',
+  'core-catalog': 'catalog',
+  'core-pos': 'pos',
+  'core-shift': 'shift',
+  'core-report': 'report',
+  'mod-table-qr': 'table_qr',
+  'mod-kds': 'kds',
+  'mod-inventory': 'inventory',
+  'mod-procurement': 'procurement',
+  'mod-crm': 'crm',
+  'mod-delivery': 'delivery',
+  'mod-accounting': 'accounting',
+} as const;
+export type ModuleId = keyof typeof MODULE_PERMISSION_PREFIX;
+
+export interface DefaultGrant {
+  readonly role: SystemRoleCode;
+  readonly permission: string;
 }
+
+/** Izin bawaan satu modul, didaftarkan modul itu sendiri. */
+export interface ModuleDefaultPermissions {
+  readonly module: ModuleId;
+  readonly grants: readonly DefaultGrant[];
+}
+
+/** Registry tervalidasi: daftar datar (peran, izin) dari semua modul. */
+export type PermissionRegistry = readonly DefaultGrant[];
+
+export class PermissionRegistryError extends Error {
+  override readonly name = 'PermissionRegistryError';
+}
+
+const ROLE_CODES = new Set<string>(defaultRoles.map((r) => r.code));
 
 /**
- * Izin bawaan modul opsional, didaftarkan modulnya sendiri (multi-provider DI `MODULE_DEFAULT_PERMISSIONS`,
- * arah mod → core). core-iam tidak mengenal izin modul opsional.
+ * Gabung + validasi registry. Galat (app gagal start / CLI berhenti): modul terdaftar dua kali, kode izin tidak sah,
+ * prefiks bukan milik modul pendaftar, peran tidak dikenal, atau pasangan (peran, izin) ganda.
  */
-export interface ModuleDefaultPermissions {
-  readonly module: string;
-  readonly grants: readonly (DefaultPermission & { readonly role: SystemRoleCode })[];
-}
-export const MODULE_DEFAULT_PERMISSIONS = Symbol('ModuleDefaultPermissions');
-
-export function withModulePermissions(
-  base: readonly DefaultRole[],
+export function buildPermissionRegistry(
   modules: readonly ModuleDefaultPermissions[],
-): DefaultRole[] {
-  const grants = modules.flatMap((m) => m.grants);
-  return base.map((r) => ({
-    ...r,
-    permissions: [
-      ...r.permissions,
-      ...grants
-        .filter((g) => g.role === r.code)
-        .map(({ permission, sinceVersion }) => ({ permission, sinceVersion })),
-    ],
-  }));
+): PermissionRegistry {
+  const seenModules = new Set<string>();
+  const seen = new Set<string>();
+  const out: DefaultGrant[] = [];
+  for (const m of modules) {
+    if (seenModules.has(m.module)) throw new PermissionRegistryError(`modul ${m.module} ganda`);
+    seenModules.add(m.module);
+    const prefix = `${MODULE_PERMISSION_PREFIX[m.module]}.`;
+    for (const g of m.grants) {
+      const where = `${m.module}: ${g.role}/${g.permission}`;
+      if (!PermissionCodeSchema.safeParse(g.permission).success)
+        throw new PermissionRegistryError(`kode izin tidak sah (${where})`);
+      if (!g.permission.startsWith(prefix))
+        throw new PermissionRegistryError(`prefiks bukan milik modul, wajib ${prefix} (${where})`);
+      if (!ROLE_CODES.has(g.role)) throw new PermissionRegistryError(`peran asing (${where})`);
+      const key = `${g.role}\u0000${g.permission}`;
+      if (seen.has(key)) throw new PermissionRegistryError(`pasangan ganda (${where})`);
+      seen.add(key);
+      out.push({ role: g.role, permission: g.permission });
+    }
+  }
+  return out;
 }
+
+/** Bantu tulis registry: satu izin untuk beberapa peran. */
+export const grantTo = (permission: string, ...roles: SystemRoleCode[]): DefaultGrant[] =>
+  roles.map((role) => ({ role, permission }));
+
+/** Izin bawaan milik core-iam (CORE_IAM-002: buka kunci PIN oleh Owner & Manager). */
+export const CORE_IAM_DEFAULT_PERMISSIONS: ModuleDefaultPermissions = {
+  module: 'core-iam',
+  grants: grantTo(PERMISSION.iamPinUnlock, 'owner', 'manager'),
+};

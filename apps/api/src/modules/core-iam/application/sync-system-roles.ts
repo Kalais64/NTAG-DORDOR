@@ -2,23 +2,21 @@ import { and, eq, sql } from 'drizzle-orm';
 
 import { uuidv7 } from '../../../platform/db/uuidv7.js';
 import type { Tx } from '../../../platform/tenancy/index.js';
-import { defaultRoles, defaultsVersionOf } from '../domain/default-roles.js';
-import type { DefaultRole } from '../domain/default-roles.js';
-import { role, rolePermission } from '../infra/schema.js';
+import { defaultRoles } from '../domain/default-roles.js';
+import type { PermissionRegistry } from '../domain/default-roles.js';
+import { role, roleDefaultGrant, rolePermission } from '../infra/schema.js';
 
 const currentTenant = sql<string>`platform.current_tenant_id()`;
 
 /**
- * Sinkron peran sistem tenant konteks (dipakai provisioning dan seed E1). Idempoten: membuat peran yang belum
- * ada, lalu hanya MENAMBAH izin dengan `sinceVersion > role.defaults_version` dan menaikkan versinya.
- * Tidak pernah menghapus; izin yang sengaja dicabut tidak dikembalikan.
+ * Sinkron peran sistem tenant konteks (provisioning, seed E1, sync tenant yang ada; CORE_IAM-002). Idempoten:
+ * membuat peran sistem yang belum ada, mencatat izin bawaan registry di buku `role_default_grant`
+ * (`ON CONFLICT DO NOTHING RETURNING`), lalu HANYA untuk baris yang baru tercatat menambah `role_permission`.
+ * Tidak pernah menghapus; izin bawaan yang sengaja dicabut operator tidak kembali (barisnya sudah ada di buku).
+ * Sync paralel aman: unik buku membuat hanya satu transaksi yang menerima baris baru.
  */
-export async function syncSystemRoles(
-  tx: Tx,
-  roles: readonly DefaultRole[] = defaultRoles,
-): Promise<void> {
-  const target = defaultsVersionOf(roles);
-  for (const r of roles) {
+export async function syncSystemRoles(tx: Tx, registry: PermissionRegistry): Promise<void> {
+  for (const r of defaultRoles) {
     await tx
       .insert(role)
       .values({
@@ -28,33 +26,38 @@ export async function syncSystemRoles(
         name: r.name,
         isSystem: true,
         manualDiscountLimitBp: r.manualDiscountLimitBp,
-        defaultsVersion: 0,
       })
       .onConflictDoNothing({ target: [role.tenantId, role.code] });
-    // FOR UPDATE: sync paralel di tenant yang sama antre per peran.
+    const permissions = registry.filter((g) => g.role === r.code).map((g) => g.permission);
+    if (permissions.length === 0) continue;
     const [row] = await tx
-      .select({ id: role.id, version: role.defaultsVersion })
+      .select({ id: role.id })
       .from(role)
-      .where(and(eq(role.code, r.code), eq(role.isSystem, true)))
-      .for('update');
-    if (!row || row.version >= target) continue;
-    const added = r.permissions.filter((p) => p.sinceVersion > row.version);
-    if (added.length > 0) {
-      await tx
-        .insert(rolePermission)
-        .values(
-          added.map((p) => ({
-            id: uuidv7(),
-            tenantId: currentTenant,
-            roleId: row.id,
-            permission: p.permission,
-          })),
-        )
-        .onConflictDoNothing();
-    }
+      .where(and(eq(role.code, r.code), eq(role.isSystem, true)));
+    if (!row) continue; // kode dipakai peran kustom tenant: bukan peran sistem, tidak disentuh
+    const fresh = await tx
+      .insert(roleDefaultGrant)
+      .values(
+        permissions.map((permission) => ({
+          id: uuidv7(),
+          tenantId: currentTenant,
+          roleId: row.id,
+          permission,
+        })),
+      )
+      .onConflictDoNothing()
+      .returning({ permission: roleDefaultGrant.permission });
+    if (fresh.length === 0) continue;
     await tx
-      .update(role)
-      .set({ defaultsVersion: target, updatedAt: sql`now()` })
-      .where(eq(role.id, row.id));
+      .insert(rolePermission)
+      .values(
+        fresh.map(({ permission }) => ({
+          id: uuidv7(),
+          tenantId: currentTenant,
+          roleId: row.id,
+          permission,
+        })),
+      )
+      .onConflictDoNothing();
   }
 }

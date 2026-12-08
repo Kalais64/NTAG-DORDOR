@@ -4,14 +4,14 @@ import { DEFAULT_OUTLET_TAX_SETTINGS } from '@seduhin/contracts';
 import { E1_IDS } from '@seduhin/contracts/fixtures/e1';
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import pg from 'pg';
+import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { forSeed } from '../src/platform/tenancy/for-seed.js';
 import { seedE1 } from '../src/seed/e1.js';
 import { seedE1Part2 } from '../src/seed/e1-part2.js';
 import { E1_EXTENSIONS } from '../src/seed/extensions.js';
-import { sqlState, startHarness } from './support.js';
+import { sqlState, startHarness, testPool } from './support.js';
 import type { Harness } from './support.js';
 
 const I = E1_IDS;
@@ -198,7 +198,7 @@ describe('AC3 seed E1 bagian 2 (seed-e1)', () => {
 
 describe('db:seed:e1 = bagian 1 + 2 (E1_EXTENSIONS) memulihkan nilai seed', () => {
   async function seedFull(): Promise<void> {
-    const pool = new pg.Pool({ connectionString: h.db.url('migrator'), max: 1 });
+    const pool = testPool(h.db.url('migrator'), 1);
     try {
       await seedE1({
         migrator: drizzle({ client: pool }),

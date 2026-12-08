@@ -6,6 +6,7 @@ import { sql } from 'drizzle-orm';
 
 import { syncSystemRoles } from '../modules/core-iam/index.js';
 import type { SystemRoleCode } from '../modules/core-iam/index.js';
+import { permissionRegistry } from '../permission-registry.js';
 import { hashArgon2id } from '../platform/crypto/argon2id.js';
 import { uuidv7 } from '../platform/db/uuidv7.js';
 import { forSeed } from '../platform/tenancy/for-seed.js';
@@ -178,7 +179,7 @@ async function seedTenant(tx: Tx, t: TenantSeed, pinHashes: Map<string, string>)
       on conflict (id) do update set code = excluded.code, name = excluded.name, timezone = excluded.timezone,
         day_cutoff = excluded.day_cutoff, status = excluded.status, updated_at = now()`);
   }
-  await syncSystemRoles(tx);
+  await syncSystemRoles(tx, permissionRegistry());
   for (const s of t.staff) {
     await tx.execute(sql`
       insert into iam."user" (id, tenant_id, display_name, pin_hash, status)

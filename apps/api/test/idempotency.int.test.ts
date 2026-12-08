@@ -2,7 +2,7 @@
 import { ApiErrorSchema, ERROR_STATUS } from '@seduhin/contracts';
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import pg from 'pg';
+import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { uuidv7 } from '../src/platform/db/uuidv7.js';
@@ -11,7 +11,7 @@ import type { HandlerResult, IdempotentResponse } from '../src/platform/idempote
 import { forSeed } from '../src/platform/tenancy/for-seed.js';
 import { TenantDb } from '../src/platform/tenancy/with-tenant.js';
 import type { Tx } from '../src/platform/tenancy/with-tenant.js';
-import { A, B, insertRow, startHarness } from './support.js';
+import { A, B, insertRow, startHarness, testPool } from './support.js';
 import type { Harness, TenantIds } from './support.js';
 
 const SCOPE = 'test.create';
@@ -80,7 +80,7 @@ const records = (t: TenantIds, key: string) => count(t, 'platform.idempotency_re
 beforeAll(async () => {
   h = await startHarness();
   admin = await h.db.connect('admin');
-  pool = new pg.Pool({ connectionString: h.db.url('app'), max: 6 });
+  pool = testPool(h.db.url('app'), 6);
   interceptor = new IdempotencyInterceptor(new TenantDb(drizzle({ client: pool })));
 });
 afterAll(async () => {

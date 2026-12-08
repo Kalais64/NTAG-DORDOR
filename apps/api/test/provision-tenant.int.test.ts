@@ -57,7 +57,7 @@ const audits = (tenantId: string, result: 'ok' | 'rejected') =>
 async function roleMatrix(tenantId: string): Promise<string[]> {
   const { rows } = await admin.query<{ x: string }>(
     `select r.code || '|' || r.name || '|' || r.is_system || '|' || r.manual_discount_limit_bp || '|' ||
-            r.defaults_version || '|' || coalesce(string_agg(p.permission, ',' order by p.permission), '') as x
+            (select count(*) from iam.role_default_grant g where g.role_id = r.id) || '|' || coalesce(string_agg(p.permission, ',' order by p.permission), '') as x
        from iam.role r left join iam.role_permission p on p.role_id = r.id
       where r.tenant_id = $1 group by r.id order by r.code`,
     [tenantId],
