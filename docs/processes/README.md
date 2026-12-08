@@ -30,13 +30,14 @@ tujuan bila tujuan aktif di outlet itu, tanpa mensyaratkan aktivasi.
 
 | Modul | Butuh aktif (→) | Mendengar bila aktif (⇢) | Catatan |
 |---|---|---|---|
-| MOD_TABLE_QR, MOD_KDS, MOD_CRM, MOD_DELIVERY | CORE_POS (selalu aktif) | — | Status KDS ke TABLE_QR lewat core: facade `CorePos.markLinesReady/Served` → `OrderReady`/`OrderServed` |
-| MOD_INVENTORY | CORE_CATALOG (selalu aktif) | — | — |
+| MOD_TABLE_QR, MOD_CRM, MOD_DELIVERY | CORE_POS (selalu aktif) | — | — |
+| MOD_KDS | CORE_POS, CORE_DEVICE (selalu aktif) | — | Status KDS ke TABLE_QR lewat core: facade `CorePos.markLinesReady/Served` → `OrderReady`/`OrderServed`; rute stasiun & cetak tiket lewat core-device |
+| MOD_INVENTORY | CORE_CATALOG (selalu aktif) | CORE_POS — ditambah bersama listener Fase 2 | Konsumsi stok dari `OrderPaid`/`OrderRefunded`; tepi lunak masuk `EDGES` bersama handler-nya |
 | MOD_PROCUREMENT | MOD_INVENTORY | — | Memanggil facade `Inventory.receiveStock(tx)`; mendengar `StockLow` |
-| MOD_ACCOUNTING | MOD_INVENTORY | MOD_PROCUREMENT | HPP butuh biaya konsumsi stok; mendengar `StockAdjusted`, `StockReceived`; jurnal hutang hanya bila Procurement aktif |
+| MOD_ACCOUNTING | CORE_POS (selalu aktif), MOD_INVENTORY | MOD_PROCUREMENT | HPP butuh biaya konsumsi stok; mendengar `StockAdjusted`, `StockReceived`; jurnal hutang hanya bila Procurement aktif |
 
-Matrix ini akan dikodekan di `packages/contracts` (satu sumber, beserta katalog event dan test bebas siklus) — **direncanakan di
-F1-PLT-5, belum ada di kode**; sampai saat itu tabel di atas adalah acuannya, dan dependency-cruiser hanya menjaga tanpa siklus,
+Matrix ini dikodekan sebagai `EDGES` di `packages/contracts/src/modules` (PLATFORM-009; satu sumber, beserta katalog event dan
+test bebas siklus `validateMatrix`); tabel di atas wajib sama dengan `EDGES`, dan dependency-cruiser hanya menjaga tanpa siklus,
 tanpa impor internal modul lain, serta inti tidak mengimpor modul opsional (`.dependency-cruiser.cjs`).
 **Tepi antar modul inti** juga dicatat di matrix tersebut dan ikut test bebas siklus, walau tidak memengaruhi
 aktivasi: core-pos → core-catalog (`variantsForSale`, `posMenu`), core-shift (`currentShift`), core-device (`nextReceiptSeq`, `enqueuePrint(tx, renderPayload)`),
@@ -58,7 +59,7 @@ facade dalam transaksi yang sama**, searah tepi keras (satu-satunya antar modul 
 |---|---|---|
 | `TenantProvisioned` | platform | — (Fase 1 tanpa pendengar; setelan bawaan level outlet) |
 | `OutletCreated` | core-iam | core-pos (setelan pajak & metode bayar bawaan), core-shift (setelan shift bawaan) — CORE_POS-004 |
-| `OutletModuleEnabled`, `OutletModuleDisabled` | platform (aktivasi `outlet_module`, dicek matrix `packages/contracts` — direncanakan F1-PLT-5, BR-01-3) | cache ModuleGuard, POS (snapshot), modul yang bersangkutan menyiapkan data awal idempoten (mod-kds: stasiun bawaan, BR-05-1) |
+| `OutletModuleEnabled`, `OutletModuleDisabled` | platform (aktivasi `outlet_module`, dicek `EDGES` `packages/contracts` — PLATFORM-009, BR-01-3) | cache ModuleGuard, SSE ref `{outletId, module}` → staff app refetch modul (PLATFORM-010), POS (snapshot), modul yang bersangkutan menyiapkan data awal idempoten (mod-kds: stasiun bawaan, BR-05-1) |
 | `TaxSettingsChanged` | core-pos | POS (snapshot) |
 | `DevicePaired`, `DeviceRevoked` | core-device | core-pos (flag sinkron). core-iam tidak mendengar: status outlet & cabut sesi lewat facade `CoreIam.recordPosDevicePaired` / `revokeDeviceSessions` di transaksi yang sama (hindari siklus core-device ↔ core-iam) |
 | `CatalogChanged` | core-catalog | POS offline snapshot, mod-delivery, mod-table-qr |

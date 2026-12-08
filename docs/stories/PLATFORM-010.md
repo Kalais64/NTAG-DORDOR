@@ -31,12 +31,14 @@ perintah yang teraudit dan menolak kombinasi yang melanggar matrix, tanpa pernah
 | AC3 | **Isolasi tenant.** **Given** tenant A dan B sama-sama punya outlet `SNP` **When** `--tenant-code KOPA --outlet-code SNP` **Then** hanya baris A berubah, audit dan event ber-`tenant_id` A; `--outlet-code` milik B saja → `OUTLET_NOT_FOUND`; `withTenant(B)` tidak melihat `outlet_module` A | `cli.module.tenant-isolation` |
 | AC4 | **Given** `module:enable` dan `module:disable` paralel pada tenant yang sama **Then** berjalan berurutan (lock per tenant), audit `before`/`after` konsisten | `cli.module.concurrency` |
 | AC5 | **Given** API berjalan **When** CLI mengaktifkan KDS **Then** ModuleGuard API mengizinkan endpoint KDS ≤ `OUTBOX_POLL_MS` + 1 dtk (event terbit lewat poll, cache dibuang lewat `RelayPublished`) | `cli.module.guard-invalidation` |
+| AC6 | **Given** staff app terhubung SSE outlet SNP **When** CLI mengaktifkan/menonaktifkan KDS **Then** SSE outlet SNP menerima `OutletModuleEnabled`/`OutletModuleDisabled` dengan ref `{outletId, module}` saja (tanpa `config`), dan FE me-refetch `GET /outlets/:id/modules` (invalidate query) sehingga menu KDS muncul/hilang tanpa reload; SSE outlet lain dan tenant lain tidak menerima event ini | `sse.module-toggle` (BE), test hook FE |
 
 ## Sketsa kontrak
 | Unit | Bentuk |
 |---|---|
 | CLI (Zod strict) | `{ tenantCode: TENANT_CODE_PATTERN, outletCode: /^[A-Z]{2,6}$/, module: ModuleCode, note: 1–200 }` → stdout `{ ok, code?, changed, outletModuleId? }` · exit 0/1/2/3 (pola PLATFORM-004) |
 | Port | `OutletLookupPort.byCode(tx, code) → { outletId, status } \| null` (token DI, adapter core-iam) |
+| Proyeksi SSE | `OutletModuleEnabled@1`/`OutletModuleDisabled@1` → kanal SSE outlet, ref `{ outletId, module }` (catch-up `?since=<seq>`) · FE: `invalidateQueries(['outlets', outletId, 'modules'])` |
 | Kode tolak | `MODULE_UNAVAILABLE`, `MODULE_DEPENDENCY_MISSING`, `MODULE_HAS_DEPENDENTS`, `OUTLET_CLOSED`, `OUTLET_NOT_FOUND` (+ `NOT_FOUND`/`RATE_LIMITED` dari resolver) |
 
 ## Dampak data
@@ -50,8 +52,11 @@ perintah yang teraudit dan menolak kombinasi yang melanggar matrix, tanpa pernah
 | Peran | Tugas | Area file |
 |---|---|---|
 | BE · PR tunggal (±190 baris non-test) | Port + adapter core-iam (±30), use case toggle + cek matrix + lock (±90), perintah CLI `module:*` (±60), action audit (±10), test AC1–5 | `apps/api/src/platform/modules/`, `apps/api/src/platform/audit/actions.ts`, `apps/api/src/modules/core-iam/infra/`, `apps/api/src/cli.ts` |
+| FE (±30 baris) | Handler SSE `OutletModuleEnabled/Disabled` → refetch `/outlets/:id/modules` (AC6) | `apps/staff/` |
 | DevOps (±20 baris) | Runbook perintah `module:*` | `infra/home-server/README.md` |
 | QA | Injeksi lewat `--outlet-code`/`--module`, toggle lintas tenant | `tests/security/` |
+
+**Gerbang merge:** PR story ini tidak di-merge sebelum AC4 PLATFORM-009 selesai.
 
 **Di luar scope:** resolver kode tenant + `forOperator` + rate-limit (CORE_IAM-004), izin & batas diskon per peran (G1-11 C3), toggle di
 backoffice, isi `config` QR (story QR), data awal modul (handler modulnya).

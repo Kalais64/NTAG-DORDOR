@@ -14,7 +14,7 @@ gagal, atau server restart, tanpa memberi worker hak di luar yang diperlukan.
 - **Migrasi kepemilikan:** `ALTER SCHEMA pgboss OWNER TO sys_boss` + `ALTER TABLE|SEQUENCE|FUNCTION|TYPE … OWNER TO sys_boss` per objek
   (enumerasi katalog, idempoten; bukan `REASSIGN OWNED`). GRANT `app` persis tabel Amandemen 1 butir 2, dijalankan ulang di `runMigrations`
   lewat `SET ROLE sys_boss` setelah pasang/upgrade.
-- **Pembungkus handler** (`@OutboxHandler({ event: 'Type@v', name, module })`): job `{eventId, tenantId}` → `withTenant(forJob(tenantId))`
+- **Pembungkus handler** (`@OutboxHandler({ event: 'Type@v', name, module })`): job `{eventId, tenantId}` → `withTenant(forJob(tenantId, handlerName))`
   (sumber `TenantContext` kedua; factory `forJob` di `platform/jobs`, masuk daftar `MINT_ALLOWED`) → baca ulang `outbox_event` lewat RLS
   (tidak ditemukan → **galat permanen**, tanpa tulis) → `INSERT processed_event (event_id, handler) ON CONFLICT DO NOTHING`; 0 baris = sudah
   diproses → selesai tanpa efek → jalankan handler dalam **transaksi yang sama**. Galat biasa → rollback (termasuk `processed_event`), pg-boss mengulang.
@@ -38,8 +38,8 @@ gagal, atau server restart, tanpa memberi worker hak di luar yang diperlukan.
 | Unit | Bentuk |
 |---|---|
 | Dekorator | `@OutboxHandler({ event: 'OutletCreated@1', name: 'core-pos.outlet-defaults', module: 'CORE_POS' })` pada `handle(tx, event)` |
-| Factory | `forJob(tenantId) → TenantContext` (hanya `platform/jobs`) · kelas `PermanentError` (galat tanpa retry) |
-| Env | `DATABASE_URL_BOSS` (login `sys_boss`), terpisah dari `app`/`sys_relay`/`migrator` |
+| Factory | `forJob(tenantId: string, handler: string) → TenantContext` (hanya `platform/jobs`; label audit `job:<handler>`; `tenantId` ditolak konteks tenant → `PermanentError`) · kelas `PermanentError` (galat tanpa retry) |
+| Env | `SYS_BOSS_DATABASE_URL` (login `sys_boss`), terpisah dari `app`/`sys_relay`/`migrator`; wajib kecuali `OUTBOX_WORKER=off` (default `on`; `off` hanya bersama `OUTBOX_RELAY=off`) |
 
 ## Dampak data
 | Tabel | Baca / tulis | Level |
@@ -52,7 +52,7 @@ gagal, atau server restart, tanpa memberi worker hak di luar yang diperlukan.
 | Peran | Tugas | Area file |
 |---|---|---|
 | BE · PR 1 (±280 baris non-test) | Migrasi `processed_event` + kepemilikan `pgboss` + GRANT (±90), tiga instance + pembuatan queue (±60), pembungkus + dekorator + `forJob` (±110), registry ke relay (±20), test AC1–5 | `apps/api/drizzle/`, `apps/api/src/platform/jobs/`, `apps/api/src/platform/db/migrate.ts`, `apps/api/src/platform/tenancy/` (daftar `MINT_ALLOWED`) |
-| DevOps · PR 2 (±60 baris) | Role login `sys_boss` (NOBYPASSRLS) di `10-roles.sh` + `GRANT sys_boss TO migrator WITH INHERIT FALSE, SET TRUE`; `DATABASE_URL_BOSS` di env/compose/CI; runbook cek DLQ | `infra/postgres/init/`, `infra/home-server/`, `.env.example`, `.github/` |
+| DevOps · PR 2 (±60 baris) | Role login `sys_boss` (NOBYPASSRLS) di `10-roles.sh` + `GRANT sys_boss TO migrator WITH INHERIT FALSE, SET TRUE`; `SYS_BOSS_DATABASE_URL` di env/compose/CI; runbook cek DLQ | `infra/postgres/init/`, `infra/home-server/`, `.env.example`, `.github/` |
 | FE | — | — |
 
 **Urutan merge:** PR 2 DevOps (role `sys_boss`) merge **sebelum** PR 1 BE, karena migrasi `ALTER … OWNER TO sys_boss` gagal bila role belum ada.
