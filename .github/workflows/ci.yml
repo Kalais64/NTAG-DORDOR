@@ -56,12 +56,15 @@ jobs:
           key: turbo-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-${{ runner.os }}-
 
-      - name: Kunci JWT sementara (AUTH_JWT_KEYS, hanya job ini)
+      - name: Secret sementara (AUTH_JWT_KEYS, LOGIN_LOG_HMAC_KEY; hanya job ini)
         shell: bash
         run: |
           key="$(node -e "process.stdout.write(require('node:crypto').generateKeyPairSync('ed25519').privateKey.export({type:'pkcs8',format:'der'}).toString('base64'))")"
           echo "::add-mask::$key"
           echo "AUTH_JWT_KEYS=ci-${GITHUB_RUN_ID}:$key" >> "$GITHUB_ENV"
+          hmac="$(openssl rand -base64 32)"
+          echo "::add-mask::$hmac"
+          echo "LOGIN_LOG_HMAC_KEY=$hmac" >> "$GITHUB_ENV"
 
       - name: Format (Prettier)
         run: pnpm format:check
@@ -73,6 +76,9 @@ jobs:
 
       - name: Arsitektur — bukti negatif (probe pelanggaran harus ditolak)
         run: bash infra/ci/depcruise-negative.sh
+
+      - name: Env terdokumentasi (EnvSchema api-config.ts ⊆ .env.example)
+        run: bash infra/ci/env-example-check.sh
 
       - name: Shell script (shellcheck)
         run: shellcheck -x infra/postgres/init/*.sh infra/home-server/scripts/*.sh infra/home-server/archive-wal.sh infra/ci/*.sh
@@ -97,12 +103,15 @@ jobs:
 
       - uses: ./.github/actions/setup
 
-      - name: Kunci JWT sementara (AUTH_JWT_KEYS, hanya job ini)
+      - name: Secret sementara (AUTH_JWT_KEYS, LOGIN_LOG_HMAC_KEY; hanya job ini)
         shell: bash
         run: |
           key="$(node -e "process.stdout.write(require('node:crypto').generateKeyPairSync('ed25519').privateKey.export({type:'pkcs8',format:'der'}).toString('base64'))")"
           echo "::add-mask::$key"
           echo "AUTH_JWT_KEYS=ci-${GITHUB_RUN_ID}:$key" >> "$GITHUB_ENV"
+          hmac="$(openssl rand -base64 32)"
+          echo "::add-mask::$hmac"
+          echo "LOGIN_LOG_HMAC_KEY=$hmac" >> "$GITHUB_ENV"
 
       # Selalu semua package: test isolasi tenant/RLS tidak boleh dilewati karena filter.
       - name: Test integrasi (role DB, RLS, isolasi tenant)
