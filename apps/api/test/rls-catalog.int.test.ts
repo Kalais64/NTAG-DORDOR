@@ -493,7 +493,7 @@ describe('pagar hak & policy tambahan (review supervisor PLATFORM-001)', () => {
     );
     expect(sentinel).toEqual([
       {
-        policyname: 'audit_sentinel_operator_read',
+        policyname: 'audit_sentinel_read',
         cmd: 'SELECT',
         roles: ['migrator'],
         qual: "(tenant_id = '00000000-0000-0000-0000-000000000000'::uuid)",

@@ -29,7 +29,7 @@ CREATE OR REPLACE FUNCTION platform.current_tenant_id() RETURNS uuid
   AS $$ SELECT nullif(nullif(pg_catalog.current_setting('app.tenant_id', true), '')::uuid,
                       '00000000-0000-0000-0000-000000000000'::uuid) $$;
 -- (2) Operator membaca audit sentinel lewat shell server (`migrator`, NOBYPASSRLS + FORCE): hanya baris UUID nol.
-CREATE POLICY audit_sentinel_operator_read ON platform.audit_log FOR SELECT TO migrator
+CREATE POLICY audit_sentinel_read ON platform.audit_log FOR SELECT TO migrator
   USING (tenant_id = '00000000-0000-0000-0000-000000000000');
 
 -- ── platform.platform_setting: kunci batas resolve per jam; default ERD §5 (60/jam, rentang 10–600).
