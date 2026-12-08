@@ -963,3 +963,19 @@ html[data-theme="light"] .pos-toast { background: rgba(18, 60, 28, 0.94); color:
   }
   .reg-qty-ctrl { gap: 14px; }
 }
+
+.cashier-size-btn {
+  width: 100%;
+  padding: 5px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.cashier-size-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
