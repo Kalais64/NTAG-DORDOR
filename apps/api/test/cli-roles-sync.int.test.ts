@@ -4,8 +4,15 @@ import { sql } from 'drizzle-orm';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { buildPermissionRegistry, syncSystemRoles } from '../src/modules/core-iam/index.js';
-import { MODULE_DEFAULT_PERMISSIONS } from '../src/permission-registry.js';
+import { drizzle } from 'drizzle-orm/node-postgres';
+
+import {
+  buildPermissionRegistry,
+  RoleDefaultsSyncAdapter,
+  syncSystemRoles,
+} from '../src/modules/core-iam/index.js';
+import { MODULE_DEFAULT_PERMISSIONS, permissionRegistry } from '../src/permission-registry.js';
+import { SyncTenantRoles, TenantCodeResolver } from '../src/platform/provisioning/index.js';
 import { forSeed } from '../src/platform/tenancy/for-seed.js';
 import { cliDeps, makeTenant, rows } from './outlet-support.js';
 import { runCommand } from './provisioning-support.js';
@@ -16,6 +23,7 @@ let h: Harness;
 let admin: pg.Client;
 let kopc = '';
 let kopd = '';
+let kope = '';
 
 /** Registry "rilis lama": tanpa izin core-iam (iam.pin.unlock belum ada). */
 const OLD = buildPermissionRegistry(
@@ -42,7 +50,8 @@ beforeAll(async () => {
   admin = await h.db.connect('admin');
   kopc = await makeTenant(admin, 'KOPC');
   kopd = await makeTenant(admin, 'KOPD');
-  for (const t of [kopc, kopd])
+  kope = await makeTenant(admin, 'KOPE');
+  for (const t of [kopc, kopd, kope])
     await h.tenantDb.withTenant(forSeed(t), (tx) => syncSystemRoles(tx, OLD));
 });
 afterAll(async () => {
@@ -98,5 +107,26 @@ describe('cli roles:sync (CORE_IAM-002)', () => {
     const usage = await sync({ 'tenant-code': 'KOPC' });
     expect(usage.exit).toBe(2);
     expect(await granted(kopd)).not.toContain('owner:iam.pin.unlock');
+  });
+
+  it('atomik: galat setelah sync + audit di transaksi yang sama → izin & audit ikut batal', async () => {
+    const before = await granted(kope);
+    const real = new RoleDefaultsSyncAdapter(permissionRegistry());
+    const failing = new SyncTenantRoles(
+      h.tenantDb,
+      new TenantCodeResolver(drizzle({ client: h.appPool })),
+      {
+        async sync(tx, input) {
+          const added = await real.sync(tx, input);
+          expect(added).toHaveLength(2);
+          throw new Error('gagal setelah audit');
+        },
+      },
+    );
+    await expect(failing.execute({ tenantCode: 'KOPE', note: 'uji atomik' })).rejects.toThrow(
+      'gagal setelah audit',
+    );
+    expect(await granted(kope)).toEqual(before);
+    expect(await audits(kope)).toEqual([]);
   });
 });
