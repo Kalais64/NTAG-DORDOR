@@ -50,11 +50,13 @@ const PGBOSS_OWNERSHIP = `
 `;
 
 // Dijalankan sebagai sys_boss (pemilik) setelah pasang/upgrade; REVOKE dulu agar hak persis tabel Amandemen 1
-// (drift dibersihkan). sys_relay (§7, butir 1): hanya `send` = INSERT … RETURNING id. app (butir 2): worker
-// fetch/complete/fail/retry/dead letter. Queue handler dibuat TANPA `partition: true` (tabel partisi tak tercakup).
+// (drift dibersihkan, termasuk hak kolom dan GRANT ke PUBLIC). sys_relay (§7, butir 1): hanya `send` = INSERT …
+// RETURNING id. app (butir 2): worker fetch/complete/fail/retry/dead letter. Fungsi: hanya EXECUTE bawaan PUBLIC
+// (SECURITY INVOKER, dicek rls-catalog). Queue handler dibuat TANPA `partition: true` (tabel partisi tak tercakup).
 const PGBOSS_GRANTS = `
-  REVOKE ALL ON ALL TABLES IN SCHEMA ${S} FROM app, sys_relay;
-  REVOKE ALL ON ALL SEQUENCES IN SCHEMA ${S} FROM app, sys_relay;
+  REVOKE ALL ON ALL TABLES IN SCHEMA ${S} FROM PUBLIC, app, sys_relay;
+  REVOKE ALL ON ALL SEQUENCES IN SCHEMA ${S} FROM PUBLIC, app, sys_relay;
+  REVOKE ALL ON ALL ROUTINES IN SCHEMA ${S} FROM app, sys_relay;
   REVOKE ALL ON SCHEMA ${S} FROM PUBLIC, app, sys_relay;
   GRANT USAGE ON SCHEMA ${S} TO sys_relay, app;
   GRANT SELECT ON ${S}.version, ${S}.queue TO sys_relay, app;

@@ -1,10 +1,10 @@
 // PLATFORM-007 AC4 (worker-grants): hak `app` di pgboss (ADR-001 Amandemen 1 butir 2) cukup untuk alur worker
 // fetch → complete dan fail → retry → dead letter, tetapi tidak untuk DDL/pemeliharaan. Migrasi kepemilikan
-// instalasi lama (milik migrator) ke sys_boss idempoten.
+// instalasi lama (milik migrator) ke sys_boss idempoten; jalur upgrade pg-boss membersihkan GRANT liar.
 import { startTestDatabase } from '@seduhin/infra-postgres/testing';
 import type { TestDatabase } from '@seduhin/infra-postgres/testing';
 import type pg from 'pg';
-import { PgBoss } from 'pg-boss';
+import { PgBoss, getRollbackPlans } from 'pg-boss';
 import type { ConstructorOptions } from 'pg-boss';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -50,6 +50,66 @@ afterAll(async () => {
   for (const b of [app, relay, owner]) await b.stop({ graceful: false });
   await h.stop();
 });
+
+/**
+ * GRANT eksplisit di schema pgboss untuk app, sys_relay, dan PUBLIC (schema, relasi, kolom, fungsi). EXECUTE PUBLIC
+ * pada fungsi = bawaan Postgres (fungsi SECURITY INVOKER, dicek rls-catalog), jadi tidak dihitung.
+ */
+const pgbossGrants = async (c: pg.Client) =>
+  (
+    await c.query<{ g: string }>(
+      `with acl as (
+         select 'schema' as kind, n.nspname::text as obj, (aclexplode(n.nspacl)).* from pg_namespace n
+          where n.nspname = 'pgboss'
+         union all
+         select 'rel', c.relname::text, (aclexplode(c.relacl)).* from pg_class c
+          where c.relnamespace = 'pgboss'::regnamespace
+         union all
+         select 'col', c.relname || '.' || a.attname, (aclexplode(a.attacl)).* from pg_attribute a
+           join pg_class c on c.oid = a.attrelid
+          where c.relnamespace = 'pgboss'::regnamespace and a.attnum > 0 and not a.attisdropped
+         union all
+         select 'fn', p.oid::regprocedure::text, (aclexplode(p.proacl)).* from pg_proc p
+          where p.pronamespace = 'pgboss'::regnamespace)
+       select kind || ' ' || obj || ' ' || case when grantee = 0 then 'PUBLIC' else grantee::regrole::text end
+              || ' ' || privilege_type as g
+         from acl where (grantee = 0 and not (kind = 'fn' and privilege_type = 'EXECUTE'))
+                     or grantee in ('app'::regrole, 'sys_relay'::regrole)
+`,
+    )
+  ).rows
+    .map((r) => r.g)
+    .sort();
+
+/** ADR-001 Amandemen 1: butir 1 (sys_relay) dan butir 2 (app); tanpa GRANT PUBLIC, tanpa fungsi. */
+const AMENDMENT_1 = [
+  'col job.id sys_relay SELECT',
+  'col job_common.id sys_relay SELECT',
+  ...['job', 'job_common'].flatMap((t) => [
+    ...['DELETE', 'INSERT', 'SELECT', 'UPDATE'].map((p) => `rel ${t} app ${p}`),
+    `rel ${t} sys_relay INSERT`,
+  ]),
+  ...['queue', 'version'].flatMap((t) => [`rel ${t} app SELECT`, `rel ${t} sys_relay SELECT`]),
+  'schema pgboss app USAGE',
+  'schema pgboss sys_relay USAGE',
+].sort();
+
+/** Objek pgboss (schema, relasi, fungsi, tipe) yang bukan milik sys_boss. */
+const notOwnedBySysBoss = async (c: pg.Client) =>
+  Number(
+    (
+      await c.query<{ n: number }>(
+        `select (select count(*) from pg_class where relnamespace = 'pgboss'::regnamespace
+                   and relowner <> 'sys_boss'::regrole)
+              + (select count(*) from pg_proc where pronamespace = 'pgboss'::regnamespace
+                   and proowner <> 'sys_boss'::regrole)
+              + (select count(*) from pg_type where typnamespace = 'pgboss'::regnamespace
+                   and typowner <> 'sys_boss'::regrole)
+              + (select count(*) from pg_namespace where nspname = 'pgboss'
+                   and nspowner <> 'sys_boss'::regrole) as n`,
+      )
+    ).rows[0]?.n,
+  );
 
 const state = async (id: string) =>
   (
@@ -124,24 +184,60 @@ describe('AC4 migrasi kepemilikan instalasi lama (worker-grants)', () => {
     await legacy.createQueue('core-pos.lama');
     await legacy.stop({ graceful: false });
     const sa = await db.connect('admin');
-    const notBoss = async () =>
-      (
-        await sa.query<{ n: number }>(
-          `select (select count(*) from pg_class where relnamespace = 'pgboss'::regnamespace
-                     and relowner <> 'sys_boss'::regrole)
-                + (select count(*) from pg_proc where pronamespace = 'pgboss'::regnamespace
-                     and proowner <> 'sys_boss'::regrole)
-                + (select count(*) from pg_type where typnamespace = 'pgboss'::regnamespace
-                     and typowner <> 'sys_boss'::regrole)
-                + (select count(*) from pg_namespace where nspname = 'pgboss'
-                     and nspowner <> 'sys_boss'::regrole) as n`,
-        )
-      ).rows[0]?.n;
-    expect(Number(await notBoss())).toBeGreaterThan(10); // instalasi lama memang milik migrator
+    expect(await notOwnedBySysBoss(sa)).toBeGreaterThan(10); // instalasi lama memang milik migrator
     await runMigrations(db.url('migrator'));
     await runMigrations(db.url('migrator'));
-    expect(Number(await notBoss())).toBe(0);
+    expect(await notOwnedBySysBoss(sa)).toBe(0);
     const { rows } = await sa.query(`select name from pgboss.queue`);
     expect(rows).toEqual([{ name: 'core-pos.lama' }]); // data queue lama utuh
+  });
+});
+
+describe('AC4 jalur upgrade pg-boss (worker-grants)', () => {
+  let db: TestDatabase;
+  let sa: pg.Client;
+  beforeAll(async () => {
+    db = await startTestDatabase();
+    await runMigrations(db.url('migrator'));
+    sa = await db.connect('admin');
+  });
+  afterAll(async () => {
+    await db.stop();
+  });
+
+  it('versi pgboss diturunkan + GRANT liar → runMigrations: versi terbaru, hak persis Amandemen 1, milik sys_boss', async () => {
+    const version = async () =>
+      Number((await sa.query<{ v: string }>(`select version as v from pgboss.version`)).rows[0]?.v);
+    const latest = await version();
+    const fresh = await pgbossGrants(sa);
+    expect(fresh).toEqual(AMENDMENT_1); // titik awal = hak persis (rls-catalog memeriksa sisi has_*_privilege)
+
+    // Instalasi versi lama: rollback resmi pg-boss dua versi, dijalankan pemiliknya.
+    await sa.query('SET ROLE sys_boss');
+    for (const v of [latest, latest - 1]) await sa.query(getRollbackPlans(PGBOSS_SCHEMA, v));
+    await sa.query('RESET ROLE');
+    expect(await version()).toBe(latest - 2);
+    for (const stmt of [
+      `GRANT ALL ON pgboss.schedule TO app`,
+      `GRANT TRUNCATE ON pgboss.job TO sys_relay`,
+      `GRANT UPDATE (name), REFERENCES (name) ON pgboss.queue TO app`,
+      `GRANT SELECT (data) ON pgboss.job TO sys_relay`,
+      `GRANT SELECT ON pgboss.version TO PUBLIC`,
+      `GRANT CREATE ON SCHEMA pgboss TO app, sys_relay`,
+      `GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA pgboss TO app`,
+    ])
+      await sa.query(stmt);
+    expect(await pgbossGrants(sa)).not.toEqual(fresh);
+
+    await runMigrations(db.url('migrator'));
+
+    expect(await version()).toBe(latest);
+    expect(await pgbossGrants(sa)).toEqual(fresh);
+    expect(await notOwnedBySysBoss(sa)).toBe(0);
+    const { rows } = await sa.query(
+      `select r || ' ' || p as liar from unnest(array['app','sys_relay']) r
+         cross join unnest(array['CREATE']) p where has_schema_privilege(r, 'pgboss', p)`,
+    );
+    expect(rows).toEqual([]);
   });
 });
