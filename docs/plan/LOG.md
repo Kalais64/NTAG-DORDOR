@@ -100,6 +100,7 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-09 | chore/ai-team-planning | b7ccba0 (#52) | frontend | PLATFORM-008 tindak lanjut: titik status amber saat realtime terputus, e2e AC5 tab hidden→visible | merged |
 | 2026-12-09 | chore/ai-team-planning | b34e4f9 (#54) | PM + BA | ADR-002 Ad.3 Amandemen 1 (tiket per brand, LOGIN_FAILED, backoffice berizin 403 fail-closed); story CORE_IAM-005/006 + CORE_IAM-010 baru (G1-5a, guard lewat port); 52 (54) story | merged |
 | 2026-12-09 | chore/ai-team-planning | (commit ini) | orchestrator | CLAUDE.md: bagian "Cara kerja operasional" (alur PR, DB/migrasi, pagar & rahasia, arsitektur, laporan, kuota) atas permintaan pemilik | — |
+| 2026-12-09 | docs/gantt-sync-1209 | (PR draft) | PM | Gantt disinkronkan dengan LOG: platform done, G1-2a/G1-4/F1-IAM-1 aktif, E2 terlambat | draft |
 | 2026-12-08 | docs/pm-followups-1208 | (PR draft) | adr, backlog | ADR-002 Ad.3 7c nama env LOGIN_LOG_HMAC_KEY; gerbang PLATFORM-009 AC4; tindak lanjut; retensi Fase 2 | draft |
 
 ## 3. Log run agen

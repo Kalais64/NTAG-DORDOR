@@ -4,10 +4,10 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-09 00:20',
+  updated: '2026-12-09 00:30',
   // Checkpoint terakhir yang SELESAI (merge ke chore) + yang sedang dikerjakan — dibaca di header Gantt.
-  lastStep: 'Amandemen ADR-002 Ad.3 + story CORE_IAM-005/006/010 (PR #54) dan tindak lanjut realtime kasir (PR #52) MERGED; aturan kerja operasional agen ditulis di CLAUDE.md (disahkan pemilik); sebelumnya PLATFORM-009 AC4 (#53)',
-  nextSteps: 'Perbaikan CORE_IAM-005 login backoffice (#46/#49/#50, akun2); CORE_POS-004 setelan default outlet (berjalan); registry izin bagian 2 roles:sync (akun2); lalu CORE_IAM-010, PLATFORM-010',
+  lastStep: 'Fondasi platform selesai: login tetap aktif (refresh token), kotak surat antarmodul + pekerja latar, kabar realtime ke kasir (SSE), saklar modul per outlet, catatan audit (PLATFORM-005..009, 011); buat outlet lewat CLI (CORE_IAM-004); uji keamanan QA lulus (#37); daftar izin bagian 1 (#45); amandemen ADR login (#54)',
+  nextSteps: 'Perbaiki login backoffice sesuai review (CORE_IAM-005); selesaikan setelan default outlet baru (CORE_POS-004, PR #55); daftar izin bagian 2: sinkron peran + PIN (CORE_IAM-002); lalu izin per outlet (CORE_IAM-010), ganti kata sandi (CORE_IAM-006), saklar modul via CLI (PLATFORM-010). Uji di tablet asli menunggu tunnel dari pemilik',
   start: '2026-12-01',
   weeks: 40,
 
@@ -77,7 +77,7 @@ window.SEDUHIN_GANTT = {
             { name: 'SIT-00 + uji keamanan E1', owner: 'QA', plan: ['2026-12-06', '2026-12-07'], actual: ['2026-12-05', '2026-12-05'], status: 'done', progress: 100, note: 'PR #8 MERGED (1477fdb): lulus bersyarat 44/47; 3 gagal = QA-E1-01 header + QA-E1-02 oracle ID_CONFLICT (perbaikan BE berjalan, branch fix/e1-hardening). Rekomendasi CSP' },
             { name: 'E3 sisipkan pelanggaran RLS', owner: 'Supervisor + DevOps + QA', plan: ['2026-12-07', '2026-12-07'], actual: ['2026-12-05', '2026-12-05'], status: 'done', progress: 100, note: 'PR #14: 6/10 mutan tertangkap; 5 celah pagar (QA-E3-01..05) → BE menambah pagar (fix/e3-guards); E3-01 & E3-03 wajib sebelum merge story BE berikutnya. Kode saat ini tidak bocor' },
             { name: 'Pengesahan dependensi FE + skrip test:sit', owner: 'DevOps', plan: ['2026-12-05', '2026-12-05'], actual: ['2026-12-05', '2026-12-05'], status: 'done', progress: 100, note: 'PR #13: 22 entri catalog lolos (lisensi, umur rilis, tanpa skrip install); infra/DEPS.md' },
-            { name: 'E2 eksperimen metode', owner: 'Orchestrator', plan: ['2026-12-07', '2026-12-08'], status: 'todo', progress: 0 },
+            { name: 'E2 eksperimen metode', owner: 'Orchestrator', plan: ['2026-12-07', '2026-12-08'], status: 'todo', progress: 0, note: 'TERLAMBAT: belum ada catatan hasil di EVAL-SPRINT-00/SPRINT-00. Pembanding rencana (CORE_IAM-003 jalur ringkas) sudah selesai lewat jalur biasa tanpa pengukuran → perlu story kecil lain atau dipangkas' },
             { name: 'Evaluasi Sprint 0 + kalibrasi ulang roadmap dari kecepatan nyata', owner: 'PM + Supervisor', plan: ['2026-12-08', '2026-12-08'], actual: ['2026-12-05', '2026-12-05'], status: 'done', progress: 100, note: 'PR #12 (5e42f18): ±8 story/mg (batas kuota token), 10 story Done mg 1; go-live tentatif 27 Jan–2 Feb dengan pangkas QR (45 story); metode M1–M8 berlaku 8 Des; blok berisiko (offline, cetak, SSE, pairing) dikerjakan mg 2–4' },
           ],
         },
@@ -88,21 +88,24 @@ window.SEDUHIN_GANTT = {
       waves: [
         {
           id: 'W1.1', name: 'Platform lanjutan & provisioning', tasks: [
-            { name: 'Platform: audit, relay outbox, worker pg-boss, ModuleGuard, refresh token, SSE (PLATFORM-005..011)', owner: 'Backend + DevOps', planW: [2, 3], status: 'active', progress: 55, stories: ['PLATFORM-005','PLATFORM-006','PLATFORM-007','PLATFORM-008','PLATFORM-009','PLATFORM-010','PLATFORM-011'], note: 'PLATFORM-011 (#20), CORE_IAM-003 (#22 BE, #28 FE; tunggu QA balapan), PLATFORM-006 (#21), PLATFORM-005 BE (#27, FE menyusul) MERGED. Story APPROVED + merged (PR #17, 6 Des). Urutan PM: 011 → 006 → 007 → CORE_IAM-004 → 009 → CORE_POS-004 → 010; CORE_IAM-003 → 005 → 008. Prasyarat: pagar E3 (PR #19) merge dulu' },
+            { name: 'Platform: audit, relay outbox, worker pg-boss, refresh token, SSE, ModuleGuard (PLATFORM-005..009, 011)', owner: 'Backend + Frontend + DevOps', planW: [2, 3], actual: ['2026-12-06', '2026-12-09'], status: 'done', progress: 100, stories: ['PLATFORM-005','PLATFORM-006','PLATFORM-007','PLATFORM-008','PLATFORM-009','PLATFORM-011'], note: '011 (#20), 006 (#21), 005 (#27/#34/#33/#48), 007 (#30/#31/#39), 008 SSE BE+FE (#35/#36/#32/#41/#52), 009 bag.1 + AC4 (#38/#53). Sisa: uji perangkat nyata (AC5 SSE, AC5 PLATFORM-009) menunggu tunnel → task W1.6. PLATFORM-010 = G1-11 C4' },
+            { name: 'CORE_IAM-003 cek status user per request + uji keamanan QA (CORE_IAM-003, PLATFORM-005)', owner: 'Backend + Frontend + QA', planW: [2, 2], actual: ['2026-12-07', '2026-12-08'], status: 'done', progress: 100, stories: ['CORE_IAM-003'], note: 'BE #22, FE #28, QA #37 (50 security + 13 SIT; tests/security belum di CI)' },
             { name: 'PLATFORM-004 provisioning tenant (CLI) — G1-0', owner: 'Backend + DevOps', planW: [1, 1], actual: ['2026-12-03', '2026-12-04'], status: 'done', progress: 100, stories: ['PLATFORM-004'], note: 'Merged lewat PR #4' },
           ],
         },
         {
           id: 'W1.2', name: 'Onboarding: outlet, akses, katalog (G1)', tasks: [
-            { name: 'G1-1 + G1-4 Buat outlet + setelan default (OutletCreated)', owner: 'Backend', planW: [2, 3], status: 'todo', progress: 0, note: '2 story; libur akhir tahun' },
-            { name: 'G1-2 Login backoffice + ganti kata sandi wajib', owner: 'Backend + Frontend', planW: [3, 3], status: 'todo', progress: 0 },
+            { name: 'G1-1 Buat outlet (CLI operator, OutletCreated)', owner: 'Backend', planW: [2, 3], actual: ['2026-12-08', '2026-12-08'], status: 'done', progress: 100, stories: ['CORE_IAM-004'], note: 'PR #29 merged' },
+            { name: 'G1-4 Setelan default outlet (handler OutletCreated)', owner: 'Backend', planW: [2, 3], actual: ['2026-12-09', null], status: 'active', progress: 40, stories: ['CORE_POS-004'], note: 'PR #55 draft' },
+            { name: 'G1-2a Login backoffice, pilih tenant, kunci akun', owner: 'Backend + Frontend', planW: [3, 3], actual: ['2026-12-08', null], status: 'active', progress: 60, stories: ['CORE_IAM-005'], note: 'PR #46/#49/#50 CHANGES REQUESTED, perbaikan berjalan; amandemen ADR-002 Ad.3 (#54) merged' },
+            { name: 'G1-2b Ganti kata sandi wajib + sukarela', owner: 'Backend + Frontend', planW: [3, 3], status: 'todo', progress: 0, stories: ['CORE_IAM-006'], note: 'Setelah G1-2a' },
             { name: 'G1-6 Staf + 5 peran bawaan BR-01-6 + PIN', owner: 'Backend + Frontend', planW: [3, 4], status: 'todo', progress: 0, note: 'U2: editor peran ditunda; izin lewat CLI operator' },
-            { name: 'G1-5a Izin per outlet untuk backoffice (prasyarat G1-5)', owner: 'Backend + Frontend', planW: [4, 4], status: 'todo', progress: 0, note: 'ADR-002 Ad. 3 Am. 1: sampai ada, route backoffice berizin 403' },
+            { name: 'G1-5a Izin per outlet untuk backoffice (prasyarat G1-5)', owner: 'Backend + Frontend', planW: [4, 4], status: 'todo', progress: 0, stories: ['CORE_IAM-010'], note: 'Story Draft (#54); ADR-002 Ad. 3 Am. 1: sampai ada, route backoffice berizin 403' },
             { name: 'G1-5 Form setelan pajak (satu form semua field)', owner: 'Backend + Frontend', planW: [4, 4], status: 'todo', progress: 0, note: 'U4' },
             { name: 'G1-7 Katalog CSV ekspor → edit → impor (upsert per sku)', owner: 'Backend', planW: [4, 4], status: 'todo', progress: 0, note: 'U1: tanpa hapus, tanpa UI CRUD' },
             { name: 'G1-9 Reset kata sandi oleh operator (CLI)', owner: 'Backend', planW: [4, 4], status: 'todo', progress: 0, note: 'CLI --tenant-code (ADR-002 Adendum 2)' },
-            { name: 'F1-IAM-1 Batas gagal PIN beruntun + buka kunci manager', owner: 'Backend + Frontend', planW: [3, 4], status: 'todo', progress: 0, note: 'Syarat supervisor CORE_IAM-001 sebelum pilot (NIST 800-63B)' },
-            { name: 'G1-11 Izin & batas diskon per peran (CLI) + aktivasi modul via ModuleGuard', owner: 'Backend', planW: [4, 4], status: 'todo', progress: 0, note: 'Seleksi fitur F5' },
+            { name: 'F1-IAM-1 Registry izin + batas gagal PIN + buka kunci manager', owner: 'Backend + Frontend', planW: [3, 4], actual: ['2026-12-08', null], status: 'active', progress: 50, stories: ['CORE_IAM-002'], note: 'Bag.1 registry izin (#45) merged; bag.2 roles:sync + PIN berjalan. Syarat pilot (NIST 800-63B)' },
+            { name: 'G1-11 Izin & batas diskon per peran (CLI) + aktif/nonaktif modul per outlet', owner: 'Backend', planW: [4, 4], status: 'todo', progress: 0, stories: ['PLATFORM-010'], note: 'C4 = PLATFORM-010 (belum mulai); seleksi fitur F5' },
             { name: 'G1-5b Setelan shift, metode bayar, profil & struk', owner: 'Backend + Frontend', planW: [5, 5], status: 'todo', progress: 0, note: 'Seleksi fitur' },
           ],
         },
@@ -129,7 +132,7 @@ window.SEDUHIN_GANTT = {
         {
           id: 'W1.6', name: 'QR & kesiapan pilot', tasks: [
             { name: 'MOD_TABLE_QR self-order', owner: 'Backend + Frontend', planW: [10, 11], status: 'cut', progress: 0, note: 'Pangkas ke-1 (±6 story)' },
-            { name: 'Uji perangkat nyata Android + iPad', owner: 'QA + Pemilik', planW: [2, 8], status: 'todo', progress: 0 },
+            { name: 'Uji perangkat nyata Android + iPad', owner: 'QA + Pemilik', planW: [2, 8], status: 'waiting', progress: 0, note: 'Menunggu tunnel (langkah pemilik, runbook #42): AC5 SSE PLATFORM-008, AC5 PLATFORM-009, E1' },
             { name: 'SIT + regresi final, latihan restore backup', owner: 'QA + DevOps', planW: [8, 9], status: 'todo', progress: 0 },
           ],
         },
