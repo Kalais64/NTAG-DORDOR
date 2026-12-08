@@ -4,7 +4,7 @@ import { E1_CATALOG, E1_IDS } from '@seduhin/contracts/fixtures/e1';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { expireMockSessions } from '../../../mocks/handlers';
+import { expireMockRefresh, expireMockSessions } from '../../../mocks/handlers';
 import { mockServer } from '../../../mocks/node';
 import { mockOrderCount } from '../../../mocks/pos';
 import { loginAs } from '../../../test/harness';
@@ -148,9 +148,21 @@ describe('bayar tunai [CORE_POS-003]', () => {
     expect(mockOrderCount()).toBe(0);
   });
 
-  it('AC4: token habis (401) → login PIN ulang, keranjang & kunci sama tetap ada dan dipakai', async () => {
+  it('PLATFORM-005: token habis → refresh diam-diam, bayar diulang sekali dengan kunci yang sama', async () => {
     const keys = recordKeys();
     expireMockSessions();
+    const order = await payCash();
+    expect(order.receiptNo).toBe('SNP-K1-0001');
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe(keys[1]);
+    expect(session.get()?.user.displayName).toBe('Sari');
+    expect(mockOrderCount()).toBe(1);
+  });
+
+  it('AC4: token habis (401) dan refresh ditolak → login PIN ulang, keranjang & kunci sama tetap ada dan dipakai', async () => {
+    const keys = recordKeys();
+    expireMockSessions();
+    expireMockRefresh();
     await expect(payCash()).rejects.toBeInstanceOf(ApiFailure);
     expect(session.get()).toBeNull();
     const pendingKey = cartStore.get().pending?.key;

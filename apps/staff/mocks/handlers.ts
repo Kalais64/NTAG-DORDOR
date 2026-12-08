@@ -1,7 +1,13 @@
 // Server tiruan E1 (dev & Vitest) mengikuti kontrak `@seduhin/contracts` dan seed `E1-seed.md`.
 // Bukan sumber kebenaran: API nyata tetap menghitung ulang semuanya.
 import type { ApiErrorSchema } from '@seduhin/contracts';
-import { ERROR_STATUS, OpenShiftRequestSchema, PinLoginRequestSchema } from '@seduhin/contracts';
+import {
+  ERROR_STATUS,
+  LogoutRequestSchema,
+  OpenShiftRequestSchema,
+  PinLoginRequestSchema,
+  RefreshRequestSchema,
+} from '@seduhin/contracts';
 import {
   E1_DEVICE_CLAIMS,
   E1_DEVICE_TOKENS,
@@ -54,7 +60,20 @@ const state = {
   lockedUntil: new Map<string, number>(),
   /** Staf yang dinonaktifkan/dicabut dari outlet (CORE_IAM-003). */
   disabled: new Set<string>(),
+  /** Refresh token (PLATFORM-005): satu family per login PIN. */
+  refresh: new Map<string, MockRefresh>(),
+  refreshSeq: 0,
 };
+interface MockRefresh {
+  device: DeviceKey;
+  userId: string;
+  family: string;
+  status: 'active' | 'rotated' | 'revoked';
+  rotatedAt: number;
+  graceUsed: boolean;
+}
+/** Masa tenggang kirim ulang refresh token yang baru dirotasi (setelan platform, default 30 dtk). */
+export const REFRESH_GRACE_MS = 30_000;
 const resetters: (() => void)[] = [];
 
 export function resetMockState() {
@@ -62,6 +81,8 @@ export function resetMockState() {
   state.failed.clear();
   state.lockedUntil.clear();
   state.disabled.clear();
+  state.refresh.clear();
+  state.refreshSeq = 0;
   for (const r of resetters) r();
 }
 export const onReset = (fn: () => void) => resetters.push(fn);
@@ -70,6 +91,34 @@ export const onReset = (fn: () => void) => resetters.push(fn);
 export function expireMockSessions() {
   state.tokenGen += 1;
 }
+
+/** Mensimulasikan refresh token yang habis (idle 4 jam / batas 16 jam): refresh berikutnya 401. */
+export function expireMockRefresh() {
+  for (const r of state.refresh.values()) r.status = 'revoked';
+}
+
+/** Terbitkan refresh token (43 karakter base64url) + access token baru di family yang sama. */
+function issue(device: DeviceKey, userId: string, family: string) {
+  const refreshToken = `mockrt${String(++state.refreshSeq).padStart(37, '0')}`;
+  state.refresh.set(refreshToken, {
+    device,
+    userId,
+    family,
+    status: 'active',
+    rotatedAt: 0,
+    graceUsed: false,
+  });
+  return {
+    accessToken: `mock.${String(state.tokenGen)}.${device}.${userId}`,
+    expiresIn: 900,
+    refreshToken,
+    refreshExpiresAt: new Date(Date.now() + 4 * 3_600_000).toISOString(),
+  };
+}
+
+const revokeFamily = (family: string) => {
+  for (const r of state.refresh.values()) if (r.family === family) r.status = 'revoked';
+};
 
 function deviceFrom(req: Request): DeviceKey | Response {
   const [scheme, token] = (req.headers.get('Authorization') ?? '').split(' ');
@@ -149,12 +198,44 @@ const iamHandlers = [
     }
     state.failed.set(userId, 0);
     return HttpResponse.json({
-      accessToken: `mock.${String(state.tokenGen)}.${d}.${userId}`,
-      expiresIn: 900,
+      ...issue(d, userId, crypto.randomUUID()),
       user: { id: userId, displayName: u.name, roleCode: u.role, permissions: permissionsOf(u) },
     });
   }),
+
+  // PLATFORM-005: rotasi; token `rotated` dipakai lagi sekali dalam masa tenggang → token saudara; selain itu
+  // (pakai ulang, perangkat lain, staf nonaktif) → family dicabut, 401.
+  http.post('/api/auth/refresh', async ({ request }) => {
+    const d = deviceFrom(request);
+    if (d instanceof Response) return d;
+    const body = RefreshRequestSchema.safeParse(await request.json());
+    if (!body.success) return fail('VALIDATION', { issues: [] });
+    const r = state.refresh.get(body.data.refreshToken);
+    if (!r || r.status === 'revoked') return fail('UNAUTHENTICATED');
+    const grace =
+      r.status === 'rotated' && !r.graceUsed && Date.now() - r.rotatedAt < REFRESH_GRACE_MS;
+    if (r.device !== d || state.disabled.has(r.userId) || (r.status === 'rotated' && !grace)) {
+      revokeFamily(r.family);
+      return fail('UNAUTHENTICATED');
+    }
+    if (grace) r.graceUsed = true;
+    else Object.assign(r, { status: 'rotated', rotatedAt: Date.now() });
+    return HttpResponse.json(issue(d, r.userId, r.family));
+  }),
+
+  http.post('/api/auth/logout', async ({ request }) => {
+    const d = deviceFrom(request);
+    if (d instanceof Response) return d;
+    const body = LogoutRequestSchema.safeParse(await request.json());
+    if (!body.success) return fail('VALIDATION', { issues: [] });
+    const r = state.refresh.get(body.data.refreshToken);
+    if (r?.device === d) revokeFamily(r.family);
+    return new HttpResponse(null, { status: 204 });
+  }),
 ];
+
+/** Status refresh token tiruan (untuk test pakai ulang). */
+export const mockRefreshStatus = (token: string) => state.refresh.get(token)?.status;
 
 // CORE_SHIFT-001: satu shift `open` per perangkat; ID sama = idempoten, ID dipakai perangkat lain = 409.
 type WireShift = Record<string, unknown> & { id: string };

@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react';
 
+import { lockSession } from '../features/auth/pin-session';
 import { tzLabel, useOutlet } from '../features/auth/use-outlet';
 import { cn } from '../lib/cn';
 import { useOnline } from '../lib/online';
-import { session, useSession } from '../lib/session';
+import { useSession } from '../lib/session';
 import { Button } from './button';
 
 const THEME_KEY = 'seduhin.theme';
@@ -92,7 +93,7 @@ export function Shell({
           {user && (
             <Button
               onClick={() => {
-                session.clear();
+                void lockSession();
               }}
               aria-label={`Kunci layar (${user.displayName})`}
             >

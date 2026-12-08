@@ -17,6 +17,7 @@ import { commonErrorText } from '../../lib/error-text';
 import { DEV_DEVICE_ENABLED } from '../../lib/flags';
 import { session } from '../../lib/session';
 import { useDevice } from './use-device';
+import { startSession } from './pin-session';
 import { formatOutletTime, staffQuery } from './use-outlet';
 
 /** Pesan galat login dari `code` (bukan `message` server); jam buka kunci dalam zona waktu outlet. */
@@ -70,7 +71,7 @@ function LoginForm({ device }: { device: DeviceRow }) {
         schema: PinLoginResponseSchema,
       }),
     onSuccess: async (res) => {
-      session.set({ accessToken: res.accessToken, user: res.user });
+      await startSession(res);
       await navigate({ to: '/pos' });
     },
     onError: (e) => {

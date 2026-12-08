@@ -47,11 +47,9 @@ const PinSession = {
   refreshExpiresAt: TimestampSchema,
 };
 
-/** `POST /auth/pin`. Server SELALU mengirim refresh*; opsional hanya selama transisi (wajib di PR FE PLATFORM-005). */
+/** `POST /auth/pin`: access token + refresh token (PLATFORM-005, wajib). */
 export const PinLoginResponseSchema = z.object({
   ...PinSession,
-  refreshToken: PinSession.refreshToken.optional(),
-  refreshExpiresAt: PinSession.refreshExpiresAt.optional(),
   user: z.object({
     id: z.uuid(),
     displayName: z.string().min(1),
