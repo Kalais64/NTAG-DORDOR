@@ -4,10 +4,10 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-08 19:00',
+  updated: '2026-12-08 19:13',
   // Checkpoint terakhir yang SELESAI (merge ke chore) + yang sedang dikerjakan — dibaca di header Gantt.
-  lastStep: 'PLATFORM-009 bagian 1 (PR #38: outlet_module, @RequiresModule + cache guard, GET /outlets/:id/modules; migrasi 0015/0016) MERGED; sebelumnya SSE FE (#41), devops (#42), PM (#43). QA #37 menemukan bug balapan refresh token (QA-P005-01, Major) — sedang diperbaiki',
-  nextSteps: 'Perbaikan QA-P005-01 lalu merge uji keamanan #37; CORE_IAM-005 login backoffice + registry izin (berjalan); PLATFORM-009 AC4; lalu CORE_POS-004, PLATFORM-010',
+  lastStep: 'Registry izin per modul CORE_IAM-002 bagian 1 (PR #45: buku role_default_grant 0017–0019, @RequiresPermission, fix pool pg 57P01) MERGED; dokumen BA penyelarasan (#44); sebelumnya PLATFORM-009 bagian 1 (#38)',
+  nextSteps: 'CORE_IAM-002 bagian 2 (roles:sync + audit, buka kunci PIN); CORE_IAM-005 login backoffice; perbaikan QA-P005-01 + uji keamanan #37; PLATFORM-009 AC4; lalu CORE_POS-004, PLATFORM-010',
   start: '2026-12-01',
   weeks: 40,
 
