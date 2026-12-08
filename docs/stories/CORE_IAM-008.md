@@ -23,7 +23,7 @@ satu perintah teraudit di server, tanpa mengetik `tenant_id`, lalu menyerahkan s
   `login_locked_until` kosong (**reset sekaligus membuka kunci login** — jalur pemulihan bila email Owner dikunci berulang oleh penyerang,
   ADR-002 Adendum 3 butir 8), semua `account_login_grant` akun itu yang belum dikonsumsi diisi `consumed_at` (challenge/tiket lama mati),
   `password_changed_at`; audit `account.password_reset` di tenant konteks (`actor_label=platform-cli`, `reason` = note).
-- Dalam transaksi yang sama (role `app`, RLS): semua `auth_session` `backoffice` user keanggotaan itu di tenant konteks `revoked`. Sesi di tenant lain
+- Dalam transaksi yang sama (role `app`, RLS): semua `auth_session` `backoffice` user keanggotaan itu di tenant konteks `revoked` (family dikunci terurut `family_id` sebelum dicabut, ERD `iam.auth_session` `0020`; bersamaan dengan refresh → tanpa deadlock). Sesi di tenant lain
   mati pada refresh berikutnya (`token_version`, CORE_IAM-005). **PIN tidak direset** (reset PIN lewat backoffice, CORE_IAM-007).
 - Sandi sementara: `crypto.randomBytes`, panjang max(20, `auth.password_min_length`), argon2id di CLI, dicetak **sekali** ke stdout, diredaksi
   dari log dan tidak pernah masuk audit. Hanya `platform/provisioning/` yang memanggil fungsi (test sumber pola `MINT_ALLOWED`).
