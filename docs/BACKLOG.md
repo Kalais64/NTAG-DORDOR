@@ -82,6 +82,10 @@ sebelum FE mulai (MSW). **Blok berisiko lebih awal (mg 2–4):** ADR offline + c
    CORE_POS-004, lalu POS-006 · SHIFT-002 setelah CORE_SHIFT-001 · `autoPrint` di G1-10 · CATALOG-002 setelah F1-CAT-1/2 · F1-PLT-8 setelah F1-PLT-7.
 4. **FE (seri, satu area `routes/backoffice/`):** IAM-005 → IAM-006 → IAM-007 → POS-005 (kerangka halaman setelan) → POS-006 → IAM-009 →
    SHIFT-002 → CATALOG-002; tiap PR FE mulai dari kontrak Zod PR BE yang sudah merge (MSW).
+5. **Gerbang (8 Des, diterima supervisor/orchestrator):** PLATFORM-010 dan G1-4 tidak di-merge sebelum AC4 PLATFORM-009
+   (event modul nonaktif → `skipped_module_inactive`; startup gagal bila handler tanpa modul terdaftar) selesai.
+6. **Tindak lanjut kecil (8 Des):** FE PLATFORM-008 — e2e tab hidden/visible (AC5) + titik status saat realtime terputus · BE — tangani
+   event `error` pool pg (57P01 saat container ditutup) di harness integrasi agar CI tidak flaky.
 
 ## E. Ditunda pasca-pilot (pagar scope, +0; FEATURES kelas N)
 Jalur tulis harga per outlet, refund parsial, split tender, buka laci tanpa transaksi, kalkulator per pecahan, tombol Tutup Hari manual
@@ -89,5 +93,6 @@ Jalur tulis harga per outlet, refund parsial, split tender, buka laci tanpa tran
 
 | Celah (Nanti, +0) | Pemicu | Pemilik story | Jalur sementara |
 |---|---|---|---|
+| Retensi `platform.processed_event` (pembersihan berkala, pola job F1-PLT-7/8) — **Fase 2** | Volume event bertambah setelah modul Fase 2 aktif | BA tulis · BE (`platform/outbox`) | Tabel tumbuh; aman untuk volume pilot |
 | Penegakan hanya-baca tenant `suspended` (BR-01-13): guard tulis umum + blokir shift/hari baru | Sebelum siklus tagihan pertama klien berbayar (digabung C5 status langganan) | BA tulis · BE (`platform/auth` guard) | Fase 1 tak ada jalur set `suspended` selain operator; IAM-004 menolak tenant `suspended` |
 | Undang akun backoffice Manager (email → sandi sementara, wajib ganti) | Kafe pilot meminta Manager masuk backoffice | BA tulis · BE (CLI operator `account:link`, pola CORE_IAM-008, ≤0,5 hari) | Pilot 1 outlet: backoffice oleh Owner; Manager memakai PIN di POS |
