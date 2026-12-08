@@ -1,15 +1,15 @@
 // Harness worker event PLATFORM-007: handler uji `core-pos.test-echo` (ShiftOpened@1) yang efeknya satu baris
 // audit_log ber-tenant_id event, relay `sys_relay` asli, dan worker `OutboxWorkerHost` asli (app + sys_boss)
 // dengan interval kecil. Tanpa sleep tetap: semua tunggu memakai `waitFor` berbatas waktu.
-import { SHIFT_OPENED } from '@seduhin/contracts';
-import type { ShiftOpenedV1 } from '@seduhin/contracts';
+import { EVENT_REGISTRY, SHIFT_OPENED } from '@seduhin/contracts';
+import type { ModuleCode, ShiftOpenedV1 } from '@seduhin/contracts';
 import type pg from 'pg';
 import { PgBoss } from 'pg-boss';
 
 import { PGBOSS_SCHEMA } from '../src/platform/db/migrate.js';
 import { uuidv7 } from '../src/platform/db/uuidv7.js';
 import { OutboxWorkerHost, PermanentError } from '../src/platform/jobs/index.js';
-import type { WorkerTuning } from '../src/platform/jobs/index.js';
+import type { EventCatalog, WorkerTuning } from '../src/platform/jobs/index.js';
 import type { BoundOutboxHandler } from '../src/platform/jobs/outbox-handler.js';
 import { OutboxHandlerRegistry, outbox } from '../src/platform/outbox/index.js';
 import { OutboxRelay } from '../src/platform/outbox/relay.js';
@@ -19,6 +19,21 @@ import { insertRow, testPool } from './support.js';
 import type { Harness } from './support.js';
 
 export const ECHO = 'core-pos.test-echo';
+
+/** `EVENT_REGISTRY` + pendengar tambahan (fixture): pagar startup PLATFORM-009 menolak pasangan di luar `listeners`. */
+export function catalogWith(extra: Record<string, ModuleCode[]>): EventCatalog {
+  return new Map(
+    [...EVENT_REGISTRY].map(([k, d]) => [
+      k,
+      { ...d, listeners: [...d.listeners, ...(extra[k] ?? [])] },
+    ]),
+  );
+}
+/** Pendengar uji: `CORE_POS` ⇢ ShiftOpened (tepi core CORE_POS → CORE_SHIFT), `MOD_KDS` ⇢ OrderPaid (requires CORE_POS). */
+export const TEST_CATALOG = catalogWith({
+  'ShiftOpened@1': ['CORE_POS'],
+  'OrderPaid@1': ['MOD_KDS'],
+});
 export const FAST: WorkerTuning = {
   pollingIntervalSeconds: 0.5,
   superviseIntervalSeconds: 1,
@@ -68,6 +83,7 @@ export async function startWorker(
     { app: h.db.url('app'), boss: h.db.url('sys_boss') },
     () => handlers,
     tuning,
+    { catalog: TEST_CATALOG },
   );
   await host.onModuleInit();
   await host.onApplicationBootstrap();

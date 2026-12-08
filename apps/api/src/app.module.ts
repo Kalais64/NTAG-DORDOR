@@ -29,6 +29,7 @@ export function appModule(
   return PlatformModule.forRoot(config, {
     clock: options.clock,
     sse: options.sse,
+    eventCatalog: options.eventCatalog,
     imports: [...ERP_MODULES, ...(options.extraImports ?? [])],
   });
 }

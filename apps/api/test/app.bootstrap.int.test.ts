@@ -1,7 +1,8 @@
 // PLATFORM-007 AC5 (app.bootstrap): wiring `PlatformModule` → `OutboxWorkerHost`. Handler `@OutboxHandler` ditemukan
 // lewat DI, queue + DLQ dibuat `sys_boss`, dua instance pg-boss dengan opsi ADR-001 Amandemen 1; startup gagal bila
-// nama handler ganda, handler modul opsional, atau queue handler tidak ada.
+// nama handler ganda, pasangan (event, modul) di luar `listeners` (PLATFORM-009 AC4), atau queue handler tidak ada.
 import { Injectable, Module } from '@nestjs/common';
+import { EVENT_REGISTRY } from '@seduhin/contracts';
 import type pg from 'pg';
 import type * as PgBossModule from 'pg-boss';
 import type { ConstructorOptions } from 'pg-boss';
@@ -15,12 +16,12 @@ import {
   OutboxHandlerConfigError,
   OutboxWorkerHost,
 } from '../src/platform/jobs/index.js';
-import type { OutboxHandlerMeta } from '../src/platform/jobs/index.js';
+import type { EventCatalog, OutboxHandlerMeta } from '../src/platform/jobs/index.js';
 import { OutboxHandlerRegistry } from '../src/platform/outbox/index.js';
 import { testConfig } from './auth-support.js';
 import { startHarness } from './support.js';
 import type { Harness } from './support.js';
-import { ECHO, FAST, echo } from './worker-support.js';
+import { ECHO, FAST, TEST_CATALOG, echo } from './worker-support.js';
 
 const bossOptions = vi.hoisted(() => [] as unknown[]);
 vi.mock('pg-boss', async (importOriginal) => {
@@ -56,8 +57,8 @@ const moduleWith = (...metas: OutboxHandlerMeta[]) => {
   class HandlersModule {}
   return HandlersModule;
 };
-const boot = (mod: unknown) =>
-  createApp(appModule(config(), { extraImports: [mod as never] }), {
+const boot = (mod: unknown, eventCatalog: EventCatalog = TEST_CATALOG) =>
+  createApp(appModule(config(), { extraImports: [mod as never], eventCatalog }), {
     corsOrigins: [],
     logger: false,
   });
@@ -67,8 +68,8 @@ const bossBackends = async () =>
       `select count(*)::int as n from pg_stat_activity where usename = 'sys_boss' and datname = current_database()`,
     )
   ).rows[0]?.n;
-const meta = (name: string, module = 'CORE_POS'): OutboxHandlerMeta =>
-  ({ event: 'ShiftOpened@1', name, module }) as OutboxHandlerMeta;
+const meta = (name: string, module = 'CORE_POS', event = 'ShiftOpened@1'): OutboxHandlerMeta =>
+  ({ event, name, module }) as OutboxHandlerMeta;
 
 beforeAll(async () => {
   h = await startHarness({ seed: false });
@@ -127,6 +128,31 @@ describe('AC5 startup worker (app.bootstrap)', () => {
     );
   });
 
+  it('PLATFORM-009 AC4: pasangan (event, modul) di luar listeners / modul tak terdaftar → createApp gagal', async () => {
+    // Katalog produksi: belum ada pendengar, jadi handler inti pun ditolak sampai `listeners` ditambah bersama handlernya.
+    await expect(boot(moduleWith(meta(ECHO)), EVENT_REGISTRY)).rejects.toThrow(
+      /CORE_POS bukan pendengar ShiftOpened@1/,
+    );
+    await expect(
+      boot(moduleWith(meta('mod-kds.paid', 'MOD_KDS', 'OrderPaid@1')), EVENT_REGISTRY),
+    ).rejects.toThrow(/MOD_KDS bukan pendengar OrderPaid@1/);
+    await expect(boot(moduleWith(meta('mod-x.paid', 'MOD_X', 'OrderPaid@1')))).rejects.toThrow(
+      /modul MOD_X tidak terdaftar/,
+    );
+    await expect(boot(moduleWith(meta('mod-crm.paid', 'MOD_CRM', 'OrderPaid@1')))).rejects.toThrow(
+      /MOD_CRM belum tersedia/,
+    );
+  });
+
+  it('PLATFORM-009 AC4: handler modul opsional terdaftar di listeners → app start, queue dibuat', async () => {
+    const app = await boot(moduleWith(meta('mod-kds.test', 'MOD_KDS', 'OrderPaid@1')));
+    try {
+      expect(app.get(OutboxHandlerRegistry).queuesFor('OrderPaid@1')).toEqual(['mod-kds.test']);
+    } finally {
+      await app.close();
+    }
+  });
+
   it('queue handler hilang sebelum worker mulai → startup gagal', async () => {
     const host = new OutboxWorkerHost(
       h.tenantDb,
@@ -134,6 +160,7 @@ describe('AC5 startup worker (app.bootstrap)', () => {
       { app: h.db.url('app'), boss: h.db.url('sys_boss') },
       () => [echo({ attempts: 0, steps: ['ok'] })],
       FAST,
+      { catalog: TEST_CATALOG },
     );
     try {
       await host.onModuleInit();
