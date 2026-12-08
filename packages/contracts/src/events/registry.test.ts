@@ -12,6 +12,8 @@ describe('EVENT_REGISTRY (PLATFORM-006)', () => {
       'OrderPaid@1',
       'OrderSubmitted@1',
       'OutletCreated@1',
+      'OutletModuleDisabled@1',
+      'OutletModuleEnabled@1',
       'ShiftOpened@1',
       'TenantProvisioned@1',
     ]);
@@ -30,6 +32,8 @@ describe('EVENT_REGISTRY (PLATFORM-006)', () => {
       'OrderPaid@1',
       'OrderSubmitted@1',
       'OutletCreated@1',
+      'OutletModuleDisabled@1',
+      'OutletModuleEnabled@1',
       'ShiftOpened@1',
       'TenantProvisioned@1',
     ] as const satisfies readonly EventKey[];

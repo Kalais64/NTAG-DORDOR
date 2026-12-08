@@ -29,6 +29,8 @@ export const ERROR_STATUS = {
   DEVICE_REVOKED: 401,
   DEVICE_INVALID: 401,
   FORBIDDEN: 403,
+  /** Modul opsional nonaktif di outlet token (PLATFORM-009, `@RequiresModule`). */
+  MODULE_INACTIVE: 403,
   USER_NOT_IN_OUTLET: 403,
   NOT_FOUND: 404,
   SHIFT_ALREADY_OPEN: 409,

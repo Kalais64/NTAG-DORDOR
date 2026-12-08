@@ -1,6 +1,13 @@
 import { z } from 'zod';
 
 import { OUTLET_CREATED, OutletCreatedV1Schema } from '../iam/outlet.js';
+import {
+  OUTLET_MODULE_DISABLED,
+  OUTLET_MODULE_ENABLED,
+  OutletModuleDisabledV1Schema,
+  OutletModuleEnabledV1Schema,
+} from '../modules/index.js';
+import type { ModuleCode } from '../modules/index.js';
 import { TENANT_PROVISIONED, TenantProvisionedV1Schema } from '../platform/index.js';
 import {
   ORDER_PAID,
@@ -23,6 +30,11 @@ export interface EventDefinition {
   readonly emitter: EventEmitterModule;
   /** Proyeksi stream SSE (PLATFORM-008): payload wire → `ref` (ID saja). Tanpa proyeksi = tidak dikirim ke stream. */
   readonly sse?: SseProjection;
+  /**
+   * Modul pendengar (PLATFORM-009), ditambah bersama handlernya. Wajib ada tepi pendengar → pemancar di `EDGES`
+   * (kecuali pemancar `platform`); handler untuk pasangan di luar daftar ini = startup gagal.
+   */
+  readonly listeners: readonly ModuleCode[];
 }
 
 /** Payload wire (jsonb) → `ref`; payload tanpa ID yang sah → galat (event dilewati server, dicatat). */
@@ -50,6 +62,8 @@ const EVENT_SCHEMAS = {
   'ShiftOpened@1': ShiftOpenedV1Schema,
   'OrderSubmitted@1': OrderSubmittedV1Schema,
   'OrderPaid@1': OrderPaidV1Schema,
+  'OutletModuleEnabled@1': OutletModuleEnabledV1Schema,
+  'OutletModuleDisabled@1': OutletModuleDisabledV1Schema,
 } as const satisfies Record<string, z.ZodType>;
 
 /** Kunci event terdaftar, mis. `'OrderPaid@1'`. */
@@ -63,10 +77,14 @@ type EventId<K extends EventKey = EventKey> = K extends `${infer T}@${infer V ex
 /** `type`/`version` harus kunci `EVENT_SCHEMAS` (galat tipe bila tidak); skema diambil dari sana. */
 const define = (
   e: EventId,
-  d: Omit<EventDefinition, 'type' | 'version' | 'schema'>,
+  d: Omit<EventDefinition, 'type' | 'version' | 'schema' | 'listeners'> &
+    Partial<Pick<EventDefinition, 'listeners'>>,
 ): [string, EventDefinition] => {
   const key = eventKey(e.type, e.version) as EventKey;
-  return [key, { type: e.type, version: e.version, schema: EVENT_SCHEMAS[key], ...d }];
+  return [
+    key,
+    { type: e.type, version: e.version, schema: EVENT_SCHEMAS[key], listeners: [], ...d },
+  ];
 };
 
 /**
@@ -79,4 +97,6 @@ export const EVENT_REGISTRY: ReadonlyMap<string, EventDefinition> = new Map([
   define(SHIFT_OPENED, { emitter: 'core-shift', sse: sseRef(ShiftOpenedV1Schema, 'shiftId') }),
   define(ORDER_SUBMITTED, { emitter: 'core-pos', sse: sseRef(OrderSubmittedV1Schema, 'orderId') }),
   define(ORDER_PAID, { emitter: 'core-pos', sse: sseRef(OrderPaidV1Schema, 'orderId') }),
+  define(OUTLET_MODULE_ENABLED, { emitter: 'platform' }),
+  define(OUTLET_MODULE_DISABLED, { emitter: 'platform' }),
 ]);

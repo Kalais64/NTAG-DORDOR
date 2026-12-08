@@ -7,6 +7,7 @@ export * from './common/rupiah.js';
 export * from './events/registry.js';
 export * from './events/stream.js';
 export * from './iam/index.js';
+export * from './modules/index.js';
 export * from './platform/index.js';
 export * from './pos/index.js';
 export * from './shift/index.js';
