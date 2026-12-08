@@ -40,8 +40,13 @@ type Limits = Record<IntSettingKey, number>;
 /**
  * Sesi PIN POS (PLATFORM-005, ERD §3 `iam.auth_session`): terbit saat login PIN, rotasi sekali pakai, tenggang sekali
  * untuk kirim ulang jaringan, deteksi pakai ulang → seluruh family `revoked`. Tenant/outlet/perangkat dari konteks
- * token perangkat (AuthGuard); token di tenant lain tidak terlihat (RLS). Setiap transisi status = UPDATE bersyarat
- * atomik, jadi permintaan paralel diserialkan oleh kunci baris Postgres (READ COMMITTED).
+ * token perangkat (AuthGuard); token di tenant lain tidak terlihat (RLS).
+ *
+ * Konkurensi (QA-P005-01): refresh & logout mengambil kunci family (`iam.auth_session_family_lock`, advisory lock
+ * transaksi per tenant+family) lalu membaca ulang token, jadi keputusan rotasi/tenggang/cabut dibuat atas state yang
+ * stabil dan pencabutan selalu melihat token yang terbit oleh rotasi sebelumnya. Kunci baris saja tidak cukup: UPDATE
+ * cabut family memakai snapshot awal statement sehingga baris yang di-INSERT rotasi paralel lolos. Trigger 0020 menjaga
+ * invarian yang sama di DB untuk jalur kode lain. Urutan kunci: family → baris sesi (bebas deadlock antar-jalur ini).
  */
 @Injectable()
 export class AuthSessions {
@@ -70,7 +75,7 @@ export class AuthSessions {
     const now = this.clock.now();
     return this.db.withTenant(ctx, async (tx): Promise<RefreshResult> => {
       const limits = await this.settings.ints(tx);
-      const s = await this.find(tx, ctx, hash);
+      const s = await this.findLocked(tx, ctx, hash);
       const reject = (reason: string): RefreshResult => {
         this.logger.warn(`refresh ditolak: ${reason}${s ? ` (sesi ${s.id})` : ''}`);
         return { kind: 'invalid' };
@@ -81,7 +86,7 @@ export class AuthSessions {
       if (s.status === 'active' && now >= s.expiresAt) return reject('masa diam lewat');
 
       if ((await this.users.check(tx, s.userId, ctx.outletId ?? '')) === 'inactive') {
-        const n = await this.revokeFamily(tx, s.familyId, now);
+        const n = await this.revokeFamily(tx, ctx.tenantId, s.familyId, now);
         if (n === 0) return reject('family dicabut permintaan paralel');
         await audit.record(tx, {
           action: 'auth.session_revoked',
@@ -123,7 +128,7 @@ export class AuthSessions {
       if (graced) return ok();
 
       // Pakai ulang: seluruh family dicabut. 0 baris = sudah dicabut pemanggil paralel (audit cukup sekali).
-      const n = await this.revokeFamily(tx, s.familyId, now);
+      const n = await this.revokeFamily(tx, ctx.tenantId, s.familyId, now);
       if (n === 0) return reject('family dicabut permintaan paralel');
       await audit.record(tx, {
         action: 'auth.refresh_reuse',
@@ -144,8 +149,8 @@ export class AuthSessions {
     const hash = hashRefreshToken(refreshToken);
     const now = this.clock.now();
     await this.db.withTenant(ctx, async (tx) => {
-      const s = await this.find(tx, ctx, hash);
-      if (s && s.status !== 'revoked') await this.revokeFamily(tx, s.familyId, now);
+      const s = await this.findLocked(tx, ctx, hash);
+      if (s && s.status !== 'revoked') await this.revokeFamily(tx, ctx.tenantId, s.familyId, now);
     });
   }
 
@@ -160,6 +165,24 @@ export class AuthSessions {
       return undefined;
     }
     return s;
+  }
+
+  /**
+   * `find` → kunci family (menunggu refresh/logout lain di family ini sampai commit) → baca ulang. Baca ulang adalah
+   * statement baru (snapshot baru di READ COMMITTED), jadi status token mencerminkan pemegang kunci sebelumnya.
+   */
+  private async findLocked(tx: Tx, ctx: TenantContext, hash: string): Promise<Session | undefined> {
+    const first = await this.find(tx, ctx, hash);
+    if (!first) return undefined;
+    await this.lockFamily(tx, ctx.tenantId, first.familyId);
+    return this.find(tx, ctx, hash);
+  }
+
+  /** Advisory lock transaksi per (tenant, family); reentrant, lepas saat commit/rollback. */
+  private async lockFamily(tx: Tx, tenantId: string, familyId: string): Promise<void> {
+    await tx.execute(
+      sql`select iam.auth_session_family_lock(${tenantId}::uuid, ${familyId}::uuid)`,
+    );
   }
 
   private async issue(
@@ -185,7 +208,14 @@ export class AuthSessions {
     return { refreshToken: token, refreshExpiresAt: new Date(end) };
   }
 
-  private async revokeFamily(tx: Tx, familyId: string, now: Date): Promise<number> {
+  /** Kunci family diambil di sini juga (reentrant) agar pemanggil baru tidak bisa lupa; trigger 0020 = pagar DB. */
+  private async revokeFamily(
+    tx: Tx,
+    tenantId: string,
+    familyId: string,
+    now: Date,
+  ): Promise<number> {
+    await this.lockFamily(tx, tenantId, familyId);
     const rows = await tx
       .update(authSession)
       .set({ status: 'revoked', revokedAt: now, updatedAt: sql`now()` })
