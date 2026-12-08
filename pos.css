@@ -915,3 +915,19 @@ html[data-theme="light"] .pos-modal-backdrop { background: rgba(14, 38, 22, 0.36
 html[data-theme="light"] .pos-modal { background: rgba(255, 255, 255, 0.96); border-color: rgba(42, 126, 58, 0.2); }
 html[data-theme="light"] .pos-close-btn { background: rgba(34, 110, 48, 0.09); color: #184a24; }
 html[data-theme="light"] .pos-toast { background: rgba(18, 60, 28, 0.94); color: #f4ffec; }
+
+.cashier-size-btn {
+  width: 100%;
+  padding: 5px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.cashier-size-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
