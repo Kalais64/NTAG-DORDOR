@@ -4,10 +4,10 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-09 00:01',
+  updated: '2026-12-09 00:20',
   // Checkpoint terakhir yang SELESAI (merge ke chore) + yang sedang dikerjakan — dibaca di header Gantt.
-  lastStep: 'PLATFORM-009 bagian 2 / AC4 (PR #53: handler modul nonaktif dilewati skipped_module_inactive, app gagal start bila handler tak cocok matrix) MERGED — gerbang CORE_POS-004 & PLATFORM-010 terbuka; sebelumnya aturan kunci family (#51), fix QA-P005-01 (#48)',
-  nextSteps: 'CORE_POS-004 setelan default outlet (handler OutletCreated, tambah listeners); perbaikan CORE_IAM-005 (#46/#49/#50) + amandemen ADR-002 (#54); registry izin bagian 2 (roles:sync); PLATFORM-010',
+  lastStep: 'Amandemen ADR-002 Ad.3 + story CORE_IAM-005/006/010 (PR #54) dan tindak lanjut realtime kasir (PR #52) MERGED; aturan kerja operasional agen ditulis di CLAUDE.md (disahkan pemilik); sebelumnya PLATFORM-009 AC4 (#53)',
+  nextSteps: 'Perbaikan CORE_IAM-005 login backoffice (#46/#49/#50, akun2); CORE_POS-004 setelan default outlet (berjalan); registry izin bagian 2 roles:sync (akun2); lalu CORE_IAM-010, PLATFORM-010',
   start: '2026-12-01',
   weeks: 40,
 

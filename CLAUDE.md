@@ -140,3 +140,45 @@ sketsa kontrak API/event, dampak data (tabel, tenant/outlet scope), pembagian tu
 - Endpoint transaksi POS idempoten (`UNIQUE(tenant_id, key)` + respons tersimpan).
 - Ledger & audit log append-only. Void, refund, selisih kas, ubah harga, ubah hak akses tercatat di audit.
 - Setiap fitur menyertakan test; fitur yang menyentuh data tenant menyertakan tenant isolation test.
+
+## Cara kerja operasional (wajib; disahkan pemilik 9 Des 2026, dari pelajaran sprint)
+**Alur PR**
+1. Kerja di worktree sendiri dari `origin/chore/ai-team-planning` terbaru. Dilarang checkout atau menulis di worktree agen
+   lain atau checkout utama (kecuali diminta orchestrator). Reviewer membaca lewat `git diff`/`git show` atau worktree sementara di `$TMPDIR`.
+2. Tidak pernah push ke `main`. PR **draft** ke `chore/ai-team-planning`; PR bertumpuk ber-base PR induk (maks 2 tingkat, M2).
+3. Selesai = PR draft + 4 cek CI hijau (lint/typecheck/test/build/arsitektur, integrasi, E2E, gitleaks) + laporan.
+   Hanya orchestrator yang `gh pr ready`/merge, setelah supervisor APPROVED. Supervisor tidak commit, merge, atau mengubah file.
+4. M4: ±400 baris non-test per PR; lebih → pecah jadi PR bertumpuk (1/n…). Sebut ukurannya di laporan.
+5. Commit: Conventional Commits + ID story, diakhiri trailer `Co-Authored-By` dari orchestrator. BA tidak commit — orchestrator yang commit.
+6. Rebase ke chore terbaru sebelum minta review. Konflik diselesaikan dengan mempertahankan maksud kedua sisi, bukan menimpa.
+
+**Database & migrasi**
+- Port 5432 milik pemilik: **jangan disentuh**. 5433 = cluster Seduhin bersama. Test integrasi memakai cluster sendiri dengan
+  port unik ≥5434 yang disebut di tugas; matikan setelah selesai.
+- Migrasi hanya lewat drizzle-kit (journal + snapshot berantai), tanpa edit journal manual. Nomor bentrok → PR yang merge
+  belakangan me-rebase lalu generate ulang. Migrasi yang sudah di chore/main tidak diubah; perubahan = migrasi baru.
+
+**Pagar & rahasia**
+- File pagar (test yang sudah di-commit, CI, lint, dependency-cruiser, turbo) hanya boleh diperketat atau ditambah. Setiap file
+  pagar yang disentuh disebut di laporan beserta alasannya; supervisor membandingkan assertion sebelum/sesudah. Dilarang
+  menambah pengecualian pagar — bila pagar menghalangi, ubah desain dan tulis **Usulan**.
+- Dilarang commit literal berbentuk rahasia/JWT, termasuk fixture test: gitleaks memindai **semua ref**, satu branch bocor
+  memerahkan semua PR. Fixture dibangun saat runtime. Dilarang `gitleaks:allow` atau mengubah `.gitleaks.toml`.
+  Bila terlanjur: tulis ulang riwayat branch lalu `push --force-with-lease`.
+- CI merah: cari akar masalahnya. Rerun hanya bila ada bukti infrastruktur/flaky; catat di laporan dan buat tindak lanjut perbaikannya.
+
+**Arsitektur yang sering terlewat**
+- `platform/` tidak memanggil modul; kebutuhannya lewat port (`platform/**/*.port.ts`) yang diimplementasi di `modules/*/infra`.
+- Handler outbox: pasangan (event, modul) wajib ada di `listeners` registry kontrak + tepi di `EDGES`, atau app gagal start.
+  Event tanpa `outlet_id` dilewati handler modul opsional.
+- Sesi/token: setiap jalur yang mengubah status token mengunci family (`lockFamily`) lalu membaca ulang; jalur yang mencabut
+  banyak family mengunci terurut `family_id` dan disertai test balapan.
+
+**Laporan**
+- Singkat (batas baris dari tugas): nomor PR + head, hasil test berupa angka dari perintah yang dijalankan, file pagar yang disentuh,
+  **Usulan** (butuh putusan atasan), **Permintaan** ke peran lain. Tidak ada klaim tanpa output perintah.
+- `gh`/`git fetch` gagal TLS/403 di sandbox → jalankan di luar sandbox; jangan berhenti dengan "tidak bisa review".
+- Hemat token: baca bagian yang perlu saja; log CI disaring (`grep FAIL`), bukan dibaca penuh.
+
+**Kuota (orchestrator)**: akun utama tempat orchestrator — sesi 5 jam dijaga ≤70% (≤90% bila reset <1 jam), maks 3 subagen
+paralel; kerja berat ke akun kedua (headless, satu tugas berurutan).
