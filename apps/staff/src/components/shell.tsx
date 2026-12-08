@@ -61,6 +61,8 @@ export function Shell({
   const online = useOnline();
   const realtimeDown = useRealtimeDown();
   const net = !online ? 'OFFLINE' : realtimeDown ? 'ONLINE · REALTIME TERPUTUS' : 'ONLINE';
+  // Prototipe `pos.js` (`is-fallback`): titik amber setiap kali sambungan ke server tidak utuh, bukan hanya offline.
+  const degraded = !online || realtimeDown;
   const user = useSession()?.user;
   const outlet = useOutlet();
   return (
@@ -78,7 +80,8 @@ export function Shell({
           <div className="min-w-0">
             <p className="flex items-center gap-1.5 font-display text-[10px] font-bold tracking-[0.11em] text-accent">
               <span
-                className={cn('size-2 rounded-full', online ? 'bg-accent' : 'bg-amber')}
+                className={cn('size-2 rounded-full', degraded ? 'bg-amber' : 'bg-accent')}
+                data-net={degraded ? 'degraded' : 'ok'}
                 aria-hidden="true"
               />
               <span role="status">SEDUHIN POS · {net}</span>
