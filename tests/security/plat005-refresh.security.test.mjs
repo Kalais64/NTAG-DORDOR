@@ -252,9 +252,10 @@ describe('PLATFORM-005 · pengikatan perangkat & isolasi tenant', () => {
 });
 
 describe('PLATFORM-005 · balapan pencabutan family vs rotasi (QA-P005-01)', () => {
-  // Rotasi yang sedang berjalan menyisipkan token baru; UPDATE pencabutan family (READ COMMITTED) memakai snapshot
-  // awal statement, jadi baris yang ter-commit sesudahnya tidak ikut dicabut. Request dibekukan deterministik lewat
-  // kunci baris dari koneksi uji, lalu urutan antrean: rotasi dulu, pencabutan kedua.
+  // Regresi QA-P005-01 (ditutup PR #48, 438dfc0: refresh/logout diserialkan per family). Kelas bug: rotasi yang sedang
+  // berjalan menyisipkan token baru; UPDATE pencabutan family (READ COMMITTED) memakai snapshot awal statement, jadi
+  // baris yang ter-commit sesudahnya lolos dari pencabutan. Request dibekukan deterministik lewat kunci baris dari
+  // koneksi uji, lalu urutan antrean: rotasi dulu, pencabutan kedua.
   async function raceRevoke(t, revokeCall) {
     const r1 = (await login(T.kota, ID.sari, PIN.sari)).refreshToken;
     const lock = await holdLock(
