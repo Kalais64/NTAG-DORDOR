@@ -90,6 +90,7 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-08 | chore/ai-team-planning | 27b2e53 (branch #40) | orchestrator | Prototipe: katalog Sahabat + 43 foto (karya Kalas Yuoko) digabung; konflik CSS/cache-buster dipertahankan kedua sisi, server.js→server.cjs | merged |
 | 2026-12-08 | chore/ai-team-planning | 3f3eca4 (#42) | devops | Runbook outlet:create, tunnel SSE + HSTS (langkah pemilik), env OUTBOX_WORKER/LOGIN_LOG_HMAC_KEY + cek env-example di CI, depcruise-negative ke temp dir | merged |
 | 2026-12-08 | chore/ai-team-planning | 1d4999e (#41) | frontend (akun2) + orchestrator | PLATFORM-008 FE: klien SSE fetch-stream, since, backoff+jitter, reset→refetch, heartbeat watchdog; fix 401 sesudah 503/jaringan tidak logout (temuan spv) | merged |
+| 2026-12-08 | chore/ai-team-planning | 01ecbd2 (#38) | backend (akun2) | PLATFORM-009 bagian 1: outlet_module + RLS (0015/0016), ModuleGuard @RequiresModule (cache 60 dtk + invalidasi event), GET /outlets/:id/modules; gerbang: PLATFORM-010/G1-4 menunggu AC4 | merged |
 | 2026-12-08 | docs/pm-followups-1208 | (PR draft) | adr, backlog | ADR-002 Ad.3 7c nama env LOGIN_LOG_HMAC_KEY; gerbang PLATFORM-009 AC4; tindak lanjut; retensi Fase 2 | draft |
 
 ## 3. Log run agen
