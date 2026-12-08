@@ -83,6 +83,9 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-08 | chore/ai-team-planning | c956e14 (#34) | frontend | PLATFORM-005 FE: refresh proaktif + single-flight, retry sekali, Kunci → logout; refresh token di IndexedDB (diterima spv, ADR-003) | merged |
 | 2026-12-08 | chore/ai-team-planning | 9c3ea80 (#35), 8ecbf41 (#36) | backend | PLATFORM-008 SSE 1/3 kontrak + 2/3 hub (PR #32 dipecah demi M4) | merged |
 | 2026-12-08 | chore/ai-team-planning | ed17af5 (#26) | BA + PM | Amandemen DoR ADR-003/004, story gel. 2 (IAM-005..009, POS-005/006, SHIFT-002, CATALOG-002, PLATFORM-012), registry izin, ADR-002 Ad.3 r2 + ADR-003 Am.1 disahkan orchestrator | merged |
+| 2026-12-08 | chore/ai-team-planning | 09064f6 (#33) | backend | PLATFORM-005: trigger auth_session ketat (jejak hanya bersama transisi, INSERT wajib active) — migrasi 0011 | merged |
+| 2026-12-08 | chore/ai-team-planning | (#39) | backend (akun2) | PLATFORM-007 tindak lanjut review worker | merged |
+| 2026-12-08 | chore/ai-team-planning | 8d10038 (#29) | backend | CORE_IAM-004 outlet:create CLI operator, forOperator, current_tenant_id menolak UUID nol (uuid), policy audit_sentinel_read, tenantStanding — migrasi 0012/0013; Usulan 2/3 diterima spv | merged |
 
 ## 3. Log run agen
 | Tanggal | Story/tugas | Peran | Token | Durasi | Siklus review | Hasil | Catatan |

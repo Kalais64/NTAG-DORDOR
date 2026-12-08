@@ -4,10 +4,10 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-08 13:50',
+  updated: '2026-12-08 14:16',
   // Checkpoint terakhir yang SELESAI (merge ke chore) + yang sedang dikerjakan — dibaca di header Gantt.
-  lastStep: 'Story gelombang 2 + ADR-002 Adendum 3 r2 + ADR-003 Amandemen 1 disahkan (PR #26) MERGED; juga PLATFORM-007 worker (#30, #31), PLATFORM-005 FE refresh (#34), PLATFORM-008 SSE 1/3–2/3 (#35, #36)',
-  nextSteps: 'Merge PLATFORM-005 trigger (#33), CORE_IAM-004 buat outlet (#29), SSE 3/3 (#32), PLATFORM-009 pt1 (#38), klien SSE FE; lalu CORE_IAM-002 registry izin, CORE_IAM-005 login backoffice, CORE_POS-004',
+  lastStep: 'CORE_IAM-004 buat outlet lewat CLI operator (PR #29) MERGED; juga PLATFORM-005 trigger ketat (#33), tindak lanjut worker PLATFORM-007 (#39); sebelumnya story gelombang 2 + ADR-002 Ad.3 (#26)',
+  nextSteps: 'SSE 3/3 (#32, perbaikan timer), PLATFORM-009 pt1 (#38, renumber), klien SSE FE (#41), uji keamanan QA (#37); lalu CORE_POS-004, CORE_IAM-002 registry izin, CORE_IAM-005 login backoffice',
   start: '2026-12-01',
   weeks: 40,
 
