@@ -54,15 +54,22 @@
     { id: 'soy', label: 'Organic Soy', price: 7000 },
   ];
 
-  const ADDONS = [
-    { id: 'double-shot', label: 'Extra Espresso Shot', price: 8000, forCategories: ['coffee', 'signature'] },
-    { id: 'extra-matcha', label: 'Extra Uji Matcha Scoop', price: 12000, forCategories: ['signature', 'non-coffee'] },
-    { id: 'cheese-foam', label: 'Sea Salt Cheese Foam', price: 9000, forCategories: ['signature', 'coffee', 'non-coffee'] },
-    { id: 'brown-boba', label: 'Brown Sugar Boba', price: 7000, forCategories: ['coffee', 'non-coffee'] },
-    { id: 'whip-cream', label: 'Whipped Cream Crown', price: 6000, forCategories: ['coffee', 'non-coffee'] },
-    { id: 'biscoff-crumble', label: 'Biscoff Crumble', price: 8000, forCategories: ['coffee', 'non-coffee', 'pastry'] },
-    { id: 'truffle-butter', label: 'Extra Truffle Butter', price: 9000, forCategories: ['food'] },
-    { id: 'warm-cheese', label: 'Melted Gruyere Add-on', price: 10000, forCategories: ['food'] },
+  // Prototype configuration, keyed by stable product and option IDs.
+  const MODIFIER_GROUPS = [
+    {
+      id: 'milk', label: 'Pilihan susu', min: 1, max: 1,
+      products: ['flat-white', 'latte', 'cappuccino', 'caramel-latte', 'vanilla-latte', 'hazelnut-latte', 'gula-aren', 'matcha-latte', 'berry-matcha-latte'],
+      options: MILK_OPTIONS.map((option) => ({ ...option, isDefault: option.id === 'dairy' })),
+    },
+    {
+      id: 'toppings', label: 'Topping', min: 0, max: 2,
+      products: ['chocolate-latte', 'strawberry-latte', 'matcha-latte', 'berry-matcha-latte', 'brown-sugar', 'thai-tea'],
+      options: [
+        { id: 'brown-boba', label: 'Brown Sugar Boba', price: 7000 },
+        { id: 'cheese-foam', label: 'Sea Salt Cheese Foam', price: 9000 },
+        { id: 'whip-cream', label: 'Whipped Cream', price: 6000 },
+      ],
+    },
   ];
 
   const SAHABAT_MENU = {
@@ -362,8 +369,45 @@
     return OUTLETS.find((o) => o.id === id) || OUTLETS[0];
   }
 
-  function getAddonsForItem(item) {
-    return ADDONS.filter((a) => a.forCategories.includes(item.category));
+  function getModifierGroups(item) {
+    return MODIFIER_GROUPS.filter((group) => group.products.includes(item.id));
+  }
+
+  function getDefaultModifierIds(item) {
+    return getModifierGroups(item).flatMap((group) =>
+      group.options.filter((option) => option.isDefault).map((option) => option.id)
+    );
+  }
+
+  function resolveModifiers(item, ids) {
+    if (!Array.isArray(ids) || new Set(ids).size !== ids.length) {
+      return { options: [], error: 'Pilihan modifier tidak valid atau duplikat.' };
+    }
+    const groups = getModifierGroups(item);
+    const options = groups.flatMap((group) =>
+      group.options.filter((option) => ids.includes(option.id))
+    );
+    if (options.length !== ids.length) {
+      return { options, error: 'Ada pilihan yang tidak tersedia untuk minuman ini.' };
+    }
+    for (const group of groups) {
+      const count = group.options.filter((option) => ids.includes(option.id)).length;
+      if (count < group.min) return { options, error: `${group.label}: pilih minimal ${group.min}.` };
+      if (count > group.max) return { options, error: `${group.label}: pilih maksimal ${group.max}.` };
+    }
+    return { options, error: null };
+  }
+
+  function priceOrderLine(item, sizeKey, ids, qty) {
+    const size = item && Object.hasOwn(item.sizes, sizeKey) ? item.sizes[sizeKey] : null;
+    if (!size || !Number.isSafeInteger(qty) || qty < 1) throw new Error('Ukuran atau jumlah minuman tidak valid.');
+    const { options, error } = resolveModifiers(item, ids);
+    if (error) throw new Error(error);
+    const addons = options.map(({ id, label, price }) => ({ id, label, price }));
+    const unitPrice = size.price + addons.reduce((sum, option) => sum + option.price, 0);
+    const lineTotal = unitPrice * qty;
+    if (!Number.isSafeInteger(lineTotal)) throw new Error('Total minuman terlalu besar.');
+    return { addons, unitPrice, lineTotal };
   }
 
   function getDefaultSizeKey(item) {
@@ -408,12 +452,11 @@
     return { valid: true, discount: Math.min(v.value, subtotal), voucher: v };
   }
 
-  global.GOOD_GIRL_DATA = {
+  const data = {
     formatRp,
     OUTLETS,
     PICKUP_SLOTS,
     MILK_OPTIONS,
-    ADDONS,
     CATEGORIES,
     MENU_ITEMS,
     EVENTS,
@@ -425,11 +468,16 @@
     PAYMENT_METHODS,
     getItemById,
     getOutletById,
-    getAddonsForItem,
+    getModifierGroups,
+    getDefaultModifierIds,
+    resolveModifiers,
+    priceOrderLine,
     getDefaultSizeKey,
     getBasePrice,
     getMenuPriceLabel,
     getAllVouchers,
     calculateVoucherDiscount,
   };
-})(window);
+  if (typeof module === 'object' && module.exports) module.exports = data;
+  else global.GOOD_GIRL_DATA = data;
+})(globalThis);

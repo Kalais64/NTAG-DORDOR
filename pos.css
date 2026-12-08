@@ -931,3 +931,22 @@ html[data-theme="light"] .pos-toast { background: rgba(18, 60, 28, 0.94); color:
   opacity: 0.5;
   cursor: default;
 }
+
+.register-modifier-dialog {
+  width: min(440px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  padding: 18px;
+  border: 1px solid currentColor;
+  border-radius: 16px;
+  background: #f5faf6;
+  color: #173627;
+}
+
+html[data-theme="dark"] .register-modifier-dialog {
+  background: #182c26;
+  color: #f5faf6;
+}
+
+.register-modifier-dialog::backdrop { background: rgba(0, 0, 0, 0.54); }
+.register-modifier-actions { display: flex; justify-content: flex-end; gap: 8px; }

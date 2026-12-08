@@ -13,6 +13,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const DATA = require('./menu-data.js');
 
 const PORT = Number(process.env.PORT) || 8765;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -107,10 +108,11 @@ function createSeedStore() {
             category: 'Non Coffee',
             image: 'assets/sahabat/matcha-latte.webp',
             style: 'Dingin',
+            sizeKey: 'medium',
             size: 'Reguler',
             volume: '',
-            milk: 'Fresh Dairy',
-            addons: [],
+            milk: null,
+            addons: [{ id: 'dairy', label: 'Fresh Dairy', price: 0 }],
             sugar: 'Normal',
             ice: 'Normal',
             note: '',
@@ -138,6 +140,28 @@ function createSeedStore() {
       },
     ],
   };
+}
+
+function validateOrderItems(items, pricing) {
+  const normalized = items.map((line) => {
+    const item = DATA.getItemById(line?.itemId);
+    if (!item || (line.addons != null && !Array.isArray(line.addons))) {
+      throw new Error('Minuman atau modifier tidak valid.');
+    }
+    const sizeKey = line.sizeKey || Object.keys(item.sizes).find((key) => item.sizes[key].label === line.size);
+    const priced = DATA.priceOrderLine(item, sizeKey, (line.addons || []).map((option) => option?.id), line.qty);
+    if (line.unitPrice !== priced.unitPrice) throw new Error('Harga minuman berubah. Periksa kembali keranjang.');
+    return { ...line, sizeKey, size: item.sizes[sizeKey].label, ...priced };
+  });
+  const subtotal = normalized.reduce((sum, line) => sum + line.lineTotal, 0);
+  const deliveryFee = pricing?.deliveryFee ?? 0;
+  const discount = pricing?.discount ?? 0;
+  if (!Number.isSafeInteger(subtotal + deliveryFee) || !Number.isSafeInteger(deliveryFee) || deliveryFee < 0 ||
+      !Number.isSafeInteger(discount) || discount < 0 || pricing?.subtotal !== subtotal ||
+      pricing?.total !== Math.max(0, subtotal + deliveryFee - discount)) {
+    throw new Error('Total pesanan tidak sesuai. Periksa kembali keranjang.');
+  }
+  return normalized;
 }
 
 function loadStore() {
@@ -364,8 +388,10 @@ async function handleApi(req, res, parsedUrl) {
         return;
       }
 
+      const items = validateOrderItems(body.items, body.pricing);
+
       // Check live stock on server
-      for (const it of body.items) {
+      for (const it of items) {
         const st = store.stock[it.itemId];
         if (st && st.available === false) {
           sendJson(res, 409, { error: `${it.name || it.itemId} is currently Sold Out` });
@@ -392,7 +418,7 @@ async function handleApi(req, res, parsedUrl) {
         deliveryAddress: body.orderMode === 'delivery' ? String(body.deliveryAddress || '').slice(0, 140) : null,
         mergedCount: 1,
         customer: body.customer || { name: 'Walk-in Guest', tier: 'Guest', memberId: null },
-        items: body.items,
+        items,
         pricing: body.pricing || { subtotal: 0, deliveryFee: 0, voucherCode: null, discount: 0, total: 0, pointsEarned: 0 },
         payment: Object.assign({ status: 'PAID', paidAt: nowIso }, body.payment || { method: 'QRIS' }),
         rating: null,
@@ -468,7 +494,12 @@ async function handleApi(req, res, parsedUrl) {
         return;
       }
 
-      target.items = target.items.concat(addedItems);
+      const items = validateOrderItems(addedItems, body.pricing);
+      if (items.some((line) => store.stock[line.itemId]?.available === false)) {
+        sendJson(res, 409, { error: 'Ada minuman yang sedang habis.' });
+        return;
+      }
+      target.items = target.items.concat(items);
       target.mergedCount = (target.mergedCount || 1) + 1;
       const p = body.pricing || {};
       target.pricing.subtotal += Number(p.subtotal) || 0;
