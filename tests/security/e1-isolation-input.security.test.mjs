@@ -216,7 +216,7 @@ describe('Keamanan SIT-00 · idempotensi & injeksi input', () => {
 });
 
 describe('Keamanan SIT-00 · header respons (QA-E1-01, ASVS V14.4)', () => {
-  // Diharapkan GAGAL sampai QA-E1-01 diperbaiki (backend: header di create-app). Jangan di-skip.
+  // Regresi QA-E1-01 (ditutup PR #10: header di create-app). Jangan di-skip.
   test('respons berisi access token: nosniff + Cache-Control no-store', async (t) => {
     if (guard(t, 'kota')) return;
     const r = await pinLogin(T.kota, ID.sari, PIN.sari);
