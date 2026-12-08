@@ -22,19 +22,19 @@ apa pun di backoffice, dan kapan saja saya bisa menggantinya; kata sandi yang mu
   baca/diulang (`kopcentral123456`, `seduhinseduhin1`) · `contains_identity`; atau sama dengan sandi saat ini · `same_as_current`. Galat 422
   `PASSWORD_POLICY {reasons: ('too_short'|'too_long'|'common'|'contains_identity'|'same_as_current')[]}`.
 - **Mode wajib:** `{changeTicket, currentPassword, newPassword}` — tiket sekali pakai 5 mnt dari CORE_IAM-005 (`{aid, tokenVersion, jti}`),
-  dikonsumsi `account_ticket_redeem` → `AuthenticatedAccount` (+ `email`, nama tenant keanggotaan, `nextJti` tiket pengganti; ADR-002 Adendum 3
-  butir 5c). `currentPassword` = sandi sementara yang baru diketik di layar login (disimpan FE di memori sampai langkah ini), hanya untuk cek
+  dikonsumsi `account_ticket_redeem(jti, aid, tokenVersion, next=true)` → `AuthenticatedAccount` (+ `email`, nama tenant keanggotaan, `nextJti` tiket pengganti; ADR-002 Adendum 3
+  butir 5c, Amandemen 1 butir 2). `currentPassword` = sandi sementara yang baru diketik di layar login (disimpan FE di memori sampai langkah ini), hanya untuk cek
   `same_as_current`; buktinya adalah tiket. 422 → body membawa `changeTicket` baru dari `nextJti`, jadi pengguna tidak perlu login ulang;
   tiket pengganti memakai `expires_at` tiket **asal** (rantai tidak memperpanjang batas 5 mnt sejak login; lewat batas → 401, login ulang).
   `email` dari fungsi hanya dipakai sebagai kata konteks kebijakan, tidak pernah dicatat mentah di log.
   **Mode sukarela:** Bearer backoffice + `{currentPassword, newPassword}`; email dari `account_auth_state(aid)` (akun terbukti lewat Bearer), sandi saat ini
   diverifikasi seperti login (`lookup` → argon2id → `record(challenge, success)`), jadi gagal ikut dihitung ke kunci akun dan respons gagal =
-  401 `INVALID_CREDENTIALS` seragam.
+  401 `LOGIN_FAILED` seragam tanpa `details` (ADR-002 Adendum 3 Amandemen 1 butir 3).
 - Fungsi `sys_fn` baru `account_change_password(accountId, expectedTokenVersion, newHash) → {ok, code?}`: satu `UPDATE … WHERE token_version =
   expected` atomik → `password_hash`, `must_change_password = false`, `token_version`+1, `password_changed_at`, hitungan gagal 0; 0 baris →
   `STALE` → 401 (tiket/sesi lama). Hash argon2id dibuat di API; sandi mentah tidak pernah dicatat log (redaksi).
 - **Setelah sukses:** mode wajib → respons sama dengan login (sesi langsung atau `select_tenant`); mode sukarela → sesi baru di tenant yang sama,
-  family lama `revoked`. Sesi akun di tenant lain mati pada refresh berikutnya (`tokenVersion` berubah, CORE_IAM-005), jadi ≤15 mnt.
+  family lama `revoked`; family yang dicabut dikunci **terurut `family_id`** sebelum dicabut (ERD `iam.auth_session`, kunci family, PR #51). Sesi akun di tenant lain mati pada refresh berikutnya (`tokenVersion` berubah, CORE_IAM-005), jadi ≤15 mnt.
 - **Audit:** `account.password_change` — mode wajib di `tenant_id` UUID nol (belum ada tenant, pola CORE_IAM-004); mode sukarela di tenant sesi
   (aktor user). Tanpa event outbox.
 
@@ -42,7 +42,7 @@ apa pun di backoffice, dan kapan saja saya bisa menggantinya; kata sandi yang mu
 | # | Given / When / Then | Test |
 |---|---|---|
 | AC1 | **Given** Owner tenant `KOPC` hasil provisioning (sandi sementara, `must_change_password`) **When** login → 403 `changeTicket`; `newPassword` "kopisusu" → 422 `too_short` + `changeTicket` baru (tiket lama → 401), dan tiap 422 berikutnya memakai tiket terbaru; `expires_at` tiket pengganti = `expires_at` tiket asal (baris grant), jadi 422 pada menit ke-4 lalu kirim ulang pada menit ke-5 + 1 dtk sejak login → 401; log permintaan tidak memuat email mentah; sama dengan sandi sementara → `same_as_current`; "passwordpassword" dan "123456789012345" (entri ≥15 karakter yang dijamin ada di file daftar) → `common`, juga "PasswordPassword" (tanpa beda huruf); bagian lokal email + angka hingga 15 karakter → `contains_identity`; frasa 18 karakter yang memuat nama brand di tengah kalimat ("pagi ini kopc ramai") → valid (bukan perbandingan potongan); frasa 18 karakter valid **Then** 200 sesi, `must_change_password` false, `token_version` 2, 1 audit; sandi sementara → 401; tiket yang sama dipakai lagi → 401 | `password-change.forced` |
-| AC2 | **Given** Rina login di A **When** ganti sukarela dengan `currentPassword` salah → 401 dan `failed_login_count` +1; benar → 200 sesi baru **Then** refresh token lama → 401 (family `revoked`); sesi Rina di tenant lain → 401 pada refresh berikutnya | `password-change.voluntary` |
+| AC2 | **Given** Rina login di A **When** ganti sukarela dengan `currentPassword` salah → 401 `LOGIN_FAILED` (tanpa `details`) dan `failed_login_count` +1; benar → 200 sesi baru **Then** refresh token lama → 401 (family `revoked`); sesi Rina di tenant lain → 401 pada refresh berikutnya | `password-change.voluntary` |
 | AC3 | **Given** `auth.password_min_length=20` (non-default) **Then** 19 karakter → 422, 20 → 200; nilai setelan 10 (di luar rentang) → default 15; 129 karakter → 400; sandi dengan `é` tersusun (U+00E9) dan terurai (`e` + U+0301) setara setelah NFC (login dengan bentuk lain → 200) dan dihitung 1 karakter, sedangkan huruf lebar penuh **tidak** setara dengan ASCII-nya (NFC, bukan NFKC); fungsi kebijakan yang sama lulus test unit di contracts (dipakai FE & BE) | `password-policy.unit`, `password-change.settings` |
 | AC4 | **Isolasi tenant.** **Given** tiket akun X **Then** hanya akun X yang berubah (`aid` dari tiket bertanda tangan, bukan body); `expectedTokenVersion` usang → tanpa perubahan; audit mode wajib ber-UUID nol tidak terlihat `withTenant(A)`, audit mode sukarela Rina hanya terlihat di A; fungsi hanya dipanggil dari `platform/account/` | `password-change.isolation`, `tenant-context-sources.test.ts` |
 | AC5 | **Given** layar "Buat kata sandi baru" di Chrome Android (tablet + HP) dan Safari iPad **Then** petunjuk panjang dan "bukan sandi umum" berubah saat mengetik, tombol tampil/sembunyi, `autocomplete="new-password"`, tempel diizinkan; galat 422 menampilkan alasan dalam Bahasa Indonesia; setelah sukses masuk shell backoffice. Smoke di `Galaxy Tab S4 landscape`, `iPad (gen 7) landscape`, `Pixel 7` | `e2e/bo-password-change.spec.ts` |
@@ -50,7 +50,7 @@ apa pun di backoffice, dan kapan saja saya bisa menggantinya; kata sandi yang mu
 ## Sketsa kontrak (`packages/contracts/src/iam/password.ts`)
 | Unit | Bentuk |
 |---|---|
-| `POST /auth/password/change` | `{ changeTicket, currentPassword, newPassword }` \| (Bearer backoffice) `{ currentPassword, newPassword }` → 200 respons login CORE_IAM-005 · 401 `INVALID_CREDENTIALS` · 422 `PASSWORD_POLICY {reasons, changeTicket?}` |
+| `POST /auth/password/change` | `{ changeTicket, currentPassword, newPassword }` \| (Bearer backoffice) `{ currentPassword, newPassword }` → 200 respons login CORE_IAM-005 · 401 `LOGIN_FAILED` · 422 `PASSWORD_POLICY {reasons, changeTicket?}` |
 | `GET /auth/password-policy` (publik) | `{ minLength, maxLength: 128 }` |
 | Fungsi murni | `checkPassword(pw, { minLength, identity: string[], current?: string }) → { ok, reasons }` (NFC; dipakai FE & BE) |
 

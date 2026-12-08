@@ -1,0 +1,60 @@
+# CORE_IAM-010 — Izin per outlet untuk route backoffice (outlet target eksplisit per request)
+**Modul:** CORE_IAM + lapisan platform (`platform/auth`) · **BP:** BP-01.S5; BR-01-3, BR-01-6 · **Backlog:** G1-5a
+· **Estimasi:** ≤0,5 hari agen · **Status:** Draft
+**Dependensi:** CORE_IAM-005 (sesi backoffice, 403 fail-closed), CORE_IAM-002 (registry izin) · ADR-002 Adendum 3 Amandemen 1 butir 4
+**Dibutuhkan oleh (prasyarat endpoint backoffice berizin pertama):** CORE_POS-005 (G1-5), G1-5b/5c/5d (CORE_IAM-009, CORE_POS-006, CORE_SHIFT-002),
+CORE_IAM-007 (G1-7), CORE_CATALOG-002, `autoPrint` G1-10
+**Konteks (≤5):** `CLAUDE.md`, `BP-01`, `ERD.md` §4, `CORE_IAM-005.md`, `adr/0002-security-definer-functions.md` (Amandemen 1).
+
+**User story:** Sebagai Owner dengan beberapa outlet, saya ingin Manager outlet Senopati hanya bisa mengubah setelan Senopati, bukan Kemang,
+walau keduanya masuk lewat backoffice yang sama.
+
+## Aturan
+- **Outlet target dari path, bukan dari token, body, query, atau header.** Token backoffice tidak membawa outlet (CORE_IAM-005). Setiap route
+  backoffice ber-`@RequiresPermission(perm, scope)` wajib menyatakan salah satu cakupan:
+  `{scope: 'outlet', outletParam}` — outlet dari parameter path (mis. `/outlets/{outletId}/…`); `{scope: 'tenant'}` — data milik tenant
+  (katalog, BR-02-1): lolos hanya bila user memegang `perm` lewat penugasan **semua outlet** (`user_outlet_role.outlet_id` kosong, ERD);
+  `{scope: 'any_outlet'}` — route lintas outlet (mis. daftar/kelola staf CORE_IAM-007): guard meloloskan bila `perm` dipegang di ≥1 outlet, dan use
+  case **wajib** mempersempit lewat `CoreIam.permittedOutlets(tx, userId, perm)` atau `hasPermission` per outlet sasaran (aturan pangkat
+  CORE_IAM-007 tetap di use case). Izin di semua outlet tidak pernah diturunkan dari izin di satu outlet (Am. 1, alternatif iv ditolak).
+- **Urutan guard:** AuthGuard (`kind`, `UserStatusPort`) → resolusi outlet: `outletId` dibaca dalam `withTenant(tid token)`; outlet tidak ada
+  atau milik tenant lain (tak terlihat RLS) → **404 `NOT_FOUND`** identik → `@RequiresModule` dievaluasi atas outlet itu (BR-01-3, 403
+  `MODULE_INACTIVE`) → `CoreIam.hasPermission(tx, userId, outletId, perm)` dibaca ulang per request, tanpa cache (ARCHITECTURE pola izin) →
+  gagal **403 `FORBIDDEN`**. Outlet yang lolos diteruskan ke handler sebagai `ResolvedOutlet` bermerek; handler tidak membaca ulang `outletId` mentah.
+- **Fail-closed tetap:** route backoffice + `@RequiresPermission` tanpa cakupan sah → 403 saat runtime, dan test CI pemindai metadata gagal
+  (menggantikan penanganan sementara CORE_IAM-005). Route ber-token PIN tidak berubah (outlet dari `oid` token, CORE_IAM-001).
+- Penolakan izin dicatat di log aplikasi (`authz.denied`: userId, perm, outletId, route); bukan audit (tidak mengubah data).
+- Tenant `suspended` (BR-01-13) ditangani per endpoint tulis, bukan di story ini.
+
+## Acceptance criteria
+| # | Given / When / Then | Test |
+|---|---|---|
+| AC1 | **Given** tenant A: Rina Owner semua outlet, Dodi Manager hanya SNP; route uji `PUT /outlets/{outletId}/x` `{scope:'outlet'}` izin `pos.settings.manage` (bawaan Owner & Manager di fixture) **When** Dodi ke SNP → 200; Dodi ke KMG → 403 `FORBIDDEN`; Rina ke KMG → 200; izin Manager dicabut operator lalu request berikutnya Dodi ke SNP → 403 (tanpa login ulang) | `bo-permission.outlet` |
+| AC2 | **Isolasi tenant.** **Given** token Rina (`tid=A`) **When** path berisi id outlet tenant B, atau uuid acak **Then** 404 `NOT_FOUND` dengan body identik; `outletId` di body/query/header diabaikan untuk cek izin (handler menerima `ResolvedOutlet` dari path) | `bo-permission.tenant-isolation` |
+| AC3 | **Given** route uji `{scope:'tenant'}` izin `catalog.manage` **Then** Rina (semua outlet) → 200; Dodi (Manager SNP, memegang `catalog.manage` di SNP) → 403. Route `{scope:'any_outlet'}` izin `iam.staff.manage`: Dodi → 200 dan `permittedOutlets` = [SNP]; user tanpa izin di outlet mana pun → 403 | `bo-permission.scope` |
+| AC4 | **Given** route uji ber-`@RequiresModule('MOD_KDS')` + `{scope:'outlet'}` **When** modul aktif di SNP saja **Then** SNP → 200, KMG → 403 `MODULE_INACTIVE` (dicek sebelum izin) | `bo-permission.module` |
+| AC5 | **Fail-closed.** Route backoffice + `@RequiresPermission` tanpa cakupan → 403 walau Owner; test pemindai metadata semua route terdaftar gagal bila ada route seperti itu atau `outletParam` yang tidak ada di path route; token PIN ke route backoffice → 401 | `bo-permission.fail-closed`, `route-metadata.test.ts` |
+| AC6 | **Given** shell backoffice di Chrome Android (tablet + HP) dan Safari iPad, Dodi memilih KMG di pemilih outlet **Then** tombol ubah disembunyikan (dari `permissions` `/bo/me`), dan request langsung tetap 403 dengan pesan "Anda tidak punya izin untuk outlet ini". Smoke di `Galaxy Tab S4 landscape`, `iPad (gen 7) landscape`, `Pixel 7` | `e2e/bo-permission.spec.ts` |
+
+## Sketsa kontrak
+| Unit | Bentuk |
+|---|---|
+| Decorator (API) | `@RequiresPermission(perm, { scope: 'outlet', outletParam: 'outletId' } \| { scope: 'tenant' } \| { scope: 'any_outlet' })` |
+| Facade `CoreIam` | `hasPermission(tx, userId, outletId, perm)` (ada) · `hasTenantPermission(tx, userId, perm)` (penugasan semua outlet) · `permittedOutlets(tx, userId, perm) → OutletId[]` |
+| Galat | 403 `FORBIDDEN` · 403 `MODULE_INACTIVE` · 404 `NOT_FOUND` (sudah ada di `ERROR_STATUS`). Tanpa endpoint baru, tanpa event outbox |
+
+## Dampak data
+| Tabel | Baca / tulis | Level |
+|---|---|---|
+| iam.outlet | baca (resolusi outlet, RLS) | tenant |
+| iam.user_outlet_role, role_permission | baca lewat facade `CoreIam` | outlet / tenant |
+| platform.outlet_module | baca (`@RequiresModule`) | outlet |
+
+## Pembagian tugas
+| Peran | Tugas | Area file |
+|---|---|---|
+| BE · PR 1 (±150 baris non-test) | Decorator + guard + resolusi `ResolvedOutlet` (±70), facade `hasTenantPermission`/`permittedOutlets` (±30), urutan dengan `@RequiresModule` (±15), test pemindai metadata (±25), route uji khusus test, test AC1–5 | `apps/api/src/platform/auth/`, `apps/api/src/modules/core-iam/`, `apps/api/test/` |
+| FE · PR 2 (±60 baris non-test) | Helper `can(outletId, perm)` dari `/bo/me`, sembunyikan aksi tanpa izin, pesan 403, MSW, smoke AC6 | `apps/staff/src/features/backoffice-auth/`, `apps/staff/src/mocks/`, `apps/staff/e2e/` |
+| QA | Manipulasi `outletId` path/body/header, outlet tenant lain, izin dicabut di tengah sesi, route tanpa cakupan | `tests/security/` |
+
+**Di luar scope:** editor peran/izin di backoffice (U2), blokir tulis saat tenant `suspended` (BR-01-13, per endpoint), cache izin.
