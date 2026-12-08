@@ -16,6 +16,17 @@ import { runOutboxJob } from './run-job.js';
 export const RETRY_LIMIT = 5;
 export const dlqName = (handler: string): string => `${handler}.dlq`;
 
+/**
+ * Retensi job di `<handler>.dlq` (aturan sistem): 365 hari. Di pg-boss 12 job dead letter tidak dikerjakan
+ * worker (state `created`), jadi umurnya ditentukan `retentionSeconds` queue DLQ: `keep_until = now() +
+ * retention` saat dipindah (plans.insertDeadLetterJob), lalu disapu pemeliharaan (plans.deletion: `state <
+ * active AND keep_until < now()`). Bawaan 14 hari berarti bukti kegagalan + pointer redrive (`eventId`,
+ * `tenantId`) hilang diam-diam sebelum operator tunggal sempat memeriksa (UI/CLI DLQ belum ada). Volume DLQ
+ * kecil (hanya kegagalan), jadi setahun murah; event aslinya tetap di `outbox_event`. `deleteAfterSeconds`
+ * (dihitung dari `completed_on`) tidak berlaku untuk job DLQ yang belum dikerjakan, jadi tetap bawaan.
+ */
+export const DLQ_RETENTION_SECONDS = 365 * 24 * 60 * 60;
+
 /** `app` = login worker (fetch/complete/fail); `boss` = login `sys_boss` (pemeliharaan, penjadwal, queue). */
 export interface WorkerUrls {
   readonly app: string;
@@ -109,7 +120,9 @@ export class OutboxWorkerHost
     }));
     await boss.start();
     for (const { meta } of this.handlers) {
-      await boss.createQueue(dlqName(meta.name));
+      const dlq = { retentionSeconds: DLQ_RETENTION_SECONDS };
+      await boss.createQueue(dlqName(meta.name), dlq);
+      await boss.updateQueue(dlqName(meta.name), dlq); // DLQ lama ikut retensi terbaru
       const policy = {
         retryLimit: RETRY_LIMIT,
         retryBackoff: true,

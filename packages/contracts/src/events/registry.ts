@@ -39,30 +39,41 @@ export function sseRef<S extends z.ZodObject>(
 /** Kunci registry `Type@version` (ADR-001 §9: skema Zod per versi). */
 export const eventKey = (type: string, version: number): string => `${type}@${String(version)}`;
 
-const define = (d: EventDefinition): [string, EventDefinition] => [eventKey(d.type, d.version), d];
+/**
+ * Skema per kunci `Type@version`: sumber tipe statis (`EventKey`, `EventPayload`) untuk `@OutboxHandler`
+ * (PLATFORM-007) dan sumber skema `EVENT_REGISTRY`. Event baru = entri di sini + `define` di bawah.
+ */
+const EVENT_SCHEMAS = {
+  'TenantProvisioned@1': TenantProvisionedV1Schema,
+  'ShiftOpened@1': ShiftOpenedV1Schema,
+  'OrderSubmitted@1': OrderSubmittedV1Schema,
+  'OrderPaid@1': OrderPaidV1Schema,
+} as const satisfies Record<string, z.ZodType>;
+
+/** Kunci event terdaftar, mis. `'OrderPaid@1'`. */
+export type EventKey = keyof typeof EVENT_SCHEMAS;
+/** Payload bentuk domain (`z.output`) event `K`: bentuk yang diterima handler. */
+export type EventPayload<K extends EventKey> = z.output<(typeof EVENT_SCHEMAS)[K]>;
+type EventId<K extends EventKey = EventKey> = K extends `${infer T}@${infer V extends number}`
+  ? { readonly type: T; readonly version: V }
+  : never;
+
+/** `type`/`version` harus kunci `EVENT_SCHEMAS` (galat tipe bila tidak); skema diambil dari sana. */
+const define = (
+  e: EventId,
+  d: Omit<EventDefinition, 'type' | 'version' | 'schema'>,
+): [string, EventDefinition] => {
+  const key = eventKey(e.type, e.version) as EventKey;
+  return [key, { type: e.type, version: e.version, schema: EVENT_SCHEMAS[key], ...d }];
+};
 
 /**
  * Registry event outbox: setiap event yang ditulis `outbox.add` wajib terdaftar di sini (PLATFORM-006).
  * Versi baru = entri baru; entri lama dipertahankan sampai tidak ada event versi lama tertunda.
  */
 export const EVENT_REGISTRY: ReadonlyMap<string, EventDefinition> = new Map([
-  define({ ...TENANT_PROVISIONED, schema: TenantProvisionedV1Schema, emitter: 'platform' }),
-  define({
-    ...SHIFT_OPENED,
-    schema: ShiftOpenedV1Schema,
-    emitter: 'core-shift',
-    sse: sseRef(ShiftOpenedV1Schema, 'shiftId'),
-  }),
-  define({
-    ...ORDER_SUBMITTED,
-    schema: OrderSubmittedV1Schema,
-    emitter: 'core-pos',
-    sse: sseRef(OrderSubmittedV1Schema, 'orderId'),
-  }),
-  define({
-    ...ORDER_PAID,
-    schema: OrderPaidV1Schema,
-    emitter: 'core-pos',
-    sse: sseRef(OrderPaidV1Schema, 'orderId'),
-  }),
+  define(TENANT_PROVISIONED, { emitter: 'platform' }),
+  define(SHIFT_OPENED, { emitter: 'core-shift', sse: sseRef(ShiftOpenedV1Schema, 'shiftId') }),
+  define(ORDER_SUBMITTED, { emitter: 'core-pos', sse: sseRef(OrderSubmittedV1Schema, 'orderId') }),
+  define(ORDER_PAID, { emitter: 'core-pos', sse: sseRef(OrderPaidV1Schema, 'orderId') }),
 ]);
