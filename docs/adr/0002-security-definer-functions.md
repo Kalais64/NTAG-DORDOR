@@ -87,7 +87,7 @@ aktif/nonaktif modul per outlet (G1-11, C4). Daftar story: `docs/BACKLOG.md`.
    sambil mengaktifkan turunannya, atau dua reset kata sandi) berjalan berurutan, sehingga cek matrix BR-01-3 dan audit
    `before`/`after` tidak dibalap. Rate-limit di dalam fungsi `sys_fn` tetap memakai lock per `action` (Adendum 1 butir 2).
 
-## Adendum 3 — 2026-12-08 · **DRAF r2** (usulan PM dari CORE_IAM-004/005; r2 = perbaikan atas CHANGES REQUESTED supervisor PR #26; menunggu uji ulang supervisor + persetujuan orchestrator)
+## Adendum 3 — 2026-12-08 · **Diterima r2** (usulan PM dari CORE_IAM-004/005; r2 = perbaikan atas CHANGES REQUESTED supervisor PR #26; APPROVED supervisor pada uji ulang, disahkan orchestrator 2026-12-08 saat merge PR #26)
 Sumber `TenantContext` di luar token/job/CLI-baru dan baris audit tanpa tenant. Berlaku untuk CORE_IAM-004 (A) dan CORE_IAM-005/006/008 (B).
 Tidak ada pintu transaksi baru: semua tulisan tenant tetap lewat `withTenant`; fungsi `sys_fn` tanpa konteks tenant dipanggil sebagai
 **satu statement autocommit** di pool `app` tanpa `set_config`, sebelum `withTenant` dibuka, agar audit/hitungannya tidak ikut rollback.

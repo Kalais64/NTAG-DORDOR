@@ -78,7 +78,7 @@ PLATFORM-003, SIT-00, ADR-004, METODE M5/M8_
   PWA) · DevOps (`vite-plugin-pwa`, CSP `_headers`, runbook Quick Tunnel) · PM (ROADMAP §6, BACKLOG F1-OFF).
 
 ## Amandemen 1 — 2026-12-08 · riwayat versi per modul pemilik
-_Status: **Diterima project-manager** (usulan supervisor, review PR #26); lintas modul → sah saat orchestrator me-merge PR #26._
+_Status: **Diterima** 2026-12-08 (usulan supervisor, diterima project-manager, APPROVED supervisor pada review ulang PR #26, disahkan orchestrator saat merge PR #26)._
 **Mengganti** kalimat riwayat snapshot di Keputusan #2 dan baris "core-catalog" di Permintaan ERD (r3: satu entitas `catalog.pos_snapshot`
 berisi harga + salinan pajak, ditulis malas saat `GET /pos/snapshot`).
 
