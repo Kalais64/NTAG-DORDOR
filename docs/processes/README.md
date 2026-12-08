@@ -66,7 +66,7 @@ facade dalam transaksi yang sama**, searah tepi keras (satu-satunya antar modul 
 | `OrderSubmitted`, `OrderLineVoided`, `OrderVoided` | core-pos | mod-kds, mod-crm (lepas promo), mod-table-qr |
 | `OrderPaid`, `OrderRefunded` | core-pos | mod-kds, mod-inventory, mod-crm, mod-accounting, mod-table-qr, core-report |
 | `OrderReady`, `OrderServed` | core-pos | mod-table-qr (status pesanan QR), mod-delivery (siap diambil driver), mod-kds (`OrderReady` → tiket stasiun `ticket` jadi `ready`, BR-05-5) |
-| `PrintJobCreated` | core-device | perangkat (SSE) |
+| `PrintJobQueued` | core-device | perangkat host printer (SSE; polling cadangan, ADR-004 #5) |
 | `GoodsReceived`, `SupplierBillRecorded`, `SupplierPaid` | mod-procurement | mod-accounting (tepi lunak ⇢). Stok masuk **bukan** lewat event: facade `Inventory.receiveStock(tx)` |
 | `StockAdjusted`, `StockReceived` (hanya `source=direct`, penerimaan tanpa PO) | mod-inventory | mod-accounting (tepi ACC→INV) |
 | `StockLow` | mod-inventory | mod-procurement (tepi PRC→INV) |

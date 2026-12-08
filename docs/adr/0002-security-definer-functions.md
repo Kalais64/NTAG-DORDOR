@@ -87,6 +87,91 @@ aktif/nonaktif modul per outlet (G1-11, C4). Daftar story: `docs/BACKLOG.md`.
    sambil mengaktifkan turunannya, atau dua reset kata sandi) berjalan berurutan, sehingga cek matrix BR-01-3 dan audit
    `before`/`after` tidak dibalap. Rate-limit di dalam fungsi `sys_fn` tetap memakai lock per `action` (Adendum 1 butir 2).
 
+## Adendum 3 — 2026-12-08 · **Diterima r2** (usulan PM dari CORE_IAM-004/005; r2 = perbaikan atas CHANGES REQUESTED supervisor PR #26; APPROVED supervisor pada uji ulang, disahkan orchestrator 2026-12-08 saat merge PR #26)
+Sumber `TenantContext` di luar token/job/CLI-baru dan baris audit tanpa tenant. Berlaku untuk CORE_IAM-004 (A) dan CORE_IAM-005/006/008 (B).
+Tidak ada pintu transaksi baru: semua tulisan tenant tetap lewat `withTenant`; fungsi `sys_fn` tanpa konteks tenant dipanggil sebagai
+**satu statement autocommit** di pool `app` tanpa `set_config`, sebelum `withTenant` dibuka, agar audit/hitungannya tidak ikut rollback.
+
+**A. CLI operator pada tenant yang ada (melengkapi Adendum 2)**
+1. `forOperator(tenantId)` di `platform/provisioning` (masuk `MINT_ALLOWED`) hanya menerima keluaran resolver `resolve_tenant_code`; konteks
+   tanpa outlet; outlet hanya lewat `outletId` eksplisit (PLATFORM-006/011). Dipakai CORE_IAM-004, PLATFORM-010, CORE_IAM-008, G1-11.
+2. **Sentinel UUID nol** (`00000000-0000-0000-0000-000000000000`) untuk audit tanpa tenant (resolve gagal, kunci akun, ganti sandi wajib).
+   Ditegakkan di DB, bukan hanya di kode:
+   - (a) `platform.current_tenant_id()` = `nullif(nullif(current_setting('app.tenant_id', true), '')::uuid, '<UUID nol>'::uuid)`.
+     Perbandingan bertipe `uuid`, bukan teks, agar ejaan lain (huruf besar, `{…}`, tanpa tanda hubung) tidak lolos. Fungsi tetap SQL `STABLE`
+     tanpa `SET` supaya di-inline. Akibatnya setiap policy `tenant_id = platform.current_tenant_id()` bernilai NULL untuk UUID nol: `app` tidak
+     bisa membaca, dan `WITH CHECK` menolak tulisannya, walau `set_config` diisi UUID nol. `mintTenantContext` yang menolak UUID nol jadi lapis kedua.
+   - (b) `platform.tenant` CHECK `id <> UUID nol`. Tulis: hanya fungsi `sys_fn`, lewat policy INSERT `TO sys_fn WITH CHECK (tenant_id = UUID nol
+     AND action IN (<daftar action fungsi itu>))`.
+   - (c) Baca operator: policy `audit_sentinel_read ON platform.audit_log FOR SELECT TO migrator USING (tenant_id = UUID nol)`, dibaca dari
+     shell server. `FORCE RLS` berlaku bagi owner, jadi tanpa policy ini `migrator` melihat 0 baris. Ini pengecualian sempit dari alternatif
+     ditolak baris 1 (hanya SELECT, hanya baris sentinel, hanya `audit_log`); test katalog mengunci daftar izin eksplisit policy `TO migrator`: `tenant_platform_write`, `platform_setting_platform_write` (0001) dan `audit_sentinel_read` — policy `TO migrator` lain membuat test gagal.
+   - (d) Uji (Testcontainers, role non-superuser): `app` dengan `set_config` UUID nol dalam 3 ejaan → SELECT 0 baris, INSERT ditolak; `migrator`
+     membaca baris sentinel tetapi 0 baris tenant; `sys_fn` tidak bisa INSERT `action` di luar daftar.
+   - (e) Resolver dan fungsi `sys_fn` tanpa konteks tenant menolak dipanggil di dalam `withTenant`: GUC `app.tenant_id` terisi → `RAISE` 42501
+     (`insufficient_privilege`, galat tak terduga menurut Adendum 1 butir 1). Ini menegakkan pola autocommit di atas, sehingga audit sentinel
+     tidak ikut rollback transaksi tenant (Usulan 2 PR #29, diterima supervisor).
+   - _Klaim r1 dicabut:_ "tidak terlihat `withTenant` mana pun" hanya bersandar pada `mintTenantContext` (kode), dan "dibaca operator lewat
+     `migrator`" tidak mungkin tanpa policy (c).
+3. Lock kuota/invarian lintas baris tinggal di **facade modul pemilik** (mis. `iam.outlet-quota:<tenant>`), bukan di CLI, agar jalur UI kelak ikut terlindungi.
+
+**B. Login backoffice (akun global) — sumber `TenantContext` keempat**
+4. **`forLogin(account: AuthenticatedAccount, tenantId)`** di `platform/auth` (masuk `MINT_ALLOWED`) membangun `{tenantId, userId}` tanpa
+   outlet/perangkat. `AuthenticatedAccount` = tipe bermerek (`accountId`, `tokenVersion`, `memberships[]`) yang konstruktornya **hanya** di parser
+   `platform/account` atas keluaran `account_login_record(challenge, success=true)` (butir 5a) atau `account_ticket_redeem` (butir 5c). Tidak ada
+   fungsi yang mengembalikan keanggotaan dari `accountId` mentah. `tenantId` dari body (`select-tenant`) hanya pemilih di antara `memberships`
+   (bukan anggota → 403). Fungsi hanya mengembalikan keanggotaan `active` pada tenant yang tidak `closed`. Test sumber: konstruktor hanya di
+   `platform/account/`; `forLogin` hanya dipanggil use case login, select-tenant, dan ganti sandi wajib.
+5. **DB tidak memercayai `success` lepas.** argon2id diverifikasi di API (Postgres tidak punya argon2id), jadi DB tidak bisa membuktikan sandi
+   benar. Yang diikat DB:
+   - (a) **Tantangan sekali pakai.** `account_login_lookup(email)` menulis baris `challenge` (id acak 128 bit, `account_id`, umur 60 dtk) dan
+     mengembalikannya bersama hash. `account_login_record(challengeId, success)` mengonsumsinya atomik (`UPDATE … SET consumed_at = now() WHERE
+     id = $1 AND kind = 'challenge' AND consumed_at IS NULL AND expires_at > now() RETURNING account_id`). Akun diambil dari challenge, bukan dari
+     argumen; challenge tidak sah/terpakai → `{ok:false}` tanpa keanggotaan.
+   - (b) **Hitungan pesimis.** `lookup` menaikkan `failed_login_count` sebelum hash keluar; hanya `record(challenge, true)` yang me-reset.
+     `record` yang dilewati (crash, bug) tetap terhitung gagal; akun terkunci tidak mendapat hash/challenge, jadi `success` tidak bisa diklaim.
+   - (c) **`loginTicket` sekali pakai.** Bila login butuh langkah lanjut (pilih tenant, ganti sandi wajib), `record(…, true)` menulis baris
+     `ticket` (`jti`, `account_id`, umur 5 mnt) dan API menandatangani `{aid, tokenVersion, jti}`. `account_ticket_redeem(jti, aid)` mengonsumsi
+     `jti` dengan pola (a) dan menolak bila `tokenVersion` ≠ `account.token_version`. Keluaran: `AuthenticatedAccount` + `email` akun itu (cek
+     `contains_identity` kebijakan sandi, CORE_IAM-006) + `nextJti`, tiket pengganti yang **mewarisi `expires_at` tiket asal** (rantai tidak
+     memperpanjang umur 5 mnt sejak login). API hanya menandatangani `nextJti` bila langkah gagal dan boleh diulang (422 ganti sandi wajib →
+     `changeTicket` baru); selain itu tiket pengganti dibiarkan kedaluwarsa.
+   - (d) Tabel `platform.account_login_grant` (`id`, `kind` challenge|ticket, `account_id`, `expires_at`, `consumed_at`, `created_at`): tanpa
+     `tenant_id` (allowlist K11 seperti `platform.account`); `app` tanpa GRANT; `sys_fn` INSERT + UPDATE(`consumed_at`) lewat policy sempit;
+     dibersihkan job F1-PLT-8. Umur 60 dtk / 5 mnt = konstanta keamanan platform, bukan setelan kafe.
+   - Batas: kode jahat di proses API tetap bisa memanggil `lookup` → `record(true)`; itu di luar model ancaman karena proses API sudah memegang
+     hak `app`. Yang ditutup: klaim tanpa `lookup`, pemakaian ulang challenge/tiket, dan lolos dari kunci. Pemanggil dibatasi test sumber (butir 9).
+6. Konteks `forLogin` hanya untuk transaksi penerbitan sesi: baca `iam.user` (harus `active`), tulis `auth_session`, audit
+   `auth.backoffice_login`. Setelah sesi terbit, konteks berikutnya selalu dari token (`tid`), seperti biasa.
+7. **Pengecualian butir 3 Keputusan untuk fungsi login** (`account_login_lookup/record`, `account_ticket_redeem`, `account_auth_state`):
+   - (a) `lookup` boleh mengembalikan `password_hash` satu akun yang diminta, **hanya** bila akun `active` dan tidak terkunci. Email tak dikenal,
+     akun `disabled`, atau terkunci → `{ok:false}` tanpa hash dan tanpa challenge.
+   - (b) Audit per panggilan diganti hitungan gagal di baris akun (`failed_login_count` → `login_locked_until`, rate-limit per kunci = akun) +
+     audit saat terkunci (UUID nol) + audit sesi terbit (tenant). Rate-limit per IP di tepi (Cloudflare) dan API.
+   - (c) **Setiap gagal login dicatat di log aplikasi** (OWASP Logging [5]): IP, `HMAC-SHA256(email ternormalisasi, kunci log)` (bukan email
+     mentah; bukan hash tanpa kunci yang bisa dikamus), alasan internal (`unknown`/`bad_password`/`locked`/`disabled`), id permintaan; tanpa sandi
+     atau hash. Kunci log = rahasia env baru (devops: `.env.example`, runbook).
+   - (d) Keluaran `email` hanya untuk akun yang dibuktikan (tiket di 5c, atau `aid` dari Bearer backoffice terverifikasi untuk
+     `account_auth_state`, dipakai ganti sandi sukarela → `lookup`); tidak pernah dicatat mentah di log (pakai HMAC butir 7c).
+   - Fungsi yang **mengubah** akun (`account_change_password`, `account_reset_password`) tetap mengaudit setiap panggilan.
+8. **Respons seragam (menutup oracle enumerasi).** Email tak dikenal, sandi salah, akun terkunci, dan akun `disabled` → semua **401
+   `INVALID_CREDENTIALS`** dengan isi dan pesan sama ("Email atau kata sandi salah. Setelah beberapa kali gagal, akun dikunci sementara."). Bila
+   tidak ada hash, API tetap memverifikasi argon2id terhadap hash tiruan agar waktunya setara [6]. **Tidak ada 423 `ACCOUNT_LOCKED`.**
+   - _Alasan:_ 423 hanya muncul untuk email yang ada, jadi membocorkan email Owner.
+   - _Alternatif ditolak:_ (i) kunci palsu untuk email tak dikenal: butuh penghitung per email tak dikenal (state baru) dan tetap bocor lewat
+     perilaku yang tidak konsisten; (ii) 423 hanya bila sandi benar saat terkunci: butuh hash keluar untuk akun terkunci (melanggar 7a).
+   - _Risiko residual (diterima Fase 1): DoS kunci Owner._ Penyerang yang tahu email Owner bisa menguncinya berulang. Pembatas: kunci sementara
+     (`auth.password_lock_minutes`), rate-limit per IP di tepi + API, pemulihan lewat operator **CORE_IAM-008** (reset sandi sekaligus membuka
+     kunci, `--note`, audit). Ditinjau ulang (kunci per akun+IP, atau Cloudflare Turnstile Rp0) pada insiden kunci pertama atau tenant >10.
+9. Penegakan: test katalog butir 5 Keputusan mencakup semua fungsi `account_*`/resolver (pemilik `sys_fn`, `search_path`, EXECUTE hanya `app`);
+   test sumber membatasi pemanggil fungsi `account_*` ke `platform/account/` (dan `platform/provisioning/` untuk reset operator).
+
+*Alternatif ditolak:* (i) token login sementara berisi `tid` lalu konteks "dari token" — tetap butuh membership yang diverifikasi, hanya
+memindahkan masalah dan menambah jenis token; (ii) fungsi `sys_fn` yang menulis `auth_session` sendiri — memperluas hak `sys_fn` ke tabel
+tenant dan menduplikasi logika rotasi PLATFORM-005; (iii) tabel audit platform terpisah untuk baris tanpa tenant — tabel/GRANT/redaksi
+kedua untuk ±3 action, ditinjau ulang bila action UUID nol > 10 atau saat UI admin (Adendum 1 butir 5); (iv) verifikasi sandi di DB
+(`pgcrypto crypt`) — hanya bcrypt/MD5, bukan argon2id (keputusan stack).
+
 ## Sumber
 1. PostgreSQL 16, Row Security Policies (`FORCE ROW LEVEL SECURITY` untuk owner; `BYPASSRLS`):
    https://www.postgresql.org/docs/16/ddl-rowsecurity.html
@@ -96,3 +181,7 @@ aktif/nonaktif modul per outlet (G1-11, C4). Daftar story: `docs/BACKLOG.md`.
    https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Appendix.PostgreSQL.CommonDBATasks.Roles.html
 4. PostgreSQL 16, ALTER FUNCTION (ganti owner butuh `SET ROLE` ke owner baru + CREATE di schema):
    https://www.postgresql.org/docs/16/sql-alterfunction.html
+5. OWASP Logging Cheat Sheet (data yang tidak boleh dicatat; pseudonimisasi):
+   https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html
+6. OWASP Authentication Cheat Sheet (pesan galat generik, waktu respons setara, penguncian akun):
+   https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html

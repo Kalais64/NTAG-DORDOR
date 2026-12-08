@@ -1,6 +1,6 @@
 # PLATFORM-010 — CLI operator: aktif/nonaktif modul per outlet
 **Modul:** lapisan platform (`platform/modules`) + port ke CORE_IAM · **BP:** BP-01.S4; BR-01-3, BR-01-4, BR-01-8
-· **Backlog:** G1-11 bagian C4 (FEATURES §5); bagian C3 (izin & batas diskon) tetap di G1-11 · **Estimasi:** ≤0,5 hari agen · **Status:** Draft (review)
+· **Backlog:** G1-11 bagian C4 (FEATURES §5); bagian C3 (izin & batas diskon) tetap di G1-11 · **Estimasi:** ≤0,5 hari agen · **Status:** Approved (#17)
 **Dependensi:** CORE_IAM-004 (resolver kode tenant, `forOperator`, pola CLI operator), PLATFORM-009 (matrix, `outlet_module`), PLATFORM-006
 (`outbox.add` dengan `outletId` eksplisit), PLATFORM-011 (`audit.record`) · **Dibutuhkan oleh:** story KDS/QR (aktivasi)
 **Konteks (≤5):** `CLAUDE.md`, `adr/0002-security-definer-functions.md` (Adendum 1–2), `BP-01`, `ERD.md` §3–5, `CORE_IAM-004.md`.

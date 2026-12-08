@@ -37,6 +37,7 @@ kafe siap login tanpa memberi aplikasi hak lintas tenant.
   seed E1 (`defaultRoles` di `core-iam/domain/default-roles.ts`, diekspor lewat `core-iam/index.ts`; seed tidak mengimpor `domain/`),
   `iam.user` owner (`id` = `owner_user_id`, `account_id`), `user_outlet_role` Owner dengan `outlet_id = NULL` (= semua outlet, unik
   `NULLS NOT DISTINCT`).
+- _Catatan (8 Des 2026): aturan `sinceVersion`/`defaults_version` di bawah DIGANTI registry izin per modul + buku `iam.role_default_grant` (CORE_IAM-002, PR #26); kode diganti di PR BE CORE_IAM-002._
 - **Sync izin idempoten** (`syncSystemRoles(tx)`, dipakai adapter dan seed): setiap izin bawaan punya `sinceVersion`; sync hanya **menambah**
   izin dengan `sinceVersion > role.defaults_version` ke peran `is_system` (`ON CONFLICT DO NOTHING`), lalu menaikkan `defaults_version`.
   Tidak pernah menghapus, dan izin yang sengaja dicabut tidak dikembalikan. Izin modul opsional didaftarkan modulnya sendiri ke

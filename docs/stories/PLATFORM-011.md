@@ -1,6 +1,6 @@
 # PLATFORM-011 — Audit: satu penulis `audit.record`, katalog action, redaksi rahasia, append-only teruji
 **Modul:** lapisan platform (`platform/audit`) · **BP:** BP-01.S3/S4/S5, BP-03.S1, BP-04.S4/S8/S9, BP-09.S10; BR-01-8 · **Backlog:** F1-PLT-6
-· **Estimasi:** ≤0,5 hari agen · **Status:** Draft (review)
+· **Estimasi:** ≤0,5 hari agen · **Status:** Approved (#17)
 **Dependensi:** PLATFORM-001 (`audit_log` + GRANT) · **Dibutuhkan oleh:** PLATFORM-005, CORE_IAM-004, PLATFORM-010, dan semua story yang
 mengaudit (void, refund, selisih kas, ubah harga, ubah hak akses, setelan G1-5/G1-5b, G1-9, G1-11); pemanggil yang sudah ada dipindah di story ini
 **Konteks (≤5):** `CLAUDE.md` (aturan audit), `BP-01` (BR-01-8), `ERD.md` §4–5, `adr/0002-security-definer-functions.md`, `CORE_IAM-001.md`.

@@ -1,6 +1,6 @@
 # CORE_IAM-004 — Buat outlet lewat CLI operator (resolver kode tenant, `forOperator`, kuota, `OutletCreated`)
 **Modul:** CORE_IAM (facade `CoreIam.createOutlet`) + lapisan platform (`platform/provisioning`) + CLI (`apps/api/src/cli.ts`) · **BP:** BP-01.S2;
-BR-01-1, BR-01-2, BR-01-8 · **Backlog:** G1-1 · **Estimasi:** ≤1 hari agen · **Status:** Draft (review)
+BR-01-1, BR-01-2, BR-01-8 · **Backlog:** G1-1 · **Estimasi:** ≤1 hari agen · **Status:** Approved (#17)
 **Dependensi:** PLATFORM-006 (`outbox.add` + `outletId` eksplisit), PLATFORM-011 (`audit.record`), PLATFORM-004 (pola CLI + `sys_fn`, sudah merge);
 baru **Ready** setelah ADR-002 Adendum 3 (PM: `outlet:create`, `forOperator`, lock kuota di facade, sentinel UUID nol, policy `tenant.resolve`) merge ·
 **Dibutuhkan oleh:** CORE_POS-004 (G1-4), PLATFORM-010, G1-9, G1-11 (resolver + factory), G1-2/G1-6 (outlet pertama), G1-3 (pairing)

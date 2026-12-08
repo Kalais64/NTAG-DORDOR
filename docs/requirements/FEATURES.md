@@ -65,13 +65,13 @@ E. Ganti kasir **≤8** (Kunci + nama + 6 digit). F. Tandai habis **≤2**. Prat
 ## 3. Backoffice pemilik/manajer (web, `apps/staff`; responsif HP)
 | # | Fitur | Masalah | Frek | Dampak | Story/biaya | Kelas | Bukti |
 |---|---|---|---|---|---|---|---|
-| B1 | Login email + ganti sandi wajib; tenant/outlet terpilih otomatis bila satu | akses aman | H | — | G1-2 | W | BR-01-9 |
+| B1 | Login email + ganti sandi wajib; tenant/outlet terpilih otomatis bila satu | akses aman | H | — | G1-2: CORE_IAM-005, CORE_IAM-006 | W | BR-01-9 |
 | B2 | **Dasbor hari ini = halaman pertama**: net, jumlah nota, rata-rata, per metode, 5 item teratas, shift terbuka, `close_pending` | pemilik cek omzet dari HP | H | U | REPORT ×1 | W | [16] |
 | B3 | Rekap per tanggal (BR-09-4) + daftar nota, void/refund/diskon, selisih kas per kasir | kebocoran & kecurangan | H | U | REPORT ×1 | W | [S13][22] |
 | B4 | Ekspor CSV rentang tanggal (bahan SPTPD/PBJT) | lapor pajak bulanan | M | U | REPORT ×1 (F1-REP-3, selama pilot) | W | BP-09.S7 |
-| B5 | Katalog CSV ekspor → edit → impor (varian + modifier) | ubah menu/harga tanpa UI CRUD | M | W | G1-7, CATALOG modifier | W | U1 |
-| B6 | Staf + 5 peran bawaan + PIN | onboarding staf | M | K | G1-6 | W | U2 |
-| B7 | Setelan outlet satu halaman: profil & struk, pajak/SC, shift, metode bayar aktif, jam tutup hari | default perlu ditinjau sekali | J | U | G1-1, G1-5, G1-5b | W | U4 |
+| B5 | Katalog CSV ekspor → edit → impor (varian + modifier) | ubah menu/harga tanpa UI CRUD | M | W | G1-7: CORE_CATALOG-002, CATALOG modifier | W | U1 |
+| B6 | Staf + 5 peran bawaan + PIN | onboarding staf | M | K | G1-6: CORE_IAM-007 | W | U2 |
+| B7 | Setelan outlet satu halaman: profil & struk, pajak/SC, shift, metode bayar aktif, jam tutup hari | default perlu ditinjau sekali | J | U | G1-1, G1-5: CORE_POS-005, G1-5b: CORE_POS-006, G1-5c: CORE_IAM-009, G1-5d: CORE_SHIFT-002, `autoPrint`: G1-10 | W | U4 |
 | B8 | Perangkat: kode pairing, daftar, cabut; printer struk | onboarding perangkat | J | K | G1-3, G1-10 | W | BR-01-10/11 |
 | B9 | Stasiun KDS (mode, ambang) · meja + cetak QR | konfigurasi modul | J | — | ikut KDS / TABLE_QR | W* | BR-05-2 |
 | B10 | Harga per outlet | pilot 1 outlet memakai harga dasar | J | U | −1 story | N | F4 |
@@ -101,7 +101,7 @@ E. Ganti kasir **≤8** (Kunci + nama + 6 digit). F. Tandai habis **≤2**. Prat
 | # | Fitur | Masalah | Frek | Dampak | Story/biaya | Kelas | Bukti |
 |---|---|---|---|---|---|---|---|
 | C1 | `provision:tenant` | daftarkan kafe pilot | J | — | PLATFORM-004 | W | ADR-002 |
-| C2 | Reset kata sandi owner | owner lupa sandi | J | — | G1-9 | W | ADR-002 |
+| C2 | Reset kata sandi owner | owner lupa sandi | J | — | G1-9: CORE_IAM-008 | W | ADR-002 |
 | C3 | Ubah izin peran & batas diskon per peran | pengganti editor peran (U2) | J | U | G1-11 | W | BR-01-6, F5 |
 | C4 | Aktif/nonaktif modul per outlet (cek matrix, `OutletModuleEnabled`) | pengganti toggle modul | J | — | story ModuleGuard (+0) | W | BR-01-3, F5 |
 | C5 | Kuota outlet, status langganan, setelan platform; daftar tenant/kesehatan | — | J | — | +1–2 | N | BR-01-2/13 |
