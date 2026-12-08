@@ -5,6 +5,7 @@ export * from './catalog/index.js';
 export * from './common/http.js';
 export * from './common/rupiah.js';
 export * from './events/registry.js';
+export * from './events/stream.js';
 export * from './iam/index.js';
 export * from './platform/index.js';
 export * from './pos/index.js';

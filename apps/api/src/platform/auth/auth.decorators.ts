@@ -16,6 +16,8 @@ export interface AuthPrincipal {
   ver: number;
   /** Hanya untuk access token PIN. */
   userId?: string;
+  /** `exp` access token PIN (detik epoch); stream SSE ditutup saat itu. Token perangkat tanpa `exp`. */
+  expiresAt?: number;
 }
 
 export const AUTH_SCHEMES = 'seduhin:auth-schemes';

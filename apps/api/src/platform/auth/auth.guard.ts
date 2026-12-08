@@ -92,6 +92,7 @@ export class AuthGuard implements CanActivate {
       deviceId: claims.did,
       ver: claims.ver,
       userId,
+      expiresAt: 'exp' in claims ? claims.exp : undefined,
     };
     setPrincipal(req, principal);
     setRequestTenant(req, ctx);
