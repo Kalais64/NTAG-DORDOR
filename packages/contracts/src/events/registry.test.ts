@@ -11,6 +11,7 @@ describe('EVENT_REGISTRY (PLATFORM-006)', () => {
     expect([...EVENT_REGISTRY.keys()].sort()).toEqual([
       'OrderPaid@1',
       'OrderSubmitted@1',
+      'OutletCreated@1',
       'ShiftOpened@1',
       'TenantProvisioned@1',
     ]);
@@ -28,6 +29,7 @@ describe('EVENT_REGISTRY (PLATFORM-006)', () => {
     const keys = [
       'OrderPaid@1',
       'OrderSubmitted@1',
+      'OutletCreated@1',
       'ShiftOpened@1',
       'TenantProvisioned@1',
     ] as const satisfies readonly EventKey[];

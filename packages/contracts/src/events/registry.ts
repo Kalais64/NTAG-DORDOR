@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { OUTLET_CREATED, OutletCreatedV1Schema } from '../iam/outlet.js';
 import { TENANT_PROVISIONED, TenantProvisionedV1Schema } from '../platform/index.js';
 import {
   ORDER_PAID,
@@ -45,6 +46,7 @@ export const eventKey = (type: string, version: number): string => `${type}@${St
  */
 const EVENT_SCHEMAS = {
   'TenantProvisioned@1': TenantProvisionedV1Schema,
+  'OutletCreated@1': OutletCreatedV1Schema,
   'ShiftOpened@1': ShiftOpenedV1Schema,
   'OrderSubmitted@1': OrderSubmittedV1Schema,
   'OrderPaid@1': OrderPaidV1Schema,
@@ -73,6 +75,7 @@ const define = (
  */
 export const EVENT_REGISTRY: ReadonlyMap<string, EventDefinition> = new Map([
   define(TENANT_PROVISIONED, { emitter: 'platform' }),
+  define(OUTLET_CREATED, { emitter: 'core-iam' }),
   define(SHIFT_OPENED, { emitter: 'core-shift', sse: sseRef(ShiftOpenedV1Schema, 'shiftId') }),
   define(ORDER_SUBMITTED, { emitter: 'core-pos', sse: sseRef(OrderSubmittedV1Schema, 'orderId') }),
   define(ORDER_PAID, { emitter: 'core-pos', sse: sseRef(OrderPaidV1Schema, 'orderId') }),

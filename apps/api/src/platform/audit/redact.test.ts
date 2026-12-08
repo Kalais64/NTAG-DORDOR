@@ -115,9 +115,13 @@ describe('katalog action', () => {
       'auth.pin_locked',
       'auth.refresh_reuse',
       'auth.session_revoked',
+      'outlet.create',
       'tenant.provision',
+      'tenant.resolve',
     ]);
     expect(auditActionSpec('tenant.provision')?.writer).toBe('sys_fn');
+    expect(auditActionSpec('tenant.resolve')?.writer).toBe('sys_fn'); // CORE_IAM-004
+    expect(auditActionSpec('outlet.create')?.writer).toBe('app');
     expect(auditActionSpec('toString')).toBeUndefined();
     expect(auditActionSpec('__proto__')).toBeUndefined();
   });

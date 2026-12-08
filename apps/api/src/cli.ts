@@ -1,27 +1,64 @@
-// CLI operator di image API (PLATFORM-004), tanpa endpoint HTTP:
+// CLI operator di image API (PLATFORM-004, CORE_IAM-004), tanpa endpoint HTTP:
 //   node dist/cli.js provision:tenant --code KOPC --name "Kopi C" --owner-email a@b.id --owner-name Citra --note "pilot"
-// stdout: satu baris JSON (ProvisionTenantResultSchema); kata sandi sementara hanya di sini, sekali.
+//   node dist/cli.js outlet:create --tenant-code KOPC --code SNP --name "Kopi C Senopati" [--timezone Asia/Jakarta]
+//     [--day-cutoff 04:00] [--npwpd …] [--receipt-header …] [--receipt-footer …] --note "onboarding"
+// stdout: satu baris JSON (skema hasil di @seduhin/contracts); kata sandi sementara hanya di sini, sekali.
 // Exit: 0 ok · 1 ditolak (teraudit) · 2 argumen salah · 3 galat teknis (rollback).
-// Catatan: Nest belum terpasang di apps/api; komposisi manual di sini (TenantDefaultsPort → adapter core-iam).
+// Catatan: Nest belum terpasang di apps/api; komposisi manual di sini (port platform → adapter core-iam).
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 
-import { TenantDefaultsAdapter } from './modules/core-iam/index.js';
-import { ProvisionTenant, ProvisionUsageError } from './platform/provisioning/index.js';
+import { OutletCreatorAdapter, TenantDefaultsAdapter } from './modules/core-iam/index.js';
+import {
+  CreateOutlet,
+  ProvisionTenant,
+  ProvisionUsageError,
+  TenantCodeResolver,
+} from './platform/provisioning/index.js';
 import { TenantDb } from './platform/tenancy/index.js';
+import type { Db } from './platform/tenancy/index.js';
 
 export interface CliIo {
   out(line: string): void;
   err(line: string): void;
 }
 
-const USAGE =
-  'pemakaian: cli.js provision:tenant --code <KODE> --name <nama> --owner-email <email> ' +
-  '--owner-name <nama> --note <catatan>';
+/** `db` = pool `app` tanpa konteks, hanya untuk resolver kode tenant (satu statement autocommit, CORE_IAM-004). */
+export interface CliDeps {
+  tenantDb: TenantDb;
+  db: Db;
+}
+
 const STRING = { type: 'string' } as const;
+const COMMANDS = {
+  'provision:tenant': {
+    usage: '--code <KODE> --name <nama> --owner-email <email> --owner-name <nama> --note <catatan>',
+    options: ['code', 'name', 'owner-email', 'owner-name', 'note'],
+  },
+  'outlet:create': {
+    usage:
+      '--tenant-code <KODE> --code <KODE> --name <nama> [--timezone <zona>] [--day-cutoff HH:MM] ' +
+      '[--npwpd <n>] [--receipt-header <teks>] [--receipt-footer <teks>] --note <catatan>',
+    options: [
+      'tenant-code',
+      'code',
+      'name',
+      'timezone',
+      'day-cutoff',
+      'npwpd',
+      'receipt-header',
+      'receipt-footer',
+      'note',
+    ],
+  },
+} as const;
+type Command = keyof typeof COMMANDS;
+const USAGE = Object.entries(COMMANDS)
+  .map(([c, d]) => `pemakaian: cli.js ${c} ${d.usage}`)
+  .join('\n');
 
 /** Pesan galat tanpa parameter query (DrizzleQueryError memuat params, termasuk hash kata sandi). */
 function safeMessage(e: unknown): string {
@@ -29,38 +66,57 @@ function safeMessage(e: unknown): string {
   return cause instanceof Error ? (cause.message.split('\n')[0] ?? '') : 'galat tidak dikenal';
 }
 
-export async function runCli(argv: string[], tenantDb: TenantDb, io: CliIo): Promise<number> {
+const isCommand = (c: string | undefined): c is Command =>
+  c !== undefined && Object.hasOwn(COMMANDS, c);
+
+function run(command: Command, v: Record<string, string | undefined>, deps: CliDeps) {
+  if (command === 'provision:tenant') {
+    return new ProvisionTenant(deps.tenantDb, new TenantDefaultsAdapter()).execute({
+      code: v.code,
+      name: v.name,
+      ownerEmail: v['owner-email'],
+      ownerName: v['owner-name'],
+      note: v.note,
+    });
+  }
+  const resolver = new TenantCodeResolver(deps.db);
+  return new CreateOutlet(deps.tenantDb, resolver, new OutletCreatorAdapter()).execute(
+    Object.fromEntries(
+      Object.entries({
+        tenantCode: v['tenant-code'],
+        code: v.code,
+        name: v.name,
+        timezone: v.timezone,
+        dayCutoff: v['day-cutoff'],
+        npwpd: v.npwpd,
+        receiptHeader: v['receipt-header'],
+        receiptFooter: v['receipt-footer'],
+        note: v.note,
+      }).filter(([, x]) => x !== undefined),
+    ),
+  );
+}
+
+export async function runCli(argv: string[], deps: CliDeps, io: CliIo): Promise<number> {
   const [command, ...rest] = argv;
-  if (command !== 'provision:tenant') {
+  if (!isCommand(command)) {
     io.err(USAGE);
     return 2;
   }
-  let values: Partial<Record<'code' | 'name' | 'owner-email' | 'owner-name' | 'note', string>>;
+  let values: Record<string, string | undefined>;
   try {
     ({ values } = parseArgs({
       args: rest,
       strict: true,
       allowPositionals: false,
-      options: {
-        code: STRING,
-        name: STRING,
-        'owner-email': STRING,
-        'owner-name': STRING,
-        note: STRING,
-      },
-    }));
+      options: Object.fromEntries(COMMANDS[command].options.map((o) => [o, STRING])),
+    }) as { values: Record<string, string | undefined> });
   } catch (e) {
     io.err(`${safeMessage(e)}\n${USAGE}`);
     return 2;
   }
   try {
-    const result = await new ProvisionTenant(tenantDb, new TenantDefaultsAdapter()).execute({
-      code: values.code,
-      name: values.name,
-      ownerEmail: values['owner-email'],
-      ownerName: values['owner-name'],
-      note: values.note,
-    });
+    const result = await run(command, values, deps);
     io.out(JSON.stringify(result));
     return result.ok ? 0 : 1;
   } catch (e) {
@@ -68,7 +124,7 @@ export async function runCli(argv: string[], tenantDb: TenantDb, io: CliIo): Pro
       io.err(`${e.message}\n${USAGE}`);
       return 2;
     }
-    io.err(`provision:tenant gagal, transaksi dibatalkan: ${safeMessage(e)}`);
+    io.err(`${command} gagal, transaksi dibatalkan: ${safeMessage(e)}`);
     return 3;
   }
 }
@@ -82,9 +138,10 @@ if (entry !== undefined && import.meta.url === pathToFileURL(entry).href) {
   }
   const pool = new pg.Pool({ connectionString: url, max: 1 });
   try {
+    const db = drizzle({ client: pool });
     process.exitCode = await runCli(
       process.argv.slice(2),
-      new TenantDb(drizzle({ client: pool })),
+      { tenantDb: new TenantDb(db), db },
       {
         out: (l) => process.stdout.write(`${l}\n`),
         err: (l) => process.stderr.write(`${l}\n`),

@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { runCli } from './cli.js';
-import type { TenantDb } from './platform/tenancy/index.js';
+import type { Db, TenantDb } from './platform/tenancy/index.js';
 
 function fakeDb() {
   const withTenant = vi.fn();
-  return { db: { withTenant } as unknown as TenantDb, withTenant };
+  const execute = vi.fn();
+  const db = { tenantDb: { withTenant } as unknown as TenantDb, db: { execute } as unknown as Db };
+  return { db, withTenant, execute };
 }
 const ok = ['--code', 'KOPC', '--name', 'Kopi', '--owner-email', 'a@b.id', '--owner-name', 'C'];
 
@@ -44,5 +46,46 @@ describe('cli provision:tenant (argumen)', () => {
     expect(exit).toBe(3);
     expect(err.join('\n')).toContain('koneksi putus');
     expect(err.join('\n')).not.toContain('argon2id');
+  });
+});
+
+const outlet = ['--tenant-code', 'KOPC', '--code', 'SNP', '--name', 'Kopi C Senopati'];
+
+describe('cli outlet:create (argumen, CORE_IAM-004 AC2)', () => {
+  it.each([
+    ['--note tidak ada', outlet],
+    ['--note kosong', [...outlet, '--note', '  ']],
+    [
+      'kode outlet berangka',
+      [...outlet.slice(0, 2), '--code', 'snp1', '--name', 'K', '--note', 'n'],
+    ],
+    ['zona waktu di luar WIB/WITA/WIT', [...outlet, '--timezone', 'Asia/Tokyo', '--note', 'n']],
+    ['jam tutup hari 13:00', [...outlet, '--day-cutoff', '13:00', '--note', 'n']],
+    ['--tenant-id (konteks dari argumen)', [...outlet, '--note', 'n', '--tenant-id', 'x']],
+    ['--tenant-code tidak ada', [...outlet.slice(2), '--note', 'n']],
+  ])('%s → exit 2 tanpa resolver maupun transaksi', async (_n, args) => {
+    const { db, withTenant, execute } = fakeDb();
+    const err: string[] = [];
+    const exit = await runCli(['outlet:create', ...args], db, {
+      out: vi.fn(),
+      err: (l) => err.push(l),
+    });
+    expect(exit).toBe(2);
+    expect(err.join('\n')).toContain('outlet:create');
+    expect(execute).not.toHaveBeenCalled();
+    expect(withTenant).not.toHaveBeenCalled();
+  });
+
+  it('resolver ditolak (NOT_FOUND) → exit 1 tanpa membuka transaksi', async () => {
+    const { db, withTenant, execute } = fakeDb();
+    execute.mockResolvedValue({ rows: [{ r: { ok: false, code: 'NOT_FOUND' } }] });
+    const out: string[] = [];
+    const exit = await runCli(['outlet:create', ...outlet, '--note', 'n'], db, {
+      out: (l) => out.push(l),
+      err: vi.fn(),
+    });
+    expect(exit).toBe(1);
+    expect(JSON.parse(out[0] ?? '')).toEqual({ ok: false, code: 'NOT_FOUND' });
+    expect(withTenant).not.toHaveBeenCalled();
   });
 });

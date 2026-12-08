@@ -43,6 +43,22 @@ export const AUDIT_ACTIONS = {
     requiresAfter: true,
     writer: 'sys_fn',
   },
+  /** CORE_IAM-004: `CoreIam.createOutlet` (ok/rejected), `reason` = note CLI. */
+  'outlet.create': {
+    entityType: 'iam.outlet',
+    requiresReason: false,
+    requiresBefore: false,
+    requiresAfter: true,
+    writer: 'app',
+  },
+  /** CORE_IAM-004: `platform.resolve_tenant_code` (0008); tidak ditemukan → `tenant_id` UUID nol. */
+  'tenant.resolve': {
+    entityType: 'tenant',
+    requiresReason: false,
+    requiresBefore: false,
+    requiresAfter: true,
+    writer: 'sys_fn',
+  },
 } as const satisfies Record<string, AuditActionSpec>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;
