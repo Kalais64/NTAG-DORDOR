@@ -25,6 +25,7 @@ mereset PIN yang terblokir, dan menonaktifkan staf yang keluar, tanpa bisa membe
   turun (`123456`, `654321`). Atur/reset PIN mengosongkan `pin_failed_count`, `pin_locked_until`, `pin_consecutive_failures`, `pin_blocked_at`,
   `pin_reset_required`, dan mencabut semua `auth_session` `pos_pin` staf itu (transaksi sama). Owner hasil provisioning mengatur PIN dirinya di sini.
 - **Nonaktifkan** → `status = disabled` + semua `auth_session` staf itu `revoked` (CORE_IAM-003); aktifkan lagi tidak memulihkan sesi.
+- **Cabut banyak family** (reset PIN, nonaktifkan): kunci semua family sesi staf itu terurut `family_id` (advisory lock per (`tenant_id`, `family_id`), ERD `iam.auth_session`, `0020`) sebelum mencabut. AC: reset PIN/nonaktifkan bersamaan dengan refresh sesi staf itu → tanpa deadlock; refresh yang kalah → 401, tidak ada sesi hidup tersisa.
 - **Aktivasi outlet (G1-8, BR-01-2):** setiap tulis yang menyentuh penugasan/PIN/peran memanggil evaluator `activateOutletIfReady(tx, outletId)`
   (juga dipakai `CoreIam.recordPosDevicePaired`, G1-3): outlet `setup` + `first_pos_paired_at` terisi + ≥1 staf `active` ber-PIN (bukan
   `pin_reset_required`) yang ditugaskan ke outlet itu/semua outlet dengan izin `pos.payment.cash` → `active` + audit `outlet.activate`. Tidak turun otomatis.
