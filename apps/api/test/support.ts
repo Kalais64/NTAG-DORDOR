@@ -149,6 +149,7 @@ export const FIXTURES: Record<string, (t: TenantIds, n: number) => Row> = {
     id: pick(n, t.paymentMethod),
     tenant_id: t.tenant,
     outlet_id: t.outlet,
+    code: n === 1 ? 'cash' : `cash_${String(n)}`,
     kind: 'cash',
     label: 'Tunai',
   }),

@@ -2,8 +2,28 @@ import { z } from 'zod';
 
 import { BusinessDateSchema, TimestampSchema, UuidV7Schema } from '../common/http.js';
 import { RupiahCodec } from '../common/rupiah.js';
+import type { Rupiah } from '../common/rupiah.js';
 
 // CORE_SHIFT-001 (Bearer PIN). Hari usaha (`businessDate`) dan `openedAt` selalu ditentukan server.
+
+/** Setelan shift per outlet (`shift.outlet_shift_settings`, ERD §5). Rupiah = bigint. */
+export interface OutletShiftSettings {
+  readonly defaultOpeningFloat: Rupiah;
+  readonly cashVarianceTolerance: Rupiah;
+  readonly cashOutApprovalLimit: Rupiah;
+  readonly blindClose: boolean;
+  /** 0–360 menit. */
+  readonly dayAutoCloseDelayMinutes: number;
+}
+
+/** Default outlet baru (ERD §5; handler `OutletCreated` CORE_POS-004 dan seed E1). Dibekukan. */
+export const DEFAULT_SHIFT_SETTINGS: Readonly<OutletShiftSettings> = Object.freeze({
+  defaultOpeningFloat: 0n,
+  cashVarianceTolerance: 10_000n,
+  cashOutApprovalLimit: 100_000n,
+  blindClose: true,
+  dayAutoCloseDelayMinutes: 60,
+});
 
 export const ShiftSchema = z.object({
   id: z.uuid(),

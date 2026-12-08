@@ -3,21 +3,18 @@ import { TaxSettingsSnapshotSchema } from '@seduhin/contracts';
 import type { TaxSettingsSnapshot } from '@seduhin/contracts';
 import { eq } from 'drizzle-orm';
 
+import { ApiException } from '../../../platform/http/api-exception.js';
 import type { Tx } from '../../../platform/tenancy/index.js';
 import { outletTaxSettings as t } from './schema.js';
 
-/**
- * Outlet belum punya baris `outlet_tax_settings` (provisioning/seed belum jalan). Gagal tertutup: POS tidak boleh
- * menghitung pajak dengan nilai tebakan, jadi dipetakan ke 500 INTERNAL, bukan default diam-diam.
- */
-export class TaxSettingsNotFoundError extends Error {
-  override readonly name = 'TaxSettingsNotFoundError';
-  constructor(readonly outletId: string) {
-    super(`outlet_tax_settings untuk outlet ${outletId} tidak ada`);
-  }
-}
+/** Setelan bawaan outlet belum dibuat (CORE_POS-004): gagal tertutup, tanpa nilai tebakan. */
+export const outletNotReady = () =>
+  new ApiException('OUTLET_NOT_READY', 'Outlet belum siap: setelan bawaan belum dibuat');
 
-/** Baca `pos.outlet_tax_settings` (satu per outlet) di transaksi pemanggil; tenant dari RLS `tx`. */
+/**
+ * Baca `pos.outlet_tax_settings` (satu per outlet) di transaksi pemanggil; tenant dari RLS `tx`. Baris belum ada
+ * (handler `OutletCreated` belum jalan) → 409 `OUTLET_NOT_READY`, gagal tertutup tanpa nilai tebakan (CORE_POS-004).
+ */
 @Injectable()
 export class TaxSettingsRepository {
   async forOutlet(tx: Tx, outletId: string): Promise<TaxSettingsSnapshot> {
@@ -34,7 +31,7 @@ export class TaxSettingsRepository {
       })
       .from(t)
       .where(eq(t.outletId, outletId));
-    if (!row) throw new TaxSettingsNotFoundError(outletId);
+    if (!row) throw outletNotReady();
     // CHECK di DB = rentang kontrak; parse menyempitkan tipe (cashRoundingUnit 100|500|1000) dan menjaga drift.
     return TaxSettingsSnapshotSchema.parse(row);
   }

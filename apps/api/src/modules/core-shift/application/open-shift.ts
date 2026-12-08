@@ -58,6 +58,8 @@ export class OpenShift {
       const prior = await this.replayOrReject(tx, deviceId, req.id);
       if (prior) return { created: false, shift: prior };
 
+      // Setelan shift wajib ada walau klien mengirim kas awal sendiri (CORE_POS-004: 409 OUTLET_NOT_READY).
+      const defaultFloat = await defaultOpeningFloat(tx, outletId);
       const openedAt = this.clock.now(); // jam server, tidak pernah dari timestamp UUIDv7
       const oc = await CoreIam.outletClock(tx, outletId);
       const businessDate = businessDateFor(openedAt, oc.timezone, oc.dayCutoff);
@@ -65,7 +67,7 @@ export class OpenShift {
       if (day.status === 'closed') {
         throw new ApiException('BUSINESS_DAY_CLOSED', 'Hari usaha sudah ditutup');
       }
-      const openingFloat = req.openingFloat ?? (await defaultOpeningFloat(tx, outletId));
+      const openingFloat = req.openingFloat ?? defaultFloat;
       const row = {
         id: req.id,
         tenantId,

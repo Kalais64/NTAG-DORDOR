@@ -1,27 +1,28 @@
 import type { OrderTotals, Rupiah, ServiceType, TaxSettingsSnapshot } from '@seduhin/contracts';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 
 import type { Tx } from '../../../platform/tenancy/index.js';
 import { order, orderLine, outletPaymentMethod, payment } from './schema.js';
 
-/** Metode bayar `cash` aktif outlet (FK `payment_method_fk`), atau `undefined`. */
-export async function findActiveCashMethodId(
+/**
+ * Metode bayar `cash` outlet (FK `payment_method_fk`): yang aktif lebih dulu, lalu urut dibuat. `undefined` = outlet
+ * belum punya metode `cash` sama sekali (setelan bawaan belum dibuat, CORE_POS-004).
+ */
+export async function findCashMethod(
   tx: Tx,
   outletId: string,
-): Promise<string | undefined> {
+): Promise<{ id: string; isActive: boolean } | undefined> {
   const [row] = await tx
-    .select({ id: outletPaymentMethod.id })
+    .select({ id: outletPaymentMethod.id, isActive: outletPaymentMethod.isActive })
     .from(outletPaymentMethod)
-    .where(
-      and(
-        eq(outletPaymentMethod.outletId, outletId),
-        eq(outletPaymentMethod.kind, 'cash'),
-        eq(outletPaymentMethod.isActive, true),
-      ),
+    .where(and(eq(outletPaymentMethod.outletId, outletId), eq(outletPaymentMethod.kind, 'cash')))
+    .orderBy(
+      desc(outletPaymentMethod.isActive),
+      asc(outletPaymentMethod.createdAt),
+      asc(outletPaymentMethod.id),
     )
-    .orderBy(asc(outletPaymentMethod.createdAt), asc(outletPaymentMethod.id))
     .limit(1);
-  return row?.id;
+  return row;
 }
 
 export interface PaidOrderLineRow {

@@ -4,6 +4,11 @@
 // Idempoten + memulihkan: ID tetap dari E1_IDS + ON CONFLICT DO UPDATE ke nilai seed (kolom yang tidak disebut
 // kembali ke default kolom lewat `excluded`). Baris hanya disentuh bila nilainya berbeda; `outlet_tax_settings.version`
 // naik hanya saat nilai pajak benar-benar dipulihkan (snapshot order memakai version, ERD §5).
+import {
+  DEFAULT_OUTLET_TAX_SETTINGS,
+  DEFAULT_PAYMENT_METHODS,
+  DEFAULT_SHIFT_SETTINGS,
+} from '@seduhin/contracts';
 import type { OutletTaxSettings } from '@seduhin/contracts';
 import { E1_IDS } from '@seduhin/contracts/fixtures/e1';
 import { sql } from 'drizzle-orm';
@@ -18,11 +23,17 @@ import type { TenantDb, Tx } from '../platform/tenancy/with-tenant.js';
 import type { E1SeedExtension, E1TenantKey } from './e1.js';
 
 const I = E1_IDS;
+/** Seed E1 hanya metode `cash` (ERD §4), nilai dari konstanta bawaan outlet (CORE_POS-004). */
+const CASH = (() => {
+  const m = DEFAULT_PAYMENT_METHODS.find((x) => x.code === 'cash');
+  if (!m) throw new Error('DEFAULT_PAYMENT_METHODS tanpa cash');
+  return m;
+})();
 
 interface OutletSeed {
   id: string;
   paymentMethodId: string;
-  /** Hanya nilai non-default; sisanya default kolom (= DEFAULT_OUTLET_TAX_SETTINGS). */
+  /** Hanya nilai non-default; sisanya DEFAULT_OUTLET_TAX_SETTINGS (konstanta sama dengan handler CORE_POS-004). */
   tax: Partial<OutletTaxSettings>;
   openingFloat?: bigint;
 }
@@ -146,7 +157,7 @@ export async function seedE1Part2Tenant(tx: Tx, key: E1TenantKey): Promise<void>
     });
     await tx
       .insert(outletTaxSettings)
-      .values({ tenantId, outletId: o.id, ...o.tax })
+      .values({ tenantId, outletId: o.id, ...DEFAULT_OUTLET_TAX_SETTINGS, ...o.tax })
       .onConflictDoUpdate({
         target: [outletTaxSettings.tenantId, outletTaxSettings.outletId],
         set: { ...tax.set, version: sql`${outletTaxSettings.version} + 1` },
@@ -154,7 +165,12 @@ export async function seedE1Part2Tenant(tx: Tx, key: E1TenantKey): Promise<void>
       });
     await tx
       .insert(outletShiftSettings)
-      .values({ tenantId, outletId: o.id, defaultOpeningFloat: o.openingFloat ?? 0n })
+      .values({
+        tenantId,
+        outletId: o.id,
+        ...DEFAULT_SHIFT_SETTINGS,
+        defaultOpeningFloat: o.openingFloat ?? DEFAULT_SHIFT_SETTINGS.defaultOpeningFloat,
+      })
       .onConflictDoUpdate({
         target: [outletShiftSettings.tenantId, outletShiftSettings.outletId],
         ...restore({
@@ -167,18 +183,12 @@ export async function seedE1Part2Tenant(tx: Tx, key: E1TenantKey): Promise<void>
       });
     await tx
       .insert(outletPaymentMethod)
-      .values({
-        id: o.paymentMethodId,
-        tenantId,
-        outletId: o.id,
-        kind: 'cash',
-        label: 'Tunai',
-        requiresReference: false,
-      })
+      .values({ id: o.paymentMethodId, tenantId, outletId: o.id, ...CASH })
       .onConflictDoUpdate({
         target: outletPaymentMethod.id,
         ...restore({
           outletId: outletPaymentMethod.outletId,
+          code: outletPaymentMethod.code,
           kind: outletPaymentMethod.kind,
           label: outletPaymentMethod.label,
           provider: outletPaymentMethod.provider,

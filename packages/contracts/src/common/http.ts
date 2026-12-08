@@ -43,6 +43,11 @@ export const ERROR_STATUS = {
    */
   ID_UNAVAILABLE: 409,
   NO_OPEN_SHIFT: 409,
+  /**
+   * Setelan bawaan outlet belum dibuat (handler `OutletCreated` belum jalan, CORE_POS-004): order/bayar tanpa
+   * setelan pajak atau metode `cash`, buka shift / shift kini tanpa setelan shift. UI: "Outlet belum siap, hubungi Owner".
+   */
+  OUTLET_NOT_READY: 409,
   IDEMPOTENCY_IN_PROGRESS: 409,
   VARIANT_NOT_FOUND: 422,
   INSUFFICIENT_TENDER: 422,

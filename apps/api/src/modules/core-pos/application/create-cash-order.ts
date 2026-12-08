@@ -19,9 +19,9 @@ import { CoreDevice } from '../../core-device/index.js';
 import { CoreIam } from '../../core-iam/index.js';
 import { CoreShift } from '../../core-shift/index.js';
 import { InsufficientTenderError, OrderAmountError, priceCashOrder } from '../domain/cash-order.js';
-import { findActiveCashMethodId, insertPaidCashOrder } from '../infra/order.repository.js';
+import { findCashMethod, insertPaidCashOrder } from '../infra/order.repository.js';
 import type { PaidOrderLineRow } from '../infra/order.repository.js';
-import { TaxSettingsRepository } from '../infra/tax-settings.repository.js';
+import { TaxSettingsRepository, outletNotReady } from '../infra/tax-settings.repository.js';
 
 /** `OUTLET-PERANGKAT-urut`, urut minimal 4 digit (`SNP-K1-0001`, setelah 9999 → `SNP-K1-10000`). */
 export const receiptNo = (outletCode: string, deviceCode: string, seq: number) =>
@@ -70,14 +70,16 @@ export class CreateCashOrder {
       const { price, ...rest } = v;
       return { ...rest, unitPrice: price, lineNo: i + 1, qty: l.qty };
     });
-    const tax = await this.taxSettings.forOutlet(tx, outletId);
+    const tax = await this.taxSettings.forOutlet(tx, outletId); // tanpa setelan → 409 OUTLET_NOT_READY
+    const cash = await findCashMethod(tx, outletId);
+    if (!cash) throw outletNotReady();
     const priced = this.price(sale, tax, req.payment.tendered);
-    const paymentMethodId = await findActiveCashMethodId(tx, outletId);
-    if (paymentMethodId === undefined) {
+    if (!cash.isActive) {
       throw new ApiException('PAYMENT_METHOD_INACTIVE', 'Metode bayar tunai tidak aktif', {
         kind: 'cash',
       });
     }
+    const paymentMethodId = cash.id;
 
     // ── tulisan
     const at = this.clock.now();

@@ -241,11 +241,12 @@ describe('AC4 pos-catalog.auth', () => {
     }
   });
 
-  it('outlet tanpa outlet_tax_settings → 500 INTERNAL (gagal tertutup, bukan default tebakan)', async () => {
+  // CORE_POS-004: 500 INTERNAL diganti 409 OUTLET_NOT_READY (tetap gagal tertutup, tanpa nilai tebakan).
+  it('outlet tanpa outlet_tax_settings → 409 OUTLET_NOT_READY (gagal tertutup, bukan default tebakan)', async () => {
     await admin.query(`delete from pos.outlet_tax_settings where outlet_id = $1`, [I.outlet.A_KMG]);
     const res = await getCatalog(await bearer(JOKO));
-    expect(res.statusCode).toBe(500);
-    expect(ApiErrorSchema.parse(res.json()).code).toBe('INTERNAL');
+    expect(res.statusCode).toBe(409);
+    expect(ApiErrorSchema.parse(res.json()).code).toBe('OUTLET_NOT_READY');
     await seedE1Part2(h.tenantDb); // ON CONFLICT DO NOTHING → baris KMG dibuat ulang
     expect(await catalogOf(JOKO)).toEqual(E1_CATALOG.A_KMG);
   });
