@@ -2,6 +2,8 @@
 // hanya use case di folder ini.
 export { ProvisionTenant, ProvisionUsageError } from './provision-tenant.js';
 export { CreateOutlet } from './create-outlet.js';
+export { SyncTenantRoles } from './sync-roles.js';
+export type { RoleDefaultsSyncPort } from './sync-roles.js';
 export { TenantCodeResolver } from './resolve-tenant-code.js';
 export type { TenantResolution } from './resolve-tenant-code.js';
 export { TENANT_DEFAULTS_PORT } from './tenant-defaults.port.js';

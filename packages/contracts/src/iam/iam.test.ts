@@ -19,6 +19,8 @@ import {
   RefreshRequestSchema,
   RefreshResponseSchema,
   StaffListResponseSchema,
+  SyncRolesArgsSchema,
+  SyncRolesResultSchema,
 } from './index.js';
 
 describe('iam contracts (CORE_IAM-001)', () => {
@@ -111,6 +113,23 @@ describe('PERMISSION (CORE_IAM-002)', () => {
     const codes = Object.values(PERMISSION);
     for (const c of codes) expect(PermissionCodeSchema.safeParse(c).success).toBe(true);
     expect(new Set(codes).size).toBe(codes.length);
+  });
+
+  it('roles:sync: argumen strict (kode tenant dinormalkan, note wajib), hasil sesuai skema', () => {
+    expect(SyncRolesArgsSchema.parse({ tenantCode: ' kopc ', note: 'rilis' })).toEqual({
+      tenantCode: 'KOPC',
+      note: 'rilis',
+    });
+    expect(SyncRolesArgsSchema.safeParse({ tenantCode: 'KOPC' }).success).toBe(false);
+    expect(
+      SyncRolesArgsSchema.safeParse({ tenantCode: 'KOPC', note: 'x', tenantId: 'y' }).success,
+    ).toBe(false);
+    const ok = { ok: true, added: [{ role: 'owner', permission: PERMISSION.iamPinUnlock }] };
+    expect(SyncRolesResultSchema.parse(ok)).toEqual(ok);
+    expect(
+      SyncRolesResultSchema.safeParse({ ok: true, added: [{ role: 'admin', permission: 'iam.x' }] })
+        .success,
+    ).toBe(false);
   });
 
   it('menolak kode tanpa prefiks, huruf besar, atau segmen kosong', () => {

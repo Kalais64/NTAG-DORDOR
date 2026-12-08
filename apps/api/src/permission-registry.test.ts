@@ -31,6 +31,11 @@ describe('registry izin bawaan (BR-01-6, E1-seed §Peran & izin, CORE_IAM-002)',
     expect([...registered].sort()).toEqual(Object.values(PERMISSION).sort());
   });
 
+  it('invarian: Owner memegang setiap izin terdaftar (pemulihan akses selalu lewat Owner)', () => {
+    const all = [...new Set(permissionRegistry().map((g) => g.permission))].sort();
+    expect(matrix().owner).toEqual(all);
+  });
+
   it('satu entri per modul', () => {
     const mods = MODULE_DEFAULT_PERMISSIONS.map((m) => m.module);
     expect(new Set(mods).size).toBe(mods.length);
