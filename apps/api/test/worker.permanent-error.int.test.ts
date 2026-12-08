@@ -95,4 +95,27 @@ describe('AC2 galat permanen (worker.permanent-error)', () => {
     expect(await retryCount(STRICT, eventId)).toEqual([{ retry_count: 0, state: 'failed' }]);
     expect(strict.attempts).toBe(0);
   });
+
+  it('eventId job bukan UUID (job palsu) → DLQ 1 percobaan, log tanpa isi eventId mentah', async () => {
+    const forged = 'x\nPALSU level=info';
+    await relay.boss.send(STRICT, { eventId: forged, tenantId: A.tenant });
+    const dlq = await waitFor(
+      async () =>
+        (
+          await admin.query<{ n: number }>(
+            `select count(*)::int as n from pgboss.job where name = $1 and data->>'eventId' = $2`,
+            [`${STRICT}.dlq`, forged],
+          )
+        ).rows[0]?.n,
+      (n) => n === 1,
+    );
+    expect(dlq).toBe(1);
+    expect(await retryCount(STRICT, forged)).toEqual([{ retry_count: 0, state: 'failed' }]);
+    const line = log.mock.calls
+      .map((a) => String(a[0]))
+      .find((m) => m.includes(`handler=${STRICT}`) && m.includes('eventId=?'));
+    expect(line).toBeDefined();
+    expect(log.mock.calls.map((a) => String(a[0])).filter((m) => m.includes('PALSU'))).toEqual([]);
+    expect(strict.attempts).toBe(0);
+  });
 });

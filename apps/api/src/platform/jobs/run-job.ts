@@ -43,7 +43,7 @@ export async function runOutboxJob(
     const fresh = await tx
       .insert(processedEvent)
       .values({ tenantId: stored.tenantId, eventId, handler: h.meta.name })
-      .onConflictDoNothing()
+      .onConflictDoNothing({ target: [processedEvent.eventId, processedEvent.handler] })
       .returning({ id: processedEvent.id });
     if (fresh.length === 0) return 'duplicate';
     const { id, tenantId: tenant, outletId, type, version, occurredAt } = stored;

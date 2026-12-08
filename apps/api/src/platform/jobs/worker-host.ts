@@ -42,7 +42,12 @@ const QUIET = {
 const defined = <T extends object>(o: T): T =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
-const eventIdOf = (data: unknown) => String((data as { eventId?: unknown } | null)?.eventId);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Data job tidak dipercaya: hanya UUID yang masuk log (cegah injeksi baris log lewat job palsu). */
+const eventIdOf = (data: unknown) => {
+  const id = (data as { eventId?: unknown } | null)?.eventId;
+  return typeof id === 'string' && UUID.test(id) ? id : '?';
+};
 
 /** Kumpulkan method `@OutboxHandler` dari semua provider Nest. */
 export function discoverOutboxHandlers(
