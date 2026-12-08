@@ -95,6 +95,7 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-08 | chore/ai-team-planning | e236ad5 (#44) | business-analyst | README EDGES = kode, PLATFORM-010 AC6 SSE modul + gerbang AC4, PLATFORM-007 env/forJob | merged |
 | 2026-12-08 | chore/ai-team-planning | 438dfc0 (#48) | backend (akun2) | PLATFORM-005 fix QA-P005-01: revoke/refresh/logout kunci advisory per tenant+family lalu baca ulang; migrasi 0020 tolak INSERT ke family dicabut + cabut 1 token = cabut family; test balapan 10/10 | merged |
 | 2026-12-08 | chore/ai-team-planning | ae8eaf7 (#37) | qa-security | Uji keamanan CORE_IAM-003 + PLATFORM-005 (50 security + 13 SIT, lokal; tests/security belum di CI); QA-P005-01/02 ditutup; C2 sesi staf diaktifkan lagi → G1-6 | merged |
+| 2026-12-08 | chore/ai-team-planning | 4d6b3e2 (#51) | business-analyst | ERD iam.auth_session: kunci family (0020) + jalur pencabut banyak family wajib kunci terurut; AC di CORE_IAM-001/007/008 | merged |
 | 2026-12-08 | docs/pm-followups-1208 | (PR draft) | adr, backlog | ADR-002 Ad.3 7c nama env LOGIN_LOG_HMAC_KEY; gerbang PLATFORM-009 AC4; tindak lanjut; retensi Fase 2 | draft |
 
 ## 3. Log run agen
