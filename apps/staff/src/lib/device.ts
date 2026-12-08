@@ -9,6 +9,9 @@ export interface DeviceRow {
   outletId: string;
   deviceId: string;
   lastReceiptSeq: number;
+  /** Refresh token sesi PIN yang berjalan (PLATFORM-005); dibuang saat Kunci, ditolak, atau ganti perangkat. */
+  refreshToken?: string;
+  refreshExpiresAt?: string;
 }
 
 /** Keranjang tersimpan (uang sebagai string desimal agar aman di IndexedDB Safari). */
@@ -57,4 +60,12 @@ export async function saveDeviceToken(token: string): Promise<DeviceRow> {
 
 export async function saveReceiptSeq(seq: number) {
   await db.device.update('self', { lastReceiptSeq: seq });
+}
+
+export async function saveRefreshToken(refreshToken: string, refreshExpiresAt: string) {
+  await db.device.update('self', { refreshToken, refreshExpiresAt });
+}
+
+export async function clearRefreshToken() {
+  await db.device.update('self', { refreshToken: undefined, refreshExpiresAt: undefined });
 }

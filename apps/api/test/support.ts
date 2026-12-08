@@ -219,6 +219,12 @@ export const FIXTURES: Record<string, (t: TenantIds, n: number) => Row> = {
     version: 1,
     payload: {},
   }),
+  'platform.processed_event': (t, n) => ({
+    id: uuidv7(),
+    tenant_id: t.tenant,
+    event_id: uuidv7(),
+    handler: `core-pos.fixture-${String(n)}`,
+  }),
   'platform.subscription': (t) => ({
     id: uuidv7(),
     tenant_id: t.tenant,

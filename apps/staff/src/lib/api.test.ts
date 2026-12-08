@@ -131,7 +131,7 @@ describe('klien API [CORE_POS-003]', () => {
 
   it('401 pada Bearer mengosongkan sesi PIN; 401 pada token perangkat tidak', async () => {
     const user = { id: 'u', displayName: 'Sari', roleCode: 'kasir', permissions: [] };
-    session.set({ accessToken: 't', user });
+    session.set({ accessToken: 't', expiresAt: Date.now() + 900_000, user });
     capture(() => HttpResponse.json({ code: 'DEVICE_INVALID', message: 'x' }, { status: 401 }));
     await expect(api('/ping', { auth: device, schema: Ok })).rejects.toBeInstanceOf(ApiFailure);
     expect(session.get()).not.toBeNull();

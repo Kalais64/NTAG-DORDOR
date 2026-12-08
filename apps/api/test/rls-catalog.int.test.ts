@@ -10,9 +10,9 @@ import type { Harness } from './support.js';
 const EXCLUDED_SCHEMAS = ['pg_catalog', 'information_schema', 'pg_toast', 'drizzle', 'pgboss'];
 const SCHEMA_FILTER = `n.nspname <> all($1::text[]) and n.nspname !~ '^pg_(temp|toast_temp)_'`;
 const ALLOWLIST = ['platform.tenant', 'platform.platform_setting', 'platform.account'];
-const RUNTIME_ROLES = ['app', 'sys_relay', 'sys_fn'];
+const RUNTIME_ROLES = ['app', 'sys_relay', 'sys_fn', 'sys_boss'];
 /** Tabel append-only (ERD §1): role runtime tanpa UPDATE/DELETE/TRUNCATE. Ledger modul lain ditambahkan di sini. */
-const APPEND_ONLY = ['platform.audit_log'];
+const APPEND_ONLY = ['platform.audit_log', 'platform.processed_event'];
 /** View/matview tanpa security_invoker yang sudah di-review (QA-E3-05). Menambah = review supervisor. */
 const VIEW_ALLOWLIST: string[] = [];
 
@@ -107,7 +107,7 @@ describe('AC1 katalog RLS (rls-catalog)', () => {
     }
   });
 
-  it('role runtime NOBYPASSRLS, bukan superuser; sys_fn NOLOGIN', async () => {
+  it('role runtime NOBYPASSRLS, bukan superuser; sys_fn NOLOGIN; sys_boss login sendiri', async () => {
     const { rows } = await admin.query<{
       rolname: string;
       bypass: boolean;
@@ -120,6 +120,7 @@ describe('AC1 katalog RLS (rls-catalog)', () => {
     );
     expect(rows).toEqual([
       { rolname: 'app', bypass: false, superuser: false, login: true },
+      { rolname: 'sys_boss', bypass: false, superuser: false, login: true },
       { rolname: 'sys_fn', bypass: false, superuser: false, login: false },
       { rolname: 'sys_relay', bypass: false, superuser: false, login: true },
     ]);
@@ -305,6 +306,90 @@ describe('pagar hak & policy tambahan (review supervisor PLATFORM-001)', () => {
        select 'schema tanpa USAGE' where not has_schema_privilege('sys_relay', 'pgboss', 'USAGE')`,
     );
     expect(other).toEqual([]);
+  });
+
+  it('PLATFORM-007 AC4: semua objek pgboss milik sys_boss, tanpa SECURITY DEFINER', async () => {
+    const { rows } = await admin.query<{ what: string; owner: string }>(
+      `select 'schema' as what, pg_get_userbyid(nspowner) as owner from pg_namespace where nspname = 'pgboss'
+       union all
+       select c.relkind::text || ' ' || c.relname, pg_get_userbyid(c.relowner) from pg_class c
+        where c.relnamespace = 'pgboss'::regnamespace
+       union all
+       select 'fn ' || p.oid::regprocedure::text, pg_get_userbyid(p.proowner) from pg_proc p
+        where p.pronamespace = 'pgboss'::regnamespace
+       union all
+       select 'type ' || t.typname, pg_get_userbyid(t.typowner) from pg_type t
+        where t.typnamespace = 'pgboss'::regnamespace`,
+    );
+    expect(rows.length).toBeGreaterThan(20); // cegah lulus kosong: tabel, indeks, fungsi, tipe
+    expect(rows.filter((r) => r.owner !== 'sys_boss')).toEqual([]);
+    const { rows: secdef } = await admin.query(
+      `select p.oid::regprocedure::text as fn from pg_proc p
+        where p.pronamespace = 'pgboss'::regnamespace and p.prosecdef`,
+    );
+    expect(secdef).toEqual([]);
+  });
+
+  it('PLATFORM-007 AC4: hak app di pgboss persis tabel ADR-001 Amandemen 1 butir 2', async () => {
+    const { rows: tablePrivs } = await admin.query<{ rel: string; priv: string }>(
+      `select c.relname as rel, p.priv
+         from pg_class c join pg_namespace n on n.oid = c.relnamespace
+         cross join unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) as p(priv)
+        where n.nspname = 'pgboss' and c.relkind in ('r','p','v','m','f')
+          and case when p.priv in ('SELECT','INSERT','UPDATE','REFERENCES')
+                   then has_any_column_privilege('app', c.oid, p.priv)
+                   else has_table_privilege('app', c.oid, p.priv) end
+        order by 1, 2`,
+    );
+    expect(tablePrivs).toEqual([
+      { rel: 'job', priv: 'DELETE' },
+      { rel: 'job', priv: 'INSERT' },
+      { rel: 'job', priv: 'SELECT' },
+      { rel: 'job', priv: 'UPDATE' },
+      { rel: 'job_common', priv: 'DELETE' },
+      { rel: 'job_common', priv: 'INSERT' },
+      { rel: 'job_common', priv: 'SELECT' },
+      { rel: 'job_common', priv: 'UPDATE' },
+      { rel: 'queue', priv: 'SELECT' },
+      { rel: 'version', priv: 'SELECT' },
+    ]);
+    const { rows: other } = await admin.query<{ what: string }>(
+      `select 'sequence ' || c.relname as what from pg_class c
+        where c.relnamespace = 'pgboss'::regnamespace and c.relkind = 'S'
+          and (has_sequence_privilege('app', c.oid, 'USAGE') or has_sequence_privilege('app', c.oid, 'UPDATE'))
+       union all
+       select 'function ' || p.oid::regprocedure::text from pg_proc p
+        where p.pronamespace = 'pgboss'::regnamespace
+          and exists (select 1 from aclexplode(p.proacl) x where x.grantee = 'app'::regrole)
+       union all
+       select 'schema tanpa USAGE' where not has_schema_privilege('app', 'pgboss', 'USAGE')`,
+    );
+    expect(other).toEqual([]);
+  });
+
+  it('PLATFORM-007 AC4: app/sys_relay tanpa CREATE; sys_boss tanpa hak di schema/tabel lain', async () => {
+    const { rows: create } = await admin.query<{ who: string }>(
+      `select r || ' ' || n.nspname as who from unnest(array['app','sys_relay']) r
+         cross join pg_namespace n
+        where n.nspname !~ '^pg_(temp|toast_temp)_' and has_schema_privilege(r, n.oid, 'CREATE')
+       union all
+       select r || ' database' from unnest(array['app','sys_relay','sys_boss']) r
+        where has_database_privilege(r, current_database(), 'CREATE')`,
+    );
+    expect(create).toEqual([]);
+    const { rows: boss } = await admin.query<{ what: string }>(
+      `select 'schema ' || n.nspname as what from pg_namespace n
+        where ${SCHEMA_FILTER} and n.nspname <> 'public'
+          and (has_schema_privilege('sys_boss', n.oid, 'USAGE') or has_schema_privilege('sys_boss', n.oid, 'CREATE'))
+       union all
+       select 'table ' || n.nspname || '.' || c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+        where ${SCHEMA_FILTER} and c.relkind in ('r','p','v','m','f')
+          and has_any_column_privilege('sys_boss', c.oid, 'SELECT')
+       union all
+       select 'schema CREATE public' where has_schema_privilege('sys_boss', 'public', 'CREATE')`,
+      [EXCLUDED_SCHEMAS],
+    );
+    expect(boss).toEqual([]);
   });
 
   it('M5: policy TO migrator hanya di tabel allowlist tanpa tenant_id', async () => {
