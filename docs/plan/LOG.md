@@ -79,6 +79,10 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-07 | chore/ai-team-planning | 86a96ee | .claude | Hook file terlindungi: izinkan otomatis (permintaan pemilik), peringatan + review supervisor tetap | pushed |
 | 2026-12-08 | chore/ai-team-planning | 084d8d8 (#27) | backend | PLATFORM-005 refresh token: iam.auth_session (0007/0008, RLS+FORCE, tanpa DELETE, trigger transisi), rotasi atomik + tenggang sekali pakai, reuse/staf nonaktif → cabut family + audit; U1/U2 diterima spv; FE + wajibkan field menyusul | merged |
 | 2026-12-08 | chore/ai-team-planning | 735a86d (#28) | frontend | CORE_IAM-003 AC5 FE: 401 Bearer → akhiri sesi PIN tanpa retry, cache shift/katalog dibuang, keranjang Dexie tetap; MSW hanya DEV; Galaxy+iPad | merged |
+| 2026-12-08 | chore/ai-team-planning | ae7746e (#30), 714d6de (#31) | backend (akun2) | PLATFORM-007 worker pg-boss app/sys_boss + processed_event; migrate.ts mencabut grant PUBLIC liar | merged |
+| 2026-12-08 | chore/ai-team-planning | c956e14 (#34) | frontend | PLATFORM-005 FE: refresh proaktif + single-flight, retry sekali, Kunci → logout; refresh token di IndexedDB (diterima spv, ADR-003) | merged |
+| 2026-12-08 | chore/ai-team-planning | 9c3ea80 (#35), 8ecbf41 (#36) | backend | PLATFORM-008 SSE 1/3 kontrak + 2/3 hub (PR #32 dipecah demi M4) | merged |
+| 2026-12-08 | chore/ai-team-planning | ed17af5 (#26) | BA + PM | Amandemen DoR ADR-003/004, story gel. 2 (IAM-005..009, POS-005/006, SHIFT-002, CATALOG-002, PLATFORM-012), registry izin, ADR-002 Ad.3 r2 + ADR-003 Am.1 disahkan orchestrator | merged |
 
 ## 3. Log run agen
 | Tanggal | Story/tugas | Peran | Token | Durasi | Siklus review | Hasil | Catatan |
