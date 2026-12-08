@@ -5,7 +5,7 @@ import type { SseMessage } from '@seduhin/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MAX_STREAMS_PER_DEVICE, SseHub, toSseMessage } from './sse-hub.js';
-import { DEFAULT_SSE_OPTIONS, SseStream } from './sse-stream.js';
+import { DEFAULT_SSE_OPTIONS, SseStream, closeOnDisconnect } from './sse-stream.js';
 import type { SseSink, SseStreamHooks } from './sse-stream.js';
 
 const T = { A: '0193a1b2-0000-7000-8000-00000000000a', B: '0193a1b2-0000-7000-8000-00000000000b' };
@@ -149,6 +149,22 @@ describe('SseStream (PLATFORM-008)', () => {
     const held = open();
     for (let s = 1; s <= DEFAULT_SSE_OPTIONS.maxBuffered + 1; s++) held.stream.push(msg(s));
     expect(held.stream.closedBy).toBe('backpressure');
+  });
+});
+
+describe('closeOnDisconnect (review #32)', () => {
+  it('socket sudah putus sebelum listener terpasang → stream langsung ditutup; putus belakangan → lewat event close', () => {
+    const gone = open();
+    const onClose = vi.fn();
+    const dead = Object.assign(new EventEmitter(), { destroyed: true });
+    closeOnDisconnect(dead, { close: onClose });
+    expect(onClose).toHaveBeenCalledWith('client');
+
+    const live = Object.assign(new EventEmitter(), { destroyed: false });
+    closeOnDisconnect(live, gone.stream);
+    expect(gone.stream.closedBy).toBeUndefined();
+    live.emit('close');
+    expect(gone.stream.closedBy).toBe('client');
   });
 });
 

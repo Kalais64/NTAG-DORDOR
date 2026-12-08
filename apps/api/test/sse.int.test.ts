@@ -39,6 +39,8 @@ async function startApp(): Promise<{ app: NestFastifyApplication; base: string }
   const config = testConfig(h.db.url('app'), {
     OUTBOX_RELAY: 'on',
     SYS_RELAY_DATABASE_URL: h.db.url('sys_relay'),
+    OUTBOX_WORKER: 'on', // relay hidup wajib bersama worker (PLATFORM-007)
+    SYS_BOSS_DATABASE_URL: h.db.url('sys_boss'),
     OUTBOX_POLL_MS: '200',
   });
   const app = await createApp(appModule(config, { sse: { heartbeatMs: HB_MS } }), {
@@ -285,10 +287,14 @@ describe('AC3 authz + pencabutan', () => {
 
 describe('AC4b batas stream (setelan non-default)', () => {
   it('sse.max_streams_per_outlet=5: stream ke-6 → 503 STREAM_LIMIT + Retry-After 30, 5 stream lama tetap', async () => {
-    await adminInsert(admin, 'platform.platform_setting', {
-      key: 'sse.max_streams_per_outlet',
-      value: 5,
-    });
+    // Baris default dari migrasi 0014 (20): diubah ke nilai non-default, dikembalikan di `finally`.
+    expect(
+      (
+        await admin.query(
+          `update platform.platform_setting set value = '5' where key = 'sse.max_streams_per_outlet'`,
+        )
+      ).rowCount,
+    ).toBe(1);
     try {
       const extra = [uuidv7(), uuidv7()];
       for (const [i, id] of extra.entries())
@@ -332,7 +338,7 @@ describe('AC4b batas stream (setelan non-default)', () => {
       await five[0]?.ended;
     } finally {
       await admin.query(
-        `delete from platform.platform_setting where key = 'sse.max_streams_per_outlet'`,
+        `update platform.platform_setting set value = '20' where key = 'sse.max_streams_per_outlet'`,
       );
     }
   });

@@ -18,7 +18,7 @@ import { PlatformSettings } from '../settings/platform-settings.js';
 import { TenantDb } from '../tenancy/with-tenant.js';
 import { loadCatchUp } from './catch-up.js';
 import { SseHub } from './sse-hub.js';
-import { SseStream } from './sse-stream.js';
+import { SseStream, closeOnDisconnect } from './sse-stream.js';
 import type { SseOptions } from './sse-stream.js';
 
 export const SSE_OPTIONS = Symbol('SSE_OPTIONS');
@@ -87,9 +87,7 @@ export class SseController {
       Object.entries(reply.getHeaders()).filter(([, v]) => v !== undefined),
     ) as Record<string, string | number | string[]>;
     reply.raw.writeHead(200, { ...headers, ...SECURITY_HEADERS, ...SSE_HEADERS });
-    reply.raw.on('close', () => {
-      stream.close('client');
-    });
+    closeOnDisconnect(reply.raw, stream);
     stream.start();
     try {
       const c = await this.db.withTenant(auth.ctx, (tx) => loadCatchUp(tx, outletId, query.since));

@@ -44,6 +44,20 @@ export interface SseStreamHooks {
   readonly expiresInMs?: number;
 }
 
+/**
+ * Tutup stream saat koneksi putus. Socket bisa sudah putus sebelum listener terpasang (klien pergi selama `await`
+ * pembacaan setelan/limit): event `close` tidak akan datang lagi, jadi status `destroyed` dicek langsung.
+ */
+export function closeOnDisconnect(
+  res: { readonly destroyed: boolean; on(event: 'close', cb: () => void): unknown },
+  stream: Pick<SseStream, 'close'>,
+): void {
+  res.on('close', () => {
+    stream.close('client');
+  });
+  if (res.destroyed) stream.close('client');
+}
+
 export type SseCloseReason = 'client' | 'revoked' | 'expired' | 'backpressure' | 'evicted' | 'done';
 
 /**
