@@ -108,6 +108,9 @@ Tidak ada pintu transaksi baru: semua tulisan tenant tetap lewat `withTenant`; f
      ditolak baris 1 (hanya SELECT, hanya baris sentinel, hanya `audit_log`); test katalog gagal bila ada policy `TO migrator` lain.
    - (d) Uji (Testcontainers, role non-superuser): `app` dengan `set_config` UUID nol dalam 3 ejaan → SELECT 0 baris, INSERT ditolak; `migrator`
      membaca baris sentinel tetapi 0 baris tenant; `sys_fn` tidak bisa INSERT `action` di luar daftar.
+   - (e) Resolver dan fungsi `sys_fn` tanpa konteks tenant menolak dipanggil di dalam `withTenant`: GUC `app.tenant_id` terisi → `RAISE` 42501
+     (`insufficient_privilege`, galat tak terduga menurut Adendum 1 butir 1). Ini menegakkan pola autocommit di atas, sehingga audit sentinel
+     tidak ikut rollback transaksi tenant (Usulan 2 PR #29, diterima supervisor).
    - _Klaim r1 dicabut:_ "tidak terlihat `withTenant` mana pun" hanya bersandar pada `mintTenantContext` (kode), dan "dibaca operator lewat
      `migrator`" tidak mungkin tanpa policy (c).
 3. Lock kuota/invarian lintas baris tinggal di **facade modul pemilik** (mis. `iam.outlet-quota:<tenant>`), bukan di CLI, agar jalur UI kelak ikut terlindungi.
@@ -129,7 +132,10 @@ Tidak ada pintu transaksi baru: semua tulisan tenant tetap lewat `withTenant`; f
      `record` yang dilewati (crash, bug) tetap terhitung gagal; akun terkunci tidak mendapat hash/challenge, jadi `success` tidak bisa diklaim.
    - (c) **`loginTicket` sekali pakai.** Bila login butuh langkah lanjut (pilih tenant, ganti sandi wajib), `record(…, true)` menulis baris
      `ticket` (`jti`, `account_id`, umur 5 mnt) dan API menandatangani `{aid, tokenVersion, jti}`. `account_ticket_redeem(jti, aid)` mengonsumsi
-     `jti` dengan pola (a) dan menolak bila `tokenVersion` ≠ `account.token_version`. Langkah berikutnya mendapat tiket baru dari fungsi yang sama.
+     `jti` dengan pola (a) dan menolak bila `tokenVersion` ≠ `account.token_version`. Keluaran: `AuthenticatedAccount` + `email` akun itu (cek
+     `contains_identity` kebijakan sandi, CORE_IAM-006) + `nextJti`, tiket pengganti yang **mewarisi `expires_at` tiket asal** (rantai tidak
+     memperpanjang umur 5 mnt sejak login). API hanya menandatangani `nextJti` bila langkah gagal dan boleh diulang (422 ganti sandi wajib →
+     `changeTicket` baru); selain itu tiket pengganti dibiarkan kedaluwarsa.
    - (d) Tabel `platform.account_login_grant` (`id`, `kind` challenge|ticket, `account_id`, `expires_at`, `consumed_at`, `created_at`): tanpa
      `tenant_id` (allowlist K11 seperti `platform.account`); `app` tanpa GRANT; `sys_fn` INSERT + UPDATE(`consumed_at`) lewat policy sempit;
      dibersihkan job F1-PLT-8. Umur 60 dtk / 5 mnt = konstanta keamanan platform, bukan setelan kafe.
@@ -145,6 +151,8 @@ Tidak ada pintu transaksi baru: semua tulisan tenant tetap lewat `withTenant`; f
    - (c) **Setiap gagal login dicatat di log aplikasi** (OWASP Logging [5]): IP, `HMAC-SHA256(email ternormalisasi, kunci log)` (bukan email
      mentah; bukan hash tanpa kunci yang bisa dikamus), alasan internal (`unknown`/`bad_password`/`locked`/`disabled`), id permintaan; tanpa sandi
      atau hash. Kunci log = rahasia env baru (devops: `.env.example`, runbook).
+   - (d) Keluaran `email` hanya untuk akun yang dibuktikan (tiket di 5c, atau `aid` dari Bearer backoffice terverifikasi untuk
+     `account_auth_state`, dipakai ganti sandi sukarela → `lookup`); tidak pernah dicatat mentah di log (pakai HMAC butir 7c).
    - Fungsi yang **mengubah** akun (`account_change_password`, `account_reset_password`) tetap mengaudit setiap panggilan.
 8. **Respons seragam (menutup oracle enumerasi).** Email tak dikenal, sandi salah, akun terkunci, dan akun `disabled` → semua **401
    `INVALID_CREDENTIALS`** dengan isi dan pesan sama ("Email atau kata sandi salah. Setelah beberapa kali gagal, akun dikunci sementara."). Bila
