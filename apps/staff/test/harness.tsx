@@ -10,6 +10,7 @@ import { afterAll, afterEach, beforeAll } from 'vitest';
 
 import { resetMockState } from '../mocks/handlers';
 import { mockServer } from '../mocks/node';
+import { startSession } from '../src/features/auth/pin-session';
 import { cartStore } from '../src/features/order/cart-store';
 import { api } from '../src/lib/api';
 import { db, saveDeviceToken } from '../src/lib/device';
@@ -42,7 +43,7 @@ export async function loginAs(device: keyof typeof E1_DEVICE_TOKENS, userId: str
     body: { userId, pin },
     schema: PinLoginResponseSchema,
   });
-  session.set({ accessToken: res.accessToken, user: res.user });
+  await startSession(res);
 }
 
 export function renderApp(path: string) {

@@ -87,7 +87,11 @@ describe('iam contracts (CORE_IAM-001)', () => {
       ];
       for (const b of bad) expect(S.safeParse(b).success).toBe(false);
     }
-    // Transisi: boleh tidak ada (mock FE lama), tetapi bila ada harus sah.
+    // Wajib dan harus sah (PLATFORM-005).
+    for (const k of ['refreshToken', 'refreshExpiresAt'])
+      expect(
+        PinLoginResponseSchema.safeParse({ ...E1_PIN_LOGIN_SARI, [k]: undefined }).success,
+      ).toBe(false);
     expect(
       PinLoginResponseSchema.safeParse({ ...E1_PIN_LOGIN_SARI, refreshToken: 'pendek' }).success,
     ).toBe(false);

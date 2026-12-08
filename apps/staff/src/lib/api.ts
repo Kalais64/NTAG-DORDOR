@@ -1,7 +1,15 @@
-import { API_PREFIX, ApiErrorSchema, AUTH_SCHEME, type ApiError } from '@seduhin/contracts';
+import {
+  API_PREFIX,
+  ApiErrorSchema,
+  AUTH_SCHEME,
+  RefreshRequestSchema,
+  RefreshResponseSchema,
+  type ApiError,
+} from '@seduhin/contracts';
 import type { z } from 'zod';
 
-import { session } from './session';
+import { clearRefreshToken, getDevice, saveRefreshToken } from './device';
+import { accessExpiry, session } from './session';
 
 /**
  * Server menjawab dengan galat (4xx/5xx). `error` null bila badan galat tidak sesuai kontrak; `code` tetap
@@ -69,11 +77,91 @@ export function apiBaseUrl(env: ApiEnv = import.meta.env): string {
 const authHeader = (a: Auth) =>
   'device' in a ? `${AUTH_SCHEME.device} ${a.device}` : `${AUTH_SCHEME.bearer} ${a.bearer}`;
 
+/** Refresh proaktif bila access token tinggal kurang dari ini (PLATFORM-005: ±1 mnt sebelum `exp`). */
+export const REFRESH_EARLY_MS = 60_000;
+
+const is401 = (e: unknown) => e instanceof ApiFailure && e.status === 401;
+
 /**
  * Satu pintu ke API `/api`. Respons divalidasi skema kontrak (codec Rupiah → bigint); skema respons `z.object`
  * membuang field yang belum dikenal klien (tolerant reader), field wajib yang hilang/salah tipe = `ResponseMismatch`.
+ *
+ * Bearer milik sesi PIN yang berjalan (PLATFORM-005): token hampir habis → refresh dulu; 401 → refresh sekali
+ * (single-flight) lalu kirim ulang sekali dengan header yang sama (Idempotency-Key ikut). Refresh ditolak atau 401
+ * lagi → sesi berakhir (`rejected`, CORE_IAM-003), keranjang tetap di IndexedDB. Token sesi lama (mis. 401 lambat
+ * milik Sari setelah Rina login) tidak pernah menyentuh sesi yang sekarang.
  */
 export async function api<S extends z.ZodType>(path: string, r: Request<S>): Promise<z.output<S>> {
+  const current = session.get();
+  if (!('bearer' in r.auth) || current?.accessToken !== r.auth.bearer) return send(path, r);
+  const sid = session.id();
+  let token = r.auth.bearer;
+  if (current.expiresAt - Date.now() < REFRESH_EARLY_MS)
+    token = (await refreshAccess(sid, token).catch(() => null)) ?? token;
+  try {
+    return await send(path, { ...r, auth: { bearer: token } });
+  } catch (e) {
+    if (!is401(e)) throw e;
+    const next = await refreshAccess(sid, token);
+    if (next === null) throw e;
+    try {
+      return await send(path, { ...r, auth: { bearer: next } });
+    } catch (again) {
+      if (is401(again)) session.clear('rejected', sid);
+      throw again;
+    }
+  }
+}
+
+let inflight: { sid: number; p: Promise<string | null> } | null = null;
+
+/**
+ * Access token baru untuk sesi `sid` (single-flight: semua 401 bersamaan menunggu satu `POST /auth/refresh`).
+ * `null` = sesi sudah berakhir atau refresh ditolak (401 → sesi diakhiri). Galat lain (offline, 5xx) dilempar dan
+ * sesi tetap; refresh token lama masih bisa dipakai sekali dalam masa tenggang server.
+ */
+export function refreshAccess(sid: number, stale: string): Promise<string | null> {
+  const s = session.get();
+  if (s === null || session.id() !== sid) return Promise.resolve(null);
+  if (s.accessToken !== stale) return Promise.resolve(s.accessToken);
+  if (inflight?.sid !== sid) {
+    const p = rotate(sid).finally(() => {
+      if (inflight?.p === p) inflight = null;
+    });
+    inflight = { sid, p };
+  }
+  return inflight.p;
+}
+
+async function rotate(sid: number): Promise<string | null> {
+  const dev = await getDevice();
+  const stored = dev?.refreshToken;
+  if (!dev || !stored || Date.parse(dev.refreshExpiresAt ?? '') <= Date.now()) {
+    session.clear('rejected', sid);
+    return null;
+  }
+  try {
+    const res = await send('/auth/refresh', {
+      method: 'POST',
+      auth: { device: dev.token },
+      body: RefreshRequestSchema.encode({ refreshToken: stored }),
+      schema: RefreshResponseSchema,
+    });
+    // Sesi berganti selama refresh (Kunci → staf lain login): jangan timpa refresh token milik sesi baru.
+    if (session.id() !== sid) return null;
+    await saveRefreshToken(res.refreshToken, res.refreshExpiresAt);
+    return session.renew(sid, res.accessToken, accessExpiry(res.expiresIn))
+      ? res.accessToken
+      : null;
+  } catch (e) {
+    if (!is401(e) || session.id() !== sid) throw e;
+    session.clear('rejected', sid);
+    await clearRefreshToken();
+    return null;
+  }
+}
+
+async function send<S extends z.ZodType>(path: string, r: Request<S>): Promise<z.output<S>> {
   const headers = new Headers(r.headers);
   headers.set('Authorization', authHeader(r.auth));
   if (r.body !== undefined) headers.set('Content-Type', 'application/json');
@@ -100,9 +188,6 @@ export async function api<S extends z.ZodType>(path: string, r: Request<S>): Pro
 
   if (!res.ok) {
     const parsed = ApiErrorSchema.safeParse(json);
-    // Token PIN habis, staf dinonaktifkan/dicabut dari outlet (CORE_IAM-003) → kembali ke layar PIN, tanpa
-    // kirim ulang otomatis; keranjang tetap di IndexedDB.
-    if (res.status === 401 && 'bearer' in r.auth) session.clear('rejected');
     throw new ApiFailure(res.status, parsed.success ? parsed.data : null, rawCodeOf(json));
   }
   const parsed = r.schema.safeParse(json);

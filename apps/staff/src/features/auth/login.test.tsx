@@ -8,10 +8,22 @@ import { PIN_POLICY } from '../../../mocks/handlers';
 import { renderApp } from '../../../test/harness';
 import { saveDeviceToken } from '../../lib/device';
 import { session } from '../../lib/session';
+import { staffQuery } from './use-outlet';
 
 async function typePin(user: ReturnType<typeof userEvent.setup>, pin: string) {
   const pad = screen.getByRole('group', { name: 'Keypad PIN' });
   for (const d of pin) await user.click(within(pad).getByRole('button', { name: d }));
+}
+
+/**
+ * Buka /pos/login lalu tunggu daftar staf dari API tiruan selesai (promise query, tanpa batas waktu) sebelum
+ * mencari tombol: `findBy*` hanya menunggu render, bukan fetch + IndexedDB yang lambat di CI.
+ */
+async function openLogin(device: keyof typeof E1_DEVICE_TOKENS) {
+  const row = await saveDeviceToken(E1_DEVICE_TOKENS[device]);
+  const router = renderApp('/pos/login');
+  await router.options.context.queryClient.query({ ...staffQuery(row), staleTime: 'static' });
+  return router;
 }
 
 describe('login PIN [CORE_IAM-001 AC5]', () => {
@@ -24,12 +36,13 @@ describe('login PIN [CORE_IAM-001 AC5]', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/pos/dev-device');
     });
+    // Halaman dev dimuat lazy: tunggu selesai di test ini agar impornya tidak berjalan di test berikutnya.
+    expect(await screen.findByLabelText('Token perangkat')).toBeTruthy();
   });
 
   it('pilih nama, PIN salah menampilkan sisa percobaan, PIN benar login otomatis di digit ke-6', async () => {
-    await saveDeviceToken(E1_DEVICE_TOKENS.A_SNP_K1);
     const user = userEvent.setup();
-    const router = renderApp('/pos/login');
+    const router = await openLogin('A_SNP_K1');
 
     expect(await screen.findByRole('button', { name: /Bima/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Joko/ })).toBeNull();
@@ -48,17 +61,15 @@ describe('login PIN [CORE_IAM-001 AC5]', () => {
   });
 
   it('outlet perangkat dari /pos/staff: tenant B tampil dengan zona WITA', async () => {
-    await saveDeviceToken(E1_DEVICE_TOKENS.B_SNP_K1);
-    renderApp('/pos/login');
+    await openLogin('B_SNP_K1');
     expect((await screen.findByLabelText('Outlet')).textContent).toBe('Pettarani · SNP · WITA');
     expect(screen.getByRole('button', { name: /Dewi/ })).toBeTruthy();
   });
 
   it('terkunci setelah batas percobaan, PIN benar pun ditolak', async () => {
     PIN_POLICY.maxAttempts = 3;
-    await saveDeviceToken(E1_DEVICE_TOKENS.A_SNP_K1);
     const user = userEvent.setup();
-    renderApp('/pos/login');
+    await openLogin('A_SNP_K1');
     await user.click(await screen.findByRole('button', { name: /Sari/ }));
 
     await typePin(user, '000000');
