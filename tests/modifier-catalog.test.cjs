@@ -9,7 +9,9 @@ test('all modifier groups have valid bounds, stable IDs and valid defaults', () 
     const optionIds = groups.flatMap((group) => group.options.map((option) => option.id));
     assert.equal(new Set(optionIds).size, optionIds.length);
     for (const { min, max, options } of groups) {
-      assert.ok(Number.isInteger(min) && Number.isInteger(max) && min >= 0 && max >= 1 && min <= max);
+      assert.ok(
+        Number.isInteger(min) && Number.isInteger(max) && min >= 0 && max >= 1 && min <= max,
+      );
       assert.ok(options.length >= min);
       assert.ok(options.filter((option) => option.isDefault).length <= max);
       assert.ok(options.every((option) => Number.isSafeInteger(option.price) && option.price >= 0));
@@ -28,7 +30,10 @@ test('required, optional, duplicate and product eligibility constraints', () => 
   assert.match(check(['dairy', 'oat']), /maksimal 1/);
   assert.match(check(['dairy', 'dairy']), /duplikat/);
   assert.match(check(['dairy', 'invalid']), /tidak tersedia/);
-  assert.match(data.resolveModifiers(data.getItemById('espresso'), ['oat']).error, /tidak tersedia/);
+  assert.match(
+    data.resolveModifiers(data.getItemById('espresso'), ['oat']).error,
+    /tidak tersedia/,
+  );
 });
 
 test('catalog uses variant plus modifier price per unit and retains standard items', () => {
@@ -36,7 +41,10 @@ test('catalog uses variant plus modifier price per unit and retains standard ite
   const result = data.priceOrderLine(latte, 'large', ['oat'], 2);
   assert.equal(result.unitPrice, 42000);
   assert.equal(result.lineTotal, 84000);
-  assert.deepEqual(result.addons.map((option) => option.id), ['oat']);
+  assert.deepEqual(
+    result.addons.map((option) => option.id),
+    ['oat'],
+  );
   assert.equal(data.priceOrderLine(data.getItemById('espresso'), 'medium', [], 1).unitPrice, 20000);
   assert.throws(() => data.priceOrderLine(latte, '__proto__', ['dairy'], 1), /tidak valid/);
 });
