@@ -70,6 +70,8 @@ describe('OutboxRelayHost lewat PlatformModule.forRoot (wiring DI)', () => {
     const config = testConfig(h.db.url('app'), {
       OUTBOX_RELAY: 'on',
       SYS_RELAY_DATABASE_URL: relayUrl,
+      OUTBOX_WORKER: 'on', // relay hidup wajib bersama worker (queue dibuat sys_boss)
+      SYS_BOSS_DATABASE_URL: h.db.url('sys_boss'),
       OUTBOX_POLL_MS: '60000', // poll praktis tidak pernah jalan selama test
     });
     const app: NestFastifyApplication = await createApp(appModule(config), {
@@ -78,7 +80,10 @@ describe('OutboxRelayHost lewat PlatformModule.forRoot (wiring DI)', () => {
     });
     try {
       expect(app.get(OutboxRelayHost)).toBeInstanceOf(OutboxRelayHost);
-      expect(bossOptions).toEqual([
+      const relayOnly = bossOptions.filter(
+        (o) => (o as { connectionString?: string }).connectionString === relayUrl,
+      );
+      expect(relayOnly).toEqual([
         {
           connectionString: relayUrl,
           schema: PGBOSS_SCHEMA,

@@ -21,12 +21,21 @@ const EnvSchema = z.object({
   OUTBOX_RELAY: z.enum(['on', 'off']).default('on'),
   /** Poll cadangan relay; bangun utama = in-process setelah commit. */
   OUTBOX_POLL_MS: z.coerce.number().int().min(100).max(60_000).default(1000),
+  /** Login `sys_boss` (pemilik pgboss: pemeliharaan, queue) untuk worker event (PLATFORM-007). Wajib kecuali `OUTBOX_WORKER=off`. */
+  SYS_BOSS_DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }).optional(),
+  /** `off` hanya untuk test/e2e tanpa worker (job menunggu di queue). */
+  OUTBOX_WORKER: z.enum(['on', 'off']).default('on'),
 });
 /** Lupa set URL relay = gagal start, bukan event yang diam-diam tak pernah terbit. */
 const CheckedEnvSchema = EnvSchema.refine(
   (e) => e.OUTBOX_RELAY === 'off' || e.SYS_RELAY_DATABASE_URL !== undefined,
   { path: ['SYS_RELAY_DATABASE_URL'] },
-);
+)
+  .refine((e) => e.OUTBOX_WORKER === 'off' || e.SYS_BOSS_DATABASE_URL !== undefined, {
+    path: ['SYS_BOSS_DATABASE_URL'],
+  })
+  // Worker mati = queue tidak dibuat; relay hidup akan gagal `send` dan me-rollback setiap batch.
+  .refine((e) => e.OUTBOX_WORKER === 'on' || e.OUTBOX_RELAY === 'off', { path: ['OUTBOX_WORKER'] });
 
 export interface ApiConfig {
   port: number;
@@ -38,6 +47,8 @@ export interface ApiConfig {
   /** `undefined` = relay dimatikan eksplisit (`OUTBOX_RELAY=off`). */
   relayDatabaseUrl: string | undefined;
   outboxPollMs: number;
+  /** `undefined` = worker dimatikan eksplisit (`OUTBOX_WORKER=off`). */
+  bossDatabaseUrl: string | undefined;
 }
 
 export const API_CONFIG = Symbol('API_CONFIG');
@@ -60,5 +71,6 @@ export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
     keyring: parseKeyring(e.AUTH_JWT_KEYS),
     relayDatabaseUrl: e.OUTBOX_RELAY === 'off' ? undefined : e.SYS_RELAY_DATABASE_URL,
     outboxPollMs: e.OUTBOX_POLL_MS,
+    bossDatabaseUrl: e.OUTBOX_WORKER === 'off' ? undefined : e.SYS_BOSS_DATABASE_URL,
   };
 }

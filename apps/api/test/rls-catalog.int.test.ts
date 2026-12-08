@@ -367,7 +367,7 @@ describe('pagar hak & policy tambahan (review supervisor PLATFORM-001)', () => {
     expect(other).toEqual([]);
   });
 
-  it('PLATFORM-007 AC4: app/sys_relay tanpa CREATE; sys_boss tanpa hak di schema/tabel lain', async () => {
+  it('PLATFORM-007 AC4: app/sys_relay tanpa CREATE; sys_boss tanpa hak (baca/tulis/EXECUTE) di schema lain', async () => {
     const { rows: create } = await admin.query<{ who: string }>(
       `select r || ' ' || n.nspname as who from unnest(array['app','sys_relay']) r
          cross join pg_namespace n
@@ -382,9 +382,20 @@ describe('pagar hak & policy tambahan (review supervisor PLATFORM-001)', () => {
         where ${SCHEMA_FILTER} and n.nspname <> 'public'
           and (has_schema_privilege('sys_boss', n.oid, 'USAGE') or has_schema_privilege('sys_boss', n.oid, 'CREATE'))
        union all
-       select 'table ' || n.nspname || '.' || c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       select 'table ' || n.nspname || '.' || c.relname || ' ' || p.priv
+         from pg_class c join pg_namespace n on n.oid = c.relnamespace
+         cross join unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) as p(priv)
         where ${SCHEMA_FILTER} and c.relkind in ('r','p','v','m','f')
-          and has_any_column_privilege('sys_boss', c.oid, 'SELECT')
+          and case when p.priv in ('SELECT','INSERT','UPDATE','REFERENCES')
+                   then has_any_column_privilege('sys_boss', c.oid, p.priv)
+                   else has_table_privilege('sys_boss', c.oid, p.priv) end
+       union all
+       select 'sequence ' || n.nspname || '.' || c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+        where ${SCHEMA_FILTER} and c.relkind = 'S'
+          and (has_sequence_privilege('sys_boss', c.oid, 'USAGE') or has_sequence_privilege('sys_boss', c.oid, 'UPDATE'))
+       union all
+       select 'function ' || p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where ${SCHEMA_FILTER} and has_function_privilege('sys_boss', p.oid, 'EXECUTE')
        union all
        select 'schema CREATE public' where has_schema_privilege('sys_boss', 'public', 'CREATE')`,
       [EXCLUDED_SCHEMAS],

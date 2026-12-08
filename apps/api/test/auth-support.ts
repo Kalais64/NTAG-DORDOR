@@ -12,12 +12,16 @@ export function testKeyEntry(kid: string): string {
 
 export const TEST_KEYS = testKeyEntry('test-1');
 
-/** Relay mati kecuali test memberi `OUTBOX_RELAY=on` + `SYS_RELAY_DATABASE_URL` (outbox-relay-host.int.test). */
+/**
+ * Relay & worker mati kecuali test memberi `OUTBOX_RELAY=on` + `SYS_RELAY_DATABASE_URL` (outbox-relay-host.int.test)
+ * atau `OUTBOX_WORKER=on` + `SYS_BOSS_DATABASE_URL` (app.bootstrap.int.test).
+ */
 export function testConfig(databaseUrl: string, env: Record<string, string> = {}): ApiConfig {
   return loadApiConfig({
     DATABASE_URL: databaseUrl,
     AUTH_JWT_KEYS: TEST_KEYS,
     OUTBOX_RELAY: 'off',
+    OUTBOX_WORKER: 'off',
     ...env,
   });
 }

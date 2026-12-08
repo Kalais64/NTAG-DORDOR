@@ -1,4 +1,5 @@
 import { EVENT_REGISTRY, eventKey } from '@seduhin/contracts';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { uuidv7 } from '../db/uuidv7.js';
@@ -58,4 +59,13 @@ async function add(
   return { eventId };
 }
 
-export const outbox = { add } as const;
+/** Baris outbox apa adanya (payload bentuk wire). */
+export type StoredOutboxEvent = typeof outboxEvent.$inferSelect;
+
+/** Baca ulang event di `tx` (worker, PLATFORM-007). `undefined` = tidak ada atau milik tenant lain (RLS). */
+async function read(tx: Tx, eventId: string): Promise<StoredOutboxEvent | undefined> {
+  const [row] = await tx.select().from(outboxEvent).where(eq(outboxEvent.id, eventId));
+  return row;
+}
+
+export const outbox = { add, read } as const;

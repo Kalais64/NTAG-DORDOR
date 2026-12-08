@@ -1,6 +1,12 @@
 import { Global, Inject, Module } from '@nestjs/common';
 import type { DynamicModule, OnApplicationShutdown } from '@nestjs/common';
-import { APP_GUARD, APP_INTERCEPTOR, DiscoveryModule } from '@nestjs/core';
+import {
+  APP_GUARD,
+  APP_INTERCEPTOR,
+  DiscoveryModule,
+  DiscoveryService,
+  MetadataScanner,
+} from '@nestjs/core';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 
@@ -13,6 +19,7 @@ import type { ApiConfig } from './config/api-config.js';
 import { HealthController } from './http/health.controller.js';
 import { IdempotencyInterceptor } from './idempotency/idempotency.interceptor.js';
 import { IdempotencyNestInterceptor } from './idempotency/idempotency.nest.js';
+import { OutboxWorkerHost, discoverOutboxHandlers } from './jobs/index.js';
 import { InProcessRelayWaker, OutboxHandlerRegistry, OutboxRelayHost } from './outbox/index.js';
 import { PlatformSettings } from './settings/platform-settings.js';
 import { TenantDb } from './tenancy/with-tenant.js';
@@ -68,6 +75,24 @@ export class PlatformModule implements OnApplicationShutdown {
             new TenantDb(drizzle({ client: pool }), waker),
           inject: [PG_POOL, InProcessRelayWaker],
         },
+        {
+          provide: OutboxWorkerHost,
+          useFactory: (
+            db: TenantDb,
+            handlers: OutboxHandlerRegistry,
+            discovery: DiscoveryService,
+            scanner: MetadataScanner,
+          ) =>
+            new OutboxWorkerHost(
+              db,
+              handlers,
+              config.bossDatabaseUrl === undefined
+                ? undefined
+                : { app: config.databaseUrl, boss: config.bossDatabaseUrl },
+              () => discoverOutboxHandlers(discovery, scanner),
+            ),
+          inject: [TenantDb, OutboxHandlerRegistry, DiscoveryService, MetadataScanner],
+        },
         { provide: PlatformSettings, useValue: new PlatformSettings(clock) },
         { provide: TokenService, useValue: new TokenService(config.keyring, clock) },
         {
@@ -88,6 +113,7 @@ export class PlatformModule implements OnApplicationShutdown {
         TokenService,
         OutboxHandlerRegistry,
         OutboxRelayHost,
+        OutboxWorkerHost,
       ],
     };
   }

@@ -18,12 +18,13 @@ const prodFiles = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
     text: stripComments(readFileSync(SRC + f, 'utf8')),
   }));
 
-/** Sumber konteks sah: AuthGuard (token, CORE_IAM-001), forProvisioning (PLATFORM-004, ADR-002 Adendum 1 §4). Kelak: payload job. */
+/** Sumber konteks sah: AuthGuard (token, CORE_IAM-001), forProvisioning (PLATFORM-004, ADR-002 Adendum 1 §4), payload job (forJob, PLATFORM-007). */
 const MINT_ALLOWED = [
   'platform/tenancy/tenant-context.ts',
   'platform/tenancy/for-seed.ts',
   'platform/provisioning/for-provisioning.ts',
   'platform/auth/auth.guard.ts',
+  'platform/jobs/for-job.ts',
 ];
 
 describe('sumber TenantContext', () => {
@@ -53,6 +54,14 @@ describe('sumber TenantContext', () => {
         p !== 'platform/provisioning/for-provisioning.ts',
     );
     expect(offenders).toEqual([]);
+  });
+
+  it('forJob hanya dipanggil pembungkus worker platform/jobs/run-job.ts (PLATFORM-007)', () => {
+    const callers = prodFiles.filter((f) => /\bforJob\s*\(/.test(f.text)).map((f) => f.path);
+    expect(callers).toContain('platform/jobs/run-job.ts'); // cegah lulus kosong
+    expect(
+      callers.filter((p) => p !== 'platform/jobs/run-job.ts' && p !== 'platform/jobs/for-job.ts'),
+    ).toEqual([]);
   });
 
   it('mintTenantContext hanya dipakai sumber sah', () => {
