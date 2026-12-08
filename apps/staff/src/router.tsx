@@ -15,6 +15,7 @@ import { LoginPage } from './features/auth/login-page';
 import { CashierPage } from './features/order/cashier-page';
 import { OpenShiftPage } from './features/shift/open-shift-page';
 import { CATALOG_KEY } from './features/order/use-catalog';
+import { useRealtimeSync } from './features/realtime/realtime-sync';
 import { SHIFT_KEY, useCurrentShift } from './features/shift/use-current-shift';
 import { session, useSession } from './lib/session';
 
@@ -46,6 +47,7 @@ function SessionCacheReset() {
       }),
     [queryClient],
   );
+  useRealtimeSync();
   return <Outlet />;
 }
 

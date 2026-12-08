@@ -2,12 +2,14 @@ import { setupWorker } from 'msw/browser';
 
 import { disableMockUser, expireMockRefresh, expireMockSessions, handlers } from './handlers';
 import { posHandlers } from './pos';
+import { dropMockStreams, streamHandlers } from './stream';
 
 /** Kendali server tiruan untuk smoke Playwright (`page.evaluate`); hanya ada di mode MSW. */
 export interface MockControl {
   disableUser: typeof disableMockUser;
   expireSessions: typeof expireMockSessions;
   expireRefresh: typeof expireMockRefresh;
+  dropStreams: typeof dropMockStreams;
 }
 
 /** Server tiruan di browser (dev). Worker disajikan plugin `msw/vite` mode worker-only. */
@@ -16,7 +18,9 @@ export async function startMockWorker() {
     disableUser: disableMockUser,
     expireSessions: expireMockSessions,
     expireRefresh: expireMockRefresh,
+    dropStreams: dropMockStreams,
   };
   Object.assign(window, { __seduhinMock: control });
-  await setupWorker(...handlers, ...posHandlers).start({ onUnhandledFrame: 'bypass', quiet: true });
+  const all = [...handlers, ...posHandlers, ...streamHandlers];
+  await setupWorker(...all).start({ onUnhandledFrame: 'bypass', quiet: true });
 }
