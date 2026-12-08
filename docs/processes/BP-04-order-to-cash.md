@@ -66,7 +66,9 @@ flowchart LR
   Refund QRIS dinamis lewat API provider bila didukung; selain itu refund tunai dari laci (masuk shift) atau transfer manual.
 - **BR-04-10** Endpoint buat/bayar order idempoten: kunci UUIDv7 yang sama mengembalikan respons tersimpan, bukan order baru.
 - **BR-04-11** Offline: hanya order + tunai. Server tidak menolak order lunas dari antrean; beri flag `price_mismatch`,
-  `shift_closed`, `shift_overlap`, atau `device_revoked`.
+  `shift_closed`, `shift_overlap`, `device_revoked`, `late_sync`, `unverified_actor` (login PIN online kasir di perangkat itu tidak
+  tercatat dalam jendela offline) atau `staff_inactive` (kasir nonaktif/tanpa izin saat sinkron). Harga resmi dihitung ulang server dari
+  riwayat snapshot versi yang dirujuk; total klien hanya untuk mendeteksi selisih dan disimpan di samping nilai server (ADR-003 #6).
 - **BR-04-12** Nomor nota `OUTLET-PERANGKAT-urut`, unik per outlet. Server menyimpan urutan terakhir perangkat dan mengirimnya saat
   login; bila tetap bentrok saat sinkron, server menambah sufiks dan flag `receipt_no_conflict`, tidak menolak order.
   Struk memuat subtotal, diskon, SC, PB1 terpisah, total, metode bayar, kembalian, NPWPD bila diisi.

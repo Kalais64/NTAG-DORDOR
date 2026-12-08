@@ -2,7 +2,7 @@ declare const tenantContextBrand: unique symbol;
 
 /**
  * Konteks tenant ber-*brand*. Sumber sah (ARCHITECTURE §4, ADR-002 Adendum 1): AuthGuard (token), payload job,
- * factory `forProvisioning()` CLI, dan `forSeed()` (seed/test). Tidak pernah dari body/query/argumen bebas.
+ * factory CLI `forProvisioning()`/`forOperator()`, dan `forSeed()` (seed/test). Tidak pernah dari body/query/argumen bebas.
  * Brand tipe mencegah literal objek; registri runtime menolak objek hasil cast (`as TenantContext`).
  */
 export interface TenantContext {
@@ -23,6 +23,8 @@ const minted = new WeakSet<object>();
 /** `actor_label` audit per konteks: hanya sumber non-pengguna (CLI, job) yang memberi label (PLATFORM-011). */
 const labels = new WeakMap<object, string>();
 const ACTOR_LABEL = /^(platform-cli|job:[a-z0-9][a-z0-9._-]{0,62})$/;
+/** Sentinel audit `tenant.resolve` tidak ditemukan (CORE_IAM-004); bukan tenant (CHECK `tenant_id_not_nil_ck`). */
+export const NIL_UUID = '00000000-0000-0000-0000-000000000000';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function checkId(field: string, value: string | undefined): string | undefined {
@@ -40,6 +42,8 @@ export function mintTenantContext(fields: TenantContextFields, actorLabel?: stri
   if (actorLabel !== undefined && !ACTOR_LABEL.test(actorLabel)) {
     throw new TenantContextError('actorLabel tidak sah');
   }
+  // Cek eksplisit sebelum pola UUID: sentinel nol tidak boleh menjadi konteks, apa pun pola UUID kelak.
+  if (fields.tenantId === NIL_UUID) throw new TenantContextError('tenantId UUID nol (sentinel)');
   const tenantId = checkId('tenantId', fields.tenantId);
   if (tenantId === undefined) throw new TenantContextError('tenantId wajib');
   // Salin hanya field yang dikenal: properti tambahan dari objek masukan tidak ikut.

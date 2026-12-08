@@ -331,44 +331,48 @@
     el.cashierMenuGrid.innerHTML = '';
     filtered.forEach((item) => {
       const available = POS.isItemAvailable(item.id);
-      const price = DATA.getBasePrice(item);
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'cashier-item-btn';
-      btn.disabled = !available;
-      btn.innerHTML = `
+      const card = document.createElement('article');
+      card.className = 'cashier-item-btn';
+      card.innerHTML = `
         ${!available ? '<span class="soldout-tag">SOLD OUT</span>' : ''}
-        <img src="${item.image}" alt="${escapeHtml(item.shortName)}" />
+        <img src="${item.image}" alt="${escapeHtml(item.shortName)}" loading="lazy" />
         <strong>${escapeHtml(item.shortName)}</strong>
-        <span>${DATA.formatRp(price)}</span>
       `;
-      btn.addEventListener('click', () => {
-        const sizeKey = DATA.getDefaultSizeKey(item);
-        const sz = item.sizes[sizeKey];
-        const existing = state.registerCart.find((r) => r.itemId === item.id);
-        if (existing) existing.qty += 1;
-        else {
-          state.registerCart.push({
-            sku: `${item.skuPrefix}-${sizeKey.slice(0, 3).toUpperCase()}`,
+      if (DATA.getBasePrice(item) === null) {
+        const label = document.createElement('span');
+        label.textContent = DATA.getMenuPriceLabel(item);
+        card.appendChild(label);
+      }
+      Object.entries(item.sizes).forEach(([sizeKey, size]) => {
+        const sku = `${item.skuPrefix}-${sizeKey.slice(0, 3).toUpperCase()}`;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cashier-size-btn';
+        btn.disabled = !available;
+        btn.textContent = `${size.label} · ${DATA.formatRp(size.price)}`;
+        btn.setAttribute('aria-label', `${item.shortName} ${btn.textContent}`);
+        btn.addEventListener('click', () => {
+          const existing = state.registerCart.find((row) => row.sku === sku);
+          if (existing) existing.qty += 1;
+          else state.registerCart.push({
+            sku,
             itemId: item.id,
             name: item.name,
             category: item.categoryLabel,
             image: item.image,
             style: item.styles[0].label,
-            size: sz.label,
-            volume: sz.volume,
-            milk: item.hasMilk ? 'Fresh Dairy' : null,
+            size: size.label,
+            volume: size.volume,
             addons: [],
-            sugar: item.hasLevels ? 'Normal' : null,
-            ice: item.hasLevels ? 'Normal' : null,
             note: '',
             qty: 1,
-            unitPrice: sz.price,
+            unitPrice: size.price,
           });
-        }
-        renderRegisterCart();
+          renderRegisterCart();
+        });
+        card.appendChild(btn);
       });
-      el.cashierMenuGrid.appendChild(btn);
+      el.cashierMenuGrid.appendChild(card);
     });
 
     renderRegisterCart();
@@ -488,15 +492,13 @@
   /* ===================== SIMULATE WEB ORDER & JSON MODAL ===================== */
 
   async function simulateWebOrder() {
-    const availableDrinks = DATA.MENU_ITEMS.filter((i) => i.itemType === 'drink' && POS.isItemAvailable(i.id));
-    const availableFoods = DATA.MENU_ITEMS.filter((i) => (i.itemType === 'food' || i.itemType === 'pastry') && POS.isItemAvailable(i.id));
-    const d1 = availableDrinks[Math.floor(Math.random() * availableDrinks.length)] || DATA.MENU_ITEMS[0];
-    const d2 = availableFoods[Math.floor(Math.random() * availableFoods.length)] || DATA.getItemById('matcha-mochi');
-    const s1 = d1.sizes.medium;
-    const s2 = d2.sizes.small;
-    const addon = d1.hasMilk ? [{ id: 'cheese-foam', label: 'Sea Salt Cheese Foam', price: 9000 }] : [];
-    const d1Unit = s1.price + (addon[0] ? addon[0].price : 0);
-    const subtotal = d1Unit + s2.price;
+    const availableDrinks = DATA.MENU_ITEMS.filter((i) => DATA.getBasePrice(i) !== null && POS.isItemAvailable(i.id));
+    if (!availableDrinks.length) return showToast('Tidak ada minuman yang bisa dipesan');
+    const d1 = availableDrinks[Math.floor(Math.random() * availableDrinks.length)];
+    const d2 = availableDrinks.find((item) => item.id !== d1.id) || d1;
+    const s1 = d1.sizes[DATA.getDefaultSizeKey(d1)];
+    const s2 = d2.sizes[DATA.getDefaultSizeKey(d2)];
+    const subtotal = s1.price + s2.price;
 
     try {
       const order = await POS.createOrder({
@@ -509,7 +511,7 @@
         customer: { name: ['Alya', 'Raka', 'Kira', 'Mochi'][Math.floor(Math.random() * 4)], tier: 'Emerald Member', memberId: 'GG-M-8824' },
         items: [
           {
-            sku: `${d1.skuPrefix}-MED-ICE`,
+            sku: `${d1.skuPrefix}-${DATA.getDefaultSizeKey(d1).slice(0, 3).toUpperCase()}`,
             itemId: d1.id,
             name: d1.name,
             category: d1.categoryLabel,
@@ -517,17 +519,17 @@
             style: d1.styles[0].label,
             size: s1.label,
             volume: s1.volume,
-            milk: d1.hasMilk ? 'Oatside Oat' : null,
-            addons: addon,
-            sugar: 'Less Sugar',
-            ice: 'Normal',
-            note: 'Extra creamy foam please',
+            milk: null,
+            addons: [],
+            sugar: null,
+            ice: null,
+            note: '',
             qty: 1,
-            unitPrice: d1Unit,
-            lineTotal: d1Unit,
+            unitPrice: s1.price,
+            lineTotal: s1.price,
           },
           {
-            sku: `${d2.skuPrefix}-SM`,
+            sku: `${d2.skuPrefix}-${DATA.getDefaultSizeKey(d2).slice(0, 3).toUpperCase()}`,
             itemId: d2.id,
             name: d2.name,
             category: d2.categoryLabel,

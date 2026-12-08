@@ -1,6 +1,6 @@
 # PLATFORM-006 — Relay outbox: `outbox.add` + publish `seq` (sisi terbit)
 **Modul:** lapisan platform (`platform/outbox`) · **BP:** semua langkah yang memancarkan event (mis. BP-01.S2, BP-03.S2, BP-04.S6) · **Backlog:** F1-PLT-2
-· **Estimasi:** ≤1 hari agen · **Status:** Draft (review)
+· **Estimasi:** ≤1 hari agen · **Status:** Approved (#17)
 **Dependensi:** PLATFORM-001 (policy/GRANT `sys_relay`, uji atomik) · **Dibutuhkan oleh:** PLATFORM-007 (worker), PLATFORM-008 (SSE), G1-4
 **Konteks (≤5):** `CLAUDE.md`, `adr/0001-outbox-relay-event-rules.md` (+Amandemen 1), `ARCHITECTURE.md` §5–6, `ERD.md` §4, `PLATFORM-001.md`.
 
@@ -15,7 +15,7 @@ belakangan, agar handler dan layar realtime menerima semua event tepat sekali pe
   `OutletModuleEnabled`. Konteks punya outlet dan `outletId` berbeda → galat sebelum commit; sama → diterima. Outlet eksplisit tetap dibatasi
   RLS tenant (outlet tenant lain tidak bisa dirujuk karena pemanggil memperolehnya lewat `withTenant`). Tiga insert langsung yang ada
   (provisioning, buka shift, order tunai) dipindah ke `outbox.add`. Test sumber (pola `MINT_ALLOWED`) gagal bila `insert(outboxEvent)` ada di luar `platform/outbox/`.
-- **Relay tunggal** di proses API, koneksi login `sys_relay` (pool sendiri, env `DATABASE_URL_RELAY`). Per siklus, satu transaksi:
+- **Relay tunggal** di proses API, koneksi login `sys_relay` (pool sendiri, env `SYS_RELAY_DATABASE_URL`, nama yang sudah ada di `.env.example`). Per siklus, satu transaksi:
   `pg_try_advisory_xact_lock(<kunci relay>)` (gagal → lewati siklus) → ambil ≤100 event `seq IS NULL` urut `occurred_at, id` → isi
   `seq = nextval` berurutan + `published_at` → untuk setiap (event, handler terdaftar) `boss.send(<queue handler>, {eventId, tenantId},
   { db: <tx relay> })` → commit. Galat di langkah mana pun → rollback seluruh batch, dicoba siklus berikutnya.
@@ -58,7 +58,7 @@ belakangan, agar handler dan layar realtime menerima semua event tepat sekali pe
 |---|---|---|
 | BE · PR tunggal (±295 baris non-test) | Registry event di contracts (±60), `outbox.add` + `outletId` eksplisit + penanda bangun pasca-commit di `withTenant` (±70), `RelayWaker` + relay + poll + lock (±125), registry handler + `RelayPublished` (±20), pindah 3 pemanggil (±20), test AC1–6 | `packages/contracts/src/events/`, `apps/api/src/platform/outbox/`, `apps/api/src/platform/tenancy/with-tenant.ts`, 3 file `application/` pemanggil |
 | FE | — | — |
-| DevOps (±20 baris) | `DATABASE_URL_RELAY` (login `sys_relay`) di `.env.example`, compose, secret CI | `.env.example`, `infra/home-server/compose.yml`, `.github/` |
+| DevOps (±20 baris) | `SYS_RELAY_DATABASE_URL` (login `sys_relay`; sudah ada di `.env.example`) di compose dan secret CI | `.env.example`, `infra/home-server/compose.yml`, `.github/` |
 
 **Di luar scope:** worker/handler, `processed_event`, role `sys_boss`, pembuatan queue (PLATFORM-007); push SSE (PLATFORM-008); daftar pendengar
 dan matrix (PLATFORM-009); pembersihan event lama.

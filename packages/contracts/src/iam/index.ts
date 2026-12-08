@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
 import { TimestampSchema } from '../common/http.js';
+import { OutletTimezoneSchema } from './outlet.js';
+
+// CORE_IAM-004: buat outlet + event `OutletCreated` (`OutletTimezoneSchema` pindah ke sana, tetap diekspor di sini).
+export * from './outlet.js';
 
 // CORE_IAM-001. Header `Authorization: Device <token>` (perangkat) atau `Bearer <accessToken>` (PIN).
 export const AUTH_SCHEME = { device: 'Device', bearer: 'Bearer' } as const;
@@ -11,9 +15,6 @@ export const PERMISSION = {
   posOrderCreate: 'pos.order.create',
   posPaymentCash: 'pos.payment.cash',
 } as const;
-
-/** Zona waktu outlet (ERD `iam.outlet.timezone`): WIB/WITA/WIT. */
-export const OutletTimezoneSchema = z.enum(['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura']);
 
 /**
  * `GET /pos/staff`: staf aktif ber-PIN yang ditugaskan ke outlet perangkat, plus identitas outlet perangkat

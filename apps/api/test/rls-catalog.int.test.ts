@@ -256,6 +256,71 @@ describe('AC1 katalog RLS (rls-catalog)', () => {
   });
 });
 
+describe('katalog policy & hak sys_fn (CORE_IAM-004 AC3, ADR-002 Adendum 2)', () => {
+  it('policy TO sys_fn persis daftar ber-review (provisioning + resolver kode tenant)', async () => {
+    const { rows } = await admin.query<{ p: string }>(
+      `select pp.schemaname || '.' || pp.tablename || ':' || pp.policyname || ':' || pp.cmd as p
+         from pg_policies pp where 'sys_fn' = any(pp.roles) order by 1`,
+    );
+    expect(rows.map((r) => r.p)).toEqual([
+      'platform.account:account_provision_insert:INSERT',
+      'platform.account:account_provision_read:SELECT',
+      'platform.audit_log:provision_audit_insert:INSERT',
+      'platform.audit_log:provision_audit_read:SELECT',
+      'platform.audit_log:resolve_audit_insert:INSERT',
+      'platform.audit_log:resolve_audit_read:SELECT',
+      'platform.audit_log:sentinel_audit_insert:INSERT',
+      'platform.platform_setting:provisioning_setting_read:SELECT',
+      'platform.platform_setting:resolve_setting_read:SELECT',
+      'platform.subscription:subscription_provision:INSERT',
+      'platform.tenant:tenant_provision:INSERT',
+      'platform.tenant:tenant_resolve_read:SELECT',
+      'platform.user_tenant_membership:membership_provision:INSERT',
+    ]);
+  });
+
+  it('predikat policy resolver sempit: baca hanya tenant.resolve, setelan hanya kuncinya, UUID nol hanya sentinel', async () => {
+    const { rows } = await admin.query<{ name: string; qual: string | null; chk: string | null }>(
+      `select policyname as name, qual, with_check as chk from pg_policies
+        where policyname in ('resolve_audit_read', 'resolve_setting_read', 'sentinel_audit_insert')
+        order by 1`,
+    );
+    expect(rows).toEqual([
+      { name: 'resolve_audit_read', qual: "(action = 'tenant.resolve'::text)", chk: null },
+      { name: 'resolve_setting_read', qual: "(key = 'cli.resolve_max_per_hour'::text)", chk: null },
+      {
+        name: 'sentinel_audit_insert',
+        qual: null,
+        chk:
+          "((tenant_id = '00000000-0000-0000-0000-000000000000'::uuid) AND (action = 'tenant.resolve'::text) " +
+          "AND (actor_label = 'platform-cli'::text))",
+      },
+    ]);
+  });
+
+  it('resolve_tenant_code: SECURITY DEFINER milik sys_fn, search_path terkunci, EXECUTE hanya app', async () => {
+    const fn = 'platform.resolve_tenant_code(text)';
+    const { rows } = await admin.query(
+      `select p.prosecdef as secdef, pg_get_userbyid(p.proowner) as owner, p.proconfig as config
+         from pg_proc p where p.oid = $1::regprocedure`,
+      [fn],
+    );
+    expect(rows).toEqual([
+      { secdef: true, owner: 'sys_fn', config: ['search_path=pg_catalog, platform'] },
+    ]);
+    const { rows: exec } = await admin.query<{ r: string; ok: boolean }>(
+      `select r, has_function_privilege(r, $1, 'EXECUTE') as ok
+         from unnest(array['app', 'sys_relay', 'migrator']) r order by 1`,
+      [fn],
+    );
+    expect(exec).toEqual([
+      { r: 'app', ok: true },
+      { r: 'migrator', ok: false },
+      { r: 'sys_relay', ok: false },
+    ]);
+  });
+});
+
 describe('pagar hak & policy tambahan (review supervisor PLATFORM-001)', () => {
   it('M4: hak sys_relay di schema pgboss persis USAGE, SELECT version/queue, INSERT + SELECT(id) job/job_common', async () => {
     const { rows: tablePrivs } = await admin.query<{ rel: string; priv: string }>(
@@ -412,8 +477,28 @@ describe('pagar hak & policy tambahan (review supervisor PLATFORM-001)', () => {
         where (select oid from pg_roles where rolname = 'migrator') = any(p.polroles)
         order by 1`,
     );
-    expect(rows.map((r) => r.fqn)).toEqual(['platform.platform_setting', 'platform.tenant']);
-    expect(rows.filter((r) => r.has_tenant || !ALLOWLIST.includes(r.fqn))).toEqual([]);
+    // Pengecualian ber-review (Adendum 3 A.2, supervisor): migrator membaca HANYA baris audit sentinel UUID nol.
+    const SENTINEL = 'platform.audit_log';
+    expect(rows.map((r) => r.fqn)).toEqual([
+      SENTINEL,
+      'platform.platform_setting',
+      'platform.tenant',
+    ]);
+    expect(
+      rows.filter((r) => r.fqn !== SENTINEL && (r.has_tenant || !ALLOWLIST.includes(r.fqn))),
+    ).toEqual([]);
+    const { rows: sentinel } = await admin.query(
+      `select policyname, cmd, roles::text[] as roles, qual from pg_policies
+        where schemaname = 'platform' and tablename = 'audit_log' and 'migrator' = any(roles)`,
+    );
+    expect(sentinel).toEqual([
+      {
+        policyname: 'audit_sentinel_read',
+        cmd: 'SELECT',
+        roles: ['migrator'],
+        qual: "(tenant_id = '00000000-0000-0000-0000-000000000000'::uuid)",
+      },
+    ]);
   });
 
   it('M8: role runtime (app, sys_relay, sys_fn, sys_boss) tanpa UPDATE/DELETE/TRUNCATE pada tabel append-only', async () => {

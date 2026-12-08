@@ -1,0 +1,87 @@
+# CORE_IAM-005 — Login backoffice (akun global), pilih tenant, kunci akun, sesi backoffice
+**Modul:** CORE_IAM + lapisan platform (`platform/account`, `platform/auth`) · **BP:** BP-01.S5; BR-01-9, BR-01-13 · **Backlog:** G1-2a
+· **Estimasi:** ≤1 hari agen · **Status:** Draft (review)
+**Dependensi:** PLATFORM-004 (akun + keanggotaan), PLATFORM-005 (`auth_session`, rotasi), PLATFORM-011 (`audit.record`), CORE_IAM-003
+(`UserStatusPort`); baru **Ready** setelah ADR-002 Adendum 3 (r2, butir 2 + 4–9) disetujui · **Dibutuhkan oleh:** CORE_IAM-006/007/008/009,
+CORE_POS-005/006, CORE_SHIFT-002, CORE_CATALOG-002 (semua layar backoffice)
+**Konteks (≤5):** `CLAUDE.md`, `BP-01`, `ERD.md` §3–5, `adr/0002-security-definer-functions.md` (Adendum 3), `PLATFORM-005.md`.
+
+**User story:** Sebagai Owner, saya masuk ke backoffice dari HP/tablet dengan email dan kata sandi, memilih brand bila punya lebih dari satu,
+dan tetap masuk selama beberapa hari, sementara tebakan kata sandi berulang mengunci akun.
+
+## Aturan
+- **Akses `platform.account` dan `platform.account_login_grant` hanya lewat fungsi `sys_fn`** (Adendum 3 butir 5–7, 9; `search_path` terkunci,
+  EXECUTE hanya `app`, pemanggil hanya `platform/account/`), masing-masing **satu statement autocommit** tanpa konteks tenant:
+  `account_login_lookup(email) → {ok, challengeId?, passwordHash?}` — hash + challenge (sekali pakai, 60 dtk) **hanya** untuk akun `active` yang
+  tidak terkunci, dan `failed_login_count` dinaikkan **sebelum** hash keluar (hitungan pesimis); email tak dikenal, `disabled`, atau terkunci →
+  `{ok:false}` tanpa menaikkan hitungan · `account_login_record(challengeId, success) → {ok, mustChangePassword, tokenVersion, memberships[],
+  ticketJti?}` — akun diambil dari challenge yang dikonsumsi atomik, bukan dari argumen; challenge tak sah/terpakai/kedaluwarsa → `{ok:false}` ·
+  `account_ticket_redeem(jti, aid) → {ok, tokenVersion, memberships[], email, nextJti?}` (tiket sekali pakai, ditolak bila `tokenVersion`
+  berubah; `nextJti` = tiket pengganti untuk 422 ganti sandi wajib, CORE_IAM-006, dengan `expires_at` **sama dengan tiket asal** — rantai tiket
+  tidak pernah memperpanjang batas 5 mnt sejak login) · `account_auth_state(accountId) → {status, tokenVersion, email}` (refresh, ganti sandi
+  sukarela). `email` hanya dikembalikan untuk akun yang sudah terbukti (tiket sah atau Bearer backoffice), tidak pernah dari `lookup`, dan tidak
+  pernah dicatat mentah di log (log memakai HMAC). Tidak ada fungsi yang mengembalikan keanggotaan dari `accountId` mentah.
+- **Urutan `POST /auth/login`:** email di-trim + huruf kecil, sandi dinormalisasi NFC (CORE_IAM-006) → lookup → `ok:false` → argon2id terhadap
+  hash tiruan (waktu setara) → **401 `INVALID_CREDENTIALS`** · argon2id → record. Sukses me-reset hitungan. Gagal: bila hitungan mencapai
+  `auth.password_max_attempts` (default 10) → `login_locked_until` = now + `auth.password_lock_minutes` (default 15), hitungan direset, audit
+  `auth.password_locked` (`tenant_id` UUID nol, `entity` = account) — kunci + audit hanya oleh UPDATE yang benar-benar mengisi kunci, jadi
+  percobaan paralel mengunci tepat sekali. Percobaan saat terkunci tidak memperpanjang kunci.
+- **Respons seragam (Adendum 3 butir 8):** email tak dikenal, sandi salah, akun terkunci, akun `disabled` → semua 401 `INVALID_CREDENTIALS`
+  dengan body identik, pesan "Email atau kata sandi salah. Setelah beberapa kali gagal, akun dikunci sementara." **Tanpa 423.** Akun Owner yang
+  terkunci dipulihkan menunggu kunci habis atau lewat operator (CORE_IAM-008).
+- **Log aplikasi (butir 7c):** setiap gagal login → satu baris log `auth.login_failed` berisi IP, `HMAC-SHA256(email ternormalisasi,
+  LOGIN_LOG_HMAC_KEY)`, alasan internal (`unknown`/`bad_password`/`locked`/`disabled`/`bad_challenge`), id permintaan; tanpa email mentah, sandi, atau hash.
+- **Hasil login:** `mustChangePassword` → 403 `PASSWORD_CHANGE_REQUIRED {changeTicket}` tanpa token · 0 keanggotaan `active` → 403
+  `NO_ACTIVE_MEMBERSHIP` · 1 → sesi langsung · >1 → 200 `{next: 'select_tenant', loginTicket, tenants}`. Tiket (`changeTicket`/`loginTicket`) =
+  JWT `{typ: 'login_ticket', aid, tokenVersion, jti}` 5 mnt, `jti` dari `ticketJti`; ditolak sebagai Bearer di endpoint mana pun.
+  `POST /auth/select-tenant` memanggil `account_ticket_redeem` (tiket terkonsumsi walau hasilnya 403); `tenantId` body hanya pemilih di antara
+  `memberships` → bukan anggota 403 `NOT_A_MEMBER`. Tenant `suspended` tetap boleh masuk (backoffice hanya-baca, BR-01-13, per endpoint tulis).
+- **Konteks tenant:** `forLogin(account: AuthenticatedAccount, tenantId)` di `platform/auth` (masuk `MINT_ALLOWED`); `AuthenticatedAccount` tipe
+  bermerek yang konstruktornya hanya di parser `platform/account` atas keluaran `record(…, true)` atau `ticket_redeem`. Dalam `withTenant(forLogin)`:
+  baca `iam.user` keanggotaan itu (harus `active`; staf nonaktif = bukan keanggotaan aktif), tulis `auth_session`, audit `auth.backoffice_login`.
+- **Token:** access JWT 15 mnt `{kind: 'backoffice', sub: userId, tid, aid}` tanpa `oid`/`did`; AuthGuard memanggil `UserStatusPort` (aktif
+  saja, tanpa outlet). Izin outlet dicek per endpoint lewat `CoreIam.hasPermission(tx, userId, outletId, perm)`. Refresh token = JWT bertanda
+  tangan `{typ: 'refresh', kind: 'backoffice', tid, sid}` + `jti` acak 32 byte; server menyimpan SHA-256 seluruh token (`auth_session`
+  `kind=backoffice`, `device_id` kosong, `account_id`, `account_token_version`). Rotasi, masa tenggang sekali pakai, deteksi pakai ulang,
+  commit-dulu-baru-401 = PLATFORM-005; masa diam `auth.backoffice_refresh_idle_hours` (168), umur maks `auth.backoffice_session_max_hours` (720).
+  Refresh juga memanggil `account_auth_state`: akun `disabled` atau `tokenVersion` berubah → family `revoked`, 401.
+- Token backoffice ditolak endpoint POS (`kind` ≠ `pos_pin`) dan sebaliknya.
+
+## Acceptance criteria
+| # | Given / When / Then | Test |
+|---|---|---|
+| AC1 | **Given** akun `rina@kota.id` (fixture) anggota aktif A → user Rina **When** `POST /auth/login {email: ' Rina@Kota.id', password}` **Then** 200 access token (`kind=backoffice, sub=Rina, tid=A`, +15 mnt) + refresh token, audit `auth.backoffice_login`, `failed_login_count` 0; `GET /bo/me` → tenant A, outlet SNP & KMG + izin per outlet. Sandi salah, email tak dikenal, akun `disabled`, akun terkunci → 401 body identik (byte sama); keempatnya memanggil argon2id (spy); log `auth.login_failed` memuat HMAC email dan IP, tidak memuat email mentah/sandi | `bo-login.success`, `bo-login.enumeration` |
+| AC2 | **Given** `auth.password_max_attempts=3`, `auth.password_lock_minutes=5` (non-default) **When** 3× salah **Then** 401 ×3, `login_locked_until` ≈ now + 5 mnt (±2 dtk, dibaca lewat koneksi admin harness test — `platform.account` tidak punya policy untuk `migrator`), 1 audit `auth.password_locked` ber-UUID nol: `app` dengan `set_config('app.tenant_id', …)` UUID nol dalam 3 ejaan (huruf kecil, huruf besar, `{…}`) membaca 0 baris dan INSERT-nya ditolak, `migrator` membacanya lewat policy sentinel, `sys_fn` tidak bisa INSERT action di luar daftar (Adendum 3 butir 2d); sandi benar saat terkunci → 401 dan `login_locked_until` tidak berubah. Waktu tanpa jam palsu: test mengisi `login_locked_until` langsung lewat koneksi admin harness test — now + 1 dtk → sandi benar 401; now − 1 dtk → 200. 5 percobaan salah paralel dari hitungan 0 → kunci tepat sekali, 1 audit | `bo-login.lockout` |
+| AC3 | **Bukti `success` diikat DB.** `record` dengan challenge tak dikenal / sudah dikonsumsi / > 60 dtk → `{ok:false}` tanpa keanggotaan; `lookup` lalu tanpa `record` → hitungan tetap +1. **Given** akun `must_change_password` **Then** 403 `PASSWORD_CHANGE_REQUIRED` tanpa token; tiket sebagai Bearer `/bo/me` → 401. **Given** akun anggota A dan C **When** login **Then** `select_tenant` [A, C]; pilih C → token `tid=C`; tiket yang sama dipakai lagi → 401; pilih B (bukan anggota) → 403 `NOT_A_MEMBER`; keanggotaan C dicabut sebelum memilih → 403; tiket > 5 mnt atau `token_version` naik → 401; `email` tidak pernah ada di keluaran `lookup`/`record` dan tidak muncul mentah di log (spy logger); tanpa keanggotaan aktif → 403 `NO_ACTIVE_MEMBERSHIP` | `bo-login.grant`, `bo-login.must-change`, `bo-login.select-tenant` |
+| AC4 | **Isolasi & sesi.** **Given** sesi Rina di A **When** `POST /auth/refresh` (tanpa header `Device`) **Then** rotasi + pakai ulang sesuai PLATFORM-005; masa diam 1 j (non-default) → refresh pada 1 j + 1 dtk → 401; `account.token_version` dinaikkan → 401, family `revoked` (cek dari koneksi lain). `UPDATE auth_session SET account_id/account_token_version` → ditolak trigger; INSERT `backoffice` ber-`device_id` → ditolak CHECK. Token A ke `/bo/me` hanya data A; `withTenant(A)` tidak melihat `auth_session` C; token backoffice ke `POST /pos/orders` → 401, token PIN ke `/bo/me` → 401. Fungsi `account_*`: pemilik `sys_fn`, EXECUTE hanya `app`, dipanggil hanya dari `platform/account/`; konstruktor `AuthenticatedAccount` hanya di `platform/account/` | `bo-session.refresh`, `bo-session.tenant-isolation`, `rls-catalog.int.test.ts`, `tenant-context-sources.test.ts` |
+| AC5 | **Given** `/backoffice/login` di Chrome Android (tablet + HP) dan Safari iPad **When** login sukses **Then** masuk shell backoffice (nama brand, pemilih outlet, Keluar) dengan halaman awal kosong "Dasbor hari ini"; 401 → satu pesan seragam (tanpa info kunci/sisa percobaan); >1 brand → daftar pilih; 401 saat refresh → kembali ke login. Smoke di `Galaxy Tab S4 landscape`, `iPad (gen 7) landscape`, `Pixel 7` | `e2e/bo-login.spec.ts` |
+
+## Sketsa kontrak (`packages/contracts/src/iam/backoffice.ts`, `common/http.ts`)
+| Endpoint | Request (Zod strict) | Respons |
+|---|---|---|
+| `POST /auth/login` | `{ email: email ≤254, password: string 1–128 }` | 200 `{ next: 'session', accessToken, expiresIn: 900, refreshToken, refreshExpiresAt }` \| `{ next: 'select_tenant', loginTicket, tenants: [{ tenantId, name }] }` · 401 `INVALID_CREDENTIALS` · 403 `PASSWORD_CHANGE_REQUIRED {changeTicket}` / `NO_ACTIVE_MEMBERSHIP` |
+| `POST /auth/select-tenant` | `{ loginTicket, tenantId: uuid }` | 200 sesi · 401 tiket tidak sah/terpakai · 403 `NOT_A_MEMBER` |
+| `POST /auth/refresh`, `POST /auth/logout` (tanpa `Device`) | `{ refreshToken }` | PLATFORM-005 |
+| `GET /bo/me` · Bearer backoffice | — | `{ user: {id, displayName}, account: {email}, tenant: {id, name, status}, outlets: [{ id, code, name, status, roleCode, permissions: string[] }] }` |
+`ERROR_STATUS` tambah: `PASSWORD_CHANGE_REQUIRED` 403, `NO_ACTIVE_MEMBERSHIP` 403, `NOT_A_MEMBER` 403. Tanpa event outbox.
+
+## Dampak data
+| Tabel | Baca / tulis | Level |
+|---|---|---|
+| platform.account (+`failed_login_count`, `login_locked_until`, `token_version`, `password_changed_at`) | lewat fungsi `sys_fn` + policy/GRANT kolom sempit | platform |
+| platform.account_login_grant (baru: challenge/tiket sekali pakai; tanpa `tenant_id`, allowlist K11; `app` tanpa GRANT) | tulis/konsumsi lewat fungsi | platform |
+| platform.user_tenant_membership, tenant | baca lewat fungsi | tenant / platform |
+| iam.auth_session (+`account_id`, `account_token_version`; CHECK + trigger kolom-tak-berubah ERD §4) | tulis | tenant |
+| iam.user, user_outlet_role, role_permission, outlet | baca (`/bo/me`) | tenant |
+| platform.platform_setting (4 kunci `auth.password_*`/`auth.backoffice_*`, baris default di migrasi), audit_log | baca / tulis | platform / tenant |
+
+## Pembagian tugas
+| Peran | Tugas | Area file |
+|---|---|---|
+| BE · PR 1 (±400 baris non-test) | Migrasi kolom + `account_login_grant` + 4 fungsi + policy/GRANT + setelan + CHECK/trigger `auth_session` (±150), `AuthenticatedAccount` + `forLogin` (±25), use case login/select + log gagal (±90), refresh backoffice di `SessionService` (±40), AuthGuard `kind` + `/bo/me` (±50), kontrak (±45), test AC1–4 | `apps/api/drizzle/`, `apps/api/src/platform/{account,auth,tenancy}/`, `apps/api/src/modules/core-iam/`, `packages/contracts/src/{iam,common}/` |
+| FE · PR 2 (±300 baris non-test) | `/backoffice/login`, pilih brand, shell + guard + pemilih outlet, klien sesi (access di memori, refresh di IndexedDB, single-flight), MSW, smoke AC5 | `apps/staff/src/routes/backoffice/`, `apps/staff/src/features/backoffice-auth/`, `apps/staff/src/mocks/`, `apps/staff/e2e/` |
+| DevOps (±20 baris) | Aturan rate limiting Cloudflare (paket gratis: 1 aturan, periode 10 dtk) untuk `/api/auth/login` + `/api/auth/select-tenant` per IP; rahasia `LOGIN_LOG_HMAC_KEY` di `.env.example` + runbook | `infra/home-server/README.md`, `.env.example` |
+| QA | Enumerasi email (waktu & isi respons, termasuk akun terkunci/nonaktif), brute force paralel, challenge/tiket dipakai ulang/kedaluwarsa/dipalsukan, `record(true)` tanpa `lookup`, pilih tenant bukan anggota, token lintas `kind`, email mentah di log | `tests/security/` |
+
+**Di luar scope:** ganti kata sandi + kebijakan sandi (CORE_IAM-006), lupa sandi via email (pasca-pilot; Fase 1 lewat operator CORE_IAM-008),
+MFA, undang akun backoffice untuk staf, dasbor (F1-REP-1), pembersihan `account_login_grant` kedaluwarsa (job F1-PLT-8).

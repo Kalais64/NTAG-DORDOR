@@ -22,6 +22,8 @@ import { IdempotencyNestInterceptor } from './idempotency/idempotency.nest.js';
 import { OutboxWorkerHost, discoverOutboxHandlers } from './jobs/index.js';
 import { InProcessRelayWaker, OutboxHandlerRegistry, OutboxRelayHost } from './outbox/index.js';
 import { PlatformSettings } from './settings/platform-settings.js';
+import { SSE_OPTIONS, SseController, SseHub, DEFAULT_SSE_OPTIONS } from './sse/index.js';
+import type { SseOptions } from './sse/index.js';
 import { TenantDb } from './tenancy/with-tenant.js';
 
 /**
@@ -33,6 +35,8 @@ export const PG_POOL = Symbol('PG_POOL');
 export interface PlatformOptions {
   /** Test: jam palsu. */
   clock?: Clock;
+  /** Test: heartbeat SSE lebih pendek, dsb. (produksi = aturan sistem `DEFAULT_SSE_OPTIONS`). */
+  sse?: Partial<SseOptions>;
   /** Modul yang dirangkai akar komposisi (`app.module.ts`), mis. CoreDeviceModule penyedia `DeviceStatusPort`. */
   imports?: NonNullable<DynamicModule['imports']>;
 }
@@ -53,7 +57,7 @@ export class PlatformModule implements OnApplicationShutdown {
     return {
       module: PlatformModule,
       imports: [DiscoveryModule, ...(options.imports ?? [])],
-      controllers: [HealthController],
+      controllers: [HealthController, SseController],
       providers: [
         { provide: API_CONFIG, useValue: config },
         { provide: CLOCK, useValue: clock },
@@ -94,6 +98,16 @@ export class PlatformModule implements OnApplicationShutdown {
           inject: [TenantDb, OutboxHandlerRegistry, DiscoveryService, MetadataScanner],
         },
         { provide: PlatformSettings, useValue: new PlatformSettings(clock) },
+        { provide: SSE_OPTIONS, useValue: { ...DEFAULT_SSE_OPTIONS, ...options.sse } },
+        {
+          provide: SseHub,
+          useFactory: (relay: OutboxRelayHost) => {
+            const hub = new SseHub();
+            relay.onPublished(hub.publish);
+            return hub;
+          },
+          inject: [OutboxRelayHost],
+        },
         { provide: TokenService, useValue: new TokenService(config.keyring, clock) },
         {
           provide: IdempotencyInterceptor,

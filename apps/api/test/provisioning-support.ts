@@ -4,8 +4,9 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 
 import { runCli } from '../src/cli.js';
+import type { CliDeps } from '../src/cli.js';
 import { forSeed } from '../src/platform/tenancy/for-seed.js';
-import type { TenantDb } from '../src/platform/tenancy/with-tenant.js';
+import type { Db, TenantDb } from '../src/platform/tenancy/with-tenant.js';
 import { seedE1 } from '../src/seed/e1.js';
 import { sqlState } from './support.js';
 import type { Harness } from './support.js';
@@ -29,21 +30,39 @@ export const validArgs = (code: string, email = `${code.toLowerCase()}@contoh.id
   note: 'pilot',
 });
 
-export async function cli(tenantDb: TenantDb, args: CliArgs): Promise<CliRun> {
+/** `provision:tenant` tidak memakai pool tanpa konteks (resolver); akses = galat test yang jelas. */
+const NO_DB = new Proxy(
+  {},
+  {
+    get() {
+      throw new Error('provision:tenant tidak boleh memakai db tanpa konteks');
+    },
+  },
+) as unknown as Db;
+
+/** Jalankan satu perintah CLI dengan stdout/stderr tertangkap. */
+export async function runCommand(
+  deps: CliDeps,
+  command: string,
+  args: Record<string, string>,
+): Promise<CliRun> {
   const out: string[] = [];
   const err: string[] = [];
-  const argv = ['provision:tenant', ...Object.entries(args).flatMap(([k, v]) => [`--${k}`, v])];
-  const exit = await runCli(argv, tenantDb, {
+  const argv = [command, ...Object.entries(args).flatMap(([k, v]) => [`--${k}`, v])];
+  const exit = await runCli(argv, deps, {
     out: (l) => out.push(l),
     err: (l) => err.push(l),
   });
-  const stdout = out.join('\n');
   return {
     exit,
-    stdout,
+    stdout: out.join('\n'),
     stderr: err.join('\n'),
     result: out[0] ? (JSON.parse(out[0]) as Record<string, unknown>) : undefined,
   };
+}
+
+export function cli(tenantDb: TenantDb, args: CliArgs): Promise<CliRun> {
+  return runCommand({ tenantDb, db: NO_DB }, 'provision:tenant', args);
 }
 
 export interface FnArgs {

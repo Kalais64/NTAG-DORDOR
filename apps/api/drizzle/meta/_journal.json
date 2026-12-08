@@ -78,6 +78,34 @@
       "when": 1796678075139,
       "tag": "0010_processed_event_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796712289632,
+      "tag": "0011_auth_session_guard_strict",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796712753879,
+      "tag": "0012_tenant_id_not_nil",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796712754216,
+      "tag": "0013_resolve_tenant_code",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796714190224,
+      "tag": "0014_sse_setting_defaults",
+      "breakpoints": true
     }
   ]
 }

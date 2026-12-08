@@ -290,7 +290,9 @@ describe('provision-tenant.tenant-isolation (AC3)', () => {
       'select id from device.device',
       'select password_hash from platform.account',
       `update platform.tenant set name = 'x' where id = '${A}'`,
-      'select id from platform.tenant',
+      // CORE_IAM-004: sys_fn kini boleh SELECT (id, code) tenant (resolver kode); kolom lain tetap ditolak.
+      'select name from platform.tenant',
+      'select status from platform.tenant',
       'select id from platform.subscription',
     ];
     const { rows: pos } = await admin.query(
@@ -299,6 +301,7 @@ describe('provision-tenant.tenant-isolation (AC3)', () => {
     if ((pos[0] as { present: boolean }).present) denied.push('select id from pos."order"');
     for (const q of denied)
       expect({ q, state: (await asSysFn(admin, q)).state }).toEqual({ q, state: '42501' });
+    expect((await asSysFn(admin, 'select id, code from platform.tenant')).state).toBeUndefined();
   });
 
   it('setelah provisioning C: withTenant(C) tidak melihat A/B dan withTenant(A) tidak melihat C', async () => {

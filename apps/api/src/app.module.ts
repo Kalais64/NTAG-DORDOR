@@ -21,6 +21,7 @@ export function appModule(
 ): DynamicModule {
   return PlatformModule.forRoot(config, {
     clock: options.clock,
+    sse: options.sse,
     imports: [...ERP_MODULES, ...(options.extraImports ?? [])],
   });
 }

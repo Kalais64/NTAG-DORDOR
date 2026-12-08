@@ -5,6 +5,7 @@ import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { uuidv7 } from '../src/platform/db/uuidv7.js';
+import { DLQ_RETENTION_SECONDS } from '../src/platform/jobs/index.js';
 import type { OutboxWorkerHost } from '../src/platform/jobs/index.js';
 import { OutboxHandlerRegistry } from '../src/platform/outbox/index.js';
 import { A, startHarness } from './support.js';
@@ -117,5 +118,43 @@ describe('AC2 galat permanen (worker.permanent-error)', () => {
     expect(line).toBeDefined();
     expect(log.mock.calls.map((a) => String(a[0])).filter((m) => m.includes('PALSU'))).toEqual([]);
     expect(strict.attempts).toBe(0);
+  });
+
+  it.each([
+    ['nil', '00000000-0000-0000-0000-000000000000'],
+    ['max', 'ffffffff-ffff-ffff-ffff-ffffffffffff'],
+  ])(
+    'tenantId job UUID %s (lolos z.uuid, ditolak konteks tenant) → DLQ 1 percobaan',
+    async (_, tenantId) => {
+      const eventId = await addShiftOpened(h, A);
+      await relay.boss.send(STRICT, { eventId, tenantId });
+      const c = await waitFor(
+        () => counts(admin, eventId, STRICT),
+        (x) => x.dlq === 1,
+      );
+      expect(c).toMatchObject({ effects: 0, processed: 0, dlq: 1 });
+      expect(await retryCount(STRICT, eventId)).toEqual([{ retry_count: 0, state: 'failed' }]);
+      expect(strict.attempts).toBe(0);
+      const line = log.mock.calls.map((a) => String(a[0])).find((m) => m.includes(eventId));
+      expect(line).toMatch(/galat permanen.*tenantId job/);
+    },
+  );
+
+  it('job DLQ disimpan DLQ_RETENTION_SECONDS (bukan bawaan pg-boss 14 hari)', async () => {
+    const eventId = await addShiftOpened(h, A);
+    await relay.boss.send(REJECT, { eventId, tenantId: A.tenant });
+    await waitFor(
+      () => counts(admin, eventId, REJECT),
+      (x) => x.dlq === 1,
+    );
+    const { rows } = await admin.query<{ queue: number; job: number }>(
+      `select q.retention_seconds as queue,
+              extract(epoch from j.keep_until - j.created_on)::int as job
+         from pgboss.queue q join pgboss.job j on j.name = q.name
+        where q.name = $1 and j.data->>'eventId' = $2`,
+      [`${REJECT}.dlq`, eventId],
+    );
+    expect(DLQ_RETENTION_SECONDS).toBe(365 * 24 * 3600);
+    expect(rows).toEqual([{ queue: DLQ_RETENTION_SECONDS, job: DLQ_RETENTION_SECONDS }]);
   });
 });

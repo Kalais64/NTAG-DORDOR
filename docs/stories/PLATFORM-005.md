@@ -1,6 +1,6 @@
 # PLATFORM-005 — Refresh token berotasi + deteksi pakai ulang (sesi PIN POS)
 **Modul:** lapisan platform (`platform/auth`) + CORE_IAM (`iam.auth_session`) · **BP:** BP-03.S1; BR-01-9, BR-01-11 · **Backlog:** F1-PLT-1
-· **Estimasi:** ≤1 hari agen · **Status:** Draft (review)
+· **Estimasi:** ≤1 hari agen · **Status:** Approved (#17)
 **Dependensi:** CORE_IAM-001 (token, AuthGuard), CORE_IAM-003 (`UserStatusPort`), PLATFORM-011 (`audit.record`; action `auth.refresh_reuse` didaftarkan di sini) · **Dibutuhkan oleh:** PLATFORM-008 (SSE sambung ulang), G1-2 (sesi backoffice)
 **Konteks (≤5):** `CLAUDE.md`, `ARCHITECTURE.md` §5, `ERD.md` §3–5, `CORE_IAM-001.md`, `CORE_IAM-003.md`.
 
@@ -18,7 +18,7 @@ sementara refresh token yang dicuri atau dipakai ulang langsung mematikan sesi.
   Okta [1]) → dianggap kirim ulang jaringan: `UPDATE … SET grace_used = true WHERE id = ? AND status = rotated AND NOT grace_used RETURNING`
   (atomik), lalu terbit token saudara di family yang sama. Satu token `rotated` memberi pengganti **paling banyak satu kali**.
 - **Pakai ulang:** token `rotated` di luar masa tenggang, **atau** pemakaian kedua dalam masa tenggang (`grace_used` sudah true / UPDATE 0
-  baris) → **seluruh family `revoked`**, audit `auth.refresh_reuse` (aktor user, `device_id`), 401 `UNAUTHENTICATED`.
+  baris) → **seluruh family `revoked`**, audit `auth.refresh_reuse` (aktor = perangkat pengirim `device_id`; entity = `iam.user` pemilik sesi), 401 `UNAUTHENTICATED`.
 - **Commit dulu, baru 401:** use case mengembalikan hasil `{ kind: 'reuse_detected' }` (bukan `throw`), sehingga transaksi `withTenant` yang
   mencabut family + menulis audit **di-commit lebih dulu**; controller baru membalas 401 sesudahnya. `throw` di dalam callback `withTenant`
   dilarang untuk jalur ini (rollback membatalkan pencabutan). Pola yang sama untuk pencabutan karena staf nonaktif.
