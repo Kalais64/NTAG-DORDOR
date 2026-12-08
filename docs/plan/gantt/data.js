@@ -6,8 +6,8 @@
 window.SEDUHIN_GANTT = {
   updated: '2026-12-09 00:30',
   // Checkpoint terakhir yang SELESAI (merge ke chore) + yang sedang dikerjakan — dibaca di header Gantt.
-  lastStep: 'Fondasi platform selesai: login tetap aktif (refresh token), kotak surat antarmodul + pekerja latar, kabar realtime ke kasir (SSE), saklar modul per outlet, catatan audit (PLATFORM-005..009, 011); buat outlet lewat CLI (CORE_IAM-004); uji keamanan QA lulus (#37); daftar izin bagian 1 (#45); amandemen ADR login (#54)',
-  nextSteps: 'Perbaiki login backoffice sesuai review (CORE_IAM-005); selesaikan setelan default outlet baru (CORE_POS-004, PR #55); daftar izin bagian 2: sinkron peran + PIN (CORE_IAM-002); lalu izin per outlet (CORE_IAM-010), ganti kata sandi (CORE_IAM-006), saklar modul via CLI (PLATFORM-010). Uji di tablet asli menunggu tunnel dari pemilik',
+  lastStep: 'Fondasi platform selesai: login tetap aktif (refresh token), kotak surat antarmodul + pekerja latar, kabar realtime ke kasir (SSE), saklar modul per outlet, catatan audit (PLATFORM-005..009, 011); buat outlet lewat CLI (CORE_IAM-004); uji keamanan QA lulus (#37); daftar izin bagian 1 (#45); amandemen ADR login (#54); sinkron peran bawaan roles:sync (#47); modifier katalog di prototipe + draf story W1.4 dari Sahabat (branch sahabat, 0fff5d6)',
+  nextSteps: 'Perbaiki login backoffice sesuai review (CORE_IAM-005); selesaikan setelan default outlet baru (CORE_POS-004, PR #55); batas gagal PIN + buka kunci manager (CORE_IAM-002); lalu izin per outlet (CORE_IAM-010), ganti kata sandi (CORE_IAM-006), saklar modul via CLI (PLATFORM-010). Uji di tablet asli menunggu tunnel dari pemilik',
   start: '2026-12-01',
   weeks: 40,
 
@@ -104,7 +104,7 @@ window.SEDUHIN_GANTT = {
             { name: 'G1-5 Form setelan pajak (satu form semua field)', owner: 'Backend + Frontend', planW: [4, 4], status: 'todo', progress: 0, note: 'U4' },
             { name: 'G1-7 Katalog CSV ekspor → edit → impor (upsert per sku)', owner: 'Backend', planW: [4, 4], status: 'todo', progress: 0, note: 'U1: tanpa hapus, tanpa UI CRUD' },
             { name: 'G1-9 Reset kata sandi oleh operator (CLI)', owner: 'Backend', planW: [4, 4], status: 'todo', progress: 0, note: 'CLI --tenant-code (ADR-002 Adendum 2)' },
-            { name: 'F1-IAM-1 Registry izin + batas gagal PIN + buka kunci manager', owner: 'Backend + Frontend', planW: [3, 4], actual: ['2026-12-08', null], status: 'active', progress: 50, stories: ['CORE_IAM-002'], note: 'Bag.1 registry izin (#45) merged; bag.2 roles:sync + PIN berjalan. Syarat pilot (NIST 800-63B)' },
+            { name: 'F1-IAM-1 Registry izin + batas gagal PIN + buka kunci manager', owner: 'Backend + Frontend', planW: [3, 4], actual: ['2026-12-08', null], status: 'active', progress: 50, stories: ['CORE_IAM-002'], note: 'Bag.1 registry izin (#45) dan roles:sync + audit (#47) merged; sisa: batas gagal PIN + buka kunci manager (berjalan). Syarat pilot (NIST 800-63B)' },
             { name: 'G1-11 Izin & batas diskon per peran (CLI) + aktif/nonaktif modul per outlet', owner: 'Backend', planW: [4, 4], status: 'todo', progress: 0, stories: ['PLATFORM-010'], note: 'C4 = PLATFORM-010 (belum mulai); seleksi fitur F5' },
             { name: 'G1-5b Setelan shift, metode bayar, profil & struk', owner: 'Backend + Frontend', planW: [5, 5], status: 'todo', progress: 0, note: 'Seleksi fitur' },
           ],
@@ -117,7 +117,7 @@ window.SEDUHIN_GANTT = {
         },
         {
           id: 'W1.4', name: 'Transaksi', tasks: [
-            { name: 'CORE_CATALOG modifier (+opsi default), stok habis', owner: 'Backend + Frontend', planW: [5, 6], status: 'todo', progress: 0, note: '3 story; harga per outlet ditunda (seleksi fitur F4)' },
+            { name: 'CORE_CATALOG modifier (+opsi default), stok habis', owner: 'Sahabat (spec + prototipe) → BA, Backend + Frontend', planW: [5, 6], actual: ['2026-12-08', null], status: 'active', progress: 15, note: 'Sahabat: draf story W1.4 + modifier di prototipe (branch sahabat, merged 0fff5d6). Berikutnya: BA meresmikan jadi story CORE_CATALOG + review supervisor, lalu BE/FE di monorepo. Stok habis & harga per outlet (F4) belum' },
             { name: 'CORE_POS modifier, diskon, open bill, QRIS statis/EDC, void/refund + CASL outlet', owner: 'Backend + Frontend', planW: [5, 7], status: 'todo', progress: 0, note: '8 story' },
             { name: 'CORE_SHIFT kas masuk/keluar, tutup shift + ShiftTenderPort', owner: 'Backend + Frontend', planW: [6, 7], status: 'todo', progress: 0, note: '3 story' },
           ],
