@@ -1055,8 +1055,8 @@ body:not(.show-statusbar) .scroll-body {
 .notched-glass-surface,
 .special-card-media {
   --drink-glow:
-    radial-gradient(ellipse 68% 65% at 46% 42%, var(--card-top, transparent), transparent 86%),
-    radial-gradient(ellipse 82% 63% at 56% 88%, var(--card-bot, transparent), transparent 90%);
+    radial-gradient(ellipse 56% 46% at 50% 69%, var(--card-bot, transparent), transparent 100%),
+    radial-gradient(ellipse 78% 75% at 50% 44%, var(--card-top, transparent) 22%, transparent 100%);
 }
 
 .notched-glass-surface {
