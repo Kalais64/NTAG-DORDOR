@@ -21,6 +21,7 @@ import { IdempotencyInterceptor } from './idempotency/idempotency.interceptor.js
 import { IdempotencyNestInterceptor } from './idempotency/idempotency.nest.js';
 import { OutboxWorkerHost, discoverOutboxHandlers } from './jobs/index.js';
 import { InProcessRelayWaker, OutboxHandlerRegistry, OutboxRelayHost } from './outbox/index.js';
+import { ModuleGuard, ModulesController, ModuleStatus } from './modules/index.js';
 import { PlatformSettings } from './settings/platform-settings.js';
 import { SSE_OPTIONS, SseController, SseHub, DEFAULT_SSE_OPTIONS } from './sse/index.js';
 import type { SseOptions } from './sse/index.js';
@@ -57,7 +58,7 @@ export class PlatformModule implements OnApplicationShutdown {
     return {
       module: PlatformModule,
       imports: [DiscoveryModule, ...(options.imports ?? [])],
-      controllers: [HealthController, SseController],
+      controllers: [HealthController, SseController, ModulesController],
       providers: [
         { provide: API_CONFIG, useValue: config },
         { provide: CLOCK, useValue: clock },
@@ -108,6 +109,15 @@ export class PlatformModule implements OnApplicationShutdown {
           },
           inject: [OutboxRelayHost],
         },
+        {
+          provide: ModuleStatus,
+          useFactory: (relay: OutboxRelayHost) => {
+            const status = new ModuleStatus(clock);
+            relay.onPublished(status.onPublished);
+            return status;
+          },
+          inject: [OutboxRelayHost],
+        },
         { provide: TokenService, useValue: new TokenService(config.keyring, clock) },
         {
           provide: IdempotencyInterceptor,
@@ -118,12 +128,14 @@ export class PlatformModule implements OnApplicationShutdown {
         IdempotencyNestInterceptor,
         { provide: APP_INTERCEPTOR, useExisting: IdempotencyNestInterceptor },
         { provide: APP_GUARD, useClass: AuthGuard },
+        { provide: APP_GUARD, useClass: ModuleGuard }, // setelah AuthGuard (urutan provider)
       ],
       exports: [
         API_CONFIG,
         CLOCK,
         TenantDb,
         PlatformSettings,
+        ModuleStatus,
         TokenService,
         OutboxHandlerRegistry,
         OutboxRelayHost,

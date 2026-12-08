@@ -36,6 +36,11 @@ export function setPrincipal(req: object, p: AuthPrincipal): void {
   principals.set(req, p);
 }
 
+/** Principal request (guard lain setelah AuthGuard, mis. ModuleGuard); `undefined` = route publik. */
+export function principalOf(req: object): AuthPrincipal | undefined {
+  return principals.get(req);
+}
+
 /** Principal request ini; route tanpa AuthGuard (Public) → galat konfigurasi. */
 export const CurrentAuth = createParamDecorator(
   (_: unknown, ctx: ExecutionContext): AuthPrincipal => {
