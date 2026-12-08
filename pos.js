@@ -352,23 +352,8 @@
         btn.textContent = `${size.label} · ${DATA.formatRp(size.price)}`;
         btn.setAttribute('aria-label', `${item.shortName} ${btn.textContent}`);
         btn.addEventListener('click', () => {
-          const existing = state.registerCart.find((row) => row.sku === sku);
-          if (existing) existing.qty += 1;
-          else state.registerCart.push({
-            sku,
-            itemId: item.id,
-            name: item.name,
-            category: item.categoryLabel,
-            image: item.image,
-            style: item.styles[0].label,
-            size: size.label,
-            volume: size.volume,
-            addons: [],
-            note: '',
-            qty: 1,
-            unitPrice: size.price,
-          });
-          renderRegisterCart();
+          if (DATA.getModifierGroups(item).length) openRegisterModifiers(item, sizeKey);
+          else addRegisterItem(item, sizeKey, []);
         });
         card.appendChild(btn);
       });
@@ -376,6 +361,54 @@
     });
 
     renderRegisterCart();
+  }
+
+  function addRegisterItem(item, sizeKey, ids) {
+    if (!POS.isItemAvailable(item.id)) {
+      showToast(`${item.shortName} is Sold Out`);
+      return false;
+    }
+    const priced = DATA.priceOrderLine(item, sizeKey, ids, 1);
+    const sku = `${item.skuPrefix}-${sizeKey.slice(0, 3).toUpperCase()}`;
+    const key = `${sku}:${priced.addons.map((option) => option.id).join(',')}`;
+    const existing = state.registerCart.find((row) => row.key === key);
+    if (existing) existing.qty += 1;
+    else state.registerCart.push({
+      ...priced,
+      key, sku, itemId: item.id, name: item.name, category: item.categoryLabel,
+      image: item.image, style: item.styles[0].label, sizeKey,
+      size: item.sizes[sizeKey].label, volume: item.sizes[sizeKey].volume,
+      note: '', qty: 1,
+    });
+    renderRegisterCart();
+    return true;
+  }
+
+  function openRegisterModifiers(item, sizeKey) {
+    const dialog = document.getElementById('registerModifierDialog');
+    const groups = document.getElementById('registerModifierGroups');
+    const confirm = document.getElementById('registerModifierConfirm');
+    const summary = document.getElementById('registerModifierSummary');
+    let selected = DATA.getDefaultModifierIds(item);
+    document.getElementById('registerModifierTitle').textContent =
+      `${item.shortName} · ${item.sizes[sizeKey].label}`;
+
+    function render() {
+      window.SAHABAT_MODIFIER_PICKER.render(groups, item, selected, (ids) => {
+        selected = ids;
+        render();
+      });
+      const { options, error } = DATA.resolveModifiers(item, selected);
+      const total = item.sizes[sizeKey].price + options.reduce((sum, option) => sum + option.price, 0);
+      summary.textContent = error || DATA.formatRp(total);
+      confirm.disabled = Boolean(error);
+    }
+
+    confirm.onclick = () => {
+      if (addRegisterItem(item, sizeKey, selected)) dialog.close();
+    };
+    render();
+    dialog.showModal();
   }
 
   function renderRegisterCart() {
@@ -393,6 +426,7 @@
           <div>
             <strong>${escapeHtml(r.name)}</strong>
             <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(r.size)} • ${DATA.formatRp(r.unitPrice * r.qty)}</div>
+            <small>${escapeHtml(r.addons.map((option) => option.label).join(', '))}</small>
           </div>
           <div class="reg-qty-ctrl">
             <button type="button" class="reg-qty-btn" data-d="-1">&minus;</button>
@@ -496,9 +530,17 @@
     if (!availableDrinks.length) return showToast('Tidak ada minuman yang bisa dipesan');
     const d1 = availableDrinks[Math.floor(Math.random() * availableDrinks.length)];
     const d2 = availableDrinks.find((item) => item.id !== d1.id) || d1;
-    const s1 = d1.sizes[DATA.getDefaultSizeKey(d1)];
-    const s2 = d2.sizes[DATA.getDefaultSizeKey(d2)];
-    const subtotal = s1.price + s2.price;
+    const items = [d1, d2].map((item) => {
+      const sizeKey = DATA.getDefaultSizeKey(item);
+      const size = item.sizes[sizeKey];
+      return {
+        ...DATA.priceOrderLine(item, sizeKey, DATA.getDefaultModifierIds(item), 1),
+        sku: `${item.skuPrefix}-${sizeKey.slice(0, 3).toUpperCase()}`,
+        itemId: item.id, name: item.name, category: item.categoryLabel, image: item.image,
+        style: item.styles[0].label, sizeKey, size: size.label, volume: size.volume, qty: 1,
+      };
+    });
+    const subtotal = items.reduce((sum, item) => sum + item.lineTotal, 0);
 
     try {
       const order = await POS.createOrder({
@@ -509,44 +551,7 @@
         tableNumber: String(2 + Math.floor(Math.random() * 14)).padStart(2, '0'),
         pickupTime: 'Now (~5 min)',
         customer: { name: ['Alya', 'Raka', 'Kira', 'Mochi'][Math.floor(Math.random() * 4)], tier: 'Emerald Member', memberId: 'GG-M-8824' },
-        items: [
-          {
-            sku: `${d1.skuPrefix}-${DATA.getDefaultSizeKey(d1).slice(0, 3).toUpperCase()}`,
-            itemId: d1.id,
-            name: d1.name,
-            category: d1.categoryLabel,
-            image: d1.image,
-            style: d1.styles[0].label,
-            size: s1.label,
-            volume: s1.volume,
-            milk: null,
-            addons: [],
-            sugar: null,
-            ice: null,
-            note: '',
-            qty: 1,
-            unitPrice: s1.price,
-            lineTotal: s1.price,
-          },
-          {
-            sku: `${d2.skuPrefix}-${DATA.getDefaultSizeKey(d2).slice(0, 3).toUpperCase()}`,
-            itemId: d2.id,
-            name: d2.name,
-            category: d2.categoryLabel,
-            image: d2.image,
-            style: d2.styles[0].label,
-            size: s2.label,
-            volume: s2.volume,
-            milk: null,
-            addons: [],
-            sugar: null,
-            ice: null,
-            note: '',
-            qty: 1,
-            unitPrice: s2.price,
-            lineTotal: s2.price,
-          },
-        ],
+        items,
         pricing: { subtotal, deliveryFee: 0, voucherCode: null, discount: 0, total: subtotal, pointsEarned: Math.round(subtotal / 1000) },
         payment: { method: ['QRIS', 'GoPay', 'BCA VA'][Math.floor(Math.random() * 3)], provider: 'Simulated Web Gateway', reference: 'PAY-' + Math.floor(10000000 + Math.random() * 89999999) },
       });

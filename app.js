@@ -568,7 +568,7 @@
         styleId: item.styles[0].id,
         sizeKey: DATA.getDefaultSizeKey(item),
         milkId: 'dairy',
-        addonIds: [],
+        addonIds: DATA.getDefaultModifierIds(item),
         sugar: 'Normal',
         ice: 'Normal',
         qty: 1,
@@ -598,11 +598,7 @@
       const m = DATA.MILK_OPTIONS.find((x) => x.id === d.milkId);
       if (m) unit += m.price;
     }
-    const validAddons = DATA.getAddonsForItem(item);
-    d.addonIds.forEach((aid) => {
-      const a = validAddons.find((x) => x.id === aid);
-      if (a) unit += a.price;
-    });
+    unit += DATA.resolveModifiers(item, d.addonIds).options.reduce((sum, option) => sum + option.price, 0);
     return unit;
   }
 
@@ -697,6 +693,10 @@
       showToast(`${item.shortName} is Sold Out`);
       return;
     }
+    if (DATA.getModifierGroups(item).length) {
+      openItemDetail(item.id);
+      return;
+    }
     const sizeKey = DATA.getDefaultSizeKey(item);
     const sizeObj = item.sizes[sizeKey];
     const styleObj = item.styles[0];
@@ -754,13 +754,14 @@
     const styleObj = item.styles.find((s) => s.id === d.styleId) || item.styles[0];
     const sizeObj = item.sizes[d.sizeKey];
     const milkObj = item.hasMilk ? DATA.MILK_OPTIONS.find((m) => m.id === d.milkId) || DATA.MILK_OPTIONS[0] : null;
-    const validAddons = DATA.getAddonsForItem(item);
-    const chosenAddons = d.addonIds
-      .map((aid) => validAddons.find((a) => a.id === aid))
-      .filter(Boolean)
-      .map((a) => ({ id: a.id, label: a.label, price: a.price }));
-
-    const unitPrice = computeDetailUnitPrice();
+    let priced;
+    try {
+      priced = DATA.priceOrderLine(item, d.sizeKey, d.addonIds, d.qty);
+    } catch (err) {
+      showToast(err.message);
+      return;
+    }
+    const { addons: chosenAddons, unitPrice } = priced;
     const cleanNote = (el.detailNoteInput.value || '').trim();
     const addonKey = chosenAddons.map((a) => a.id).sort().join(',');
     const key = `${item.id}::${styleObj.id}::${d.sizeKey}::${milkObj ? milkObj.id : ''}::${addonKey}::${item.hasLevels ? d.sugar : ''}::${item.hasLevels ? d.ice : ''}::${cleanNote}`;
@@ -1255,25 +1256,11 @@
       });
     }
 
-    // Paid Add-ons & Toppings
-    const itemAddons = DATA.getAddonsForItem(item);
-    el.detailAddonsGroup.hidden = itemAddons.length === 0;
-    if (itemAddons.length > 0) {
-      el.detailAddonsList.innerHTML = '';
-      itemAddons.forEach((a) => {
-        const selected = d.addonIds.includes(a.id);
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `addon-chip-btn ${selected ? 'is-active' : ''}`;
-        btn.innerHTML = `<span>${selected ? '✓ ' : '+ '}${escapeHtml(a.label)}</span><strong>+${DATA.formatRp(a.price)}</strong>`;
-        btn.addEventListener('click', () => {
-          if (selected) d.addonIds = d.addonIds.filter((x) => x !== a.id);
-          else d.addonIds = d.addonIds.concat(a.id);
-          renderDetailView();
-        });
-        el.detailAddonsList.appendChild(btn);
-      });
-    }
+    el.detailAddonsGroup.hidden = DATA.getModifierGroups(item).length === 0;
+    window.SAHABAT_MODIFIER_PICKER.render(el.detailAddonsList, item, d.addonIds, (ids) => {
+      d.addonIds = ids;
+      renderDetailView();
+    });
 
     // Sugar & Ice Levels
     el.detailLevelsGroup.hidden = !item.hasLevels;
@@ -1287,10 +1274,11 @@
 
     const lineTotal = unitPrice * d.qty;
     const prefix = d.editingCartKey ? 'Update Item' : 'Add to My Bag';
-    el.detailAddBtn.disabled = unitPrice === null || !POS.isItemAvailable(item.id);
+    const modifierError = DATA.resolveModifiers(item, d.addonIds).error;
+    el.detailAddBtn.disabled = unitPrice === null || Boolean(modifierError) || !POS.isItemAvailable(item.id);
     el.detailAddLabel.textContent = unitPrice === null
       ? DATA.getMenuPriceLabel(item)
-      : POS.isItemAvailable(item.id) ? `${prefix} • ${DATA.formatRp(lineTotal)}` : 'Sold Out';
+      : modifierError || (POS.isItemAvailable(item.id) ? `${prefix} • ${DATA.formatRp(lineTotal)}` : 'Sold Out');
   }
 
   function renderDetailFlavorNote(item) {
@@ -1804,6 +1792,7 @@
       category: c.category,
       image: c.image,
       style: c.style,
+      sizeKey: c.sizeKey,
       size: c.size,
       volume: c.volume,
       milk: c.milk,
@@ -1983,7 +1972,21 @@
       }
       row.querySelector('[data-receipt]').addEventListener('click', () => openReceiptModal(order));
       row.querySelector('[data-reorder]').addEventListener('click', () => {
-        (order.items || []).forEach((it) => quickAddToBag(DATA.getItemById(it.itemId), null));
+        for (const it of order.items || []) {
+          const item = DATA.getItemById(it.itemId);
+          if (!item || !POS.isItemAvailable(item.id)) continue;
+          const sizeKey = it.sizeKey || Object.keys(item.sizes).find((key) => item.sizes[key].label === it.size);
+          try {
+            const priced = DATA.priceOrderLine(item, sizeKey, (it.addons || []).map((option) => option.id), it.qty);
+            const key = JSON.stringify(['reorder', item.id, sizeKey, priced.addons.map((option) => option.id), it.note]);
+            const existing = state.cart.find((line) => line.key === key);
+            if (existing) existing.qty += it.qty;
+            else state.cart.push({ ...it, ...priced, key, sizeKey, image: item.image, styleId: item.styles[0].id });
+          } catch {
+            showToast(`Pilih ulang opsi untuk ${item.shortName}.`);
+          }
+        }
+        syncGlobalBadges(true);
         switchView('bag');
       });
       el.orderHistoryList.appendChild(row);

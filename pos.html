@@ -7,7 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@400;500;600;700&family=Oxanium:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="pos.css?v=3.5-sahabat1" />
+  <link rel="stylesheet" href="pos.css?v=sahabat-modifiers-1" />
+  <link rel="stylesheet" href="modifier-picker.css?v=1" />
 </head>
 <body>
   <div class="pos-bg" aria-hidden="true">
@@ -252,8 +253,18 @@
 
   <div class="pos-toast" id="posToast" role="status" aria-live="polite"></div>
 
-  <script src="menu-data.js?v=sahabat-2"></script>
-  <script src="pos-bridge.js?v=sahabat-1"></script>
-  <script src="pos.js?v=sahabat-1" defer></script>
+  <dialog id="registerModifierDialog" class="register-modifier-dialog" aria-labelledby="registerModifierTitle">
+    <h2 id="registerModifierTitle"></h2>
+    <div id="registerModifierGroups"></div>
+    <p id="registerModifierSummary" aria-live="polite"></p>
+    <form method="dialog" class="register-modifier-actions">
+      <button class="pos-btn" type="submit">Batal</button>
+      <button class="pos-btn pos-btn-lime" type="button" id="registerModifierConfirm">Tambah ke pesanan</button>
+    </form>
+  </dialog>
+  <script src="menu-data.js?v=sahabat-modifiers-1"></script>
+  <script src="pos-bridge.js?v=sahabat-modifiers-1"></script>
+  <script src="modifier-picker.js?v=1"></script>
+  <script src="pos.js?v=sahabat-modifiers-1" defer></script>
 </body>
 </html>

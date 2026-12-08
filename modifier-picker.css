@@ -1,0 +1,26 @@
+.modifier-field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 8px;
+  min-width: 0;
+  border: 1px solid currentColor;
+  border-radius: 12px;
+}
+
+.modifier-field legend { padding: 0 4px; }
+.modifier-field small { flex-basis: 100%; }
+.modifier-option {
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.modifier-option[aria-pressed="true"] {
+  background: #23643f;
+  color: white;
+}
+.modifier-option:disabled { opacity: 0.5; cursor: default; }
