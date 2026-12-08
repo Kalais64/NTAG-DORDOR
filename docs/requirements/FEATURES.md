@@ -71,7 +71,7 @@ E. Ganti kasir **≤8** (Kunci + nama + 6 digit). F. Tandai habis **≤2**. Prat
 | B4 | Ekspor CSV rentang tanggal (bahan SPTPD/PBJT) | lapor pajak bulanan | M | U | REPORT ×1 (F1-REP-3, selama pilot) | W | BP-09.S7 |
 | B5 | Katalog CSV ekspor → edit → impor (varian + modifier) | ubah menu/harga tanpa UI CRUD | M | W | G1-7: CORE_CATALOG-002, CATALOG modifier | W | U1 |
 | B6 | Staf + 5 peran bawaan + PIN | onboarding staf | M | K | G1-6: CORE_IAM-007 | W | U2 |
-| B7 | Setelan outlet satu halaman: profil & struk, pajak/SC, shift, metode bayar aktif, jam tutup hari | default perlu ditinjau sekali | J | U | G1-1, G1-5: CORE_POS-005, G1-5b: CORE_POS-006 | W | U4 |
+| B7 | Setelan outlet satu halaman: profil & struk, pajak/SC, shift, metode bayar aktif, jam tutup hari | default perlu ditinjau sekali | J | U | G1-1, G1-5: CORE_POS-005, G1-5b: CORE_POS-006, G1-5c: CORE_IAM-009, G1-5d: CORE_SHIFT-002, `autoPrint`: G1-10 | W | U4 |
 | B8 | Perangkat: kode pairing, daftar, cabut; printer struk | onboarding perangkat | J | K | G1-3, G1-10 | W | BR-01-10/11 |
 | B9 | Stasiun KDS (mode, ambang) · meja + cetak QR | konfigurasi modul | J | — | ikut KDS / TABLE_QR | W* | BR-05-2 |
 | B10 | Harga per outlet | pilot 1 outlet memakai harga dasar | J | U | −1 story | N | F4 |

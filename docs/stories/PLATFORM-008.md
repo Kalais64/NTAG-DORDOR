@@ -1,6 +1,6 @@
 # PLATFORM-008 — SSE per outlet + heartbeat + catch-up `?since=<seq>` + header keamanan
 **Modul:** lapisan platform (`platform/sse`) · **BP:** BP-04.S6, BP-05.S1–S2, BP-02.S7 (penerima realtime) · **Backlog:** F1-PLT-4, QA-E1-03
-· **Estimasi:** ≤1 hari agen · **Status:** Draft (review)
+· **Estimasi:** ≤1 hari agen · **Status:** Approved (#17)
 **Dependensi:** PLATFORM-006 (`RelayPublished`, registry event), PLATFORM-005 (refresh saat sambung ulang); uji perangkat nyata butuh
 domain + Cloudflare Tunnel bernama (Quick Tunnel tidak mendukung SSE [1]; KEPUTUSAN §6, METODE M8) · **Dibutuhkan oleh:** KDS layar, cetak lewat Print Station, QR
 **Konteks (≤5):** `CLAUDE.md`, `adr/0001-outbox-relay-event-rules.md` (§5–6), `ARCHITECTURE.md` §7, `qa/E2E-E1.md` (QA-E1-03), `PLATFORM-006.md`.

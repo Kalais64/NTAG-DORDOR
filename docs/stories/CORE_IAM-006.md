@@ -9,14 +9,25 @@ PLATFORM-004 menerima sandi sementara), CORE_IAM-008
 apa pun di backoffice, dan kapan saja saya bisa menggantinya; kata sandi yang mudah ditebak ditolak dengan alasan yang jelas.
 
 ## Aturan
-- **Kebijakan (satu fungsi murni di `packages/contracts`, dipakai FE untuk petunjuk langsung dan BE untuk penegakan):** dinormalisasi NFKC;
-  panjang ≥ `auth.password_min_length` (default 15, rentang 15–64, setelan platform; NIST SP 800-63B-4 untuk sandi faktor tunggal) dan ≤128;
-  **tanpa** aturan komposisi (huruf besar/angka/simbol) dan tanpa kedaluwarsa berkala (NIST); spasi dan tempel (paste) diizinkan. Ditolak bila:
-  ada di daftar sandi umum (±1.000 entri dari SecLists `10k-most-common`, lisensi MIT, file data di contracts), memuat bagian lokal email,
-  nama brand keanggotaan, atau kata `seduhin` (tanpa beda huruf besar/kecil), atau sama dengan sandi saat ini. Galat 422 `PASSWORD_POLICY
-  {reasons: ('too_short'|'too_long'|'common'|'contains_identity'|'same_as_current')[]}`.
-- **Mode wajib:** `{changeTicket, newPassword}` (tiket 10 mnt dari CORE_IAM-005, klaim `aid` + `tokenVersion`). **Mode sukarela:** Bearer
-  backoffice + `{currentPassword, newPassword}`; sandi saat ini diverifikasi argon2id dan gagal ikut dihitung ke kunci akun (`account_login_record`).
+- **Kebijakan (satu fungsi murni di `packages/contracts`, dipakai FE untuk petunjuk langsung dan BE untuk penegakan):** dinormalisasi **NFC**
+  sebelum dihitung dan di-hash (NIST SP 800-63B-4 §3.1.1.2; bentuk kompatibilitas seperti huruf lebar penuh **tidak** dilipat); panjang dihitung
+  per code point, ≥ `auth.password_min_length` (default 15, rentang 15–64, setelan platform; sandi faktor tunggal) dan ≤128; **tanpa** aturan
+  komposisi (huruf besar/angka/simbol) dan tanpa kedaluwarsa berkala (NIST); spasi dan tempel (paste) diizinkan. Ditolak bila **seluruh** sandi
+  (huruf kecil; NIST: dibandingkan utuh, bukan potongan kata):
+  ada di **daftar sandi umum** = entri ≥15 karakter dari SecLists `Passwords/Common-Credentials/10-million-password-list-top-100000.txt`
+  (lisensi MIT; entri lebih pendek tidak perlu karena sudah ditolak panjang) + pola buatan: satu karakter berulang, urutan angka/keyboard
+  berulang (`123456789012345`, `qwertyuiopasdfgh`, `1q2w3e4r5t6y7u8i`), dan kata umum yang diulang (`passwordpassword`, `iloveyouiloveyou`);
+  file data terpisah di contracts (FE memuatnya lewat `import()` dinamis), jumlah entri dicatat di kepala file · `common`;
+  atau sama dengan **kata konteks** — bagian lokal email, nama brand keanggotaan, `seduhin` — atau kata konteks yang hanya ditambah angka/tanda
+  baca/diulang (`kopcentral123456`, `seduhinseduhin1`) · `contains_identity`; atau sama dengan sandi saat ini · `same_as_current`. Galat 422
+  `PASSWORD_POLICY {reasons: ('too_short'|'too_long'|'common'|'contains_identity'|'same_as_current')[]}`.
+- **Mode wajib:** `{changeTicket, currentPassword, newPassword}` — tiket sekali pakai 5 mnt dari CORE_IAM-005 (`{aid, tokenVersion, jti}`),
+  dikonsumsi `account_ticket_redeem` → `AuthenticatedAccount` (+ `email`, nama tenant keanggotaan, `nextJti` tiket pengganti; ADR-002 Adendum 3
+  butir 5c). `currentPassword` = sandi sementara yang baru diketik di layar login (disimpan FE di memori sampai langkah ini), hanya untuk cek
+  `same_as_current`; buktinya adalah tiket. 422 → body membawa `changeTicket` baru dari `nextJti`, jadi pengguna tidak perlu login ulang.
+  **Mode sukarela:** Bearer backoffice + `{currentPassword, newPassword}`; email dari `account_auth_state(aid)` (+`email`), sandi saat ini
+  diverifikasi seperti login (`lookup` → argon2id → `record(challenge, success)`), jadi gagal ikut dihitung ke kunci akun dan respons gagal =
+  401 `INVALID_CREDENTIALS` seragam.
 - Fungsi `sys_fn` baru `account_change_password(accountId, expectedTokenVersion, newHash) → {ok, code?}`: satu `UPDATE … WHERE token_version =
   expected` atomik → `password_hash`, `must_change_password = false`, `token_version`+1, `password_changed_at`, hitungan gagal 0; 0 baris →
   `STALE` → 401 (tiket/sesi lama). Hash argon2id dibuat di API; sandi mentah tidak pernah dicatat log (redaksi).
@@ -28,23 +39,24 @@ apa pun di backoffice, dan kapan saja saya bisa menggantinya; kata sandi yang mu
 ## Acceptance criteria
 | # | Given / When / Then | Test |
 |---|---|---|
-| AC1 | **Given** Owner tenant `KOPC` hasil provisioning (sandi sementara, `must_change_password`) **When** login → 403 `changeTicket`; `newPassword` "kopisusu" → 422 `too_short`; "password1234567" → `common`; memuat bagian lokal email → `contains_identity`; frasa 18 karakter valid **Then** 200 sesi, `must_change_password` false, `token_version` 2, 1 audit; sandi sementara → 401; tiket yang sama dipakai lagi → 401 | `password-change.forced` |
+| AC1 | **Given** Owner tenant `KOPC` hasil provisioning (sandi sementara, `must_change_password`) **When** login → 403 `changeTicket`; `newPassword` "kopisusu" → 422 `too_short` + `changeTicket` baru (tiket lama → 401), dan tiap 422 berikutnya memakai tiket terbaru; sama dengan sandi sementara → `same_as_current`; "passwordpassword" dan "123456789012345" (entri ≥15 karakter yang dijamin ada di file daftar) → `common`, juga "PasswordPassword" (tanpa beda huruf); bagian lokal email + angka hingga 15 karakter → `contains_identity`; frasa 18 karakter yang memuat nama brand di tengah kalimat ("pagi ini kopc ramai") → valid (bukan perbandingan potongan); frasa 18 karakter valid **Then** 200 sesi, `must_change_password` false, `token_version` 2, 1 audit; sandi sementara → 401; tiket yang sama dipakai lagi → 401 | `password-change.forced` |
 | AC2 | **Given** Rina login di A **When** ganti sukarela dengan `currentPassword` salah → 401 dan `failed_login_count` +1; benar → 200 sesi baru **Then** refresh token lama → 401 (family `revoked`); sesi Rina di tenant lain → 401 pada refresh berikutnya | `password-change.voluntary` |
-| AC3 | **Given** `auth.password_min_length=20` (non-default) **Then** 19 karakter → 422, 20 → 200; nilai setelan 10 (di luar rentang) → default 15; 129 karakter → 400; sandi berbentuk lebar penuh (NFKC) setara dengan bentuk biasanya; fungsi kebijakan yang sama lulus test unit di contracts (dipakai FE & BE) | `password-policy.unit`, `password-change.settings` |
+| AC3 | **Given** `auth.password_min_length=20` (non-default) **Then** 19 karakter → 422, 20 → 200; nilai setelan 10 (di luar rentang) → default 15; 129 karakter → 400; sandi dengan `é` tersusun (U+00E9) dan terurai (`e` + U+0301) setara setelah NFC (login dengan bentuk lain → 200) dan dihitung 1 karakter, sedangkan huruf lebar penuh **tidak** setara dengan ASCII-nya (NFC, bukan NFKC); fungsi kebijakan yang sama lulus test unit di contracts (dipakai FE & BE) | `password-policy.unit`, `password-change.settings` |
 | AC4 | **Isolasi tenant.** **Given** tiket akun X **Then** hanya akun X yang berubah (`aid` dari tiket bertanda tangan, bukan body); `expectedTokenVersion` usang → tanpa perubahan; audit mode wajib ber-UUID nol tidak terlihat `withTenant(A)`, audit mode sukarela Rina hanya terlihat di A; fungsi hanya dipanggil dari `platform/account/` | `password-change.isolation`, `tenant-context-sources.test.ts` |
 | AC5 | **Given** layar "Buat kata sandi baru" di Chrome Android (tablet + HP) dan Safari iPad **Then** petunjuk panjang dan "bukan sandi umum" berubah saat mengetik, tombol tampil/sembunyi, `autocomplete="new-password"`, tempel diizinkan; galat 422 menampilkan alasan dalam Bahasa Indonesia; setelah sukses masuk shell backoffice. Smoke di `Galaxy Tab S4 landscape`, `iPad (gen 7) landscape`, `Pixel 7` | `e2e/bo-password-change.spec.ts` |
 
 ## Sketsa kontrak (`packages/contracts/src/iam/password.ts`)
 | Unit | Bentuk |
 |---|---|
-| `POST /auth/password/change` | `{ changeTicket, newPassword }` \| (Bearer backoffice) `{ currentPassword, newPassword }` → 200 respons login CORE_IAM-005 · 401 · 422 `PASSWORD_POLICY {reasons}` |
+| `POST /auth/password/change` | `{ changeTicket, currentPassword, newPassword }` \| (Bearer backoffice) `{ currentPassword, newPassword }` → 200 respons login CORE_IAM-005 · 401 `INVALID_CREDENTIALS` · 422 `PASSWORD_POLICY {reasons, changeTicket?}` |
 | `GET /auth/password-policy` (publik) | `{ minLength, maxLength: 128 }` |
-| Fungsi murni | `checkPassword(pw, { minLength, identity: string[] }) → { ok, reasons }` (cek "sama dengan saat ini" dilakukan BE lewat argon2id) |
+| Fungsi murni | `checkPassword(pw, { minLength, identity: string[], current?: string }) → { ok, reasons }` (NFC; dipakai FE & BE) |
 
 ## Dampak data
 | Tabel | Baca / tulis | Level |
 |---|---|---|
 | platform.account (`password_hash`, `must_change_password`, `token_version`, `password_changed_at`, `failed_login_count`) | tulis lewat `account_change_password` | platform |
+| platform.account_login_grant (tiket dikonsumsi, tiket pengganti) | lewat `account_ticket_redeem` | platform |
 | iam.auth_session | tulis (sesi baru, family lama `revoked`) | tenant |
 | platform.platform_setting `auth.password_min_length` (baris default di migrasi), audit_log | baca / tulis | platform / tenant |
 

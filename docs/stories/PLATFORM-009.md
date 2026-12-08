@@ -1,6 +1,6 @@
 # PLATFORM-009 — Matrix modul + katalog event (contracts), `outlet_module`, ModuleGuard `@RequiresModule`
 **Modul:** `packages/contracts` + lapisan platform (`platform/modules`) · **BP:** BP-01.S4; BR-01-3, BR-01-4 · **Backlog:** F1-PLT-5 (ADR-001 §3)
-· **Estimasi:** ≤1 hari agen · **Status:** Draft (review)
+· **Estimasi:** ≤1 hari agen · **Status:** Approved (#17)
 **Dependensi:** PLATFORM-006 (registry event, `RelayPublished`), PLATFORM-007 (pembungkus handler) · **Dibutuhkan oleh:** PLATFORM-010
 (aktivasi, di-merge langsung sesudahnya), G1-4 (pendengar pertama), semua endpoint MOD_KDS/MOD_TABLE_QR
 **Konteks (≤5):** `CLAUDE.md`, `adr/0001-outbox-relay-event-rules.md`, `processes/README.md` (matrix + katalog event), `ARCHITECTURE.md` §2/§4–5, `ERD.md` §3–4.

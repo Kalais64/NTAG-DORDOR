@@ -1,6 +1,6 @@
 # PLATFORM-006 — Relay outbox: `outbox.add` + publish `seq` (sisi terbit)
 **Modul:** lapisan platform (`platform/outbox`) · **BP:** semua langkah yang memancarkan event (mis. BP-01.S2, BP-03.S2, BP-04.S6) · **Backlog:** F1-PLT-2
-· **Estimasi:** ≤1 hari agen · **Status:** Draft (review)
+· **Estimasi:** ≤1 hari agen · **Status:** Approved (#17)
 **Dependensi:** PLATFORM-001 (policy/GRANT `sys_relay`, uji atomik) · **Dibutuhkan oleh:** PLATFORM-007 (worker), PLATFORM-008 (SSE), G1-4
 **Konteks (≤5):** `CLAUDE.md`, `adr/0001-outbox-relay-event-rules.md` (+Amandemen 1), `ARCHITECTURE.md` §5–6, `ERD.md` §4, `PLATFORM-001.md`.
 

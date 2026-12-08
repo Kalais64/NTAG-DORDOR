@@ -1,6 +1,6 @@
 # PLATFORM-007 — Worker event: pg-boss `app`/`sys_boss`, `processed_event`, handler idempoten
 **Modul:** lapisan platform (`platform/jobs`) · **BP:** BP-01.S2 (pendengar pertama `OutletCreated`), BP-05.S1, BP-09.S2 · **Backlog:** F1-PLT-3
-· **Estimasi:** ≤1 hari agen · **Status:** Draft (review)
+· **Estimasi:** ≤1 hari agen · **Status:** Approved (#17)
 **Dependensi:** PLATFORM-006 (relay, registry handler), role `sys_boss` di bootstrap (DevOps PR di story ini) · **Dibutuhkan oleh:** PLATFORM-009, G1-4, F1-PLT-7, job tutup hari
 **Konteks (≤5):** `CLAUDE.md`, `adr/0001-outbox-relay-event-rules.md` (§7–8 + Amandemen 1), `ARCHITECTURE.md` §6, `ERD.md` §3–4, `PLATFORM-006.md`.
 

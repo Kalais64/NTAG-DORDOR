@@ -1,6 +1,6 @@
 # CORE_POS-004 — Setelan bawaan outlet baru: handler `OutletCreated` (pajak, metode bayar, shift)
 **Modul:** CORE_POS (handler `core-pos.outlet-defaults`) + CORE_SHIFT (handler `core-shift.outlet-defaults`) · **BP:** BP-01.S2, S3, S7; BR-01-7, BR-04-7
-· **Backlog:** G1-4 (temuan review CORE_POS-002/CORE_CATALOG-001: outlet baru tanpa metode Tunai) · **Estimasi:** ≤0,5 hari agen · **Status:** Draft (review)
+· **Backlog:** G1-4 (temuan review CORE_POS-002/CORE_CATALOG-001: outlet baru tanpa metode Tunai) · **Estimasi:** ≤0,5 hari agen · **Status:** Approved (#17)
 **Dependensi:** CORE_IAM-004 (skema `OutletCreated@1`), PLATFORM-007 (worker), PLATFORM-009 (field `listeners`; wajib sebelum pendengar pertama) ·
 **Dibutuhkan oleh:** G1-5/G1-5b (form setelan), G1-3 (outlet siap transaksi)
 **Konteks (≤5):** `CLAUDE.md`, `BP-01`, `ERD.md` §4–5, `PLATFORM-007.md`, `CORE_IAM-004.md`.

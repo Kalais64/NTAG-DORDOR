@@ -20,7 +20,9 @@ satu perintah teraudit di server, tanpa mengetik `tenant_id`, lalu menyerahkan s
 - Fungsi hanya menyentuh akun yang punya keanggotaan `active` di **tenant konteks** (`app.tenant_id`); selain itu `NOT_FOUND`. Akun yang juga anggota
   aktif tenant lain → `MULTI_TENANT_ACCOUNT {otherTenantCount}` kecuali `--multi-tenant-ack` (akun global: reset berlaku di semua brand; dicatat
   `after.multiTenant = true`). Sukses: `password_hash` baru, `must_change_password = true`, `token_version`+1, `failed_login_count` 0,
-  `login_locked_until` kosong, `password_changed_at`; audit `account.password_reset` di tenant konteks (`actor_label=platform-cli`, `reason` = note).
+  `login_locked_until` kosong (**reset sekaligus membuka kunci login** — jalur pemulihan bila email Owner dikunci berulang oleh penyerang,
+  ADR-002 Adendum 3 butir 8), semua `account_login_grant` akun itu yang belum dikonsumsi diisi `consumed_at` (challenge/tiket lama mati),
+  `password_changed_at`; audit `account.password_reset` di tenant konteks (`actor_label=platform-cli`, `reason` = note).
 - Dalam transaksi yang sama (role `app`, RLS): semua `auth_session` `backoffice` user keanggotaan itu di tenant konteks `revoked`. Sesi di tenant lain
   mati pada refresh berikutnya (`token_version`, CORE_IAM-005). **PIN tidak direset** (reset PIN lewat backoffice, CORE_IAM-007).
 - Sandi sementara: `crypto.randomBytes`, panjang max(20, `auth.password_min_length`), argon2id di CLI, dicetak **sekali** ke stdout, diredaksi
@@ -29,7 +31,7 @@ satu perintah teraudit di server, tanpa mengetik `tenant_id`, lalu menyerahkan s
 ## Acceptance criteria
 | # | Given / When / Then | Test |
 |---|---|---|
-| AC1 | **Given** Owner `baru@contoh.id` di `KOPC` dengan sesi backoffice aktif dan PIN **When** `account:reset-password --tenant-code KOPC --email Baru@Contoh.id --note "lupa sandi"` **Then** exit 0, stdout `{ok:true, tempPassword}` (≥20 karakter), `must_change_password` true, `token_version` +1, kunci login dikosongkan, sesi backoffice `revoked`, 1 audit `ok` + note; sandi lama → 401; sandi sementara → 403 `PASSWORD_CHANGE_REQUIRED`; `pin_hash` tidak berubah | `cli.reset-password.happy` |
+| AC1 | **Given** Owner `baru@contoh.id` di `KOPC` dengan sesi backoffice aktif dan PIN **When** `account:reset-password --tenant-code KOPC --email Baru@Contoh.id --note "lupa sandi"` **Then** exit 0, stdout `{ok:true, tempPassword}` (≥20 karakter), `must_change_password` true, `token_version` +1, sesi backoffice `revoked`, 1 audit `ok` + note; sandi lama → 401. **Given** akun yang sama terkunci (`login_locked_until` = now + 10 mnt) dan punya challenge + tiket belum terpakai **When** reset **Then** kunci kosong, hitungan 0, keduanya `consumed_at` terisi (`record`/`ticket_redeem` dengan grant lama → `{ok:false}`); sandi sementara → 403 `PASSWORD_CHANGE_REQUIRED`; `pin_hash` tidak berubah | `cli.reset-password.happy` |
 | AC2 | **Given** `rina@kota.id` anggota A saja **When** reset dengan `--tenant-code KOPC` **Then** exit 1 `NOT_FOUND`, audit `rejected` di KOPC, akun tidak berubah. **Given** akun anggota A dan KOPC **When** tanpa `--multi-tenant-ack` → exit 1 `MULTI_TENANT_ACCOUNT {otherTenantCount: 1}`; dengan ack → exit 0, `after.multiTenant` true. `--note ""` → exit 2 tanpa audit; `--tenant-code TIDAKADA` → exit 1 `NOT_FOUND` (resolver) | `cli.reset-password.rejections` |
 | AC3 | **Isolasi tenant & katalog.** **Given** reset di KOPC **Then** audit hanya terlihat `withTenant(KOPC)`, tidak di A; sesi backoffice akun itu di A tidak disentuh langsung tetapi refresh-nya → 401; fungsi: pemilik `sys_fn`, `search_path` terkunci, EXECUTE hanya `app`, tanpa SELECT `password_hash`, dipanggil hanya dari `platform/provisioning/`; sandi sementara tidak muncul di log aplikasi maupun `audit_log` | `cli.reset-password.tenant-isolation`, `rls-catalog.int.test.ts`, `tenant-context-sources.test.ts` |
 | AC4 | **Given** dua reset paralel untuk akun yang sama di KOPC **Then** berurutan (lock `platform-cli`), `token_version` +2, hanya sandi sementara terakhir yang berlaku. **Given** `cli.password_reset_max_per_hour=2` (non-default) dan 2 audit 1 jam terakhir **When** perintah ke-3 **Then** exit 1 `RATE_LIMITED`, diaudit `rejected` | `cli.reset-password.concurrency`, `cli.reset-password.rate-limit` |
@@ -45,6 +47,7 @@ satu perintah teraudit di server, tanpa mengetik `tenant_id`, lalu menyerahkan s
 | Tabel | Baca / tulis | Level |
 |---|---|---|
 | platform.account | tulis lewat fungsi `sys_fn` (policy UPDATE kolom sandi/kunci/versi; tanpa SELECT `password_hash`) | platform |
+| platform.account_login_grant | tulis lewat fungsi (`consumed_at` grant akun itu) | platform |
 | platform.user_tenant_membership | baca lewat fungsi | tenant |
 | iam.auth_session | tulis (`revoked`) lewat port | tenant |
 | platform.audit_log, platform_setting `cli.password_reset_max_per_hour` (baris default di migrasi) | tulis / baca | tenant / platform |
@@ -53,7 +56,7 @@ satu perintah teraudit di server, tanpa mengetik `tenant_id`, lalu menyerahkan s
 | Peran | Tugas | Area file |
 |---|---|---|
 | BE · PR tunggal (±200 baris non-test) | Migrasi fungsi + policy/GRANT + setelan (±80), perintah CLI + use case (±60), port + adapter cabut sesi (±25), kontrak (±15), action audit (±5), test AC1–4 | `apps/api/drizzle/`, `apps/api/src/platform/{provisioning,account}/`, `apps/api/src/cli.ts`, `apps/api/src/modules/core-iam/`, `packages/contracts/src/platform/` |
-| DevOps (±15 baris) | Runbook: verifikasi peminta (telepon balik), perintah, serah sandi sementara lewat kanal terpisah | `infra/home-server/README.md` |
+| DevOps (±15 baris) | Runbook: verifikasi peminta (telepon balik), perintah, serah sandi sementara lewat kanal terpisah; kasus "Owner tidak bisa login berulang" (kemungkinan kunci oleh penyerang) → reset + cek log `auth.login_failed` per HMAC email/IP | `infra/home-server/README.md` |
 | QA | Reset akun tenant lain lewat `--tenant-code` salah, sandi di log, bypass rate-limit, injeksi argumen | `tests/security/` |
 
 **Di luar scope:** "lupa sandi" mandiri lewat email (butuh layanan email), reset PIN (CORE_IAM-007), nonaktifkan akun, UI admin Seduhin.

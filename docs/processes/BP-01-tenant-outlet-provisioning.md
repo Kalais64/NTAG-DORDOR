@@ -47,8 +47,10 @@ flowchart LR
 - **BR-01-9** Identitas login = **akun global** (email + kata sandi) yang punya keanggotaan di satu atau lebih tenant. Setelah login,
   pengguna memilih tenant dari keanggotaannya; token hanya memuat tenant yang keanggotaannya terverifikasi server.
   Kata sandi minimal 15 karakter (setelan platform `auth.password_min_length`, rentang 15–64; NIST SP 800-63B-4 untuk sandi faktor
-  tunggal), tanpa aturan komposisi, ditolak bila ada di daftar sandi umum atau memuat email/nama brand. Salah kata sandi 10× (setelan
-  `auth.password_max_attempts`, 5–100) → akun dikunci 15 menit (`auth.password_lock_minutes`, 5–1.440). Kata sandi sementara (provisioning,
+  tunggal; dinormalisasi NFC), tanpa aturan komposisi, ditolak bila seluruhnya sama dengan sandi umum atau dengan email/nama brand (dan
+  turunan sederhananya). Salah kata sandi 10× (setelan `auth.password_max_attempts`, 5–100) → akun dikunci 15 menit
+  (`auth.password_lock_minutes`, 5–1.440); semua kegagalan login (termasuk akun terkunci/nonaktif/email tak dikenal) dijawab dengan pesan
+  seragam agar email tidak bisa ditebak, dan reset oleh operator sekaligus membuka kunci (ADR-002 Adendum 3). Kata sandi sementara (provisioning,
   reset operator) wajib diganti sebelum akses apa pun; ganti/reset kata sandi mengakhiri sesi backoffice lain akun itu (CORE_IAM-005/006/008).
   Staf POS boleh tanpa akun global: pilih nama + PIN 6 digit (aturan sistem) di perangkat terpasang. Salah PIN
   sebanyak batas percobaan (default 5, rentang 3–10) → PIN terkunci selama durasi kunci (default 15 menit, rentang 5–60) atau dibuka lebih awal
