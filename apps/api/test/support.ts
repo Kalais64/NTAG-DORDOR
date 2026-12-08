@@ -237,6 +237,12 @@ export const FIXTURES: Record<string, (t: TenantIds, n: number) => Row> = {
     user_id: t.user,
     status: 'active',
   }),
+  'platform.outlet_module': (t, n) => ({
+    id: uuidv7(),
+    tenant_id: t.tenant,
+    outlet_id: pick(n, t.outlet),
+    module: 'MOD_KDS',
+  }),
   'platform.audit_log': (t) => ({
     id: uuidv7(),
     tenant_id: t.tenant,
