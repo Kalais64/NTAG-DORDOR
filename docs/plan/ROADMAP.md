@@ -1,12 +1,12 @@
 # Roadmap — Seduhin (peta jangka panjang)
-_2026-12-02, diperbarui 2026-12-04 (seleksi fitur F1–F8, BACKLOG), 2026-12-05 (kalibrasi `EVAL-SPRINT-00.md`) · project-manager · dikoreksi supervisor, disetujui orchestrator · sumber: KEPUTUSAN, ARCHITECTURE, ADR-001,
+_2026-12-02, diperbarui 2026-12-04 (seleksi fitur F1–F8, BACKLOG), 2026-12-05 (kalibrasi `EVAL-SPRINT-00.md`), 2026-12-08 (dasar hitung seragam dengan BACKLOG, pecah G1-5b) · project-manager · dikoreksi supervisor, disetujui orchestrator · sumber: KEPUTUSAN, ARCHITECTURE, ADR-001,
 ADR-002, processes/README, ERD §2, METODE, SPRINT-00, LOG, stories. Minggu ke-1 = 1 Des 2026._
 
 ## 1. Tahap
 | Tahap | Tujuan | Modul | Gerbang lanjut | Pemicu biaya | Minggu |
 |---|---|---|---|---|---|
 | 0. Sprint 0 (E1) | BP + ERD disetujui (selesai), metode terbukti pada 1 alur tipis | platform (tenancy, idempotensi), IAM PIN, SHIFT buka, CATALOG baca, POS tunai | Gerbang metode (akhir mg 2): 9 story E1 DoD, E3 tertangkap, SIT-00 LULUS | Rp0. Uji perangkat lewat quick tunnel (satu origin, API di `/api`), hanya S0/E1 | 1–2 |
-| 1. Fase 1 MVP | Semua alur kafe kecil berjalan di Android + iPad | +platform (refresh, outbox relay `seq`, SSE, ModuleGuard, audit, **PLATFORM-004** provisioning tenant lewat fungsi teraudit, wajib sebelum onboarding pilot; E1 tetap seed), DEVICE (pairing, cetak online/offline), POS (modifier, diskon, open bill, QRIS statis/EDC, void/refund, offline), SHIFT tutup, REPORT, KDS, TABLE_QR | Gerbang scope mg 4: proyeksi pilot ≤ mg 10, bila tidak pangkas QR → KDS tiket → rekap harian. Keluar: SIT + regresi LULUS, uji restore backup lulus | Domain Rp9.900 wajib sebelum story SSE/offline/pairing pertama (waktu beli: **menunggu pemilik**); listrik ±Rp15rb/bln | mulai 8 Des (mg 2, setelah E3), blok berisiko lebih awal; sisa 51 (52 sebelum go-live) → kesiapan selesai mg 9, atau 45 (46) dengan pangkas QR → mg 8 (dasar 8 story/mg, §2b) |
+| 1. Fase 1 MVP | Semua alur kafe kecil berjalan di Android + iPad | +platform (refresh, outbox relay `seq`, SSE, ModuleGuard, audit, **PLATFORM-004** provisioning tenant lewat fungsi teraudit, wajib sebelum onboarding pilot; E1 tetap seed), DEVICE (pairing, cetak online/offline), POS (modifier, diskon, open bill, QRIS statis/EDC, void/refund, offline), SHIFT tutup, REPORT, KDS, TABLE_QR | Gerbang scope mg 4: proyeksi pilot ≤ mg 10, bila tidak pangkas QR → KDS tiket → rekap harian. Keluar: SIT + regresi LULUS, uji restore backup lulus | Domain Rp9.900 wajib sebelum story SSE/offline/pairing pertama (waktu beli: **menunggu pemilik**); listrik ±Rp15rb/bln | mulai 8 Des (mg 2, setelah E3), blok berisiko lebih awal; sisa per 8 Des 51 sebelum go-live (53 total) → kesiapan ±1 Feb (akhir mg 9), atau 45 (47) dengan pangkas QR → ±27 Jan (mg 9) (dasar 8 story/mg, §2b) |
 | 2. Pilot 1 outlet | Data kafe nyata di server rumah, tanpa SLA | Fase 1 (setelah pangkas bila perlu) | ≥4 mg tanpa transaksi hilang, 0 bocor tenant, kas = laporan, kafe bersedia bayar | Maks Rp500rb akuisisi; kafe memakai tablet sendiri + 1 Android Print Station bila iPad | **go-live tentatif jendela 27 Jan–2 Feb 2027 (mg 9)**, pangkas QR, 8 story/mg; cadangan setelah Lebaran Selasa 16 Mar 2027 (mg 16) (§2b); G1 lengkap dulu (`BACKLOG.md` §B); ekspor CSV sebelum akhir bulan kalender pertama pilot |
 | 3. Klien berbayar pertama | Operasi stabil di VPS lokal | Midtrans (`PaymentProvider`, BYO-keys); hardening | Invoice pertama dibayar → pindah VPS lewat latihan restore; server rumah jadi staging | Urutan KEPUTUSAN §8: VPS Rp80–109rb/bln → merek → .com → printer → Apple Dev | ±14 (±1 Mar 2027, setelah ≥4 mg pilot) |
 | 4. Fase 2–3 | Modul opsional sesuai permintaan klien berbayar | INVENTORY → CRM → PROCUREMENT → ACCOUNTING → DELIVERY | Per modul: tepi matrix sesuai ADR-001, story Ready, klien meminta | Tidak ada infra baru; aggregator bisa butuh kemitraan/badan usaha | F2 ±8–12 mg, F3 ±6–10 mg |
@@ -40,28 +40,30 @@ KDS tiket saja → rekap harian. Seleksi fitur F1–F8 (FEATURES §7, supervisor
 **Hitung ulang** (perkiraan PM per story ≤1 hari agen; label di BACKLOG):
 | Blok Fase 1 | Sebelum → sesudah F1–F8 |
 |---|---|
-| Platform lanjutan (refresh, relay `seq` ×2, SSE, ModuleGuard, audit) + PLATFORM-004 + buka kunci PIN (F1-IAM-1) + cek status user (F1-IAM-2) + job idempotensi (F1-PLT-7) | 7 → 10 |
-| G1 onboarding (G1-1..7, G1-5b, G1-9, G1-10 ×2, G1-11; G1-8 = AC; G1-2 dipecah IAM-005/006, 8 Des) | 10 → 12 → 13 |
+| Platform lanjutan (refresh, relay `seq` ×2, SSE, ModuleGuard, audit) + PLATFORM-004 + buka kunci PIN (F1-IAM-1) + cek status user (F1-IAM-2) + job idempotensi (F1-PLT-7) + job sesi (F1-PLT-8, selama pilot) | 7 → 10 → 11 |
+| G1 onboarding (G1-1..7, G1-5b/5c/5d, G1-9, G1-10 ×2, G1-11; G1-8 = AC; 8 Des: G1-2 dipecah IAM-005/006, G1-5b dipecah per modul) | 10 → 12 → 13 → 15 |
 | CATALOG (modifier ×2, stok habis; jalur tulis harga outlet ditunda, F4) | 4 → 3 |
 | POS (modifier di keranjang, diskon, open bill ×2, QRIS statis/EDC, void, refund) + CASL outlet | 8 |
 | SHIFT (kas masuk/keluar, tutup shift + `ShiftTenderPort` ×2) | 3 |
 | Offline (snapshot Dexie, antrean + sinkron ×2, buka shift/PIN offline, cetak lokal) | 5 |
 | REPORT ×2 (+ ekspor CSV selama pilot) · KDS layar ×2 + tiket · TABLE_QR ±6 | 2 → 3 · 3 · 6 |
-| **Total** (48 + 4 − 1 + 2 + 1; di luar 9 story E1) | **48 → 53 → 54 (53 sebelum go-live)** |
+| **Total** (di luar 9 story E1; format: sebelum go-live (total)) | **48 → 53 → 54 → 55 (57)** |
 
 **Kalibrasi 5 Des** (`EVAL-SPRINT-00.md` §4–5): batas kapasitas = **kuota token mingguan** 2 akun, bukan jam kerja. Minggu 1: 10 story
 Done (9 E1 + PLATFORM-004) memakai ±125/200 pp → 10 × 200/125 = ±16/mg (beban non-story dianggap tetap) → × 0,85 ÷ 1,3 ÷ 1,25 → Fase 1
 **±8 story/mg** (pesimis 6, optimis 10). Syarat: blok berisiko (offline ×5, cetak ×2, SSE, pairing) dikerjakan lebih awal.
 Rumus: Fase 1 efektif mulai mg 2,5 (setelah E3), tanpa hari libur, +1 mg kesiapan (perangkat nyata, SIT + regresi, latihan restore)
-→ kesiapan selesai = 1,5 + sisa/kapasitas + 1 minggu sejak 1 Des; go-live ≤1 mg sesudahnya. Sisa = hitungan sebelum go-live − PLATFORM-004 (Done).
+→ kesiapan selesai = 1,5 + sisa/kapasitas + 1 minggu sejak 1 Des; go-live ≤1 mg sesudahnya. **Dasar hitung = BACKLOG §C:** sisa = story belum
+Done per 8 Des (BE+FE merge), angka utama sebelum go-live, dalam kurung total Fase 1 (+ F1-REP-3, F1-PLT-8 selama pilot).
 
-| Skenario: sisa (sebelum go-live, termasuk PLATFORM-004) | 6/mg | **8/mg** | 10/mg |
+| Skenario: sisa per 8 Des, sebelum go-live (total) | 6/mg | **8/mg** | 10/mg |
 |---|---|---|---|
-| Tanpa pangkas lanjutan: 52 (53) | mg 12 (Ramadan) | mg 9–10 (±1–8 Feb, mepet Ramadan) | mg 8–9 |
-| Pangkas ke-1 QR: 46 (47) | mg 11 (Ramadan) | **jendela 27 Jan–2 Feb 2027 (mg 9)** | mg 8 |
-| QR + KDS tiket saja: 44 (45) | mg 10–11 (awal Ramadan) | mg 8–9 | mg 7–8 |
+| Tanpa pangkas lanjutan: 51 (53) | mg 12 (Ramadan) | mg 9–10 (±1–8 Feb, mepet Ramadan) | mg 8–9 |
+| Pangkas ke-1 QR: 45 (47) | mg 11 (Ramadan) | **jendela 27 Jan–2 Feb 2027 (mg 9)** | mg 8 |
+| QR + KDS tiket saja: 43 (45) | mg 10–11 (awal Ramadan) | mg 8–9 | mg 7–8 |
 
-_8 Des: +1 story (G1-2 → CORE_IAM-005 + 006) = +0,13 mg pada 8/mg; jendela per skenario tidak bergeser._
+_8 Des: G1-2 dipecah (+1), G1-5b dipecah per modul (+2), F1-PLT-8 (+1, selama pilot), 4 story Done → sisa 51 (53); basis lama 52 (53) memakai
+dasar berbeda (hanya PLATFORM-004 dikurangi). Jendela per skenario tidak bergeser._
 Ramadan ±8 Feb–9/10 Mar 2027. **Gerbang scope mg 4 (28 Des)**, sah hanya bila mg 2–4 memuat ≥1 story offline/SSE/cetak Done (bila tidak:
 hitung pesimis 6/mg); laju nyata mg 2–4: ≥9,5/mg → QR tetap · 6–9,5 → pangkas QR (default) ·
 5–6 → + KDS tiket saja (hanya bila kafe pilot bersedia go-live awal Ramadan) · <5 → go-live setelah Lebaran (16 Mar 2027, mg 16).
@@ -75,11 +77,12 @@ POS atau pesanan disampaikan lisan. Ini diperiksa saat memilih kafe pilot.
 | Tenancy/RLS | RLS + FORCE, `withTenant`, role `migrator/app/sys_relay` | Diputuskan (KEP §5, ARCH §4, ADR-001) | `sys_relay` hanya SELECT + UPDATE `seq`/`published_at` di outbox; allowlist `platform.account` dengan pagar pengganti (tanpa GRANT tulis/SELECT), schema `drizzle`/`pgboss` dikecualikan → BA di PLATFORM-001 |
 | Tipe uang | `Rupiah` bigint, pajak per nota, `UnitCost` numeric(18,4) | Diputuskan (K7) | `RUPIAH_MAX = 999_999_999_999n` hanya di `packages/contracts/src/common/rupiah.ts`; di-merge (0df19ed) |
 | Kontrak/codec | Zod v4 di `packages/contracts`, codec number ↔ bigint, versi event (ADR-001 §9) | Diputuskan sebagian | ADR evolusi kontrak ditunda (§6) |
-| Model offline | Order + tunai, buka shift, PIN, cetak lokal; UUIDv7; server tidak menolak order lunas | Diputuskan (ARCH §7, §7b) | ADR offline + cetak ditunda (§6) |
+| Model offline | Order + tunai, buka shift, PIN, cetak lokal; UUIDv7; server tidak menolak order lunas; riwayat harga (catalog) + pajak (pos) per versi | Diputuskan (ARCH §7, §7b, ADR-003 + Amandemen 1, ADR-004) | Amandemen story oleh BA (DoR F1-OFF, G1-10) |
 | Cetak (K6) | Fungsi murni di contracts → `PrinterAdapter`; online `print_job` + routing + SSE; offline cetak langsung, sinkron `origin=offline_local` + `late_sync` | Diputuskan (ARCH §7b, KEP §3) | Uji di perangkat: BT "Hubungkan" setelah reload, USB-OTG, AirPrint LAN |
 | Identitas/perangkat | Akun global + membership, token perangkat `kid`/`ver`, pairing sekali pakai | Diputuskan (ARCH §4, CORE_IAM-001) | Masa berlaku & rotasi token perangkat cukup di story pairing |
-| Fungsi lintas tenant | `SECURITY DEFINER` milik `sys_fn` (NOLOGIN, NOBYPASSRLS, policy sempit per tabel); `search_path` terkunci, `REVOKE … FROM PUBLIC`, audit, rate-limit | Diputuskan (ADR-002 + Adendum 1: tolak lewat nilai kembali, rate-limit dari `audit_log`, urutan ALTER OWNER) | Role `sys_fn` di bootstrap (devops); PLATFORM-004 + story pairing (BA) |
+| Fungsi lintas tenant | `SECURITY DEFINER` milik `sys_fn` (NOLOGIN, NOBYPASSRLS, policy sempit per tabel); `search_path` terkunci, `REVOKE … FROM PUBLIC`, audit, rate-limit | Diputuskan (ADR-002 + Adendum 1–2); Adendum 3 r2 draf: sentinel UUID nol ditegakkan di `current_tenant_id()`, login backoffice `forLogin` + challenge/tiket sekali pakai, respons gagal seragam | Role `sys_fn` di bootstrap (devops); PLATFORM-004 + story pairing (BA); Adendum 3 sah saat PR #26 merge |
 | Operasi admin Seduhin | CLI di server; CLI = sumber `TenantContext` ketiga lewat factory `platform/provisioning`; tenant yang sudah ada dicari server dari `--tenant-code`, wajib `--note`, audit `platform-cli` | Diputuskan (ADR-002 Adendum 1 + 2) | UI admin baru bila >10 tenant atau ada operator kedua |
+| Izin bawaan | Registry per modul pemilik (`MODULE_DEFAULT_PERMISSIONS`) + buku `iam.role_default_grant`, menggantikan `sinceVersion` | Diterima PM 8 Des (usulan supervisor; sah saat PR #26 merge) | Dibangun di CORE_IAM-002 BE (BACKLOG §D2) |
 | Outbox/event | DAG berakar di core, tulis lintas modul lewat facade `tx`, relay tunggal + `seq`, job hanya id, `seq` + `boss.send({ db })` dalam satu transaksi | Diputuskan (ADR-001) | Test matrix di contracts, termasuk tepi antar-core (BE) |
 | Waktu & hari usaha | UTC, zona per outlet, `business_day` hanya server | Diputuskan (ERD, CORE_SHIFT-001) | — |
 | Portabilitas DB | Kode sama di rumah/VPS/AWS | Diputuskan tanpa ADR | DoD devops (METODE): migrasi sebagai `migrator`, ekstensi trusted RDS saja, tanpa `ALTER SYSTEM`/`CREATE ROLE` |
@@ -129,8 +132,8 @@ POS atau pesanan disampaikan lisan. Ini diperiksa saat memilih kafe pilot.
 ## 6. ADR tertunda (pemicu)
 | ADR | Pemicu | Cakupan |
 |---|---|---|
-| Offline + cetak | Sebelum story offline/cetak pertama | Snapshot `version`, antrean, cetak lokal, `late_sync` |
-| Evolusi kontrak | Sebelum antrean offline atau pilot | PWA lama vs API baru, bentuk galat bersama |
+| Evolusi kontrak | Sebelum pilot | Bentuk galat bersama, PWA lama vs API baru di luar antrean (antrean sudah ditutup ADR-003 #18) |
 | Token perangkat | Tidak perlu ADR; ditulis di story pairing | Masa berlaku, rotasi, keyring |
 
-ADR berlaku: ADR-001 (outbox, relay & aturan event), ADR-002 (fungsi `SECURITY DEFINER` milik `sys_fn`).
+ADR berlaku: ADR-001 (outbox, relay & aturan event), ADR-002 (fungsi `SECURITY DEFINER` milik `sys_fn`; Adendum 3 draf r2), ADR-003 (POS offline;
+Amandemen 1), ADR-004 (cetak).

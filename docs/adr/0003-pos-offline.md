@@ -1,5 +1,5 @@
 # ADR-003 — POS offline: snapshot, antrean, sinkron, PWA
-_2026-12-05, revisi r3 (review supervisor PR #16) · Status: **Diterima** 2026-12-06 (project-manager, disetujui orchestrator; syarat di bawah) · Terkait: ARCHITECTURE §7/§7b, KEPUTUSAN §3/§5,
+_2026-12-05, revisi r3 (review supervisor PR #16) · Status: **Diterima** 2026-12-06 (project-manager, disetujui orchestrator; syarat di bawah); Amandemen 1 (8 Des) di bawah · Terkait: ARCHITECTURE §7/§7b, KEPUTUSAN §3/§5,
 ERD §3–§5 (`catalog_version`, `pos.order.flags`, `device.*`), BR-03-8/11/12, BR-04-9..12, BR-05-10, CORE_IAM-001/002/003, CORE_POS-002,
 PLATFORM-003, SIT-00, ADR-004, METODE M5/M8_
 
@@ -18,7 +18,7 @@ PLATFORM-003, SIT-00, ADR-004, METODE M5/M8_
 | # | Topik | Keputusan |
 |---|---|---|
 | 1 | Pola tulis | **Local-first untuk order tunai POS**, online maupun offline. Order ditulis ke antrean Dexie dulu, baru dikirim. Non-tunai, open bill, dan void/refund tetap langsung online |
-| 2 | Snapshot | Tabel Dexie `snapshot` per outlet berisi: menu, `outlet_tax_settings`+`version`, metode bayar, rute+printer, staf (id, nama, izin, `pinStatus`), data outlet, setelan `auth.*`, status shift terakhir perangkat, `lastReceiptSeq`, `serverTime`. Diambil lewat `GET /pos/snapshot` dengan `ETag`: saat login, tiap 5 mnt selama online, dan saat ada event katalog/setelan. Diganti secara atomik. **Server menyimpan riwayat snapshot** per (outlet, `catalog_version`, `tax.version`), isi harga + pajak, supaya order dari versi lama bisa dihitung ulang |
+| 2 | Snapshot | Tabel Dexie `snapshot` per outlet berisi: menu, `outlet_tax_settings`+`version`, metode bayar, rute+printer, staf (id, nama, izin, `pinStatus`), data outlet, setelan `auth.*`, status shift terakhir perangkat, `lastReceiptSeq`, `serverTime`. Diambil lewat `GET /pos/snapshot` dengan `ETag`: saat login, tiap 5 mnt selama online, dan saat ada event katalog/setelan. Diganti secara atomik. **Server menyimpan riwayat** harga (core-catalog, per `catalog_version`) dan pajak (core-pos, per `tax.version`), ditulis saat versinya naik, supaya order dari versi lama bisa dihitung ulang (Amandemen 1) |
 | 3 | Antrean | Tabel `outbox` FIFO, berisi `id` (UUIDv7 = `Idempotency-Key` = id entitas, termasuk `order.id`), `kind`, `v`, `payload`, `createdOffline`, `printedLocally[]` (ADR-004 #6), `status` (`draft`→`pending`→`sent`, atau `needs_attention`), `attempts`, `lastError`. Item tidak berubah lagi setelah `pending`. Item dihapus 7 hari setelah ack. Antrean tidak pernah dikosongkan otomatis; pairing ulang atau ganti outlet ditolak selama ada item yang belum `sent` |
 | 4 | Pemulihan crash | Item `draft` dibuat saat nominal tunai diisi, sebelum ketukan "Bayar". Saat app dibuka dan masih ada `draft`, muncul dialog pemulihan yang memperlihatkan order lengkap: "Sudah dibayar?". **Ya** → `pending`. **Tidak** → dibuang, dengan item audit `pos.draft_discarded` (aktor = staf yang login, beserta alasan). Draft tidak pernah dibuang diam-diam |
 | 5 | Nomor nota | Klien selalu mengusulkan `receiptSeq` = `lastReceiptSeq`+1, online maupun offline. Server menerima bila `last < seq ≤ last+1000` dan nomor belum dipakai, lalu `last_receipt_seq` = max. Bila bentrok atau di luar batas, server memakai urutan berikutnya + sufiks, flag `receipt_no_conflict`, dan menyimpan nomor klien |
@@ -77,6 +77,28 @@ PLATFORM-003, SIT-00, ADR-004, METODE M5/M8_
 - Tindak lanjut: BE (`/pos/snapshot` + riwayat, `/auth/device-sync`, `/pos/sync/*`, `retiring`) · FE (Dexie v2, pengirim, pemulihan,
   PWA) · DevOps (`vite-plugin-pwa`, CSP `_headers`, runbook Quick Tunnel) · PM (ROADMAP §6, BACKLOG F1-OFF).
 
+## Amandemen 1 — 2026-12-08 · riwayat versi per modul pemilik
+_Status: **Diterima project-manager** (usulan supervisor, review PR #26); lintas modul → sah saat orchestrator me-merge PR #26._
+**Mengganti** kalimat riwayat snapshot di Keputusan #2 dan baris "core-catalog" di Permintaan ERD (r3: satu entitas `catalog.pos_snapshot`
+berisi harga + salinan pajak, ditulis malas saat `GET /pos/snapshot`).
+
+| Riwayat | Pemilik | Ditulis | Kunci |
+|---|---|---|---|
+| `catalog.price_snapshot` | core-catalog | Dalam transaksi yang menaikkan `catalog_version` (harga efektif outlet versi yang digantikan) | (outlet, `catalog_version`) |
+| `pos.tax_settings_history` | core-pos | Dalam transaksi `PUT` setelan pajak yang menaikkan `outlet_tax_settings.version` (CORE_POS-005) | (outlet, `tax.version`) |
+
+- Keduanya append-only (`app` tanpa UPDATE/DELETE), level outlet + RLS. Perubahan katalog level tenant = satu baris per outlet.
+- **core-pos yang menggabungkan** saat menghitung ulang (#6): harga lewat facade `CoreCatalog.pricesAt(tx, outletId, catalogVersion)`, pajak
+  dari tabel miliknya; versi tak dikenal → versi kini. `GET /pos/snapshot` hanya membaca (ETag dari kedua versi), tidak menulis.
+- **Alasan:** (1) snapshot malas saat GET berpacu dengan kenaikan versi: GET yang membaca harga saat v7→v8 bisa menyimpan harga v8 berlabel v7,
+  dan baris itu append-only sehingga salah selamanya; (2) data pajak milik core-pos tidak boleh tinggal di schema `catalog` (satu schema per modul,
+  tanpa tulis lintas modul); (3) ditulis sekali per perubahan, bukan per GET.
+- **Alternatif ditolak:** (i) `catalog.pos_snapshot` gabungan saat GET: race di atas + kepemilikan data pajak salah; (ii) core-pos menyalin harga
+  dari event `CatalogChanged`: event asinkron, jadi ada jendela ketika klien sudah memakai versi baru sementara riwayat versi lama belum tercatat.
+- **Dampak:** ERD (BA): hapus `catalog.pos_snapshot`, tambah `pos.tax_settings_history`; CORE_POS-005 (AC tulis riwayat dalam transaksi PUT);
+  CORE_CATALOG-002 dan story modifier F1-CAT menaikkan versi lewat jalur yang sama; F1-OFF (snapshot) memakai facade. Multi-outlet: per outlet.
+  VPS → AWS: tanpa dampak.
+
 ## Syarat "Diterima"
 | # | Syarat |
 |---|---|
@@ -92,7 +114,7 @@ PLATFORM-003, SIT-00, ADR-004, METODE M5/M8_
 | Staf | `pin_reset_required` (boolean + audit) |
 | Laporan perangkat | `pending_offline_count` dan `attention_count` terpisah |
 | `pos.order` | Total klien (`client_total`) dan nomor nota klien (`client_receipt_no`) disimpan di samping nilai resmi server |
-| core-catalog | Entitas riwayat snapshot per (outlet, `catalog_version`, `tax.version`), milik core-catalog, append-only |
+| Riwayat versi | Diganti Amandemen 1: `catalog.price_snapshot` (core-catalog) + `pos.tax_settings_history` (core-pos), keduanya append-only |
 | Katalog setelan §5 | `device.retire_drain_hours` = 72 (outlet) · `auth.device_sync_max_per_hour` = 30 (outlet) · `auth.offline_pin_window_hours` = 24 (sudah ada) |
 
 ## Setelan vs konstanta

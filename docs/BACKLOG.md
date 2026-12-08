@@ -1,6 +1,6 @@
 # Backlog — Seduhin (Fase 1 sampai pilot)
 _2026-12-04, status 2026-12-08 · project-manager · sumber: ROADMAP §1–§2b (hitungan & skenario), FEATURES F1–F8 (putusan supervisor r2), KEPUTUSAN §2/§7,
-ADR-002 Adendum 2–3. Status E1 & sprint berjalan: `plan/SPRINT-00.md` + Gantt. Label `G1-x`/`F1-…` = label rencana; ID final
+ADR-002 Adendum 2–3, ADR-003 Amandemen 1. Status E1 & sprint berjalan: `plan/SPRINT-00.md` + Gantt. Label `G1-x`/`F1-…` = label rencana; ID final
 `<MODUL>-<nomor>` ditetapkan BA saat story ditulis (kolom Story)._
 
 **Prioritas:** P0 = Sprint 0/E1 · P1 = wajib sebelum go-live pilot · P2 = Fase 1, kandidat pangkas (urutan KEPUTUSAN §7: QR → KDS
@@ -14,26 +14,29 @@ PLATFORM-001/002/003, CORE_IAM-001, CORE_CATALOG-001, CORE_SHIFT-001, CORE_POS-0
 |---|---|---|---|---|---|---|---|
 | G1-0 | PLATFORM-004 | Provisioning tenant (CLI) · ADR-002 + Adendum 1 | platform, IAM | BP-01.S1 | BE, DO | E1 | Done (PR #4, 4 Des) |
 | G1-1 | CORE_IAM-004 | Buat outlet (CLI) · kuota, status `setup`, `OutletCreated` | CORE_IAM | BP-01.S2, BR-01-2 | BE | G1-0, PLATFORM-006/011, ADR-002 Ad. 3 | Approved (#17); implementasi berjalan; Ready penuh saat Ad. 3 merge |
-| G1-2a | CORE_IAM-005 | Login backoffice, pilih tenant, kunci akun, sesi backoffice · fungsi `sys_fn` + `forLogin` | CORE_IAM, platform | BP-01.S5, BR-01-9 | BE, FE, DO | G1-0, PLATFORM-005, CORE_IAM-003, ADR-002 Ad. 3 | Draft (PR #26) |
+| G1-2a | CORE_IAM-005 | Login backoffice, pilih tenant, kunci akun, sesi backoffice · fungsi `sys_fn` + `forLogin(AuthenticatedAccount)`, challenge + `loginTicket` sekali pakai, respons gagal seragam 401 tanpa 423 (ADR-002 Ad. 3 r2 B4–B8) | CORE_IAM, platform | BP-01.S5, BR-01-9 | BE, FE, DO | G1-0, PLATFORM-005 (BE Done #27), CORE_IAM-003 (Done), ADR-002 Ad. 3 r2 | Draft (PR #26) |
 | G1-2b | CORE_IAM-006 | Ganti kata sandi wajib + sukarela, kebijakan sandi (NIST) · dipecah dari G1-2 (8 Des, +1) | CORE_IAM, platform | BP-01.S1/S5, BR-01-9 | BE, FE | G1-2a | Draft (PR #26) |
 | G1-3 | — | Pairing perangkat · fungsi `sys_fn`, token perangkat; AC: `CoreIam.recordPosDevicePaired` (U3) | CORE_DEVICE | BP-01.S6 | BE, FE | G1-1, G1-2a, domain | Belum ditulis |
 | G1-4 | CORE_POS-004 | Setelan default outlet: handler `OutletCreated` idempoten di core-pos (pajak; seed metode bayar `code`: `cash`/`qris_static`/`edc` aktif, ojol nonaktif, F7) dan core-shift | CORE_POS, CORE_SHIFT | BP-01.S3/S7, BR-01-7 | BE | G1-1, F1-PLT-2/3, F1-PLT-5 | Approved (#17) |
-| G1-5 | CORE_POS-005 | Form setelan pajak outlet, satu form semua field `outlet_tax_settings` (U4) · audit, berlaku order baru | CORE_POS | BP-01.S3, BR-01-7 | BE, FE | G1-2a, G1-4 | Draft (PR #26) |
-| G1-5b | CORE_POS-006 | Halaman setelan Owner (satu halaman dengan G1-5): metode bayar aktif + ref QRIS, cetak otomatis `auto_print` per rute, shift, profil & struk (B7). Tertinggal → turun ke CLI. Setelan shift (kas awal dst.) default izin Owner saja; Manager lewat G1-11 | CORE_POS, CORE_SHIFT, CORE_DEVICE | BR-01-8, ERD §5 | FE (1 halaman), BE per modul pemilik setelan | G1-4, G1-5; bagian cetak G1-10 (belum merge → pindah ke G1-10) | Draft (PR #26) |
+| G1-5 | CORE_POS-005 | Form setelan pajak outlet, satu form semua field `outlet_tax_settings` (U4) · audit, berlaku order baru; tulis `pos.tax_settings_history` dalam transaksi PUT (ADR-003 Am. 1) · kerangka halaman setelan | CORE_POS | BP-01.S3, BR-01-7 | BE, FE | G1-2a, G1-4 | Draft (PR #26) |
+| G1-5b | CORE_POS-006 | Setelan metode bayar outlet (aktif, `requiresReference`, label; `cash` selalu aktif) · bagian di halaman G1-5. **G1-5b dipecah 8 Des per modul pemilik (METODE Prinsip 4), +2;** `auto_print` pindah ke G1-10; tertinggal → turun ke CLI | CORE_POS | BR-01-8, BR-04-7 | BE, FE | G1-4, G1-5 | Draft (PR #26) → BA memecah |
+| G1-5c | CORE_IAM-009 | Profil outlet & teks struk, `day_cutoff_next` + `outletClock(businessDate)` (izin `iam.outlet.manage`, Owner) | CORE_IAM | BP-01.S3, BR-09-1/2 | BE, FE | G1-5, F1-IAM-1 (registry izin) | Belum ditulis (dari POS-006) |
+| G1-5d | CORE_SHIFT-002 | Setelan shift & kas (kas awal default, toleransi, batas kas keluar, hitung buta, jeda tutup hari; izin `shift.settings.manage`, Owner saja; Manager lewat G1-11) | CORE_SHIFT | BR-03-3/5/6/7 | BE, FE | G1-5, CORE_SHIFT-001 | Belum ditulis (dari POS-006) |
 | G1-6 | CORE_IAM-007 | Staf + 5 peran bawaan BR-01-6 + PIN (U2) · editor peran ditunda | CORE_IAM | BP-01.S5, BR-01-2/6 | BE, FE | G1-2a, F1-IAM-1/2 | Draft (PR #26) |
 | G1-7 | CORE_CATALOG-002 | Katalog CSV ekspor → edit → impor, upsert per `sku`, tanpa hapus (U1) · + kolom modifier/`is_default` (F3); ubah harga teraudit | CORE_CATALOG | BP-02.S1–S3 | BE, FE (PR kecil: unduh/unggah/pratinjau) | G1-2a, F1-CAT-1/2 | Draft (PR #26) |
 | G1-8 | — | `setup` → `active` = AC di G1-3/G1-6 (≥1 perangkat POS + ≥1 kasir), bukan story | CORE_IAM | BR-01-2 | — | G1-3, G1-6 | AC |
-| G1-9 | CORE_IAM-008 | Reset kata sandi oleh operator (CLI) · `--tenant-code`, `--note`, advisory lock, audit | platform, IAM | ADR-002 Ad. 2 | BE, DO (runbook) | G1-1, G1-2a/2b | Draft (PR #26) |
-| G1-10 ×2 | — | Cetak struk saja (U5): `PrinterAdapter`, `print_job`, facade `enqueuePrint`, `auto_print` (F2; iPad = tombol Cetak). **AC:** di iPad nyata (Safari, Home Screen) ketukan "Cetak" memanggil `window.print()` sinkron di handler ketukan (tanpa `await` sebelumnya) dan dialog AirPrint muncul tanpa diblokir (KEPUTUSAN §3) | CORE_DEVICE | BP-04, BR-04-15 | FE, BE | G1-3, F1-PLT-4 | Belum ditulis |
+| G1-9 | CORE_IAM-008 | Reset kata sandi oleh operator (CLI) · `--tenant-code`, `--note`, advisory lock, audit; sekaligus membuka kunci login (pemulihan DoS kunci Owner, ADR-002 Ad. 3 B8) | platform, IAM | ADR-002 Ad. 2 | BE, DO (runbook) | G1-1, G1-2a/2b | Draft (PR #26) |
+| G1-10 ×2 | — | Cetak struk saja (U5): `PrinterAdapter`, `print_job`, facade `enqueuePrint`, `auto_print` + endpoint/bagian setelan `autoPrint` per rute (dari POS-006, izin `device.print.manage`) (F2; iPad = tombol Cetak). **AC:** di iPad nyata (Safari, Home Screen) ketukan "Cetak" memanggil `window.print()` sinkron di handler ketukan (tanpa `await` sebelumnya) dan dialog AirPrint muncul tanpa diblokir (KEPUTUSAN §3) | CORE_DEVICE | BP-04, BR-04-15 | FE, BE | G1-3, F1-PLT-4 | Belum ditulis |
 | G1-11 | C4: PLATFORM-010 · C3: — | CLI operator: izin & batas diskon per peran (C3) + aktif/nonaktif modul per outlet (C4: cek matrix, `OutletModuleEnabled/Disabled`, audit); satu branch dengan F1-PLT-5 | platform, CORE_IAM | BR-01-3/6, ADR-002 Ad. 2 | BE | G1-1, G1-6, F1-PLT-5 | C4 Approved (#17) · C3 belum ditulis |
 
 ## C. Fase 1 lainnya
 | Label | Blok · isi | Story | Prio | Peran | Dependensi | Status |
 |---|---|---|---|---|---|---|
-| F1-PLT-1..6 | PLATFORM-005 (refresh), 006/007 (relay, worker), 008 (SSE), 009 (ModuleGuard), 011 (audit) · Platform: refresh token, relay outbox `seq` ×2, SSE, ModuleGuard (`@RequiresModule`, cache, F1-PLT-5), audit. **AC F1-PLT-5:** matrix modul (tepi butuh aktif/mendengar + tepi inti, ARCH §2) + katalog event di `packages/contracts`, dengan test yang gagal bila ada siklus atau pemancar→pendengar tanpa tepi; **harus selesai sebelum pendengar event pertama (G1-4)**, tindak lanjut ADR-001 §3 | 6 | P1 | BE, DO | E1 | Done: 006 (#21), 011 (#20) · 005 review (#27) · 007, 008 berjalan · 009 Approved |
+| F1-PLT-1..6 | PLATFORM-005 (refresh), 006/007 (relay, worker), 008 (SSE), 009 (ModuleGuard), 011 (audit) · Platform: refresh token, relay outbox `seq` ×2, SSE, ModuleGuard (`@RequiresModule`, cache, F1-PLT-5), audit. **AC F1-PLT-5:** matrix modul (tepi butuh aktif/mendengar + tepi inti, ARCH §2) + katalog event di `packages/contracts`, dengan test yang gagal bila ada siklus atau pemancar→pendengar tanpa tepi; **harus selesai sebelum pendengar event pertama (G1-4)**, tindak lanjut ADR-001 §3 | 6 | P1 | BE, DO | E1 | Done: 006 (#21), 011 (#20) · 005 BE merged (#27), FE berjalan · 007 berjalan (role `sys_boss` #25 merged) · 008 berjalan · 009 Approved |
 | F1-PLT-7 | Job pg-boss pembersihan rekaman idempotensi kedaluwarsa (worker `app`, hak `pgboss` sesuai ADR-001 Amandemen 1). **Tenant context (putusan orchestrator):** fungsi `sys_fn` `platform.purge_expired_idempotency(batch int)`: `search_path` terkunci, REVOKE PUBLIC, EXECUTE hanya ke role yang menjalankan job; isi hanya `DELETE … WHERE expires_at < now()` berbatas batch, mengembalikan jumlah baris, audit ringkas per run: **satu baris `platform.audit_log` per tenant yang tersentuh** (`tenant_id` = tenant pemilik rekaman yang dihapus, `outlet_id` NULL, `actor_label`=`job:purge-idempotency`, `action`=`idempotency.purge`, `after`={`deleted`: n, `run_id`}), ditulis fungsi yang sama dalam transaksi yang sama; tenant tanpa rekaman terhapus tidak diaudit, tidak pernah ada baris audit tanpa `tenant_id`; pemanggil dibatasi test sumber (pola MINT_ALLOWED). Fan-out per tenant ditolak: butuh enumerasi tenant lintas RLS (permukaan lebih luas) | 1 | P1 | BE | PLATFORM-003, F1-PLT-2/3 (relay/worker), penjadwal `sys_boss` ADR-001 Amandemen 1 butir 3 | Belum ditulis |
-| F1-IAM-1 | Buka kunci PIN oleh Manager (`iam.pin.unlock`) + batas gagal PIN lanjutan (setelan `auth.pin_*`); syarat pilot review CORE_IAM-001 | 1 · `CORE_IAM-002` | P1 | BE, FE | CORE_IAM-001; **merge BE sebelum PR lain yang menambah izin** (`sinceVersion` 2, §D) | Ready (supervisor) |
-| F1-IAM-2 | Cek status user per request (nonaktif/dicabut dari outlet) | 1 · `CORE_IAM-003` | P1 | BE | CORE_IAM-001 | Done (#22); FE AC5 menyusul |
+| F1-PLT-8 | Job pg-boss pembersihan `iam.auth_session` kedaluwarsa + `platform.account_login_grant` (ADR-002 Ad. 3 B5d). `app` tanpa DELETE → fungsi `sys_fn` pola F1-PLT-7 (`search_path` terkunci, EXECUTE hanya role job, batch, audit ringkas per tenant untuk sesi; grant login tanpa tenant tidak diaudit). Retensi konstanta 30 hari setelah `family_expires_at`/`revoked_at` (≥ `auth.offline_pin_window_hours` + `device.retire_drain_hours`, ADR-003 #9/#11); grant dihapus 1 hari setelah `expires_at` | 1 | P3 | BE | F1-PLT-7, PLATFORM-005, CORE_IAM-005 | Belum ditulis |
+| F1-IAM-1 | Buka kunci PIN oleh Manager (`iam.pin.unlock`) + batas gagal PIN lanjutan (setelan `auth.pin_*`); syarat pilot review CORE_IAM-001 | 1 · `CORE_IAM-002` | P1 | BE, FE | CORE_IAM-001; **BE membawa registry izin (§D2 butir 2), merge sebelum PR lain yang menambah izin** | Ready (supervisor); BA mengamandemen (registry) |
+| F1-IAM-2 | Cek status user per request (nonaktif/dicabut dari outlet) | 1 · `CORE_IAM-003` | P1 | BE, FE | CORE_IAM-001 | Done (BE #22, FE #28); uji balapan QA menyusul |
 | F1-CAT-1..3 | Modifier ×2 (`min/max_select`, `is_default`, F3), stok habis. Harga per outlet ditunda (F4: jalur tulis saja; `outlet_price.price` tetap kolom nullable, tanpa migrasi) | 3 | P1 | BE, FE | CORE_CATALOG-001 | Belum ditulis |
 | F1-POS-1..8 | Modifier di keranjang, diskon, open bill ×2, QRIS statis/EDC (+ nominal cepat F8), void, refund penuh, CASL outlet | 8 | P1 | BE, FE | F1-CAT-1/2, G1-6 | Belum ditulis |
 | F1-SH-1..3 | Kas masuk/keluar, tutup shift ×2 + `ShiftTenderPort` + laporan shift via `enqueuePrint` | 3 | P1 | BE, FE | CORE_SHIFT-001, G1-10 | Belum ditulis |
@@ -45,27 +48,40 @@ PLATFORM-001/002/003, CORE_IAM-001, CORE_CATALOG-001, CORE_SHIFT-001, CORE_POS-0
 
 **Perbaikan kecil di luar hitungan:** bug BR-04-16 — `applyCashRounding` (`packages/contracts/src/pos/pricing/compute.ts:153`) menghasilkan payable 0 → `payment_money_ck` gagal → 500. Diperbaiki dalam scope CORE_POS-001 · BE (sesi utama) · P0.
 
-**Total Fase 1: 54 story** (di luar 9 story E1) = G1-0 (1) + G1 lain (13; G1-2 dipecah 8 Des) + C (40) · **53 sebelum go-live** (F1-REP-3 selama pilot).
-**Skenario pangkas QR** (−6 F1-QR): **48 total / 47 sebelum go-live**, diputuskan di gerbang scope minggu 4 (28 Des).
-Sisa per 8 Des (Done: PLATFORM-004/006/011, CORE_IAM-003): **50 (49 sebelum go-live)** · 44 (43) dengan pangkas QR. Kalibrasi: `plan/EVAL-SPRINT-00.md`.
-Hitungan per blok & skenario: ROADMAP §2b.
+**Dasar hitung (sama dengan ROADMAP §2b):** angka utama = **sebelum go-live**; dalam kurung = total Fase 1 (+ F1-REP-3 dan F1-PLT-8 selama pilot).
+Story dihitung Done bila BE dan FE (bila ada) sudah merge. Semua di luar 9 story E1.
+
+| Ukuran | Tanpa pangkas | Pangkas QR (−6) | QR + KDS tiket saja (−2) |
+|---|---|---|---|
+| Hitungan Fase 1 = G1-0 (1) + G1 lain (15) + C (41) | 55 (57) | 49 (51) | 47 (49) |
+| Sisa per 8 Des (Done: PLATFORM-004/006/011, CORE_IAM-003; PLATFORM-005 baru BE) | **51 (53)** | **45 (47)** | 43 (45) |
+
+Perubahan 8 Des: G1-2 dipecah (+1), G1-5b dipecah per modul (+2), F1-PLT-8 (+1, selama pilot). Gerbang scope minggu 4 (28 Des). Kalibrasi:
+`plan/EVAL-SPRINT-00.md`; skenario go-live: ROADMAP §2b.
 
 ## D. Urutan & paralel
-G1-11 setelah G1-0 (pola CLI + `sys_fn` sama), paralel dengan G1-9 · G1-5b setelah G1-4/G1-5/G1-10 · F1-IAM-1 (CORE_IAM-002) merge sebelum G1-6 (izin v2, kolom PIN) · F1-IAM-2 Done ·
-F1-PLT-5 sebelum G1-4 · F1-PLT-7 setelah F1-PLT-2/3 ·
+G1-11 setelah G1-0 (pola CLI + `sys_fn` sama), paralel dengan G1-9 · G1-5b/5c/5d setelah G1-5 (kerangka halaman; 5b juga setelah G1-4) · F1-IAM-1 (CORE_IAM-002) merge sebelum G1-5c/G1-6 (registry izin, kolom PIN) · F1-IAM-2 Done ·
+F1-PLT-5 sebelum G1-4 · F1-PLT-7 setelah F1-PLT-2/3 · F1-PLT-8 setelah F1-PLT-7 ·
 F1-CAT-1/2 (F3) sebelum G1-7 · F1-PLT-5 + G1-11 satu branch (guard tanpa jalur aktivasi tak bisa diuji) · kontrak Zod disepakati
 sebelum FE mulai (MSW). **Blok berisiko lebih awal (mg 2–4):** ADR offline + cetak → ≥1 story offline/SSE/cetak Done sebelum gerbang scope 28 Des (SSE/pairing setelah domain). Target ketuk diukur Playwright Chromium + WebKit, lalu dikonfirmasi di tablet Android dan iPad nyata.
 
-## D2. Urutan merge gelombang 2 (putusan PM 8 Des)
-1. **Dokumen dulu:** PR #26 + ADR-002 Adendum 3 (draf, uji supervisor) merge → CORE_IAM-004 dan CORE_IAM-005 Ready.
-2. **Nomor izin `sinceVersion`** = tertinggi di cabang integrasi (`chore/ai-team-planning`, kelak `main`) **saat merge** + 1; PR yang menyentuh
-   `default-roles.ts` di-rebase ke ujung cabang tepat sebelum merge, satu per satu. CORE_IAM-002 tetap **v2** → PR BE-nya merge lebih dulu dari semua PR
-   penambah izin. Urutan yang diharapkan (indikatif; nomor final = urutan merge): IAM-002 v2 → IAM-007 v3 (`iam.staff.manage`) → POS-005 v4
-   (`pos.settings.manage`) → POS-006 PR1 v5 (`iam.outlet.manage`, `shift.settings.manage`) → POS-006 PR2 v6 (`device.print.manage`) → CATALOG-002 v7 (`catalog.manage`).
-3. **BE (seri per area file):** PLATFORM-005 (#27) → IAM-005 → IAM-006 → IAM-008 (`platform/account` + migrasi fungsi, seri) · IAM-007 setelah IAM-005
-   + IAM-002 (core-iam) · paralel modul lain: POS-005 setelah CORE_POS-004 · POS-006 PR1 setelah POS-005, PR2 setelah G1-10 · CATALOG-002 setelah F1-CAT-1/2.
-4. **FE (seri, satu area `routes/backoffice/`):** IAM-005 → IAM-006 → IAM-007 → POS-005 (kerangka halaman) → POS-006 → CATALOG-002; tiap PR FE mulai dari
-   kontrak Zod PR BE yang sudah merge (MSW).
+## D2. Urutan merge gelombang 2 (putusan PM 8 Des, r2 setelah review supervisor PR #26)
+1. **Dokumen dulu:** PR #26 (story + ADR-002 Adendum 3 r2 + ADR-003 Amandemen 1) merge → CORE_IAM-004 (PR #29, rebase) dan CORE_IAM-005 Ready.
+2. **Izin bawaan = registry per modul pemilik** (usulan supervisor, diterima PM; **menggantikan aturan `sinceVersion`**). Setiap modul, core maupun
+   opsional, mendaftarkan izin bawaannya ke registry core-iam lewat provider DI `MODULE_DEFAULT_PERMISSIONS` (sudah ada untuk modul opsional;
+   arah modul → core-iam, sesuai DAG). `default-roles.ts` hanya memuat peran + izin milik core-iam; provisioning/seed memakai daftar registry yang sama.
+   Sinkron idempoten per (peran, izin) lewat buku `iam.role_default_grant` (unik tenant+peran+izin, append-only): izin bawaan yang belum pernah
+   diterapkan ditambah; izin yang sengaja dicabut tidak kembali karena barisnya tetap ada. `sinceVersion` dan `role.defaults_version` dihapus;
+   migrasi mengisi buku dari izin yang sudah tercakup versi lama. Dibangun di **CORE_IAM-002 BE** (belum dimulai; BA mengamandemen story + ERD);
+   bila PR >±400 baris, registry jadi PR BE tersendiri sebelum CORE_IAM-002.
+   _Alasan:_ nomor versi global memaksa PR lintas modul merge berurutan dan mengedit satu file core-iam (konflik, rebase berantai).
+   _Alternatif ditolak:_ `sinceVersion` per modul (tetap butuh kolom versi per peran+modul dan urutan merge per modul). Lintas modul → disahkan
+   orchestrator saat merge PR #26. Akibat: PR penambah izin tidak lagi diurutkan menurut nomor; cukup CORE_IAM-002 BE merge lebih dulu.
+3. **BE (seri per area file):** PLATFORM-005 BE Done (#27) · CORE_IAM-003 Done (#22, #28) → IAM-005 → IAM-006 → IAM-008 (`platform/account` +
+   migrasi fungsi, seri) · core-iam seri: IAM-002 → IAM-007 → IAM-009 (IAM-007 juga setelah IAM-005) · paralel modul lain: POS-005 setelah
+   CORE_POS-004, lalu POS-006 · SHIFT-002 setelah CORE_SHIFT-001 · `autoPrint` di G1-10 · CATALOG-002 setelah F1-CAT-1/2 · F1-PLT-8 setelah F1-PLT-7.
+4. **FE (seri, satu area `routes/backoffice/`):** IAM-005 → IAM-006 → IAM-007 → POS-005 (kerangka halaman setelan) → POS-006 → IAM-009 →
+   SHIFT-002 → CATALOG-002; tiap PR FE mulai dari kontrak Zod PR BE yang sudah merge (MSW).
 
 ## E. Ditunda pasca-pilot (pagar scope, +0; FEATURES kelas N)
 Jalur tulis harga per outlet, refund parsial, split tender, buka laci tanpa transaksi, kalkulator per pecahan, tombol Tutup Hari manual
