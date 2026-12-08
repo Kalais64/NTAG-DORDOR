@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { z } from 'zod';
 
 import { ORDER_PAID } from '../pos/events.js';
+import type { OrderPaidV1 } from '../pos/events.js';
 import { EVENT_REGISTRY, eventKey } from './registry.js';
+import type { EventKey, EventPayload } from './registry.js';
 
 describe('EVENT_REGISTRY (PLATFORM-006)', () => {
   it('berisi event yang sudah dipancarkan, kunci = Type@version', () => {
@@ -21,5 +23,19 @@ describe('EVENT_REGISTRY (PLATFORM-006)', () => {
     const paid = EVENT_REGISTRY.get('OrderPaid@1');
     expect(paid?.emitter).toBe('core-pos');
     expect(() => z.encode(paid?.schema ?? z.never(), { orderId: 'x' })).toThrow();
+  });
+
+  it('tipe EventKey/EventPayload (PLATFORM-007) sama dengan isi registry', () => {
+    const keys = [
+      'OrderPaid@1',
+      'OrderSubmitted@1',
+      'OutletCreated@1',
+      'ShiftOpened@1',
+      'TenantProvisioned@1',
+    ] as const satisfies readonly EventKey[];
+    expectTypeOf<EventKey>().toEqualTypeOf<(typeof keys)[number]>();
+    expectTypeOf<EventPayload<'OrderPaid@1'>>().toEqualTypeOf<OrderPaidV1>();
+    expect([...EVENT_REGISTRY.keys()].sort()).toEqual([...keys]);
+    for (const k of keys) expect(EVENT_REGISTRY.get(k)?.schema).toBeDefined();
   });
 });
