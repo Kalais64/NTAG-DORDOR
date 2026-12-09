@@ -1,7 +1,12 @@
-// CORE_IAM-002 AC1, AC3, AC4 lewat HTTP (Fastify inject) di Postgres asli (role app, RLS), jam palsu: blokir gagal
-// beruntun, throttle per perangkat, isolasi tenant. Buka kunci `iam.pin.unlock` (AC2) menyusul di PR 2/2.
+// CORE_IAM-002 AC1–AC4 lewat HTTP (Fastify inject) di Postgres asli (role app, RLS), jam palsu: blokir gagal beruntun,
+// buka kunci oleh pemegang `iam.pin.unlock`, throttle per perangkat, isolasi tenant.
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { ApiErrorSchema, PinLoginResponseSchema } from '@seduhin/contracts';
+import {
+  ApiErrorSchema,
+  PinLoginResponseSchema,
+  PinUnlockResponseSchema,
+  StaffListResponseSchema,
+} from '@seduhin/contracts';
 import { E1_IDS } from '@seduhin/contracts/fixtures/e1';
 import { sql } from 'drizzle-orm';
 import type pg from 'pg';
@@ -55,6 +60,8 @@ const access = async (device: string, userId: string, pin: string) => {
   expect(res.statusCode).toBe(200);
   return PinLoginResponseSchema.parse(res.json()).accessToken;
 };
+const unlock = (token: string, userId: string, payload: unknown = { reason: 'lupa PIN' }) =>
+  call('POST', `/api/iam/users/${userId}/pin-unlock`, `Bearer ${token}`, payload);
 const err = (res: { json(): unknown }) => ApiErrorSchema.parse(res.json());
 const attemptsLeft = (res: { json(): unknown }) => {
   const e = err(res);
@@ -163,10 +170,26 @@ describe('AC1 pin-block.consecutive (jam palsu)', () => {
     const right = await login('K1', I.user.Sari, PIN.Sari);
     expect([right.statusCode, err(right).code]).toEqual([423, 'PIN_BLOCKED']);
     expect((await pinRow(I.user.Sari))?.consecutive).toBe(10); // tanpa verifikasi, tanpa menghitung
+    const list = StaffListResponseSchema.parse(
+      (await call('GET', '/api/pos/staff', `Device ${dev.K1 ?? ''}`)).json(),
+    );
+    expect(list.staff.find((s) => s.id === I.user.Sari)).toEqual({
+      id: I.user.Sari,
+      displayName: 'Sari',
+      pinStatus: 'blocked',
+    });
   });
 
   it('login sukses setelah 7 gagal → hitungan beruntun 0; login sukses staf lain tidak mereset', async () => {
     for (let i = 0; i < 5; i++) await login('K1', I.user.Sari, WRONG);
+    const lockedUntil = (await pinRow(I.user.Sari))?.locked;
+    const list = StaffListResponseSchema.parse(
+      (await call('GET', '/api/pos/staff', `Device ${dev.K1 ?? ''}`)).json(),
+    );
+    expect(list.staff.find((s) => s.id === I.user.Sari)).toMatchObject({
+      pinStatus: 'locked',
+      lockedUntil: lockedUntil?.toISOString(),
+    });
     advance(15 * MIN);
     for (let i = 0; i < 2; i++) await login('K1', I.user.Sari, WRONG);
     await access('K1', I.user.Bima, PIN.Bima);
@@ -190,6 +213,99 @@ describe('AC1 pin-block.consecutive (jam palsu)', () => {
     ]);
     expect(await audits('auth.pin_blocked', I.user.Sari)).toHaveLength(before + 1);
     expect((await pinRow(I.user.Sari))?.consecutive).toBe(10);
+  });
+});
+
+describe('AC2 pin-unlock.manager', () => {
+  const block = (id: string) =>
+    admin.query(
+      `update iam."user" set pin_blocked_at = $2, pin_consecutive_failures = 10, pin_failed_count = 2
+        where id = $1`,
+      [id, clock.t],
+    );
+
+  it('Rina (Owner) membuka Sari yang diblokir → 200, empat kolom kosong, audit; Sari login → 200', async () => {
+    await block(I.user.Sari);
+    const rina = await access('K1', I.user.Rina, PIN.Rina);
+    const res = await unlock(rina, I.user.Sari, { reason: '  Sari lupa PIN  ' });
+    expect(res.statusCode).toBe(200);
+    expect(PinUnlockResponseSchema.parse(res.json())).toEqual({
+      userId: I.user.Sari,
+      pinStatus: 'normal',
+    });
+    expect(await pinRow(I.user.Sari)).toEqual({
+      failed: 0,
+      consecutive: 0,
+      locked: null,
+      blocked: null,
+    });
+    const rows = await audits('auth.pin_unlocked', I.user.Sari);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      actor_user_id: I.user.Rina,
+      actor_device_id: I.device.A_SNP_K1,
+      outlet_id: I.outlet.A_SNP,
+      reason: 'Sari lupa PIN',
+      before: { pinStatus: 'blocked', consecutiveFailures: 10, failedCount: 2 },
+      after: { pinStatus: 'normal' },
+    });
+    await access('K1', I.user.Sari, PIN.Sari);
+  });
+
+  it('kunci sementara juga dibuka (before: locked)', async () => {
+    for (let i = 0; i < 5; i++) await login('K1', I.user.Bima, WRONG);
+    const rina = await access('K1', I.user.Rina, PIN.Rina);
+    expect((await unlock(rina, I.user.Bima)).statusCode).toBe(200);
+    expect((await pinRow(I.user.Bima))?.locked).toBeNull();
+    const rows = await audits('auth.pin_unlocked', I.user.Bima);
+    expect(rows.at(-1)?.before).toMatchObject({ pinStatus: 'locked', consecutiveFailures: 5 });
+  });
+
+  it('tanpa izin / diri sendiri → 403 FORBIDDEN; staf outlet lain → 403 USER_NOT_IN_OUTLET; tanpa reason → 400', async () => {
+    await block(I.user.Bima);
+    await block(I.user.Joko);
+    const sari = await access('K1', I.user.Sari, PIN.Sari);
+    const rina = await access('K1', I.user.Rina, PIN.Rina);
+    const cases: [Awaited<ReturnType<typeof unlock>>, number, string][] = [
+      [await unlock(sari, I.user.Bima), 403, 'FORBIDDEN'],
+      [await unlock(rina, I.user.Rina), 403, 'FORBIDDEN'],
+      [await unlock(rina, I.user.Joko), 403, 'USER_NOT_IN_OUTLET'],
+      [await unlock(rina, I.user.Bima, {}), 400, 'VALIDATION'],
+      [await unlock(rina, I.user.Bima, { reason: 'ok' }), 400, 'VALIDATION'],
+      [
+        await unlock(rina, I.user.Bima, { reason: 'lupa', tenantId: I.tenant.B }),
+        400,
+        'VALIDATION',
+      ],
+      [await unlock(rina, 'bukan-uuid'), 404, 'NOT_FOUND'],
+      [await unlock(rina, uuidv7()), 404, 'NOT_FOUND'],
+    ];
+    for (const [res, status, code] of cases)
+      expect([res.statusCode, err(res).code]).toEqual([status, code]);
+    // Token perangkat (tanpa user) tidak pernah boleh membuka.
+    const viaDevice = await call(
+      'POST',
+      `/api/iam/users/${I.user.Bima}/pin-unlock`,
+      `Device ${dev.K1 ?? ''}`,
+      { reason: 'lupa PIN' },
+    );
+    expect(viaDevice.statusCode).toBe(401);
+    expect((await pinRow(I.user.Bima))?.blocked).not.toBeNull();
+    expect((await pinRow(I.user.Joko))?.blocked).not.toBeNull();
+    expect(await audits('auth.pin_unlocked', I.user.Joko)).toHaveLength(0);
+  });
+
+  it('target tidak terkunci → 200 tanpa perubahan & tanpa audit', async () => {
+    await login('K1', I.user.Bima, WRONG);
+    const before = await audits('auth.pin_unlocked', I.user.Bima);
+    const rina = await access('K1', I.user.Rina, PIN.Rina);
+    const res = await unlock(rina, I.user.Bima);
+    expect([res.statusCode, PinUnlockResponseSchema.parse(res.json()).pinStatus]).toEqual([
+      200,
+      'normal',
+    ]);
+    expect(await pinRow(I.user.Bima)).toMatchObject({ failed: 1, consecutive: 1 });
+    expect(await audits('auth.pin_unlocked', I.user.Bima)).toEqual(before);
   });
 });
 
@@ -266,11 +382,15 @@ describe('AC3 pin-throttle.device (jam palsu)', () => {
 });
 
 describe('AC4 pin-block.tenant-isolation', () => {
-  it('userId Dewi (B, diblokir) di perangkat A → 401, hitungan Dewi tetap, throttle hanya milik A', async () => {
+  it('Rina (A) membuka Dewi (B) → 404, Dewi tetap diblokir; userId Dewi di perangkat A → 401, throttle hanya milik A', async () => {
     await admin.query(
       `update iam."user" set pin_blocked_at = $2, pin_consecutive_failures = 10 where id = $1`,
       [I.userB.Dewi, clock.t],
     );
+    const rina = await access('K1', I.user.Rina, PIN.Rina);
+    const res = await unlock(rina, I.userB.Dewi);
+    expect([res.statusCode, err(res).code]).toEqual([404, 'NOT_FOUND']);
+    expect((await pinRow(I.userB.Dewi))?.blocked).not.toBeNull();
 
     const login401 = await login('K1', I.userB.Dewi, PIN.Sari);
     expect([login401.statusCode, err(login401).code]).toEqual([401, 'INVALID_CREDENTIALS']);

@@ -78,7 +78,11 @@ const staff = (
   users: Record<string, string>,
 ) => ({
   outlet,
-  staff: Object.entries(users).map(([displayName, id]) => ({ id, displayName })),
+  staff: Object.entries(users).map(([displayName, id]) => ({
+    id,
+    displayName,
+    pinStatus: 'normal' as const,
+  })),
 });
 const WIB = 'Asia/Jakarta' as const;
 /** `GET /pos/staff` (owner tanpa outlet ikut tampil di semua outlet tenant-nya), urut nama. */

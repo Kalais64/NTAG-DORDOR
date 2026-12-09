@@ -1,9 +1,10 @@
-// CORE_IAM-002 AC5 (unit): batas blokir efektif dan rentang setelan.
+// CORE_IAM-002 AC5 (unit): batas blokir efektif, rentang setelan, dan status PIN.
 import { describe, expect, it } from 'vitest';
 
 import { PlatformSettings } from '../../../platform/settings/platform-settings.js';
 import type { Tx } from '../../../platform/tenancy/index.js';
 import { blockLimit } from './pin-login.js';
+import { pinStatusOf } from './staff-directory.js';
 
 const clock = { now: () => new Date('2026-12-04T02:00:00Z') };
 /** Tx palsu: hanya rantai `select().from().where()` yang dipakai PlatformSettings. */
@@ -37,5 +38,16 @@ describe('pin-settings (AC5)', () => {
     expect(
       (await read({ 'auth.pin_device_max_failures': 100 }))['auth.pin_device_max_failures'],
     ).toBe(100);
+  });
+});
+
+describe('pinStatusOf', () => {
+  const now = clock.now();
+  const later = new Date(now.getTime() + 1);
+  it('blokir menang atas kunci; kunci lewat = normal', () => {
+    expect(pinStatusOf({ pinBlockedAt: now, pinLockedUntil: later }, now)).toBe('blocked');
+    expect(pinStatusOf({ pinBlockedAt: null, pinLockedUntil: later }, now)).toBe('locked');
+    expect(pinStatusOf({ pinBlockedAt: null, pinLockedUntil: now }, now)).toBe('normal');
+    expect(pinStatusOf({ pinBlockedAt: null, pinLockedUntil: null }, now)).toBe('normal');
   });
 });

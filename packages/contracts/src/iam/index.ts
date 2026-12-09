@@ -14,8 +14,14 @@ export * from './permission.js';
 export * from './roles.js';
 
 /**
+ * Status PIN staf (CORE_IAM-002, ERD §3 iam.user): `locked` = kunci sementara sampai `lockedUntil`; `blocked` = gagal
+ * beruntun mencapai batas, hanya dibuka pemegang `iam.pin.unlock` atau reset PIN.
+ */
+export const PinStatusSchema = z.enum(['normal', 'locked', 'blocked']);
+
+/**
  * `GET /pos/staff`: staf aktif ber-PIN yang ditugaskan ke outlet perangkat, plus identitas outlet perangkat
- * (`timezone` untuk menampilkan jam buka kunci PIN dalam zona outlet, AC5).
+ * (`timezone` untuk menampilkan jam buka kunci PIN dalam zona outlet, AC5). `lockedUntil` hanya bila `locked`.
  */
 export const StaffListResponseSchema = z.object({
   outlet: z.object({
@@ -23,7 +29,26 @@ export const StaffListResponseSchema = z.object({
     name: z.string().min(1),
     timezone: OutletTimezoneSchema,
   }),
-  staff: z.array(z.object({ id: z.uuid(), displayName: z.string().min(1) })),
+  staff: z.array(
+    z.object({
+      id: z.uuid(),
+      displayName: z.string().min(1),
+      pinStatus: PinStatusSchema,
+      lockedUntil: TimestampSchema.optional(),
+    }),
+  ),
+});
+
+/**
+ * `POST /iam/users/{userId}/pin-unlock` · `Bearer` (login PIN) · izin `iam.pin.unlock` (CORE_IAM-002). Strict.
+ * 403 `FORBIDDEN` (tanpa izin / diri sendiri), 403 `USER_NOT_IN_OUTLET`, 404 `NOT_FOUND`; target tidak terkunci → 200.
+ */
+export const PinUnlockRequestSchema = z.strictObject({
+  reason: z.string().trim().min(3).max(200),
+});
+export const PinUnlockResponseSchema = z.object({
+  userId: z.uuid(),
+  pinStatus: z.literal('normal'),
 });
 
 /** `POST /auth/pin`. Strict: `tenantId`/`outletId` di body → 400 (tenant hanya dari token perangkat). */
@@ -95,6 +120,9 @@ export const AccessTokenClaimsSchema = z.object({
 
 export type OutletTimezone = z.output<typeof OutletTimezoneSchema>;
 export type StaffListResponse = z.output<typeof StaffListResponseSchema>;
+export type PinStatus = z.output<typeof PinStatusSchema>;
+export type PinUnlockRequest = z.output<typeof PinUnlockRequestSchema>;
+export type PinUnlockResponse = z.output<typeof PinUnlockResponseSchema>;
 export type PinLoginRequest = z.output<typeof PinLoginRequestSchema>;
 export type PinLoginResponse = z.output<typeof PinLoginResponseSchema>;
 export type RefreshRequest = z.output<typeof RefreshRequestSchema>;

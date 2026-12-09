@@ -115,6 +115,7 @@ describe('katalog action', () => {
       'auth.pin_blocked', // CORE_IAM-002
       'auth.pin_device_throttled', // CORE_IAM-002
       'auth.pin_locked',
+      'auth.pin_unlocked', // CORE_IAM-002
       'auth.refresh_reuse',
       'auth.session_revoked',
       'iam.role_defaults_synced', // CORE_IAM-002 roles:sync
@@ -125,6 +126,12 @@ describe('katalog action', () => {
     expect(auditActionSpec('tenant.provision')?.writer).toBe('sys_fn');
     expect(auditActionSpec('tenant.resolve')?.writer).toBe('sys_fn'); // CORE_IAM-004
     expect(auditActionSpec('outlet.create')?.writer).toBe('app');
+    // CORE_IAM-002: buka kunci PIN wajib alasan + status sebelum.
+    expect(auditActionSpec('auth.pin_unlocked')).toMatchObject({
+      writer: 'app',
+      requiresReason: true,
+      requiresBefore: true,
+    });
     expect(auditActionSpec('toString')).toBeUndefined();
     expect(auditActionSpec('__proto__')).toBeUndefined();
   });
