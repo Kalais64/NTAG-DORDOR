@@ -30,6 +30,14 @@ export const AUDIT_ACTIONS = {
     requiresAfter: true,
     writer: 'app',
   },
+  /** CORE_IAM-002: buka kunci/blokir PIN oleh pemegang `iam.pin.unlock`; `before` = status PIN, `reason` wajib. */
+  'auth.pin_unlocked': {
+    entityType: 'iam.user',
+    requiresReason: true,
+    requiresBefore: true,
+    requiresAfter: true,
+    writer: 'app',
+  },
   /** CORE_IAM-002: login PIN di perangkat ditunda (throttle perangkat); entity = baris throttle perangkat. */
   'auth.pin_device_throttled': {
     entityType: 'iam.pin_device_throttle',

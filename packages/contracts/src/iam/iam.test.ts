@@ -16,6 +16,8 @@ import {
   PermissionCodeSchema,
   PinLoginRequestSchema,
   PinLoginResponseSchema,
+  PinUnlockRequestSchema,
+  PinUnlockResponseSchema,
   RefreshRequestSchema,
   RefreshResponseSchema,
   StaffListResponseSchema,
@@ -135,5 +137,39 @@ describe('PERMISSION (CORE_IAM-002)', () => {
   it('menolak kode tanpa prefiks, huruf besar, atau segmen kosong', () => {
     for (const bad of ['pos', 'Pos.order', 'pos..x', '.pos.x', 'pos.x.', 'pos.x-y'])
       expect(PermissionCodeSchema.safeParse(bad).success).toBe(false);
+  });
+});
+
+describe('status & buka kunci PIN (CORE_IAM-002)', () => {
+  const base = E1_STAFF.A_SNP;
+  const withStaff = (extra: object) => ({
+    ...base,
+    staff: [{ id: E1_IDS.user.Sari, displayName: 'Sari', ...extra }],
+  });
+
+  it('GET /pos/staff: pinStatus wajib (normal/locked/blocked), lockedUntil opsional ISO', () => {
+    for (const pinStatus of ['normal', 'blocked'])
+      expect(StaffListResponseSchema.safeParse(withStaff({ pinStatus })).success).toBe(true);
+    const locked = withStaff({ pinStatus: 'locked', lockedUntil: '2026-12-02T01:15:00Z' });
+    expect(StaffListResponseSchema.parse(locked)).toEqual(locked);
+    for (const bad of [{}, { pinStatus: 'frozen' }, { pinStatus: 'locked', lockedUntil: 'nanti' }])
+      expect(StaffListResponseSchema.safeParse(withStaff(bad)).success).toBe(false);
+  });
+
+  it('pin-unlock: body strict, alasan 3–200 (dipangkas), respons pinStatus normal', () => {
+    expect(PinUnlockRequestSchema.parse({ reason: '  lupa PIN  ' })).toEqual({
+      reason: 'lupa PIN',
+    });
+    for (const bad of [
+      {},
+      { reason: 'ab' },
+      { reason: '   ab  ' },
+      { reason: 'x'.repeat(201) },
+      { reason: 'lupa PIN', userId: E1_IDS.user.Sari },
+    ])
+      expect(PinUnlockRequestSchema.safeParse(bad).success).toBe(false);
+    const ok = { userId: E1_IDS.user.Sari, pinStatus: 'normal' };
+    expect(PinUnlockResponseSchema.parse(ok)).toEqual(ok);
+    expect(PinUnlockResponseSchema.safeParse({ ...ok, pinStatus: 'blocked' }).success).toBe(false);
   });
 });

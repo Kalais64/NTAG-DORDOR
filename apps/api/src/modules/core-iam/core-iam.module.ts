@@ -3,8 +3,10 @@ import type { DynamicModule } from '@nestjs/common';
 
 import { PERMISSION_PORT, USER_STATUS_PORT } from '../../platform/auth/index.js';
 import { PinAuthController } from './api/pin-auth.controller.js';
+import { PinUnlockController } from './api/pin-unlock.controller.js';
 import { AuthSessions } from './application/auth-sessions.js';
 import { PinLogin } from './application/pin-login.js';
+import { PinUnlock } from './application/pin-unlock.js';
 import { StaffDirectory } from './application/staff-directory.js';
 import { buildPermissionRegistry } from './domain/default-roles.js';
 import type { ModuleDefaultPermissions } from './domain/default-roles.js';
@@ -21,10 +23,11 @@ export class CoreIamModule {
   static forRoot(modules: readonly ModuleDefaultPermissions[]): DynamicModule {
     return {
       module: CoreIamModule,
-      controllers: [PinAuthController],
+      controllers: [PinAuthController, PinUnlockController],
       providers: [
         AuthSessions,
         PinLogin,
+        PinUnlock,
         StaffDirectory,
         UserStatusAdapter,
         { provide: USER_STATUS_PORT, useExisting: UserStatusAdapter },

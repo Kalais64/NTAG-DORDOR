@@ -24,6 +24,7 @@ import type { Harness } from './support.js';
 const I = E1_IDS;
 const clock = { now: () => new Date('2026-12-02T01:05:00Z') };
 const SARI = { tid: I.tenant.A, oid: I.outlet.A_SNP, did: I.device.A_SNP_K1, sub: I.user.Sari };
+const RINA = { ...SARI, sub: I.user.Rina };
 const DEWI = { tid: I.tenant.B, oid: I.outlet.B_SNP, did: I.deviceB.B_SNP_K1, sub: I.userB.Dewi };
 
 let h: Harness;
@@ -54,7 +55,9 @@ const refreshBody = async (): Promise<[auth: string, body: object]> => {
 };
 
 /** Satu panggilan sah per endpoint POST (tenant A); test menambah kunci tenant/outlet ke body-nya. */
-const POSTS: Record<string, () => Promise<[auth: string, body: object]>> = {
+/** Route berparameter memberi path konkret di elemen ketiga (route di kunci = pola Fastify). */
+type PostCall = [auth: string, body: object, path?: string];
+const POSTS: Record<string, () => Promise<PostCall>> = {
   '/api/auth/pin': () => Promise.resolve([`Device ${device.A ?? ''}`, PIN_LOGIN]),
   '/api/auth/refresh': refreshBody,
   '/api/auth/logout': refreshBody,
@@ -64,6 +67,12 @@ const POSTS: Record<string, () => Promise<[auth: string, body: object]>> = {
     { id: uuidv7() },
   ],
   '/api/pos/orders': async () => [await bearer(SARI), E1_ORDER.requestA_SNP],
+  // CORE_IAM-002: Rina (Owner, `iam.pin.unlock`) membuka Sari yang tidak terkunci → 200 tanpa perubahan.
+  '/api/iam/users/:userId/pin-unlock': async () => [
+    await bearer(RINA),
+    { reason: 'uji kunci tenant' },
+    `/api/iam/users/${I.user.Sari}/pin-unlock`,
+  ],
 };
 
 /** Route aplikasi (tanpa HEAD/OPTIONS) dari Fastify: `POST /api/pos/orders`, … */
@@ -114,8 +123,8 @@ describe('QA-E3-01 koneksi pool bersih setelah request', () => {
       }
     }
     for (const url of Object.keys(POSTS)) {
-      const [auth, body] = (await POSTS[url]?.()) ?? ['', {}];
-      const status = (await call('POST', url, auth, body)).statusCode;
+      const [auth, body, path] = (await POSTS[url]?.()) ?? ['', {}];
+      const status = (await call('POST', path ?? url, auth, body)).statusCode;
       expect({ url, ok: status >= 200 && status < 300 }).toEqual({ url, ok: true });
     }
 
@@ -158,8 +167,8 @@ describe('QA-E3-02 kunci tenant/outlet di body → 400', () => {
     '%s: tenantId/outletId/tenant_id di body → 400 VALIDATION',
     async (url) => {
       for (const key of ['tenantId', 'tenant_id', 'outletId']) {
-        const [auth, body] = (await POSTS[url]?.()) ?? ['', {}];
-        const res = await call('POST', url, auth, { ...body, [key]: I.tenant.B });
+        const [auth, body, path] = (await POSTS[url]?.()) ?? ['', {}];
+        const res = await call('POST', path ?? url, auth, { ...body, [key]: I.tenant.B });
         expect({ url, key, status: res.statusCode }).toEqual({ url, key, status: 400 });
         expect(ApiErrorSchema.parse(res.json()).code).toBe('VALIDATION');
       }
