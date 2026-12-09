@@ -169,6 +169,20 @@
       "when": 1796773639537,
       "tag": "0023_pin_block_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796787076046,
+      "tag": "0024_backoffice_login_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796787079198,
+      "tag": "0025_backoffice_login_fns",
+      "breakpoints": true
     }
   ]
 }

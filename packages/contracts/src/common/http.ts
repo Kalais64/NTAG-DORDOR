@@ -26,12 +26,23 @@ export const ERROR_STATUS = {
   IDEMPOTENCY_KEY_INVALID: 400,
   UNAUTHENTICATED: 401,
   INVALID_CREDENTIALS: 401,
+  /**
+   * Login backoffice gagal (CORE_IAM-005): email tak dikenal, sandi salah, akun terkunci, atau nonaktif → satu kode, pesan
+   * `BACKOFFICE_LOGIN_FAILED_MESSAGE`, tanpa `details` (respons seragam, ADR-002 Adendum 3 butir 8). Bukan 423.
+   */
+  LOGIN_FAILED: 401,
   DEVICE_REVOKED: 401,
   DEVICE_INVALID: 401,
   FORBIDDEN: 403,
   /** Modul opsional nonaktif di outlet token (PLATFORM-009, `@RequiresModule`). */
   MODULE_INACTIVE: 403,
   USER_NOT_IN_OUTLET: 403,
+  /** Login backoffice (CORE_IAM-005): sandi sementara wajib diganti; `details.changeTicket` untuk CORE_IAM-006. */
+  PASSWORD_CHANGE_REQUIRED: 403,
+  /** Login backoffice: akun tanpa keanggotaan aktif di tenant mana pun. */
+  NO_ACTIVE_MEMBERSHIP: 403,
+  /** `POST /auth/select-tenant`: `tenantId` bukan keanggotaan aktif akun tiket. */
+  NOT_A_MEMBER: 403,
   NOT_FOUND: 404,
   SHIFT_ALREADY_OPEN: 409,
   BUSINESS_DAY_CLOSED: 409,
@@ -75,6 +86,7 @@ const DETAIL_CODES = [
   'INVALID_CREDENTIALS',
   'PIN_LOCKED',
   'RATE_LIMITED',
+  'PASSWORD_CHANGE_REQUIRED',
   'SHIFT_ALREADY_OPEN',
   'VARIANT_NOT_FOUND',
   'INSUFFICIENT_TENDER',
@@ -97,6 +109,7 @@ export const ApiErrorSchema = z.discriminatedUnion('code', [
   err('INVALID_CREDENTIALS', z.object({ attemptsLeft: z.int().min(0) })),
   err('PIN_LOCKED', z.object({ lockedUntil: TimestampSchema })),
   err('RATE_LIMITED', z.object({ retryAt: TimestampSchema })),
+  err('PASSWORD_CHANGE_REQUIRED', z.object({ changeTicket: z.jwt() })),
   err('SHIFT_ALREADY_OPEN', z.object({ shiftId: z.uuid() })),
   err('VARIANT_NOT_FOUND', z.object({ variantIds: z.array(z.uuid()).min(1) })),
   /** `payable` = total yang ditagih setelah pembulatan tunai (CORE_POS-002); UI menampilkan kekurangannya. */

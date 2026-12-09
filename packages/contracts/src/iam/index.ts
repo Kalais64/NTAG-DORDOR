@@ -1,7 +1,11 @@
 import { z } from 'zod';
 
 import { TimestampSchema } from '../common/http.js';
+import { SignedTokenSchema } from './backoffice.js';
 import { OutletTimezoneSchema } from './outlet.js';
+
+// CORE_IAM-005: login backoffice + sesi backoffice.
+export * from './backoffice.js';
 
 // CORE_IAM-004: buat outlet + event `OutletCreated` (`OutletTimezoneSchema` pindah ke sana, tetap diekspor di sini).
 export * from './outlet.js';
@@ -87,11 +91,19 @@ export const PinLoginResponseSchema = z.object({
  * `/pos/login` dengan keranjang utuh), `DEVICE_REVOKED`/`DEVICE_INVALID` (perangkat). Satu permintaan sekaligus
  * (single-flight); kirim ulang token yang sama dalam beberapa detik setelah respons hilang diterima sekali.
  */
-export const RefreshRequestSchema = z.strictObject({ refreshToken: RefreshTokenSchema });
+export const RefreshRequestSchema = z.strictObject({
+  refreshToken: z.union([RefreshTokenSchema, SignedTokenSchema]),
+});
+/** Respons refresh sesi PIN. Tanpa header `Device` (sesi backoffice, CORE_IAM-005) → `BackofficeSessionSchema`. */
 export const RefreshResponseSchema = z.object(PinSession);
 
-/** `POST /auth/logout` (tombol Kunci) · header `Device` → 204, idempoten (token tak dikenal tetap 204). */
-export const LogoutRequestSchema = z.strictObject({ refreshToken: RefreshTokenSchema });
+/**
+ * `POST /auth/logout` (tombol Kunci) · header `Device` → 204, idempoten (token tak dikenal tetap 204). Tanpa header
+ * `Device` + refresh token backoffice (JWT) = keluar backoffice (CORE_IAM-005), juga 204 idempoten.
+ */
+export const LogoutRequestSchema = z.strictObject({
+  refreshToken: z.union([RefreshTokenSchema, SignedTokenSchema]),
+});
 
 /**
  * Klaim payload JWT (tanpa rahasia; tanda tangan hanya diverifikasi server). FE boleh membaca `tid`/`oid`

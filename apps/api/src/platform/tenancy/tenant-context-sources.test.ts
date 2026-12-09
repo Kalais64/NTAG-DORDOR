@@ -128,3 +128,23 @@ describe('akses DB hanya lewat TenantDb (QA-E3-01)', () => {
     expect(offenders(SESSION_STATE, (p) => p.startsWith('platform/'))).toEqual([]);
   });
 });
+
+// CORE_IAM-005 (ADR-002 Adendum 3 butir 4, 9): fungsi login akun dan bukti `AuthenticatedAccount` hanya di platform/account/.
+describe('login akun backoffice (CORE_IAM-005)', () => {
+  it('fungsi SQL account_* hanya dipanggil dari platform/account/', () => {
+    const callers = prodFiles
+      .filter((f) =>
+        /\baccount_(login_lookup|login_record|ticket_redeem|auth_state)\b/.test(f.text),
+      )
+      .map((f) => f.path);
+    expect(callers).toContain('platform/account/account-auth.ts'); // cegah lulus kosong
+    expect(callers.filter((p) => !p.startsWith('platform/account/'))).toEqual([]);
+  });
+
+  it('konstruktor AuthenticatedAccount (registri `proven`) hanya di platform/account/account-auth.ts', () => {
+    const makers = prodFiles
+      .filter((f) => /\bproven\.add\s*\(|as\s+AuthenticatedAccount\b/.test(f.text))
+      .map((f) => f.path);
+    expect(makers).toEqual(['platform/account/account-auth.ts']);
+  });
+});

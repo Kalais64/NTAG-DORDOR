@@ -217,6 +217,9 @@ export const authSession = iamSchema.table(
     userId: uuid('user_id').notNull(),
     deviceId: uuid('device_id'),
     kind: authSessionKind('kind').notNull(),
+    // CORE_IAM-005: sesi backoffice terikat akun + `token_version` saat terbit (refresh ditolak bila berubah).
+    accountId: uuid('account_id'),
+    accountTokenVersion: integer('account_token_version'),
     familyId: uuid('family_id').notNull(),
     refreshTokenHash: text('refresh_token_hash').notNull(),
     status: authSessionStatus('status').notNull().default('active'),
@@ -239,6 +242,11 @@ export const authSession = iamSchema.table(
     }),
     check('auth_session_hash_ck', sql`${t.refreshTokenHash} ~ '^[0-9a-f]{64}$'`),
     check('auth_session_pos_device_ck', sql`${t.kind} <> 'pos_pin' or ${t.deviceId} is not null`),
+    check(
+      'auth_session_kind_account_ck',
+      sql`case ${t.kind} when 'backoffice' then ${t.deviceId} is null and ${t.accountId} is not null and ${t.accountTokenVersion} is not null
+        else ${t.accountId} is null and ${t.accountTokenVersion} is null end`,
+    ),
     check(
       'auth_session_rotated_ck',
       sql`(${t.status} <> 'rotated' or ${t.rotatedAt} is not null) and (not ${t.graceUsed} or ${t.rotatedAt} is not null)`,
