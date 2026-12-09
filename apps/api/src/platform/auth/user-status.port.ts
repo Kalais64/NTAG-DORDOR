@@ -11,7 +11,8 @@ export type UserStatus = 'active' | 'inactive';
  * App gagal start bila port belum terdaftar.
  */
 export interface UserStatusPort {
-  check(tx: Tx, userId: string, outletId: string): Promise<UserStatus>;
+  /** `outletId` kosong = sesi backoffice (CORE_IAM-005): status `active` saja, izin outlet dicek per endpoint. */
+  check(tx: Tx, userId: string, outletId?: string): Promise<UserStatus>;
 }
 
 export const USER_STATUS_PORT = Symbol('USER_STATUS_PORT');

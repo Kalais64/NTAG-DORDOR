@@ -3,6 +3,8 @@ import { randomBytes } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, eq, gt, ne, sql } from 'drizzle-orm';
 
+import { AccountAuth } from '../../../platform/account/account-auth.js';
+import type { AccountAuthState } from '../../../platform/account/account-auth.js';
 import { audit } from '../../../platform/audit/index.js';
 import {
   TokenService,
@@ -10,7 +12,7 @@ import {
   hashRefreshToken,
   newRefreshToken,
 } from '../../../platform/auth/index.js';
-import type { UserStatusPort } from '../../../platform/auth/index.js';
+import type { BackofficePrincipal, UserStatusPort } from '../../../platform/auth/index.js';
 import { CLOCK } from '../../../platform/clock/clock.js';
 import type { Clock } from '../../../platform/clock/clock.js';
 import { uuidv7 } from '../../../platform/db/uuidv7.js';
@@ -31,10 +33,11 @@ export interface IssuedSession {
 /**
  * Dikembalikan, bukan dilempar: pencabutan family + audit ter-commit dulu, controller membalas 401 sesudahnya.
  * `invalid` = tak dikenal/tenant lain/perangkat lain/kedaluwarsa/sudah dicabut (tanpa perubahan data); `reuse_detected`
- * = family dicabut + audit `auth.refresh_reuse`; `revoked` = staf nonaktif → family dicabut + `auth.session_revoked`.
+ * = family dicabut + audit `auth.refresh_reuse`; `revoked` = staf nonaktif / akun berubah → family dicabut +
+ * `auth.session_revoked`.
  */
 export type RefreshResult =
-  | { kind: 'ok'; userId: string; session: IssuedSession }
+  | { kind: 'ok'; userId: string; familyId: string; session: IssuedSession }
   | { kind: 'invalid' | 'reuse_detected' | 'revoked' };
 
 type Session = typeof authSession.$inferSelect;
@@ -43,15 +46,16 @@ type Family = Pick<Session, 'userId' | 'deviceId' | 'kind' | 'familyId' | 'famil
   Pick<Session, 'accountId' | 'accountTokenVersion'>;
 
 /**
- * Sesi PIN POS (PLATFORM-005, ERD §3 `iam.auth_session`): terbit saat login PIN, rotasi sekali pakai, tenggang sekali
- * untuk kirim ulang jaringan, deteksi pakai ulang → seluruh family `revoked`. Tenant/outlet/perangkat dari konteks
- * token perangkat (AuthGuard); token di tenant lain tidak terlihat (RLS).
+ * Sesi refresh token (PLATFORM-005, ERD §3 `iam.auth_session`): `pos_pin` (terikat perangkat) dan `backoffice`
+ * (terikat akun + `token_version`, CORE_IAM-005). Rotasi sekali pakai, tenggang sekali untuk kirim ulang jaringan,
+ * deteksi pakai ulang → seluruh family `revoked`. Tenant dari konteks token (AuthGuard); token di tenant lain tidak
+ * terlihat (RLS).
  *
- * Konkurensi (QA-P005-01): refresh & logout mengambil kunci family (`iam.auth_session_family_lock`, advisory lock
- * transaksi per tenant+family) lalu membaca ulang token, jadi keputusan rotasi/tenggang/cabut dibuat atas state yang
- * stabil dan pencabutan selalu melihat token yang terbit oleh rotasi sebelumnya. Kunci baris saja tidak cukup: UPDATE
- * cabut family memakai snapshot awal statement sehingga baris yang di-INSERT rotasi paralel lolos. Trigger 0020 menjaga
- * invarian yang sama di DB untuk jalur kode lain. Urutan kunci: family → baris sesi (bebas deadlock antar-jalur ini).
+ * Konkurensi (QA-P005-01): refresh & logout (kedua kind) mengambil kunci family (`iam.auth_session_family_lock`,
+ * advisory lock transaksi per tenant+family) lalu membaca ulang token, jadi keputusan rotasi/tenggang/cabut dibuat atas
+ * state yang stabil dan pencabutan selalu melihat token yang terbit oleh rotasi sebelumnya. Kunci baris saja tidak
+ * cukup: UPDATE cabut family memakai snapshot awal statement sehingga baris yang di-INSERT rotasi paralel lolos.
+ * Trigger 0020 menjaga invarian yang sama di DB untuk jalur kode lain. Urutan kunci: family → baris sesi.
  */
 @Injectable()
 export class AuthSessions {
@@ -63,6 +67,7 @@ export class AuthSessions {
     @Inject(PlatformSettings) private readonly settings: PlatformSettings,
     @Inject(USER_STATUS_PORT) private readonly users: UserStatusPort,
     @Inject(TokenService) private readonly tokens: TokenService,
+    @Inject(AccountAuth) private readonly accounts: AccountAuth,
   ) {}
 
   /** Family baru saat login PIN sukses, di transaksi login (`tx` konteks token perangkat). */
@@ -101,35 +106,83 @@ export class AuthSessions {
   }
 
   async refresh(ctx: TenantContext, refreshToken: string): Promise<RefreshResult> {
+    return this.refreshWith(ctx, refreshToken, (s) => this.isPosDevice(s, ctx));
+  }
+
+  /**
+   * Refresh backoffice: status akun (fungsi `sys_fn` autocommit, di luar `withTenant`) dibaca sebelum DAN sesudah
+   * rotasi commit; akun `disabled` atau `token_version` berubah → family `revoked` + audit, 401. Baca ulang sesudah
+   * commit menutup balapan "sandi diganti saat refresh berjalan" tanpa memegang 2 koneksi pool sekaligus.
+   */
+  async refreshBackoffice(p: BackofficePrincipal, refreshToken: string): Promise<RefreshResult> {
+    const live = (st: AccountAuthState | undefined, version: number | null) =>
+      st?.status === 'active' && st.tokenVersion === version;
+    const before = await this.accounts.authState(p.accountId);
+    const r = await this.refreshWith(
+      p.ctx,
+      refreshToken,
+      (s) => this.isBackoffice(s, p),
+      (s) => live(before, s.accountTokenVersion),
+    );
+    if (r.kind !== 'ok') return r;
+    const after = await this.accounts.authState(p.accountId);
+    if (live(after, before?.tokenVersion ?? null)) return r;
+    const now = this.clock.now();
+    await this.db.withTenant(p.ctx, (tx) =>
+      this.revokeAudited(tx, p.tenantId, r, 'account_changed', now),
+    );
+    return { kind: 'revoked' };
+  }
+
+  /** Tombol Kunci / Keluar: seluruh family dicabut. Idempoten: token tak dikenal / pemilik lain / sudah dicabut → tanpa efek. */
+  async logout(ctx: TenantContext, refreshToken: string): Promise<void> {
+    await this.logoutWith(ctx, refreshToken, (s) => this.isPosDevice(s, ctx));
+  }
+
+  async logoutBackoffice(p: BackofficePrincipal, refreshToken: string): Promise<void> {
+    await this.logoutWith(p.ctx, refreshToken, (s) => this.isBackoffice(s, p));
+  }
+
+  private isPosDevice(s: Session, ctx: TenantContext): boolean {
+    return s.kind === 'pos_pin' && s.deviceId === ctx.deviceId;
+  }
+
+  private isBackoffice(s: Session, p: BackofficePrincipal): boolean {
+    return s.kind === 'backoffice' && s.accountId === p.accountId && s.familyId === p.familyId;
+  }
+
+  private async refreshWith(
+    ctx: TenantContext,
+    refreshToken: string,
+    owns: (s: Session) => boolean,
+    accountOk: (s: Session) => boolean = () => true,
+  ): Promise<RefreshResult> {
     const hash = hashRefreshToken(refreshToken);
     const now = this.clock.now();
     return this.db.withTenant(ctx, async (tx): Promise<RefreshResult> => {
       const limits = await this.settings.ints(tx);
-      const s = await this.findLocked(tx, ctx, hash);
+      const s = await this.findLocked(tx, ctx.tenantId, hash, owns);
       const reject = (reason: string): RefreshResult => {
         this.logger.warn(`refresh ditolak: ${reason}${s ? ` (sesi ${s.id})` : ''}`);
         return { kind: 'invalid' };
       };
-      if (!s) return reject('token tidak dikenal atau perangkat lain');
+      if (!s) return reject('token tidak dikenal atau pemilik lain');
       if (s.status === 'revoked') return reject('family sudah dicabut');
       if (now >= s.familyExpiresAt) return reject('umur maksimum sesi lewat');
       if (s.status === 'active' && now >= s.expiresAt) return reject('masa diam lewat');
 
-      if ((await this.users.check(tx, s.userId, ctx.outletId ?? '')) === 'inactive') {
-        const n = await this.revokeFamily(tx, ctx.tenantId, s.familyId, now);
-        if (n === 0) return reject('family dicabut permintaan paralel');
-        await audit.record(tx, {
-          action: 'auth.session_revoked',
-          entityType: 'iam.user',
-          entityId: s.userId,
-          after: { familyId: s.familyId, reason: 'user_inactive', revokedSessions: n },
-        });
-        return { kind: 'revoked' };
+      const outlet = s.kind === 'backoffice' ? undefined : (ctx.outletId ?? '');
+      const userOff = (await this.users.check(tx, s.userId, outlet)) === 'inactive';
+      if (userOff || !accountOk(s)) {
+        const why = userOff ? 'user_inactive' : 'account_changed';
+        const n = await this.revokeAudited(tx, ctx.tenantId, s, why, now);
+        return n === 0 ? reject('family dicabut permintaan paralel') : { kind: 'revoked' };
       }
 
       const ok = async () => ({
         kind: 'ok' as const,
         userId: s.userId,
+        familyId: s.familyId,
         session: await this.issue(tx, ctx, now, limits, s),
       });
       // Rotasi: hanya satu pemenang per token `active`; yang kalah (UPDATE 0 baris) masuk jalur tenggang.
@@ -174,24 +227,29 @@ export class AuthSessions {
     });
   }
 
-  /** Tombol Kunci: seluruh family dicabut. Idempoten: token tak dikenal / perangkat lain / sudah dicabut → tanpa efek. */
-  async logout(ctx: TenantContext, refreshToken: string): Promise<void> {
+  private async logoutWith(
+    ctx: TenantContext,
+    refreshToken: string,
+    owns: (s: Session) => boolean,
+  ): Promise<void> {
     const hash = hashRefreshToken(refreshToken);
     const now = this.clock.now();
     await this.db.withTenant(ctx, async (tx) => {
-      const s = await this.findLocked(tx, ctx, hash);
+      const s = await this.findLocked(tx, ctx.tenantId, hash, owns);
       if (s && s.status !== 'revoked') await this.revokeFamily(tx, ctx.tenantId, s.familyId, now);
     });
   }
 
-  /** Token milik perangkat konteks saja (sesi `pos_pin` terikat `device_id`); tenant lain tidak terlihat (RLS). */
-  private async find(tx: Tx, ctx: TenantContext, hash: string): Promise<Session | undefined> {
+  /** Token milik pemanggil saja (`owns`: perangkat, atau akun + family); tenant lain tidak terlihat (RLS). */
+  private async find(
+    tx: Tx,
+    hash: string,
+    owns: (s: Session) => boolean,
+  ): Promise<Session | undefined> {
     const [s] = await tx.select().from(authSession).where(eq(authSession.refreshTokenHash, hash));
     if (!s) return undefined;
-    if (s.kind !== 'pos_pin' || s.deviceId !== ctx.deviceId) {
-      this.logger.warn(
-        `refresh token sesi ${s.id} dikirim dari perangkat lain ${ctx.deviceId ?? '-'}`,
-      );
+    if (!owns(s)) {
+      this.logger.warn(`refresh token sesi ${s.id} dikirim pemilik lain (perangkat/akun/family)`);
       return undefined;
     }
     return s;
@@ -201,11 +259,16 @@ export class AuthSessions {
    * `find` → kunci family (menunggu refresh/logout lain di family ini sampai commit) → baca ulang. Baca ulang adalah
    * statement baru (snapshot baru di READ COMMITTED), jadi status token mencerminkan pemegang kunci sebelumnya.
    */
-  private async findLocked(tx: Tx, ctx: TenantContext, hash: string): Promise<Session | undefined> {
-    const first = await this.find(tx, ctx, hash);
+  private async findLocked(
+    tx: Tx,
+    tenantId: string,
+    hash: string,
+    owns: (s: Session) => boolean,
+  ): Promise<Session | undefined> {
+    const first = await this.find(tx, hash, owns);
     if (!first) return undefined;
-    await this.lockFamily(tx, ctx.tenantId, first.familyId);
-    return this.find(tx, ctx, hash);
+    await this.lockFamily(tx, tenantId, first.familyId);
+    return this.find(tx, hash, owns);
   }
 
   /** Advisory lock transaksi per (tenant, family); reentrant, lepas saat commit/rollback. */
@@ -252,6 +315,25 @@ export class AuthSessions {
       familyExpiresAt: family.familyExpiresAt,
     });
     return { refreshToken: token, refreshExpiresAt: end };
+  }
+
+  /** Cabut family + audit `auth.session_revoked` (0 baris = sudah dicabut pemanggil paralel, tanpa audit). */
+  private async revokeAudited(
+    tx: Tx,
+    tenantId: string,
+    s: Pick<Session, 'userId' | 'familyId'>,
+    reason: 'user_inactive' | 'account_changed',
+    now: Date,
+  ): Promise<number> {
+    const n = await this.revokeFamily(tx, tenantId, s.familyId, now);
+    if (n > 0)
+      await audit.record(tx, {
+        action: 'auth.session_revoked',
+        entityType: 'iam.user',
+        entityId: s.userId,
+        after: { familyId: s.familyId, reason, revokedSessions: n },
+      });
+    return n;
   }
 
   /** Kunci family diambil di sini juga (reentrant) agar pemanggil baru tidak bisa lupa; trigger 0020 = pagar DB. */

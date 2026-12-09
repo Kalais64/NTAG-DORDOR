@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Res } from '@nestjs/common';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
+  BackofficeSessionSchema,
   LogoutRequestSchema,
   PinLoginRequestSchema,
   PinLoginResponseSchema,
@@ -11,8 +12,13 @@ import {
 import type { LogoutRequest, PinLoginRequest, RefreshRequest } from '@seduhin/contracts';
 import type { FastifyReply } from 'fastify';
 
-import { AuthSchemes, CurrentAuth, TokenService } from '../../../platform/auth/index.js';
-import type { AuthPrincipal } from '../../../platform/auth/index.js';
+import {
+  AuthSchemes,
+  CurrentAuth,
+  CurrentBackoffice,
+  TokenService,
+} from '../../../platform/auth/index.js';
+import type { AuthPrincipal, BackofficePrincipal } from '../../../platform/auth/index.js';
 import { ApiException } from '../../../platform/http/api-exception.js';
 import { ZodBody, encodeResponse } from '../../../platform/http/zod.js';
 import { CLOCK } from '../../../platform/clock/clock.js';
@@ -20,6 +26,7 @@ import type { Clock } from '../../../platform/clock/clock.js';
 import { AuthSessions } from '../application/auth-sessions.js';
 import { PinLogin } from '../application/pin-login.js';
 import { StaffDirectory } from '../application/staff-directory.js';
+import { sessionBody } from './backoffice-auth.controller.js';
 
 /**
  * CORE_IAM-001: daftar staf outlet perangkat + login PIN; PLATFORM-005: refresh berotasi + logout (Kunci).
@@ -96,14 +103,31 @@ export class PinAuthController {
     }
   }
 
-  /** Semua penolakan sesi → 401 umum (alasan di log), dibalas SETELAH pencabutan + audit ter-commit. */
+  /**
+   * Semua penolakan sesi → 401 umum (alasan di log), dibalas SETELAH pencabutan + audit ter-commit. Tanpa header
+   * `Device` = sesi backoffice (CORE_IAM-005): refresh token JWT di body diverifikasi AuthGuard.
+   */
   @Post('auth/refresh')
   @HttpCode(200)
-  @AuthSchemes('device')
+  @AuthSchemes('device', 'backoffice_refresh')
   async refresh(
-    @CurrentAuth() auth: AuthPrincipal,
+    @CurrentAuth(true) device: AuthPrincipal | undefined,
+    @CurrentBackoffice(true) bo: BackofficePrincipal | undefined,
     @Body(new ZodBody(RefreshRequestSchema)) body: RefreshRequest,
   ) {
+    if (bo) {
+      const r = await this.sessions.refreshBackoffice(bo, body.refreshToken);
+      if (r.kind !== 'ok')
+        throw new ApiException('UNAUTHENTICATED', 'Sesi tidak sah atau kedaluwarsa');
+      const accessToken = await this.tokens.signBackofficeAccess({
+        sub: r.userId,
+        tid: bo.tenantId,
+        aid: bo.accountId,
+      });
+      return encodeResponse(BackofficeSessionSchema, sessionBody({ ...r.session, accessToken }));
+    }
+    if (!device) throw new ApiException('UNAUTHENTICATED', 'Autentikasi wajib');
+    const auth = device;
     const res = await this.sessions.refresh(auth.ctx, body.refreshToken);
     if (res.kind !== 'ok') {
       throw new ApiException('UNAUTHENTICATED', 'Sesi tidak sah atau kedaluwarsa');
@@ -117,14 +141,16 @@ export class PinAuthController {
     });
   }
 
-  /** Tombol Kunci: family dicabut; idempoten (token tak dikenal tetap 204). */
+  /** Tombol Kunci / Keluar backoffice: family dicabut; idempoten (token tak dikenal tetap 204). */
   @Post('auth/logout')
   @HttpCode(204)
-  @AuthSchemes('device')
+  @AuthSchemes('device', 'backoffice_refresh')
   async logout(
-    @CurrentAuth() auth: AuthPrincipal,
+    @CurrentAuth(true) device: AuthPrincipal | undefined,
+    @CurrentBackoffice(true) bo: BackofficePrincipal | undefined,
     @Body(new ZodBody(LogoutRequestSchema)) body: LogoutRequest,
   ): Promise<void> {
-    await this.sessions.logout(auth.ctx, body.refreshToken);
+    if (bo) await this.sessions.logoutBackoffice(bo, body.refreshToken);
+    else if (device) await this.sessions.logout(device.ctx, body.refreshToken);
   }
 }

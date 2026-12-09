@@ -1,9 +1,15 @@
 // API publik autentikasi (CORE_IAM-001).
 export { AuthGuard } from './auth.guard.js';
-export { AuthSchemes, CurrentAuth, Public, RequiresPermission } from './auth.decorators.js';
+export {
+  AuthSchemes,
+  CurrentAuth,
+  CurrentBackoffice,
+  Public,
+  RequiresPermission,
+} from './auth.decorators.js';
 export { PERMISSION_PORT } from './permission.port.js';
 export type { PermissionPort } from './permission.port.js';
-export type { AuthPrincipal, AuthScheme } from './auth.decorators.js';
+export type { AuthPrincipal, AuthScheme, BackofficePrincipal } from './auth.decorators.js';
 export { forLogin } from './for-login.js';
 export { DEVICE_STATUS_PORT } from './device-status.port.js';
 export type { DeviceStatus, DeviceStatusPort } from './device-status.port.js';

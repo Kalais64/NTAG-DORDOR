@@ -1,9 +1,10 @@
-import { Body, Controller, HttpCode, Inject, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Post, Req } from '@nestjs/common';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
   BACKOFFICE_LOGIN_FAILED_MESSAGE,
   BackofficeLoginRequestSchema,
   BackofficeLoginResponseSchema,
+  BackofficeMeResponseSchema,
   BackofficeSessionSchema,
   SelectTenantRequestSchema,
 } from '@seduhin/contracts';
@@ -14,11 +15,13 @@ import type {
 } from '@seduhin/contracts';
 import type { FastifyRequest } from 'fastify';
 
-import { Public } from '../../../platform/auth/index.js';
+import { AuthSchemes, CurrentBackoffice, Public } from '../../../platform/auth/index.js';
+import type { BackofficePrincipal } from '../../../platform/auth/index.js';
 import { ApiException } from '../../../platform/http/api-exception.js';
 import { ZodBody, encodeResponse } from '../../../platform/http/zod.js';
 import { BackofficeLogin } from '../application/backoffice-login.js';
 import type { BackofficeSessionOut } from '../application/backoffice-login.js';
+import { BackofficeMe } from '../application/backoffice-me.js';
 
 export const sessionBody = (s: BackofficeSessionOut): BackofficeSession => ({
   accessToken: s.accessToken,
@@ -28,12 +31,15 @@ export const sessionBody = (s: BackofficeSessionOut): BackofficeSession => ({
 });
 
 /**
- * CORE_IAM-005: login backoffice (akun global), pilih brand. Refresh/logout backoffice = route bersama
+ * CORE_IAM-005: login backoffice (akun global), pilih brand, `/bo/me`. Refresh/logout backoffice = route bersama
  * `/auth/refresh|logout` tanpa header `Device` (PinAuthController). Tenant hanya dari tiket/token bertanda tangan.
  */
 @Controller()
 export class BackofficeAuthController {
-  constructor(@Inject(BackofficeLogin) private readonly login: BackofficeLogin) {}
+  constructor(
+    @Inject(BackofficeLogin) private readonly login: BackofficeLogin,
+    @Inject(BackofficeMe) private readonly profile: BackofficeMe,
+  ) {}
 
   @Post('auth/login')
   @HttpCode(200)
@@ -78,5 +84,13 @@ export class BackofficeAuthController {
     if (res.kind !== 'session')
       throw new ApiException('UNAUTHENTICATED', 'Tiket login tidak sah atau kedaluwarsa');
     return encodeResponse(BackofficeSessionSchema, sessionBody(res.session));
+  }
+
+  @Get('bo/me')
+  @AuthSchemes('backoffice')
+  async me(@CurrentBackoffice() p: BackofficePrincipal) {
+    const me = await this.profile.get(p);
+    if (!me) throw new ApiException('UNAUTHENTICATED', 'Sesi tidak sah atau kedaluwarsa');
+    return encodeResponse(BackofficeMeResponseSchema, me);
   }
 }

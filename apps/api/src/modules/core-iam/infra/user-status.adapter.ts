@@ -16,7 +16,7 @@ import { user, userOutletRole } from './schema.js';
 export class UserStatusAdapter implements UserStatusPort {
   private readonly logger = new Logger('UserStatus');
 
-  async check(tx: Tx, userId: string, outletId: string): Promise<UserStatus> {
+  async check(tx: Tx, userId: string, outletId?: string): Promise<UserStatus> {
     const assignment = tx
       .select({ one: sql`1` })
       .from(userOutletRole)
@@ -24,20 +24,22 @@ export class UserStatusAdapter implements UserStatusPort {
         and(
           eq(userOutletRole.tenantId, user.tenantId),
           eq(userOutletRole.userId, user.id),
-          or(eq(userOutletRole.outletId, outletId), isNull(userOutletRole.outletId)),
+          outletId === undefined
+            ? undefined
+            : or(eq(userOutletRole.outletId, outletId), isNull(userOutletRole.outletId)),
         ),
       );
     const [row] = await tx
       .select({ status: user.status, assigned: exists(assignment).mapWith(Boolean) })
       .from(user)
       .where(eq(user.id, userId));
-    if (row?.status === 'active' && row.assigned) return 'active';
+    if (row?.status === 'active' && (row.assigned || outletId === undefined)) return 'active';
     const reason = !row
       ? 'tidak ditemukan'
       : row.status !== 'active'
         ? row.status
         : 'tanpa penugasan outlet';
-    this.logger.warn(`token user ${userId} ditolak di outlet ${outletId}: ${reason}`);
+    this.logger.warn(`token user ${userId} ditolak di outlet ${outletId ?? '-'}: ${reason}`);
     return 'inactive';
   }
 }

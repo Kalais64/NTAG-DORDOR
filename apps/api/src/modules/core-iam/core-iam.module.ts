@@ -7,6 +7,7 @@ import { PinAuthController } from './api/pin-auth.controller.js';
 import { PinUnlockController } from './api/pin-unlock.controller.js';
 import { AuthSessions } from './application/auth-sessions.js';
 import { BackofficeLogin } from './application/backoffice-login.js';
+import { BackofficeMe } from './application/backoffice-me.js';
 import { PinLogin } from './application/pin-login.js';
 import { PinUnlock } from './application/pin-unlock.js';
 import { StaffDirectory } from './application/staff-directory.js';
@@ -29,6 +30,7 @@ export class CoreIamModule {
       providers: [
         AuthSessions,
         BackofficeLogin,
+        BackofficeMe,
         PinLogin,
         PinUnlock,
         StaffDirectory,
