@@ -149,6 +149,11 @@ describe('katalog action', () => {
       requiresReason: true,
       requiresBefore: true,
     });
+    // CORE_IAM-002: entity throttle = baris `iam.pin_device_throttle` (pelaku = perangkat).
+    expect(auditActionSpec('auth.pin_device_throttled')).toMatchObject({
+      writer: 'app',
+      entityType: 'iam.pin_device_throttle',
+    });
     expect(auditActionSpec('auth.password_locked')?.writer).toBe('sys_fn'); // CORE_IAM-005
     expect(auditActionSpec('auth.backoffice_login')?.writer).toBe('app'); // CORE_IAM-005
     // CORE_CATALOG-003: arsip opsi & ganti tautan produk wajib before/after (BR-02-4).

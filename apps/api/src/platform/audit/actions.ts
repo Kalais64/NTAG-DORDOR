@@ -30,7 +30,11 @@ export const AUDIT_ACTIONS = {
     requiresAfter: true,
     writer: 'app',
   },
-  /** CORE_IAM-002: buka kunci/blokir PIN oleh pemegang `iam.pin.unlock`; `before` = status PIN, `reason` wajib. */
+  /**
+   * CORE_IAM-002: buka kunci/blokir PIN oleh pemegang `iam.pin.unlock` (ok/rejected). Pelaku = pembuka, entity = staf
+   * target, `before` = status PIN, `reason` wajib. `rejected` = hierarki peran (`after.rejectCode: ROLE_HIERARCHY`,
+   * PIN tidak berubah).
+   */
   'auth.pin_unlocked': {
     entityType: 'iam.user',
     requiresReason: true,
@@ -38,7 +42,10 @@ export const AUDIT_ACTIONS = {
     requiresAfter: true,
     writer: 'app',
   },
-  /** CORE_IAM-002: login PIN di perangkat ditunda (throttle perangkat); entity = baris throttle perangkat. */
+  /**
+   * CORE_IAM-002: login PIN di perangkat ditunda (throttle perangkat). Pelaku = perangkat (`actor_device_id`, konteks
+   * token perangkat); entity = baris `iam.pin_device_throttle` perangkat itu (`entity_id` = `id` baris, tetap per perangkat).
+   */
   'auth.pin_device_throttled': {
     entityType: 'iam.pin_device_throttle',
     requiresReason: false,

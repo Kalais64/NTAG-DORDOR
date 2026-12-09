@@ -208,7 +208,11 @@ export class PinLogin {
       on conflict (tenant_id, device_id) do nothing`);
     const { rows: prev } = await tx.execute<{ blocked_until: string | null }>(sql`
       select blocked_until::text from iam.pin_device_throttle where device_id = ${deviceId} for update`);
-    const { rows } = await tx.execute<{ failed_count: number; blocked_until: string | null }>(sql`
+    const { rows } = await tx.execute<{
+      id: string;
+      failed_count: number;
+      blocked_until: string | null;
+    }>(sql`
       insert into iam.pin_device_throttle as t
         (id, tenant_id, outlet_id, device_id, window_started_at, failed_count)
       values (${uuidv7()}, platform.current_tenant_id(), ${outletId}, ${deviceId}, ${iso(now)}, 1)
@@ -220,13 +224,14 @@ export class PinLogin {
                              when ${fresh} then null else t.blocked_until end,
         outlet_id = excluded.outlet_id,
         updated_at = now()
-      returning failed_count, blocked_until::text`);
+      returning id, failed_count, blocked_until::text`);
     const row = rows[0];
     if (!row?.blocked_until || row.blocked_until === (prev[0]?.blocked_until ?? null)) return;
+    // entity = baris throttle yang berubah (satu baris per perangkat); pelaku = perangkat (konteks token).
     await audit.record(tx, {
       action: 'auth.pin_device_throttled',
       entityType: 'iam.pin_device_throttle',
-      entityId: deviceId,
+      entityId: row.id,
       after: {
         blockedUntil: blockedUntil.toISOString(),
         failedCount: row.failed_count,

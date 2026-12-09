@@ -42,6 +42,11 @@ export const ERROR_STATUS = {
   /** Modul opsional nonaktif di outlet token (PLATFORM-009, `@RequiresModule`). */
   MODULE_INACTIVE: 403,
   USER_NOT_IN_OUTLET: 403,
+  /**
+   * Target memegang peran di atas pelaku (CORE_IAM-002): peran sistem Owner hanya dikelola Owner; selain itu izin
+   * target (semua penugasan) wajib ⊆ izin peran efektif pelaku. Tanpa details. UI: "Peran staf ini di atas peran Anda".
+   */
+  ROLE_HIERARCHY: 403,
   /** Login backoffice (CORE_IAM-005): sandi sementara wajib diganti; `details.changeTicket` untuk CORE_IAM-006. */
   PASSWORD_CHANGE_REQUIRED: 403,
   /** Login backoffice: akun tanpa keanggotaan aktif di tenant mana pun. */
