@@ -24,6 +24,7 @@ export { PERMISSION_REGISTRY } from './infra/permission.adapter.js';
 export { syncSystemRoles } from './application/sync-system-roles.js';
 export { TenantDefaultsAdapter } from './infra/tenant-defaults.adapter.js';
 export { OutletCreatorAdapter } from './infra/outlet-creator.adapter.js';
+export { OutletLookupAdapter } from './infra/outlet-lookup.adapter.js';
 export { RoleDefaultsSyncAdapter } from './infra/role-defaults-sync.adapter.js';
 export { CoreIamModule } from './core-iam.module.js';
 export { OutletNotFoundError } from './application/outlet-clock.js';
