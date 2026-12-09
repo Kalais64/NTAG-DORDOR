@@ -48,23 +48,30 @@ const CupIcon = () => (
 /**
  * Kerangka layar POS: header kaca (merek, status koneksi, staf aktif, tema) + konten. `fill`: di tablet (≥681px)
  * tinggi = layar dan halaman tidak menggulir; konten mengatur area gulirnya sendiri (layar kasir).
+ * `app="BACKOFFICE"` (CORE_IAM-005): tanpa outlet perangkat dan tombol Kunci PIN; aksi header dari `actions`.
  */
 export function Shell({
   title,
   fill = false,
+  app = 'POS',
+  actions,
   children,
 }: {
   title: string;
   fill?: boolean;
+  app?: 'POS' | 'BACKOFFICE';
+  actions?: ReactNode;
   children: ReactNode;
 }) {
+  const pos = app === 'POS';
   const online = useOnline();
   const realtimeDown = useRealtimeDown();
   const net = !online ? 'OFFLINE' : realtimeDown ? 'ONLINE · REALTIME TERPUTUS' : 'ONLINE';
   // Prototipe `pos.js` (`is-fallback`): titik amber setiap kali sambungan ke server tidak utuh, bukan hanya offline.
   const degraded = !online || realtimeDown;
-  const user = useSession()?.user;
-  const outlet = useOutlet();
+  const pinUser = useSession()?.user;
+  const deviceOutlet = useOutlet();
+  const [user, outlet] = pos ? [pinUser, deviceOutlet] : [undefined, undefined];
   return (
     <div
       className={cn(
@@ -84,7 +91,9 @@ export function Shell({
                 data-net={degraded ? 'degraded' : 'ok'}
                 aria-hidden="true"
               />
-              <span role="status">SEDUHIN POS · {net}</span>
+              <span role="status">
+                SEDUHIN {app} · {net}
+              </span>
             </p>
             <h1 className="text-base font-bold tracking-wide wrap-break-word uppercase">{title}</h1>
             {outlet && (
@@ -94,7 +103,8 @@ export function Shell({
             )}
           </div>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {actions}
           <ThemeToggle />
           {user && (
             <Button

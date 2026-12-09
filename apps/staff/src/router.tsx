@@ -12,6 +12,8 @@ import {
 import { useEffect, type ReactNode } from 'react';
 
 import { LoginPage } from './features/auth/login-page';
+import { BackofficeHome, RequireBackoffice } from './features/backoffice-auth/backoffice-home';
+import { BackofficeLoginPage } from './features/backoffice-auth/login-page';
 import { CashierPage } from './features/order/cashier-page';
 import { OpenShiftPage } from './features/shift/open-shift-page';
 import { CATALOG_KEY } from './features/order/use-catalog';
@@ -76,6 +78,21 @@ const routes = [
       ]
     : []),
   createRoute({ getParentRoute: () => root, path: '/pos/login', component: LoginPage }),
+  // CORE_IAM-005: backoffice (akun global email + sandi), terpisah dari sesi PIN POS.
+  createRoute({
+    getParentRoute: () => root,
+    path: '/backoffice/login',
+    component: BackofficeLoginPage,
+  }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/backoffice',
+    component: () => (
+      <RequireBackoffice>
+        <BackofficeHome />
+      </RequireBackoffice>
+    ),
+  }),
   createRoute({
     getParentRoute: () => root,
     path: '/pos/shift/open',

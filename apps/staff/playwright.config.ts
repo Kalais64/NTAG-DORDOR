@@ -38,6 +38,16 @@ export default defineConfig({
       name: 'ipad-safari',
       use: { ...devices['iPad (gen 7)'], ...tablet, viewport: { width: 820, height: 1180 } },
     },
+    // Backoffice dipakai Owner juga dari HP (CORE_IAM-005 AC5); POS tidak ditargetkan untuk HP.
+    ...(realApi
+      ? []
+      : [
+          {
+            name: 'android-phone',
+            testMatch: 'bo-*.spec.ts',
+            use: { ...devices['Pixel 7'], locale: 'id-ID', timezoneId: 'Asia/Jakarta' },
+          },
+        ]),
   ],
   webServer: process.env.E2E_BASE_URL
     ? undefined
