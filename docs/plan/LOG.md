@@ -98,8 +98,16 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-08 | chore/ai-team-planning | 4d6b3e2 (#51) | business-analyst | ERD iam.auth_session: kunci family (0020) + jalur pencabut banyak family wajib kunci terurut; AC di CORE_IAM-001/007/008 | merged |
 | 2026-12-09 | chore/ai-team-planning | 6125ce5 (#53) | backend | PLATFORM-009 AC4: handler modul opsional di outlet nonaktif → processed_event skipped_module_inactive (aktif lagi tidak memproses ulang, BR-01-4); assertHandlers gagal start bila matrix/listeners tak cocok (semua handler, termasuk inti) | merged |
 | 2026-12-09 | chore/ai-team-planning | b7ccba0 (#52) | frontend | PLATFORM-008 tindak lanjut: titik status amber saat realtime terputus, e2e AC5 tab hidden→visible | merged |
+| 2026-12-08 | chore/ai-team-planning | 1a7e65b (#47) | backend | CORE_IAM-002 bag.2a: CLI roles:sync + audit iam.role_defaults_synced | merged |
 | 2026-12-09 | chore/ai-team-planning | b34e4f9 (#54) | PM + BA | ADR-002 Ad.3 Amandemen 1 (tiket per brand, LOGIN_FAILED, backoffice berizin 403 fail-closed); story CORE_IAM-005/006 + CORE_IAM-010 baru (G1-5a, guard lewat port); 52 (54) story | merged |
 | 2026-12-09 | chore/ai-team-planning | (commit ini) | orchestrator | CLAUDE.md: bagian "Cara kerja operasional" (alur PR, DB/migrasi, pagar & rahasia, arsitektur, laporan, kuota) atas permintaan pemilik | — |
+| 2026-12-09 | chore/ai-team-planning | 0fff5d6 | Sahabat + orchestrator | Merge branch sahabat: modifier katalog di prototipe + draf story W1.4; pemuat menu-data.cjs (root ESM), test prototipe 3/3 | merged |
+| 2026-12-09 | chore/ai-team-planning | 62d688f (#55) | backend | CORE_POS-004 BE: handler OutletCreated@1 untuk CORE_POS/CORE_SHIFT, setelan bawaan dari konstanta kontrak, migrasi 0021 kode metode bayar, 409 OUTLET_NOT_READY; 243 baris non-test | merged |
+| 2026-12-09 | chore/ai-team-planning | e0aa828 (#58) | backend (akun2) | CORE_IAM-002 2b-1: blokir PIN gagal beruntun + throttle per perangkat, setelan auth.pin_* (262 baris) | merged |
+| 2026-12-09 | chore/ai-team-planning | 37ee5a9 (#59) | backend (akun2) | CORE_IAM-002 2b-2: buka kunci iam.pin.unlock + pinStatus wajib di daftar staf (API dulu/bersamaan FE); unit 173+173, integrasi 347 | merged |
+| 2026-12-09 | chore/ai-team-planning | ea39627 (#46) · 23f974a (#49) · 7ec4822 (#50) | backend (akun2) | CORE_IAM-005 BE: fungsi sys_fn + kontrak (migrasi 0024/0025), /auth/login + /auth/select-tenant (tiket per brand), AuthGuard kind backoffice + refresh/logout (lockFamily) + /bo/me; spv APPROVED, 4/4 pass, integrasi 374 | merged |
+| 2026-12-09 | chore/ai-team-planning | 5b85009 (#60) · 081f44d (#61) | frontend (akun2) | CORE_IAM-005 FE: klien sesi backoffice + MSW; halaman login, pilih brand (loginTicket), shell backoffice; LOGIN_FAILED/NOT_A_MEMBER | merged |
+| 2026-12-09 | docs/gantt-sync-1209 | (PR draft) | PM | Gantt disinkronkan dengan LOG: platform done, G1-2a/G1-4/F1-IAM-1 aktif, E2 dipangkas (putusan orchestrator), W1.4 modifier aktif (Sahabat) | draft |
 | 2026-12-08 | docs/pm-followups-1208 | (PR draft) | adr, backlog | ADR-002 Ad.3 7c nama env LOGIN_LOG_HMAC_KEY; gerbang PLATFORM-009 AC4; tindak lanjut; retensi Fase 2 | draft |
 
 ## 3. Log run agen
