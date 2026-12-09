@@ -1,0 +1,141 @@
+import {
+  BackofficeSessionSchema,
+  LogoutRequestSchema,
+  RefreshRequestSchema,
+  type BackofficeSession,
+} from '@seduhin/contracts';
+import Dexie, { type EntityTable } from 'dexie';
+import { useSyncExternalStore } from 'react';
+import { z } from 'zod';
+
+import { api, ApiFailure, REFRESH_EARLY_MS } from '../../lib/api';
+import { accessExpiry } from '../../lib/session';
+
+/**
+ * Sesi backoffice (CORE_IAM-005): access token 15 mnt di memori, refresh token (JWT, berhari-hari) di IndexedDB
+ * terpisah dari perangkat POS — HP Owner tidak punya token perangkat. Muat ulang halaman → refresh dulu.
+ */
+interface RefreshRow {
+  id: 'self';
+  refreshToken: string;
+  refreshExpiresAt: string;
+}
+export const boDb = new Dexie('seduhin-backoffice') as Dexie & {
+  refresh: EntityTable<RefreshRow, 'id'>;
+};
+boDb.version(1).stores({ refresh: 'id' });
+
+interface Access {
+  token: string;
+  expiresAt: number;
+}
+let access: Access | null = null;
+/** Naik di setiap login/keluar: refresh milik sesi lama tidak pernah menyentuh sesi baru. */
+let gen = 0;
+const listeners = new Set<() => void>();
+const setAccess = (next: Access | null) => {
+  access = next;
+  for (const l of listeners) l();
+};
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+};
+/** Access token backoffice di memori (null = belum login, sudah keluar, atau ditolak server). */
+export const useBoAccess = () => useSyncExternalStore(subscribe, () => access);
+
+const saveRefresh = (s: BackofficeSession) =>
+  boDb.refresh.put({
+    id: 'self',
+    refreshToken: s.refreshToken,
+    refreshExpiresAt: s.refreshExpiresAt,
+  });
+
+export async function startBoSession(s: BackofficeSession) {
+  gen += 1;
+  await saveRefresh(s);
+  setAccess({ token: s.accessToken, expiresAt: accessExpiry(s.expiresIn) });
+}
+
+/** Keluar: layar login langsung tampil, lalu `POST /auth/logout` mencabut family di server (gagal = diabaikan). */
+export async function endBoSession() {
+  gen += 1;
+  const row = await boDb.refresh.get('self');
+  await boDb.refresh.delete('self');
+  setAccess(null);
+  if (!row) return;
+  await api('/auth/logout', {
+    method: 'POST',
+    auth: { anonymous: true },
+    body: LogoutRequestSchema.encode({ refreshToken: row.refreshToken }),
+    schema: z.null(),
+  }).catch(() => undefined);
+}
+
+const is401 = (e: unknown) => e instanceof ApiFailure && e.status === 401;
+/** Server menolak sesi (401): refresh token dibuang agar guard tidak mencoba lagi → layar login. */
+async function reject() {
+  await boDb.refresh.delete('self');
+  setAccess(null);
+}
+let inflight: Promise<string | null> | null = null;
+
+/**
+ * Access token baru dari refresh token tersimpan (single-flight; `stale` sudah diganti → token sekarang). `null` =
+ * tidak ada sesi atau refresh ditolak (401 → sesi dibuang, kembali ke login). Offline/5xx dilempar, sesi tetap.
+ */
+export function refreshBo(stale?: string): Promise<string | null> {
+  if (stale !== undefined && access && access.token !== stale) return Promise.resolve(access.token);
+  inflight ??= rotate().finally(() => {
+    inflight = null;
+  });
+  return inflight;
+}
+
+async function rotate(): Promise<string | null> {
+  const g = gen;
+  const row = await boDb.refresh.get('self');
+  if (!row || Date.parse(row.refreshExpiresAt) <= Date.now()) {
+    if (g === gen) setAccess(null);
+    return null;
+  }
+  try {
+    const res = await api('/auth/refresh', {
+      method: 'POST',
+      auth: { anonymous: true },
+      body: RefreshRequestSchema.encode({ refreshToken: row.refreshToken }),
+      schema: BackofficeSessionSchema,
+    });
+    if (g !== gen) return null;
+    await saveRefresh(res);
+    setAccess({ token: res.accessToken, expiresAt: accessExpiry(res.expiresIn) });
+    return res.accessToken;
+  } catch (e) {
+    if (!is401(e) || g !== gen) throw e;
+    await reject();
+    return null;
+  }
+}
+
+/** GET berbearer backoffice: token hampir habis → refresh dulu; 401 → refresh sekali lalu kirim ulang sekali. */
+export async function boGet<S extends z.ZodType>(path: string, schema: S): Promise<z.output<S>> {
+  let token = access?.token ?? (await refreshBo());
+  if (access && access.expiresAt - Date.now() < REFRESH_EARLY_MS)
+    token = (await refreshBo(access.token).catch(() => null)) ?? token;
+  if (token === null) throw new ApiFailure(401, null, 'UNAUTHENTICATED');
+  try {
+    return await api(path, { auth: { bearer: token }, schema });
+  } catch (e) {
+    if (!is401(e)) throw e;
+    const next = await refreshBo(token);
+    if (next === null) throw e;
+    try {
+      return await api(path, { auth: { bearer: next }, schema });
+    } catch (again) {
+      if (is401(again) && access?.token === next) await reject();
+      throw again;
+    }
+  }
+}
