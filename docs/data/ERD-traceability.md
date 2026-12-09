@@ -20,7 +20,7 @@ Tulisan ke entitas modul lain selalu lewat facade pemiliknya dalam transaksi yan
 | BP-01.S8 | tenant, subscription, platform_setting, audit_log | tenant, subscription, platform_setting |
 | BP-02.S1 | category | category |
 | BP-02.S2 | category, product, variant, catalog_version, price_snapshot, audit_log, outbox_event (impor CSV, CORE_CATALOG-002) | category, product, variant, modifier_group, product_modifier_group |
-| BP-02.S3 | modifier_group, modifier_option, product_modifier_group | product |
+| BP-02.S3 | modifier_group, modifier_option, product_modifier_group, catalog_version, price_snapshot, audit_log, outbox_event (CORE_CATALOG-003) | product, variant, modifier_group, modifier_option, product_modifier_group |
 | BP-02.S4 | ingredient, unit_conversion, recipe, recipe_line | variant, modifier_option, ingredient, unit_conversion |
 | BP-02.S5 | outlet_price, audit_log | variant, outlet |
 | BP-02.S6 | station_route | station, category, product |

@@ -117,7 +117,7 @@ window.SEDUHIN_GANTT = {
         },
         {
           id: 'W1.4', name: 'Transaksi', tasks: [
-            { name: 'CORE_CATALOG modifier (+opsi default), stok habis', owner: 'Sahabat (spec + prototipe) → BA, Backend + Frontend', planW: [5, 6], actual: ['2026-12-08', null], status: 'active', progress: 15, note: 'Sahabat: draf story W1.4 + modifier di prototipe (branch sahabat, merged 0fff5d6). Berikutnya: BA meresmikan jadi story CORE_CATALOG + review supervisor, lalu BE/FE di monorepo. Stok habis & harga per outlet (F4) belum' },
+            { name: 'CORE_CATALOG modifier (+opsi default), stok habis', owner: 'Sahabat (spec + prototipe) → BA, Backend + Frontend', planW: [5, 6], actual: ['2026-12-08', null], status: 'active', progress: 15, note: 'Sahabat: draf story W1.4 + modifier di prototipe (branch sahabat, merged 0fff5d6). Diresmikan BA jadi CORE_CATALOG-003 (F1-CAT-1) + -004 (F1-CAT-2); berikutnya review supervisor, lalu BE/FE di monorepo. Stok habis & harga per outlet (F4) belum' },
             { name: 'CORE_POS modifier, diskon, open bill, QRIS statis/EDC, void/refund + CASL outlet', owner: 'Backend + Frontend', planW: [5, 7], status: 'todo', progress: 0, note: '8 story' },
             { name: 'CORE_SHIFT kas masuk/keluar, tutup shift + ShiftTenderPort', owner: 'Backend + Frontend', planW: [6, 7], status: 'todo', progress: 0, note: '3 story' },
           ],
