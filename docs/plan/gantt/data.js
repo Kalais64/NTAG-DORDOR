@@ -4,10 +4,10 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-09 00:30',
+  updated: '2026-12-09 18:14',
   // Checkpoint terakhir yang SELESAI (merge ke chore) + yang sedang dikerjakan — dibaca di header Gantt.
-  lastStep: 'Fondasi platform selesai: login tetap aktif (refresh token), kotak surat antarmodul + pekerja latar, kabar realtime ke kasir (SSE), saklar modul per outlet, catatan audit (PLATFORM-005..009, 011); buat outlet lewat CLI (CORE_IAM-004); uji keamanan QA lulus (#37); daftar izin bagian 1 (#45); amandemen ADR login (#54); sinkron peran bawaan roles:sync (#47); modifier katalog di prototipe + draf story W1.4 dari Sahabat (branch sahabat, 0fff5d6)',
-  nextSteps: 'pesan "outlet belum siap" di POS (CORE_POS-004 FE); tampilan blokir PIN di kasir + uji keamanan PIN (CORE_IAM-002); lalu izin per outlet (CORE_IAM-010), ganti kata sandi (CORE_IAM-006), saklar modul via CLI (PLATFORM-010). Uji di tablet asli menunggu tunnel dari pemilik',
+  lastStep: '9 Des: login backoffice BE+FE selesai (#46/#49/#50/#60/#61), blokir & buka kunci PIN (#58/#59), setelan default outlet (#55), aktif/nonaktif modul per outlet lewat CLI (#57), Gantt disinkronkan (#56), modifier prototipe dari Sahabat',
+  nextSteps: 'Izin per outlet backoffice (CORE_IAM-010); perbaikan 9 story setelan/staf/sandi lalu dibangun paralel; tindak lanjut PIN (hierarki buka kunci, tampilan kasir, uji keamanan); story modifier CORE_CATALOG-003/004; uji keamanan login backoffice',
   start: '2026-12-01',
   weeks: 40,
 
@@ -105,7 +105,7 @@ window.SEDUHIN_GANTT = {
             { name: 'G1-7 Katalog CSV ekspor → edit → impor (upsert per sku)', owner: 'Backend', planW: [4, 4], status: 'todo', progress: 0, note: 'U1: tanpa hapus, tanpa UI CRUD' },
             { name: 'G1-9 Reset kata sandi oleh operator (CLI)', owner: 'Backend', planW: [4, 4], status: 'todo', progress: 0, note: 'CLI --tenant-code (ADR-002 Adendum 2)' },
             { name: 'F1-IAM-1 Registry izin + batas gagal PIN + buka kunci manager', owner: 'Backend + Frontend', planW: [3, 4], actual: ['2026-12-08', null], status: 'active', progress: 50, stories: ['CORE_IAM-002'], note: 'Bag.1 registry izin (#45) dan roles:sync + audit (#47) merged; batas gagal PIN + throttle (#58) dan buka kunci iam.pin.unlock + status PIN (#59) merged 9 Des; sisa: tampilan PIN di POS (AC6) + uji keamanan QA. Syarat pilot (NIST 800-63B)' },
-            { name: 'G1-11 Izin & batas diskon per peran (CLI) + aktif/nonaktif modul per outlet', owner: 'Backend', planW: [4, 4], status: 'todo', progress: 0, stories: ['PLATFORM-010'], note: 'C4 = PLATFORM-010 (belum mulai); seleksi fitur F5' },
+            { name: 'G1-11 Izin & batas diskon per peran (CLI) + aktif/nonaktif modul per outlet', owner: 'Backend', planW: [4, 4], actual: ['2026-12-09', null], status: 'active', progress: 60, stories: ['PLATFORM-010'], note: 'PLATFORM-010 merged #57 (c622f34): CLI module:enable|disable|list, audit + event OutletModuleEnabled/Disabled@1. Sisa: izin & batas diskon per peran (F5)' },
             { name: 'G1-5b Setelan shift, metode bayar, profil & struk', owner: 'Backend + Frontend', planW: [5, 5], status: 'todo', progress: 0, note: 'Seleksi fitur' },
           ],
         },

@@ -107,6 +107,8 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-09 | chore/ai-team-planning | 37ee5a9 (#59) | backend (akun2) | CORE_IAM-002 2b-2: buka kunci iam.pin.unlock + pinStatus wajib di daftar staf (API dulu/bersamaan FE); unit 173+173, integrasi 347 | merged |
 | 2026-12-09 | chore/ai-team-planning | ea39627 (#46) · 23f974a (#49) · 7ec4822 (#50) | backend (akun2) | CORE_IAM-005 BE: fungsi sys_fn + kontrak (migrasi 0024/0025), /auth/login + /auth/select-tenant (tiket per brand), AuthGuard kind backoffice + refresh/logout (lockFamily) + /bo/me; spv APPROVED, 4/4 pass, integrasi 374 | merged |
 | 2026-12-09 | chore/ai-team-planning | 5b85009 (#60) · 081f44d (#61) | frontend (akun2) | CORE_IAM-005 FE: klien sesi backoffice + MSW; halaman login, pilih brand (loginTicket), shell backoffice; LOGIN_FAILED/NOT_A_MEMBER | merged |
+| 2026-12-09 | chore/ai-team-planning | 18b41bf (#56) | PM + orchestrator | Gantt disinkronkan dengan LOG (37 done), E2 dipangkas, W1.4 modifier aktif (Sahabat) | merged |
+| 2026-12-09 | chore/ai-team-planning | c622f34 (#57) | backend (+ review akun2) | PLATFORM-010: CLI module:enable/disable/list, penulis tunggal outlet_module, audit + event OutletModuleEnabled/Disabled@1, tanpa migrasi | merged |
 | 2026-12-09 | docs/gantt-sync-1209 | (PR draft) | PM | Gantt disinkronkan dengan LOG: platform done, G1-2a/G1-4/F1-IAM-1 aktif, E2 dipangkas (putusan orchestrator), W1.4 modifier aktif (Sahabat) | draft |
 | 2026-12-08 | docs/pm-followups-1208 | (PR draft) | adr, backlog | ADR-002 Ad.3 7c nama env LOGIN_LOG_HMAC_KEY; gerbang PLATFORM-009 AC4; tindak lanjut; retensi Fase 2 | draft |
 
