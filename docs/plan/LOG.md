@@ -105,6 +105,7 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-09 | chore/ai-team-planning | 62d688f (#55) | backend | CORE_POS-004 BE: handler OutletCreated@1 untuk CORE_POS/CORE_SHIFT, setelan bawaan dari konstanta kontrak, migrasi 0021 kode metode bayar, 409 OUTLET_NOT_READY; 243 baris non-test | merged |
 | 2026-12-09 | chore/ai-team-planning | e0aa828 (#58) | backend (akun2) | CORE_IAM-002 2b-1: blokir PIN gagal beruntun + throttle per perangkat, setelan auth.pin_* (262 baris) | merged |
 | 2026-12-09 | chore/ai-team-planning | 37ee5a9 (#59) | backend (akun2) | CORE_IAM-002 2b-2: buka kunci iam.pin.unlock + pinStatus wajib di daftar staf (API dulu/bersamaan FE); unit 173+173, integrasi 347 | merged |
+| 2026-12-09 | chore/ai-team-planning | ea39627 (#46) · 23f974a (#49) · 7ec4822 (#50) | backend (akun2) | CORE_IAM-005 BE: fungsi sys_fn + kontrak (migrasi 0024/0025), /auth/login + /auth/select-tenant (tiket per brand), AuthGuard kind backoffice + refresh/logout (lockFamily) + /bo/me; spv APPROVED, 4/4 pass, integrasi 374 | merged |
 | 2026-12-09 | docs/gantt-sync-1209 | (PR draft) | PM | Gantt disinkronkan dengan LOG: platform done, G1-2a/G1-4/F1-IAM-1 aktif, E2 dipangkas (putusan orchestrator), W1.4 modifier aktif (Sahabat) | draft |
 | 2026-12-08 | docs/pm-followups-1208 | (PR draft) | adr, backlog | ADR-002 Ad.3 7c nama env LOGIN_LOG_HMAC_KEY; gerbang PLATFORM-009 AC4; tindak lanjut; retensi Fase 2 | draft |
 

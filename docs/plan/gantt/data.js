@@ -7,7 +7,7 @@ window.SEDUHIN_GANTT = {
   updated: '2026-12-09 00:30',
   // Checkpoint terakhir yang SELESAI (merge ke chore) + yang sedang dikerjakan — dibaca di header Gantt.
   lastStep: 'Fondasi platform selesai: login tetap aktif (refresh token), kotak surat antarmodul + pekerja latar, kabar realtime ke kasir (SSE), saklar modul per outlet, catatan audit (PLATFORM-005..009, 011); buat outlet lewat CLI (CORE_IAM-004); uji keamanan QA lulus (#37); daftar izin bagian 1 (#45); amandemen ADR login (#54); sinkron peran bawaan roles:sync (#47); modifier katalog di prototipe + draf story W1.4 dari Sahabat (branch sahabat, 0fff5d6)',
-  nextSteps: 'Perbaiki login backoffice sesuai review (CORE_IAM-005); pesan "outlet belum siap" di POS (CORE_POS-004 FE); tampilan blokir PIN di kasir + uji keamanan PIN (CORE_IAM-002); lalu izin per outlet (CORE_IAM-010), ganti kata sandi (CORE_IAM-006), saklar modul via CLI (PLATFORM-010). Uji di tablet asli menunggu tunnel dari pemilik',
+  nextSteps: 'Halaman login backoffice di aplikasi (CORE_IAM-005 FE, PR #60/#61); pesan "outlet belum siap" di POS (CORE_POS-004 FE); tampilan blokir PIN di kasir + uji keamanan PIN (CORE_IAM-002); lalu izin per outlet (CORE_IAM-010), ganti kata sandi (CORE_IAM-006), saklar modul via CLI (PLATFORM-010). Uji di tablet asli menunggu tunnel dari pemilik',
   start: '2026-12-01',
   weeks: 40,
 
@@ -97,7 +97,7 @@ window.SEDUHIN_GANTT = {
           id: 'W1.2', name: 'Onboarding: outlet, akses, katalog (G1)', tasks: [
             { name: 'G1-1 Buat outlet (CLI operator, OutletCreated)', owner: 'Backend', planW: [2, 3], actual: ['2026-12-08', '2026-12-08'], status: 'done', progress: 100, stories: ['CORE_IAM-004'], note: 'PR #29 merged' },
             { name: 'G1-4 Setelan default outlet (handler OutletCreated)', owner: 'Backend', planW: [2, 3], actual: ['2026-12-09', null], status: 'active', progress: 80, stories: ['CORE_POS-004'], note: 'BE merged #55 (62d688f): setelan pajak/shift/metode bayar dibuat otomatis saat outlet dibuat, POS 409 OUTLET_NOT_READY bila belum siap. Sisa: pesan OUTLET_NOT_READY di layar POS (FE ±20 baris)' },
-            { name: 'G1-2a Login backoffice, pilih tenant, kunci akun', owner: 'Backend + Frontend', planW: [3, 3], actual: ['2026-12-08', null], status: 'active', progress: 60, stories: ['CORE_IAM-005'], note: 'PR #46/#49/#50 CHANGES REQUESTED, perbaikan berjalan; amandemen ADR-002 Ad.3 (#54) merged' },
+            { name: 'G1-2a Login backoffice, pilih tenant, kunci akun', owner: 'Backend + Frontend', planW: [3, 3], actual: ['2026-12-08', null], status: 'active', progress: 80, stories: ['CORE_IAM-005'], note: 'BE merged 9 Des: #46 (ea39627, migrasi 0024/0025, 6 fungsi sys_fn eksak), #49 (23f974a, /auth/login + select-tenant), #50 (7ec4822, AuthGuard kind + /bo/me); integrasi 374 lulus. Sisa: FE login backoffice (PR #60/#61)' },
             { name: 'G1-2b Ganti kata sandi wajib + sukarela', owner: 'Backend + Frontend', planW: [3, 3], status: 'todo', progress: 0, stories: ['CORE_IAM-006'], note: 'Setelah G1-2a' },
             { name: 'G1-6 Staf + 5 peran bawaan BR-01-6 + PIN', owner: 'Backend + Frontend', planW: [3, 4], status: 'todo', progress: 0, note: 'U2: editor peran ditunda; izin lewat CLI operator' },
             { name: 'G1-5a Izin per outlet untuk backoffice (prasyarat G1-5)', owner: 'Backend + Frontend', planW: [4, 4], status: 'todo', progress: 0, stories: ['CORE_IAM-010'], note: 'Story Draft (#54); ADR-002 Ad. 3 Am. 1: sampai ada, route backoffice berizin 403' },
