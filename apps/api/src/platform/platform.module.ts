@@ -10,6 +10,7 @@ import {
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 
+import { AccountAuth } from './account/account-auth.js';
 import { AuthGuard } from './auth/auth.guard.js';
 import { TokenService } from './auth/tokens.js';
 import { withPoolErrorLog } from './db/pool-errors.js';
@@ -114,6 +115,12 @@ export class PlatformModule implements OnApplicationShutdown {
           ],
         },
         { provide: PlatformSettings, useValue: new PlatformSettings(clock) },
+        // CORE_IAM-005: fungsi login akun (sys_fn) tanpa konteks tenant, satu statement autocommit per panggilan.
+        {
+          provide: AccountAuth,
+          useFactory: (pool: pg.Pool) => new AccountAuth(drizzle({ client: pool })),
+          inject: [PG_POOL],
+        },
         { provide: SSE_OPTIONS, useValue: { ...DEFAULT_SSE_OPTIONS, ...options.sse } },
         {
           provide: SseHub,
@@ -151,6 +158,7 @@ export class PlatformModule implements OnApplicationShutdown {
         TenantDb,
         PlatformSettings,
         ModuleStatus,
+        AccountAuth,
         TokenService,
         OutboxHandlerRegistry,
         OutboxRelayHost,

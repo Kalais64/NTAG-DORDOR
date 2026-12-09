@@ -3,13 +3,18 @@
 //   search_path). Menangkap `set_config(…, false)` di mana pun, termasuk di dalam withTenant.
 // QA-E3-02 — `tenantId`/`outletId` di body setiap endpoint POST → 400 VALIDATION (bukan 500 / diterima).
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { ApiErrorSchema, RefreshTokenSchema } from '@seduhin/contracts';
+import {
+  ApiErrorSchema,
+  BackofficeLoginResponseSchema,
+  RefreshTokenSchema,
+} from '@seduhin/contracts';
 import { E1_IDS, E1_ORDER } from '@seduhin/contracts/fixtures/e1';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { appModule } from '../src/app.module.js';
 import { TokenService } from '../src/platform/auth/index.js';
+import { hashArgon2id } from '../src/platform/crypto/argon2id.js';
 import { uuidv7 } from '../src/platform/db/uuidv7.js';
 import { createApp } from '../src/platform/http/create-app.js';
 import { PG_POOL } from '../src/platform/platform.module.js';
@@ -54,6 +59,15 @@ const refreshBody = async (): Promise<[auth: string, body: object]> => {
   return [auth, { refreshToken: RefreshTokenSchema.parse(refreshToken) }];
 };
 
+/** CORE_IAM-005: akun anggota A + B → tiket pilih brand A (endpoint publik, tanpa header). */
+const BO = { email: 'dua@kota.id', password: 'Sandi-Rahasia-123' };
+const selectBody = async (): Promise<[auth: string, body: object]> => {
+  const res = await call('POST', '/api/auth/login', '', BO);
+  const body = BackofficeLoginResponseSchema.parse(res.json());
+  const ticket = body.next === 'select_tenant' ? body.tenants[0]?.loginTicket : undefined;
+  return ['', { loginTicket: ticket }];
+};
+
 /** Satu panggilan sah per endpoint POST (tenant A); test menambah kunci tenant/outlet ke body-nya. */
 /** Route berparameter memberi path konkret di elemen ketiga (route di kunci = pola Fastify). */
 type PostCall = [auth: string, body: object, path?: string];
@@ -61,6 +75,8 @@ const POSTS: Record<string, () => Promise<PostCall>> = {
   '/api/auth/pin': () => Promise.resolve([`Device ${device.A ?? ''}`, PIN_LOGIN]),
   '/api/auth/refresh': refreshBody,
   '/api/auth/logout': refreshBody,
+  '/api/auth/login': () => Promise.resolve(['', BO]),
+  '/api/auth/select-tenant': selectBody,
   // K2: K1 sudah punya shift terbuka (dibuka di awal test pool) → buka lagi di K1 = 409.
   '/api/shifts/open': async () => [
     await bearer({ ...SARI, did: I.device.A_SNP_K2 }),
@@ -94,6 +110,23 @@ beforeAll(async () => {
   await seedIam(h, h.tenantDb);
   await seedE1Part2(h.tenantDb);
   tokens = app.get(TokenService);
+  const admin = await h.db.connect('admin');
+  const accountId = uuidv7();
+  await admin.query(`insert into platform.account (id, email, password_hash) values ($1, $2, $3)`, [
+    accountId,
+    BO.email,
+    await hashArgon2id(BO.password),
+  ]);
+  for (const [t, u] of [
+    [I.tenant.A, I.user.Rina],
+    [I.tenant.B, I.userB.Andi],
+  ])
+    await admin.query(
+      `insert into platform.user_tenant_membership (id, tenant_id, account_id, user_id, status)
+       values ($1, $2, $3, $4, 'active')`,
+      [uuidv7(), t, accountId, u],
+    );
+  await admin.end();
   const devices = e1SeedDevices();
   const lines = await deviceTokenLines(tokens, devices);
   const byId = new Map(devices.map((d, i) => [d.deviceId, lines[i]?.split('\t')[1] ?? '']));

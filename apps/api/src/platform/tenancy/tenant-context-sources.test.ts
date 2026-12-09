@@ -29,6 +29,8 @@ const MINT_ALLOWED = [
   'platform/provisioning/for-operator.ts',
   'platform/auth/auth.guard.ts',
   'platform/jobs/for-job.ts',
+  // CORE_IAM-005 (ADR-002 Adendum 3 butir 4): akun terbukti DB + pilihan tenant di antara keanggotaannya.
+  'platform/auth/for-login.ts',
 ];
 
 describe('sumber TenantContext', () => {
@@ -146,5 +148,17 @@ describe('login akun backoffice (CORE_IAM-005)', () => {
       .filter((f) => /\bproven\.add\s*\(|as\s+AuthenticatedAccount\b/.test(f.text))
       .map((f) => f.path);
     expect(makers).toEqual(['platform/account/account-auth.ts']);
+  });
+
+  it('forLogin hanya dipanggil use case login/select-tenant (core-iam/application/backoffice-login.ts)', () => {
+    const callers = prodFiles.filter((f) => /\bforLogin\s*\(/.test(f.text)).map((f) => f.path);
+    expect(callers).toContain('modules/core-iam/application/backoffice-login.ts'); // cegah lulus kosong
+    expect(
+      callers.filter(
+        (p) =>
+          p !== 'modules/core-iam/application/backoffice-login.ts' &&
+          p !== 'platform/auth/for-login.ts',
+      ),
+    ).toEqual([]);
   });
 });

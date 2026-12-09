@@ -105,6 +105,14 @@ export const AUDIT_ACTIONS = {
     requiresAfter: true,
     writer: 'sys_fn',
   },
+  /** CORE_IAM-005: sesi backoffice terbit (login/select-tenant) di tenant konteks `forLogin`; entity = user. */
+  'auth.backoffice_login': {
+    entityType: 'iam.user',
+    requiresReason: false,
+    requiresBefore: false,
+    requiresAfter: true,
+    writer: 'app',
+  },
 } as const satisfies Record<string, AuditActionSpec>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;
