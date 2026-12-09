@@ -98,6 +98,14 @@ export const EVENT_REGISTRY: ReadonlyMap<string, EventDefinition> = new Map([
   define(SHIFT_OPENED, { emitter: 'core-shift', sse: sseRef(ShiftOpenedV1Schema, 'shiftId') }),
   define(ORDER_SUBMITTED, { emitter: 'core-pos', sse: sseRef(OrderSubmittedV1Schema, 'orderId') }),
   define(ORDER_PAID, { emitter: 'core-pos', sse: sseRef(OrderPaidV1Schema, 'orderId') }),
-  define(OUTLET_MODULE_ENABLED, { emitter: 'platform' }),
-  define(OUTLET_MODULE_DISABLED, { emitter: 'platform' }),
+  // PLATFORM-010 AC6: staff app me-refetch `GET /outlets/:id/modules`. Ref hanya ID (SseRefSchema): kode modul tidak
+  // ikut karena klien memuat ulang daftar penuh; tanpa `config`.
+  define(OUTLET_MODULE_ENABLED, {
+    emitter: 'platform',
+    sse: sseRef(OutletModuleEnabledV1Schema, 'outletId'),
+  }),
+  define(OUTLET_MODULE_DISABLED, {
+    emitter: 'platform',
+    sse: sseRef(OutletModuleDisabledV1Schema, 'outletId'),
+  }),
 ]);

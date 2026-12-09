@@ -25,6 +25,7 @@ describe('penulis outbox (PLATFORM-006 AC4)', () => {
       'modules/core-iam/application/create-outlet.ts',
       'modules/core-pos/application/create-cash-order.ts',
       'modules/core-shift/application/open-shift.ts',
+      'platform/modules/activation.ts', // PLATFORM-010 OutletModuleEnabled/Disabled
       'platform/provisioning/provision-tenant.ts',
     ]);
   });

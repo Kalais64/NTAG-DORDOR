@@ -121,6 +121,8 @@ describe('katalog action', () => {
       'auth.refresh_reuse',
       'auth.session_revoked',
       'iam.role_defaults_synced', // CORE_IAM-002 roles:sync
+      'module.disable', // PLATFORM-010 module:disable
+      'module.enable', // PLATFORM-010 module:enable
       'outlet.create',
       'tenant.provision',
       'tenant.resolve',

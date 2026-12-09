@@ -89,6 +89,24 @@ export const AUDIT_ACTIONS = {
     requiresAfter: true,
     writer: 'app',
   },
+  /**
+   * PLATFORM-010: CLI `module:enable` / `module:disable` (ok, ok tanpa perubahan, rejected). `before`/`after`
+   * `{module, enabled}` (+`outletCode`, `rejectCode`), `reason` = note, `outlet_id` = outlet target.
+   */
+  'module.enable': {
+    entityType: 'platform.outlet_module',
+    requiresReason: true,
+    requiresBefore: true,
+    requiresAfter: true,
+    writer: 'app',
+  },
+  'module.disable': {
+    entityType: 'platform.outlet_module',
+    requiresReason: true,
+    requiresBefore: true,
+    requiresAfter: true,
+    writer: 'app',
+  },
   /** CORE_IAM-004: `platform.resolve_tenant_code` (0008); tidak ditemukan → `tenant_id` UUID nol. */
   'tenant.resolve': {
     entityType: 'tenant',

@@ -3,6 +3,8 @@
 //   node dist/cli.js roles:sync --tenant-code KOPC --note "rilis izin baru"
 //   node dist/cli.js outlet:create --tenant-code KOPC --code SNP --name "Kopi C Senopati" [--timezone Asia/Jakarta]
 //     [--day-cutoff 04:00] [--npwpd …] [--receipt-header …] [--receipt-footer …] --note "onboarding"
+//   node dist/cli.js module:enable|module:disable --tenant-code KOPC --outlet-code SNP --module MOD_KDS --note "…"
+//   node dist/cli.js module:list --tenant-code KOPC [--outlet-code SNP]
 // stdout: satu baris JSON (skema hasil di @seduhin/contracts); kata sandi sementara hanya di sini, sekali.
 // Exit: 0 ok · 1 ditolak (teraudit) · 2 argumen salah · 3 galat teknis (rollback).
 // Catatan: Nest belum terpasang di apps/api; komposisi manual di sini (port platform → adapter core-iam).
@@ -14,16 +16,19 @@ import pg from 'pg';
 
 import {
   OutletCreatorAdapter,
+  OutletLookupAdapter,
   RoleDefaultsSyncAdapter,
   TenantDefaultsAdapter,
 } from './modules/core-iam/index.js';
 import { permissionRegistry } from './permission-registry.js';
 import {
   CreateOutlet,
+  ListOutletModules,
   ProvisionTenant,
   ProvisionUsageError,
   SyncTenantRoles,
   TenantCodeResolver,
+  ToggleOutletModule,
 } from './platform/provisioning/index.js';
 import { TenantDb } from './platform/tenancy/index.js';
 import type { Db } from './platform/tenancy/index.js';
@@ -66,6 +71,19 @@ const COMMANDS = {
     usage: '--tenant-code <KODE> --note <catatan>',
     options: ['tenant-code', 'note'],
   },
+  // PLATFORM-010: aktif/nonaktif modul opsional per outlet (cek matrix, audit, OutletModuleEnabled/Disabled@1).
+  'module:enable': {
+    usage: '--tenant-code <KODE> --outlet-code <KODE> --module <MOD_X> --note <catatan>',
+    options: ['tenant-code', 'outlet-code', 'module', 'note'],
+  },
+  'module:disable': {
+    usage: '--tenant-code <KODE> --outlet-code <KODE> --module <MOD_X> --note <catatan>',
+    options: ['tenant-code', 'outlet-code', 'module', 'note'],
+  },
+  'module:list': {
+    usage: '--tenant-code <KODE> [--outlet-code <KODE>]',
+    options: ['tenant-code', 'outlet-code'],
+  },
 } as const;
 type Command = keyof typeof COMMANDS;
 const USAGE = Object.entries(COMMANDS)
@@ -95,6 +113,24 @@ function run(command: Command, v: Record<string, string | undefined>, deps: CliD
     });
   }
   const resolver = new TenantCodeResolver(deps.db);
+  const defined = (o: Record<string, string | undefined>) =>
+    Object.fromEntries(Object.entries(o).filter(([, x]) => x !== undefined));
+  if (command === 'module:list') {
+    return new ListOutletModules(deps.tenantDb, resolver, new OutletLookupAdapter()).execute(
+      defined({ tenantCode: v['tenant-code'], outletCode: v['outlet-code'] }),
+    );
+  }
+  if (command === 'module:enable' || command === 'module:disable') {
+    return new ToggleOutletModule(deps.tenantDb, resolver, new OutletLookupAdapter()).execute(
+      defined({
+        tenantCode: v['tenant-code'],
+        outletCode: v['outlet-code'],
+        module: v.module,
+        note: v.note,
+      }),
+      command === 'module:enable',
+    );
+  }
   if (command === 'roles:sync') {
     return new SyncTenantRoles(
       deps.tenantDb,
