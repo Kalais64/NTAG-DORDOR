@@ -8,6 +8,7 @@ referensi UX dan seed data. Jangan dikembangkan lebih lanjut; kode baru masuk ke
 ## Dokumen acuan
 - **Keputusan final: `docs/KEPUTUSAN.md`** (satu-satunya sumber keputusan bisnis, stack, infra, anggaran)
 - Arsitektur: `docs/architecture/ARCHITECTURE.md`
+- Agen non-Claude Code (Antigravity/Gemini, dll.): `AGENTS.md` (pagar yang harus ditegakkan sendiri) + berkas ini.
 - Acuan visual: UI prototipe di branch `main` (`index.html`, `styles.css`, `pos.html`). Skill `unslop` tidak dipakai.
 - `docs/` hanya memuat keputusan yang sudah fix. Draf/usulan yang belum disetujui pemilik tidak disimpan di repo.
 
