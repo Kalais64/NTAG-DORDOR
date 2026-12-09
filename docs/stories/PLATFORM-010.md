@@ -31,14 +31,14 @@ perintah yang teraudit dan menolak kombinasi yang melanggar matrix, tanpa pernah
 | AC3 | **Isolasi tenant.** **Given** tenant A dan B sama-sama punya outlet `SNP` **When** `--tenant-code KOPA --outlet-code SNP` **Then** hanya baris A berubah, audit dan event ber-`tenant_id` A; `--outlet-code` milik B saja → `OUTLET_NOT_FOUND`; `withTenant(B)` tidak melihat `outlet_module` A | `cli.module.tenant-isolation` |
 | AC4 | **Given** `module:enable` dan `module:disable` paralel pada tenant yang sama **Then** berjalan berurutan (lock per tenant), audit `before`/`after` konsisten | `cli.module.concurrency` |
 | AC5 | **Given** API berjalan **When** CLI mengaktifkan KDS **Then** ModuleGuard API mengizinkan endpoint KDS ≤ `OUTBOX_POLL_MS` + 1 dtk (event terbit lewat poll, cache dibuang lewat `RelayPublished`) | `cli.module.guard-invalidation` |
-| AC6 | **Given** staff app terhubung SSE outlet SNP **When** CLI mengaktifkan/menonaktifkan KDS **Then** SSE outlet SNP menerima `OutletModuleEnabled`/`OutletModuleDisabled` dengan ref `{outletId, module}` saja (tanpa `config`), dan FE me-refetch `GET /outlets/:id/modules` (invalidate query) sehingga menu KDS muncul/hilang tanpa reload; SSE outlet lain dan tenant lain tidak menerima event ini | `sse.module-toggle` (BE), test hook FE |
+| AC6 | **Given** staff app terhubung SSE outlet SNP **When** CLI mengaktifkan/menonaktifkan KDS **Then** SSE outlet SNP menerima `OutletModuleEnabled`/`OutletModuleDisabled` dengan ref `{outletId}` saja (tanpa `config`; jenis event sudah membedakan aktif/nonaktif), dan FE memuat ulang seluruh daftar modul outlet lewat `GET /outlets/:id/modules` (invalidate query) sehingga menu KDS muncul/hilang tanpa reload; SSE outlet lain dan tenant lain tidak menerima event ini | `sse.module-toggle` (BE), test hook FE |
 
 ## Sketsa kontrak
 | Unit | Bentuk |
 |---|---|
 | CLI (Zod strict) | `{ tenantCode: TENANT_CODE_PATTERN, outletCode: /^[A-Z]{2,6}$/, module: ModuleCode, note: 1–200 }` → stdout `{ ok, code?, changed, outletModuleId? }` · exit 0/1/2/3 (pola PLATFORM-004) |
 | Port | `OutletLookupPort.byCode(tx, code) → { outletId, status } \| null` (token DI, adapter core-iam) |
-| Proyeksi SSE | `OutletModuleEnabled@1`/`OutletModuleDisabled@1` → kanal SSE outlet, ref `{ outletId, module }` (catch-up `?since=<seq>`) · FE: `invalidateQueries(['outlets', outletId, 'modules'])` |
+| Proyeksi SSE | `OutletModuleEnabled@1`/`OutletModuleDisabled@1` → kanal SSE outlet, ref `{ outletId }` (catch-up `?since=<seq>`) · FE: `invalidateQueries(['outlets', outletId, 'modules'])` |
 | Kode tolak | `MODULE_UNAVAILABLE`, `MODULE_DEPENDENCY_MISSING`, `MODULE_HAS_DEPENDENTS`, `OUTLET_CLOSED`, `OUTLET_NOT_FOUND` (+ `NOT_FOUND`/`RATE_LIMITED` dari resolver) |
 
 ## Dampak data
