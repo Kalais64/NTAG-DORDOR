@@ -65,10 +65,46 @@ export const user = iamSchema.table(
     pinHash: text('pin_hash'),
     pinFailedCount: integer('pin_failed_count').notNull().default(0),
     pinLockedUntil: at('pin_locked_until'),
+    // CORE_IAM-002: gagal beruntun (tidak direset kunci sementara) → blokir sampai dibuka `iam.pin.unlock`.
+    pinConsecutiveFailures: integer('pin_consecutive_failures').notNull().default(0),
+    pinBlockedAt: at('pin_blocked_at'),
     status: userStatus('status').notNull().default('active'),
     ...timestamps(),
   },
-  (t) => [unique('user_tenant_id_uq').on(t.tenantId, t.id)],
+  (t) => [
+    unique('user_tenant_id_uq').on(t.tenantId, t.id),
+    check(
+      'user_pin_failures_ck',
+      sql`${t.pinFailedCount} >= 0 and ${t.pinConsecutiveFailures} >= 0`,
+    ),
+  ],
+);
+
+/**
+ * Throttle login PIN per perangkat (CORE_IAM-002, ERD §3): jendela tetap `auth.pin_lock_minutes`, semua staf. Satu
+ * upsert atomik per percobaan gagal. `device_id` = ID core-device tanpa FK (tanpa tepi core-iam → core-device).
+ */
+export const pinDeviceThrottle = iamSchema.table(
+  'pin_device_throttle',
+  {
+    id: idColumn(),
+    tenantId: tenantIdColumn(),
+    outletId: uuid('outlet_id').notNull(),
+    deviceId: uuid('device_id').notNull(),
+    windowStartedAt: at('window_started_at').notNull(),
+    failedCount: integer('failed_count').notNull().default(0),
+    blockedUntil: at('blocked_until'),
+    ...timestamps(),
+  },
+  (t) => [
+    unique('pin_device_throttle_device_uq').on(t.tenantId, t.deviceId),
+    foreignKey({
+      name: 'pin_device_throttle_outlet_fk',
+      columns: [t.tenantId, t.outletId],
+      foreignColumns: [outlet.tenantId, outlet.id],
+    }).onDelete('cascade'),
+    check('pin_device_throttle_count_ck', sql`${t.failedCount} >= 0`),
+  ],
 );
 
 export const role = iamSchema.table(

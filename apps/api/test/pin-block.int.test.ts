@@ -1,0 +1,309 @@
+// CORE_IAM-002 AC1, AC3, AC4 lewat HTTP (Fastify inject) di Postgres asli (role app, RLS), jam palsu: blokir gagal
+// beruntun, throttle per perangkat, isolasi tenant. Buka kunci `iam.pin.unlock` (AC2) menyusul di PR 2/2.
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { ApiErrorSchema, PinLoginResponseSchema } from '@seduhin/contracts';
+import { E1_IDS } from '@seduhin/contracts/fixtures/e1';
+import { sql } from 'drizzle-orm';
+import type pg from 'pg';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { appModule } from '../src/app.module.js';
+import { uuidv7 } from '../src/platform/db/uuidv7.js';
+import { TokenService } from '../src/platform/auth/index.js';
+import { createApp } from '../src/platform/http/create-app.js';
+import { forSeed } from '../src/platform/tenancy/for-seed.js';
+import { deviceTokenLines } from '../src/seed/device-tokens.js';
+import { e1SeedDevices } from '../src/seed/e1.js';
+import { testConfig } from './auth-support.js';
+import { seedIam } from './iam-support.js';
+import { startHarness } from './support.js';
+import type { Harness } from './support.js';
+
+const I = E1_IDS;
+const MIN = 60_000;
+const PIN = { Rina: '900001', Sari: '111111', Bima: '222222', Andi: '900002' };
+const WRONG = '000000';
+const clock = {
+  t: new Date('2026-12-04T02:00:00.000Z'),
+  now() {
+    return this.t;
+  },
+};
+const advance = (ms: number) => {
+  clock.t = new Date(clock.t.getTime() + ms);
+};
+
+let h: Harness;
+let app: NestFastifyApplication;
+let admin: pg.Client;
+const dev: Record<string, string> = {};
+
+const call = (method: 'GET' | 'POST', url: string, auth: string, payload?: unknown) =>
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .inject({
+      method,
+      url,
+      payload: payload as object | undefined,
+      headers: { authorization: auth },
+    });
+const login = (device: string, userId: string, pin: string) =>
+  call('POST', '/api/auth/pin', `Device ${dev[device] ?? ''}`, { userId, pin });
+const access = async (device: string, userId: string, pin: string) => {
+  const res = await login(device, userId, pin);
+  expect(res.statusCode).toBe(200);
+  return PinLoginResponseSchema.parse(res.json()).accessToken;
+};
+const err = (res: { json(): unknown }) => ApiErrorSchema.parse(res.json());
+const attemptsLeft = (res: { json(): unknown }) => {
+  const e = err(res);
+  return e.code === 'INVALID_CREDENTIALS' ? e.details.attemptsLeft : e.code;
+};
+
+interface PinRow {
+  failed: number;
+  consecutive: number;
+  locked: Date | null;
+  blocked: Date | null;
+}
+async function pinRow(id: string): Promise<PinRow | undefined> {
+  const { rows } = await admin.query<PinRow>(
+    `select pin_failed_count as failed, pin_consecutive_failures as consecutive, pin_locked_until as locked,
+            pin_blocked_at as blocked from iam."user" where id = $1`,
+    [id],
+  );
+  return rows[0];
+}
+async function audits(action: string, entityId: string) {
+  const { rows } = await admin.query<{
+    actor_user_id: string | null;
+    actor_device_id: string | null;
+    outlet_id: string | null;
+    reason: string | null;
+    before: Record<string, unknown> | null;
+    after: Record<string, unknown> | null;
+  }>(
+    `select actor_user_id, actor_device_id, outlet_id, reason, before, after from platform.audit_log
+      where action = $1 and entity_id = $2 order by occurred_at, id`,
+    [action, entityId],
+  );
+  return rows;
+}
+async function setSetting(key: string, value: number | null) {
+  await admin.query('delete from platform.platform_setting where key = $1', [key]);
+  if (value !== null) {
+    await admin.query('insert into platform.platform_setting (key, value) values ($1, $2)', [
+      key,
+      JSON.stringify(value),
+    ]);
+  }
+  advance(2 * MIN); // cache setelan ≤60 dtk
+}
+/** Status bersih per test: kolom PIN nol, throttle kosong, jam maju melewati jendela lama. */
+async function reset() {
+  advance(MIN * 60 * 24);
+  await admin.query(
+    `update iam."user" set pin_failed_count = 0, pin_locked_until = null, pin_consecutive_failures = 0,
+       pin_blocked_at = null`,
+  );
+  await admin.query('delete from iam.pin_device_throttle');
+}
+
+beforeAll(async () => {
+  h = await startHarness({ seed: false });
+  app = await createApp(appModule(testConfig(h.db.url('app')), { clock }), {
+    corsOrigins: [],
+    logger: false,
+  });
+  await seedIam(h, h.tenantDb);
+  admin = await h.db.connect('admin');
+  const devices = e1SeedDevices();
+  const lines = await deviceTokenLines(app.get(TokenService), devices);
+  const byId = new Map(devices.map((d, i) => [d.deviceId, lines[i]?.split('\t')[1] ?? '']));
+  dev.K1 = byId.get(I.device.A_SNP_K1) ?? '';
+  dev.K2 = byId.get(I.device.A_SNP_K2) ?? '';
+  dev.B1 = byId.get(I.deviceB.B_SNP_K1) ?? '';
+});
+afterAll(async () => {
+  await admin.end();
+  await app.close();
+  await h.stop();
+});
+beforeEach(reset);
+
+describe('AC1 pin-block.consecutive (jam palsu)', () => {
+  it('5 salah → 423 PIN_LOCKED; t+15m 4 salah → sisa 4,3,2,1; ke-10 → 423 PIN_BLOCKED + 1 audit; PIN benar sehari kemudian → 423', async () => {
+    const first: (number | string)[] = [];
+    for (let i = 0; i < 4; i++) first.push(attemptsLeft(await login('K1', I.user.Sari, WRONG)));
+    expect(first).toEqual([4, 3, 2, 1]);
+    const fifth = await login('K1', I.user.Sari, WRONG);
+    expect([fifth.statusCode, err(fifth).code]).toEqual([423, 'PIN_LOCKED']);
+    expect((await pinRow(I.user.Sari))?.consecutive).toBe(5); // kunci sementara tidak mereset hitungan beruntun
+
+    advance(15 * MIN);
+    const second: (number | string)[] = [];
+    for (let i = 0; i < 4; i++) second.push(attemptsLeft(await login('K1', I.user.Sari, WRONG)));
+    expect(second).toEqual([4, 3, 2, 1]);
+    const tenth = await login('K1', I.user.Sari, WRONG);
+    expect([tenth.statusCode, err(tenth).code]).toEqual([423, 'PIN_BLOCKED']);
+    expect(err(tenth)).not.toHaveProperty('details');
+    const row = await pinRow(I.user.Sari);
+    expect(row?.blocked?.getTime()).toBe(clock.t.getTime());
+    expect(row?.locked && row.locked > clock.t).toBeFalsy(); // blokir menang atas kunci
+    const blockedAudits = await audits('auth.pin_blocked', I.user.Sari);
+    expect(blockedAudits).toHaveLength(1);
+    expect(blockedAudits[0]).toMatchObject({
+      actor_device_id: I.device.A_SNP_K1,
+      outlet_id: I.outlet.A_SNP,
+      after: { maxConsecutiveFailures: 10 },
+    });
+
+    advance(24 * 60 * MIN);
+    const right = await login('K1', I.user.Sari, PIN.Sari);
+    expect([right.statusCode, err(right).code]).toEqual([423, 'PIN_BLOCKED']);
+    expect((await pinRow(I.user.Sari))?.consecutive).toBe(10); // tanpa verifikasi, tanpa menghitung
+  });
+
+  it('login sukses setelah 7 gagal → hitungan beruntun 0; login sukses staf lain tidak mereset', async () => {
+    for (let i = 0; i < 5; i++) await login('K1', I.user.Sari, WRONG);
+    advance(15 * MIN);
+    for (let i = 0; i < 2; i++) await login('K1', I.user.Sari, WRONG);
+    await access('K1', I.user.Bima, PIN.Bima);
+    expect((await pinRow(I.user.Sari))?.consecutive).toBe(7);
+    await access('K1', I.user.Sari, PIN.Sari);
+    expect(await pinRow(I.user.Sari)).toMatchObject({ failed: 0, consecutive: 0, blocked: null });
+  });
+
+  it('10 percobaan salah paralel saat hitungan 8 → blokir tepat sekali, satu audit', async () => {
+    const before = (await audits('auth.pin_blocked', I.user.Sari)).length;
+    await admin.query(`update iam."user" set pin_consecutive_failures = 8 where id = $1`, [
+      I.user.Sari,
+    ]);
+    const res = await Promise.all(
+      Array.from({ length: 10 }, () => login('K1', I.user.Sari, WRONG)),
+    );
+    const outcomes = res.map((r) => `${String(r.statusCode)} ${err(r).code}`).sort();
+    expect(outcomes).toEqual([
+      '401 INVALID_CREDENTIALS',
+      ...Array.from({ length: 9 }, () => '423 PIN_BLOCKED'),
+    ]);
+    expect(await audits('auth.pin_blocked', I.user.Sari)).toHaveLength(before + 1);
+    expect((await pinRow(I.user.Sari))?.consecutive).toBe(10);
+  });
+});
+
+describe('AC3 pin-throttle.device (jam palsu)', () => {
+  it('batas 10: 10 gagal di K1 (Sari 4, Bima 4, acak 2) → ke-11 (PIN benar Rina) 429 + Retry-After; K2 normal; pulih pada retryAt', async () => {
+    await setSetting('auth.pin_device_max_failures', 10);
+    try {
+      const seq = [
+        ...Array.from({ length: 4 }, () => I.user.Sari),
+        ...Array.from({ length: 4 }, () => I.user.Bima),
+        uuidv7(),
+        uuidv7(),
+      ];
+      const statuses: number[] = [];
+      for (const id of seq) statuses.push((await login('K1', id, WRONG)).statusCode);
+      expect(statuses).toEqual(Array.from({ length: 10 }, () => 401)); // ke-10 tetap mendapat hasilnya sendiri
+      const retryAt = new Date(clock.t.getTime() + 15 * MIN);
+
+      advance(60_000);
+      const sariBefore = await pinRow(I.user.Sari);
+      for (const [id, pin] of [
+        [I.user.Rina, PIN.Rina],
+        [I.user.Sari, WRONG],
+      ] as const) {
+        const res = await login('K1', id, pin);
+        expect(res.statusCode).toBe(429);
+        const e = err(res);
+        expect(e.code === 'RATE_LIMITED' && e.details.retryAt).toBe(retryAt.toISOString());
+        expect(res.headers['retry-after']).toBe(String(14 * 60));
+      }
+      expect(await pinRow(I.user.Sari)).toEqual(sariBefore);
+      const throttled = await audits('auth.pin_device_throttled', I.device.A_SNP_K1);
+      expect(throttled).toHaveLength(1);
+      expect(throttled[0]).toMatchObject({
+        actor_device_id: I.device.A_SNP_K1,
+        after: { failedCount: 10, blockedUntil: retryAt.toISOString() },
+      });
+
+      await access('K2', I.user.Rina, PIN.Rina);
+      advance(retryAt.getTime() - clock.t.getTime());
+      await access('K1', I.user.Rina, PIN.Rina);
+      expect(await audits('auth.pin_device_throttled', I.device.A_SNP_K1)).toHaveLength(1);
+    } finally {
+      await setSetting('auth.pin_device_max_failures', null);
+    }
+  });
+
+  it('15 gagal paralel (batas 10) → tunda tepat sekali, satu audit; percobaan berikutnya 429', async () => {
+    await setSetting('auth.pin_device_max_failures', 10);
+    try {
+      const before = (await audits('auth.pin_device_throttled', I.device.A_SNP_K1)).length;
+      const res = await Promise.all(Array.from({ length: 15 }, () => login('K1', uuidv7(), WRONG)));
+      const codes = res.map((r) => err(r).code);
+      expect(codes.filter((c) => c === 'INVALID_CREDENTIALS').length).toBeGreaterThanOrEqual(10);
+      expect(codes.every((c) => c === 'INVALID_CREDENTIALS' || c === 'RATE_LIMITED')).toBe(true);
+      expect(await audits('auth.pin_device_throttled', I.device.A_SNP_K1)).toHaveLength(before + 1);
+      expect((await login('K1', I.user.Rina, PIN.Rina)).statusCode).toBe(429);
+    } finally {
+      await setSetting('auth.pin_device_max_failures', null);
+    }
+  });
+
+  it('jendela tetap: gagal di luar jendela auth.pin_lock_minutes tidak dijumlah', async () => {
+    await setSetting('auth.pin_device_max_failures', 10);
+    try {
+      for (let i = 0; i < 9; i++) await login('K1', uuidv7(), WRONG);
+      advance(15 * MIN);
+      for (let i = 0; i < 9; i++) expect((await login('K1', uuidv7(), WRONG)).statusCode).toBe(401);
+      await access('K1', I.user.Rina, PIN.Rina);
+    } finally {
+      await setSetting('auth.pin_device_max_failures', null);
+    }
+  });
+});
+
+describe('AC4 pin-block.tenant-isolation', () => {
+  it('userId Dewi (B, diblokir) di perangkat A → 401, hitungan Dewi tetap, throttle hanya milik A', async () => {
+    await admin.query(
+      `update iam."user" set pin_blocked_at = $2, pin_consecutive_failures = 10 where id = $1`,
+      [I.userB.Dewi, clock.t],
+    );
+
+    const login401 = await login('K1', I.userB.Dewi, PIN.Sari);
+    expect([login401.statusCode, err(login401).code]).toEqual([401, 'INVALID_CREDENTIALS']);
+    expect(await pinRow(I.userB.Dewi)).toMatchObject({ consecutive: 10, blocked: clock.t });
+    await login('B1', I.userB.Andi, WRONG); // throttle B
+    const { rows } = await admin.query<{
+      device_id: string;
+      tenant_id: string;
+      failed_count: number;
+    }>(
+      'select device_id, tenant_id, failed_count from iam.pin_device_throttle order by tenant_id = $1 desc',
+      [I.tenant.A],
+    );
+    expect(rows).toEqual([
+      { device_id: I.device.A_SNP_K1, tenant_id: I.tenant.A, failed_count: 1 },
+      { device_id: I.deviceB.B_SNP_K1, tenant_id: I.tenant.B, failed_count: 1 },
+    ]);
+    const seenByA = await h.tenantDb.withTenant(forSeed(I.tenant.A), (tx) =>
+      tx.execute<{ tenant_id: string }>(sql`select tenant_id from iam.pin_device_throttle`),
+    );
+    expect(seenByA.rows).toEqual([{ tenant_id: I.tenant.A }]);
+  });
+
+  it('iam.pin_device_throttle: RLS + FORCE, app hanya SELECT/INSERT/UPDATE', async () => {
+    const { rows } = await admin.query<{ rls: boolean; force: boolean }>(
+      `select relrowsecurity as rls, relforcerowsecurity as force from pg_class
+        where oid = 'iam.pin_device_throttle'::regclass`,
+    );
+    expect(rows).toEqual([{ rls: true, force: true }]);
+    const privs = await admin.query<{ p: string }>(
+      `select p from unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p
+        where has_table_privilege('app', 'iam.pin_device_throttle', p) order by 1`,
+    );
+    expect(privs.rows.map((r) => r.p)).toEqual(['INSERT', 'SELECT', 'UPDATE']);
+  });
+});

@@ -155,6 +155,20 @@
       "when": 1796749515008,
       "tag": "0021_payment_method_code",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796773526259,
+      "tag": "0022_pin_block",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796773639537,
+      "tag": "0023_pin_block_rls",
+      "breakpoints": true
     }
   ]
 }
