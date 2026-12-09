@@ -38,7 +38,8 @@ export class NetworkFailure extends Error {}
 /** Respons 2xx tidak cocok dengan kontrak (versi aplikasi dan server berbeda). Hasil di server belum pasti. */
 export class ResponseMismatch extends Error {}
 
-export type Auth = { device: string } | { bearer: string };
+/** `anonymous`: tanpa header `Authorization` (login backoffice, refresh/logout backoffice, CORE_IAM-005). */
+export type Auth = { device: string } | { bearer: string } | { anonymous: true };
 
 interface Request<S extends z.ZodType> {
   auth: Auth;
@@ -74,7 +75,7 @@ export function apiBaseUrl(env: ApiEnv = import.meta.env): string {
   return base === '' ? window.location.origin : base;
 }
 
-const authHeader = (a: Auth) =>
+const authHeader = (a: Exclude<Auth, { anonymous: true }>) =>
   'device' in a ? `${AUTH_SCHEME.device} ${a.device}` : `${AUTH_SCHEME.bearer} ${a.bearer}`;
 
 /** Refresh proaktif bila access token tinggal kurang dari ini (PLATFORM-005: ±1 mnt sebelum `exp`). */
@@ -163,7 +164,7 @@ async function rotate(sid: number): Promise<string | null> {
 
 async function send<S extends z.ZodType>(path: string, r: Request<S>): Promise<z.output<S>> {
   const headers = new Headers(r.headers);
-  headers.set('Authorization', authHeader(r.auth));
+  if (!('anonymous' in r.auth)) headers.set('Authorization', authHeader(r.auth));
   if (r.body !== undefined) headers.set('Content-Type', 'application/json');
 
   const abort = new AbortController();

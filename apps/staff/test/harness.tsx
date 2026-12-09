@@ -11,6 +11,7 @@ import { afterAll, afterEach, beforeAll } from 'vitest';
 import { resetMockState } from '../mocks/handlers';
 import { mockServer } from '../mocks/node';
 import { startSession } from '../src/features/auth/pin-session';
+import { endBoSession } from '../src/features/backoffice-auth/bo-session';
 import { cartStore } from '../src/features/order/cart-store';
 import { api } from '../src/lib/api';
 import { db, saveDeviceToken } from '../src/lib/device';
@@ -24,6 +25,7 @@ beforeAll(() => {
 });
 afterEach(async () => {
   cleanup();
+  await endBoSession();
   mockServer.resetHandlers();
   resetMockState();
   session.clear();

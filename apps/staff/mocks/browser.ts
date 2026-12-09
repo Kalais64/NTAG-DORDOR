@@ -1,5 +1,6 @@
 import { setupWorker } from 'msw/browser';
 
+import { backofficeHandlers } from './backoffice';
 import { disableMockUser, expireMockRefresh, expireMockSessions, handlers } from './handlers';
 import { posHandlers } from './pos';
 import { dropMockStreams, streamHandlers } from './stream';
@@ -21,6 +22,6 @@ export async function startMockWorker() {
     dropStreams: dropMockStreams,
   };
   Object.assign(window, { __seduhinMock: control });
-  const all = [...handlers, ...posHandlers, ...streamHandlers];
+  const all = [...backofficeHandlers, ...handlers, ...posHandlers, ...streamHandlers];
   await setupWorker(...all).start({ onUnhandledFrame: 'bypass', quiet: true });
 }
