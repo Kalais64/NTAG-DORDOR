@@ -1,8 +1,10 @@
-// Server tiruan sesi backoffice (CORE_IAM-005) mengikuti `@seduhin/contracts` (iam/backoffice). Bukan sumber
+// Server tiruan sesi + login backoffice (CORE_IAM-005) mengikuti `@seduhin/contracts` (iam/backoffice). Bukan sumber
 // kebenaran: penguncian akun, waktu setara, dan isolasi tenant diuji di API nyata.
 import {
+  BackofficeLoginRequestSchema,
   LogoutRequestSchema,
   RefreshRequestSchema,
+  SelectTenantRequestSchema,
   type BackofficeSession,
 } from '@seduhin/contracts';
 import { E1_IDS as I, E1_STAFF } from '@seduhin/contracts/fixtures/e1';
@@ -12,20 +14,26 @@ import { fail, onReset } from './handlers';
 
 type Tenant = 'A' | 'B';
 const TENANT_NAME: Record<Tenant, string> = { A: 'KOTA Coffee', B: 'KOTA Makassar' };
-/** Akun contoh dan brand tempat ia menjadi anggota aktif. */
-export const BO_ACCOUNTS: Record<string, { name: string; tenants: Tenant[] }> = {
+/** Akun contoh: sandi berentropi rendah (bukan rahasia); `mustChange` → 403 `PASSWORD_CHANGE_REQUIRED`. */
+export const BO_ACCOUNTS: Record<string, { name: string; tenants: Tenant[]; mustChange?: true }> = {
   'rina@kota.id': { name: 'Rina', tenants: ['A'] },
   'andi@kota.id': { name: 'Andi', tenants: ['A', 'B'] },
+  'baru@kota.id': { name: 'Baru', tenants: ['A'], mustChange: true },
 };
+export const BO_PASSWORD = 'kopi-pagi';
 
 const state = {
   gen: 0,
   seq: 0,
+  /** Keanggotaan yang dicabut setelah login (→ 403 `NOT_A_MEMBER` saat menukar tiket). */
+  revoked: new Set<string>(),
+  usedJti: new Set<string>(),
+  tickets: new Map<string, { email: string; tenant: Tenant; jti: string }>(),
   refresh: new Map<string, { email: string; tenant: Tenant; active: boolean }>(),
 };
 onReset(() => {
   Object.assign(state, { gen: 0, seq: 0 });
-  state.refresh.clear();
+  for (const m of [state.revoked, state.usedJti, state.tickets, state.refresh]) m.clear();
 });
 
 /** Bentuk JWT (lolos `z.jwt()`) dibangun saat runtime; tanpa tanda tangan sungguhan. */
@@ -46,6 +54,9 @@ export function issueMockBoSession(email: string, tenant: Tenant): BackofficeSes
   };
 }
 
+/** Mencabut keanggotaan akun di brand itu (uji 403 `NOT_A_MEMBER`). */
+export const revokeMockMembership = (email: string, tenant: Tenant) =>
+  state.revoked.add(`${email}:${tenant}`);
 /** Access token backoffice 15 mnt habis. */
 export const expireMockBoAccess = () => (state.gen += 1);
 /** Refresh token backoffice habis/dicabut: refresh berikutnya 401. */
@@ -56,6 +67,36 @@ export const expireMockBoRefresh = () => {
 const OUTLETS = { A: ['A_SNP', 'A_KMG'], B: ['B_SNP'] } as const;
 
 export const backofficeHandlers = [
+  http.post('/api/auth/login', async ({ request }) => {
+    const body = BackofficeLoginRequestSchema.safeParse(await request.json());
+    if (!body.success) return fail('VALIDATION', { issues: [] });
+    const acc = BO_ACCOUNTS[body.data.email];
+    if (!acc || body.data.password !== BO_PASSWORD) return fail('LOGIN_FAILED');
+    if (acc.mustChange) return fail('PASSWORD_CHANGE_REQUIRED', { changeTicket: jwtShape('t') });
+    if (acc.tenants.length === 1)
+      return HttpResponse.json({
+        next: 'session',
+        ...issueMockBoSession(body.data.email, acc.tenants[0] ?? 'A'),
+      });
+    const jti = crypto.randomUUID();
+    const tenants = acc.tenants.map((t) => {
+      const loginTicket = jwtShape('login_ticket');
+      state.tickets.set(loginTicket, { email: body.data.email, tenant: t, jti });
+      return { tenantId: I.tenant[t], name: TENANT_NAME[t], loginTicket };
+    });
+    return HttpResponse.json({ next: 'select_tenant', tenants });
+  }),
+
+  http.post('/api/auth/select-tenant', async ({ request }) => {
+    const body = SelectTenantRequestSchema.safeParse(await request.json());
+    if (!body.success) return fail('VALIDATION', { issues: [] });
+    const t = state.tickets.get(body.data.loginTicket);
+    if (!t || state.usedJti.has(t.jti)) return fail('UNAUTHENTICATED');
+    state.usedJti.add(t.jti);
+    if (state.revoked.has(`${t.email}:${t.tenant}`)) return fail('NOT_A_MEMBER');
+    return HttpResponse.json(issueMockBoSession(t.email, t.tenant));
+  }),
+
   // Tanpa header `Authorization` = sesi backoffice; dengan header → diteruskan ke handler PIN (`handlers.ts`).
   http.post('/api/auth/refresh', async ({ request }) => {
     if (request.headers.has('Authorization')) return;
