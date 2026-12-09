@@ -16,6 +16,8 @@ describe('common/http', () => {
     expect(ERROR_CODES.length).toBe(Object.keys(ERROR_STATUS).length);
     for (const code of ERROR_CODES) expect(ERROR_STATUS[code]).toBeGreaterThanOrEqual(400);
     expect(ERROR_STATUS.PIN_LOCKED).toBe(423);
+    expect(ERROR_STATUS.PIN_BLOCKED).toBe(423);
+    expect(ERROR_STATUS.RATE_LIMITED).toBe(429);
     expect(ERROR_STATUS.VARIANT_NOT_FOUND).toBe(422);
   });
 
@@ -42,6 +44,8 @@ describe('common/http', () => {
       { code: 'INSUFFICIENT_TENDER', message: 'x', details: { payable: -1 } },
       { code: 'PAYMENT_METHOD_INACTIVE', message: 'x' },
       { code: 'PAYMENT_METHOD_INACTIVE', message: 'x', details: { kind: 'kupon' } },
+      { code: 'RATE_LIMITED', message: 'x' },
+      { code: 'RATE_LIMITED', message: 'x', details: { retryAt: 'nanti' } },
     ];
     for (const b of bad) expect(ApiErrorSchema.safeParse(b).success).toBe(false);
   });

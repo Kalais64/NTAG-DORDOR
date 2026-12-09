@@ -299,6 +299,12 @@ export const E1_ERRORS = {
     message: 'PIN terkunci',
     details: { lockedUntil: '2026-12-02T01:15:00Z' },
   },
+  pinBlocked: { code: 'PIN_BLOCKED', message: 'PIN diblokir' },
+  rateLimited: {
+    code: 'RATE_LIMITED',
+    message: 'Terlalu banyak PIN salah di perangkat ini',
+    details: { retryAt: '2026-12-02T01:15:00Z' },
+  },
   deviceRevoked: { code: 'DEVICE_REVOKED', message: 'Perangkat dicabut' },
   unauthenticated: { code: 'UNAUTHENTICATED', message: 'Login PIN diperlukan' },
   noOpenShift: { code: 'NO_OPEN_SHIFT', message: 'Buka shift dulu' },

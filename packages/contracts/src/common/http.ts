@@ -54,6 +54,10 @@ export const ERROR_STATUS = {
   PAYMENT_METHOD_INACTIVE: 422,
   IDEMPOTENCY_KEY_REUSED: 422,
   PIN_LOCKED: 423,
+  /** PIN staf diblokir setelah gagal beruntun (CORE_IAM-002); hanya dibuka pemegang `iam.pin.unlock` atau reset PIN. */
+  PIN_BLOCKED: 423,
+  /** Login PIN di perangkat ini ditunda (throttle perangkat, CORE_IAM-002); respons membawa `Retry-After` (detik). */
+  RATE_LIMITED: 429,
   INTERNAL: 500,
   /** Batas stream SSE outlet/proses tercapai (PLATFORM-008); respons membawa `Retry-After` (detik). */
   STREAM_LIMIT: 503,
@@ -70,6 +74,7 @@ const DETAIL_CODES = [
   'VALIDATION',
   'INVALID_CREDENTIALS',
   'PIN_LOCKED',
+  'RATE_LIMITED',
   'SHIFT_ALREADY_OPEN',
   'VARIANT_NOT_FOUND',
   'INSUFFICIENT_TENDER',
@@ -91,6 +96,7 @@ export const ApiErrorSchema = z.discriminatedUnion('code', [
   ),
   err('INVALID_CREDENTIALS', z.object({ attemptsLeft: z.int().min(0) })),
   err('PIN_LOCKED', z.object({ lockedUntil: TimestampSchema })),
+  err('RATE_LIMITED', z.object({ retryAt: TimestampSchema })),
   err('SHIFT_ALREADY_OPEN', z.object({ shiftId: z.uuid() })),
   err('VARIANT_NOT_FOUND', z.object({ variantIds: z.array(z.uuid()).min(1) })),
   /** `payable` = total yang ditagih setelah pembulatan tunai (CORE_POS-002); UI menampilkan kekurangannya. */

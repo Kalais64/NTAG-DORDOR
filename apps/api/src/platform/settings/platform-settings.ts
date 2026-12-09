@@ -8,6 +8,9 @@ import type { Tx } from '../tenancy/with-tenant.js';
 const INT_SETTINGS = {
   'auth.pin_max_attempts': { fallback: 5, min: 3, max: 10 },
   'auth.pin_lock_minutes': { fallback: 15, min: 5, max: 60 },
+  // CORE_IAM-002: blokir gagal beruntun (efektif = max(nilai, pin_max_attempts)) + throttle perangkat.
+  'auth.pin_max_consecutive_failures': { fallback: 10, min: 3, max: 10 },
+  'auth.pin_device_max_failures': { fallback: 20, min: 10, max: 100 },
   // PLATFORM-005: sesi PIN POS (refresh token).
   'auth.pos_refresh_idle_hours': { fallback: 4, min: 1, max: 12 },
   'auth.pos_session_max_hours': { fallback: 16, min: 8, max: 24 },

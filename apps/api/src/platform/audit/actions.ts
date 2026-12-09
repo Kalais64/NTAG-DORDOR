@@ -19,6 +19,25 @@ export const AUDIT_ACTIONS = {
     requiresAfter: true,
     writer: 'app',
   },
+  /**
+   * CORE_IAM-002: PIN diblokir (gagal beruntun mencapai batas). entity = staf target; pelaku = perangkat (konteks
+   * token perangkat, staf belum terautentikasi).
+   */
+  'auth.pin_blocked': {
+    entityType: 'iam.user',
+    requiresReason: false,
+    requiresBefore: false,
+    requiresAfter: true,
+    writer: 'app',
+  },
+  /** CORE_IAM-002: login PIN di perangkat ditunda (throttle perangkat); entity = baris throttle perangkat. */
+  'auth.pin_device_throttled': {
+    entityType: 'iam.pin_device_throttle',
+    requiresReason: false,
+    requiresBefore: false,
+    requiresAfter: true,
+    writer: 'app',
+  },
   /** PLATFORM-005: pakai ulang refresh token → family dicabut. Pelaku = perangkat pengirim; entity = pemilik sesi. */
   'auth.refresh_reuse': {
     entityType: 'iam.user',

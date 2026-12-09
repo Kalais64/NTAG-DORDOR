@@ -107,6 +107,15 @@ export const FIXTURES: Record<string, (t: TenantIds, n: number) => Row> = {
     expires_at: day(),
     family_expires_at: day(),
   }),
+  // CORE_IAM-002: throttle PIN per perangkat (device_id tanpa FK; unik per tenant).
+  'iam.pin_device_throttle': (t) => ({
+    id: uuidv7(),
+    tenant_id: t.tenant,
+    outlet_id: t.outlet,
+    device_id: uuidv7(),
+    window_started_at: new Date(),
+    failed_count: 1,
+  }),
   'device.device': (t, n) => ({
     id: uuidv7(),
     tenant_id: t.tenant,

@@ -112,6 +112,8 @@ describe('redactSecrets: nilai non-polos dinormalisasi ke JSON dulu (review supe
 describe('katalog action', () => {
   it('isi awal = action yang dipakai di apps/api; lookup tidak tertipu prototipe', () => {
     expect(Object.keys(AUDIT_ACTIONS).sort()).toEqual([
+      'auth.pin_blocked', // CORE_IAM-002
+      'auth.pin_device_throttled', // CORE_IAM-002
       'auth.pin_locked',
       'auth.refresh_reuse',
       'auth.session_revoked',

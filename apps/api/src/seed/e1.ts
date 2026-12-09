@@ -27,6 +27,8 @@ const I = E1_IDS;
 export const E1_PLATFORM_SETTINGS: Record<string, number | string> = {
   'auth.pin_max_attempts': 5,
   'auth.pin_lock_minutes': 15,
+  'auth.pin_max_consecutive_failures': 10,
+  'auth.pin_device_max_failures': 20,
   'auth.pos_refresh_idle_hours': 4,
   'auth.pos_session_max_hours': 16,
   'auth.refresh_reuse_grace_seconds': 30,
@@ -185,7 +187,8 @@ async function seedTenant(tx: Tx, t: TenantSeed, pinHashes: Map<string, string>)
       insert into iam."user" (id, tenant_id, display_name, pin_hash, status)
       values (${s.id}, ${t.id}, ${s.name}, ${pinHashes.get(s.pin)}, 'active')
       on conflict (id) do update set display_name = excluded.display_name, pin_hash = excluded.pin_hash,
-        pin_failed_count = 0, pin_locked_until = null, status = 'active', updated_at = now()`);
+        pin_failed_count = 0, pin_locked_until = null, pin_consecutive_failures = 0, pin_blocked_at = null,
+        status = 'active', updated_at = now()`);
     await tx.execute(sql`
       insert into iam.user_outlet_role (id, tenant_id, user_id, role_id, outlet_id)
       select ${uuidv7()}::uuid, ${t.id}::uuid, ${s.id}::uuid, r.id, ${s.outletId}::uuid

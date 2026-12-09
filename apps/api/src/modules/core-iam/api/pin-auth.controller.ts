@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Inject, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Post, Res } from '@nestjs/common';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
   LogoutRequestSchema,
@@ -9,11 +9,14 @@ import {
   StaffListResponseSchema,
 } from '@seduhin/contracts';
 import type { LogoutRequest, PinLoginRequest, RefreshRequest } from '@seduhin/contracts';
+import type { FastifyReply } from 'fastify';
 
 import { AuthSchemes, CurrentAuth, TokenService } from '../../../platform/auth/index.js';
 import type { AuthPrincipal } from '../../../platform/auth/index.js';
 import { ApiException } from '../../../platform/http/api-exception.js';
 import { ZodBody, encodeResponse } from '../../../platform/http/zod.js';
+import { CLOCK } from '../../../platform/clock/clock.js';
+import type { Clock } from '../../../platform/clock/clock.js';
 import { AuthSessions } from '../application/auth-sessions.js';
 import { PinLogin } from '../application/pin-login.js';
 import { StaffDirectory } from '../application/staff-directory.js';
@@ -29,6 +32,7 @@ export class PinAuthController {
     @Inject(StaffDirectory) private readonly staff: StaffDirectory,
     @Inject(TokenService) private readonly tokens: TokenService,
     @Inject(AuthSessions) private readonly sessions: AuthSessions,
+    @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
   /** Access token 15 mnt; klaim disalin dari token perangkat terkini (AuthGuard sudah memeriksa `ver`). */
@@ -55,6 +59,7 @@ export class PinAuthController {
   async login(
     @CurrentAuth() auth: AuthPrincipal,
     @Body(new ZodBody(PinLoginRequestSchema)) body: PinLoginRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
   ) {
     const res = await this.pinLogin.execute(auth.ctx, body.userId, body.pin);
     switch (res.kind) {
@@ -76,6 +81,16 @@ export class PinAuthController {
         throw new ApiException('PIN_LOCKED', 'PIN terkunci sementara', {
           lockedUntil: res.lockedUntil.toISOString(),
         });
+      case 'blocked':
+        throw new ApiException('PIN_BLOCKED', 'PIN diblokir, minta Manager/Owner membuka');
+      case 'rate_limited': {
+        // CORE_IAM-002: `Retry-After` (detik, dibulatkan ke atas) selaras dengan `details.retryAt`.
+        const wait = Math.ceil((res.retryAt.getTime() - this.clock.now().getTime()) / 1000);
+        void reply.header('retry-after', String(Math.max(1, wait)));
+        throw new ApiException('RATE_LIMITED', 'Terlalu banyak PIN salah di perangkat ini', {
+          retryAt: res.retryAt.toISOString(),
+        });
+      }
       case 'not_in_outlet':
         throw new ApiException('USER_NOT_IN_OUTLET', 'Staf tidak ditugaskan di outlet ini');
     }
