@@ -9,7 +9,24 @@ import type { Harness } from './support.js';
 /** Schema yang dikecualikan eksplisit: sistem Postgres, tabel migrasi Drizzle, pg-boss. */
 const EXCLUDED_SCHEMAS = ['pg_catalog', 'information_schema', 'pg_toast', 'drizzle', 'pgboss'];
 const SCHEMA_FILTER = `n.nspname <> all($1::text[]) and n.nspname !~ '^pg_(temp|toast_temp)_'`;
-const ALLOWLIST = ['platform.tenant', 'platform.platform_setting', 'platform.account'];
+const ALLOWLIST = [
+  'platform.tenant',
+  'platform.platform_setting',
+  'platform.account',
+  // CORE_IAM-005 (ADR-002 Adendum 3 butir 5d): bukti login sekali pakai, hanya fungsi sys_fn.
+  'platform.account_login_grant',
+];
+/** Tabel allowlist yang bahkan tidak boleh dibaca `app` (akses hanya lewat fungsi SECURITY DEFINER). */
+const NO_APP_READ = ['platform.account', 'platform.account_login_grant'];
+/** Fungsi milik `sys_fn` yang boleh dieksekusi `app` (sorted). Menambah = review supervisor (ADR-002). */
+const SYS_FN_APP_EXECUTABLE = [
+  'platform.account_auth_state(uuid)', // CORE_IAM-005 (0025)
+  'platform.account_login_lookup(text)', // CORE_IAM-005 (0025)
+  'platform.account_login_record(uuid,boolean)', // CORE_IAM-005 (0025)
+  'platform.account_ticket_redeem(uuid,uuid,integer,boolean)', // CORE_IAM-005 (0025)
+  'platform.provision_tenant(uuid,text,text,text,text,uuid,text)', // PLATFORM-004 (0005)
+  'platform.resolve_tenant_code(text)', // CORE_IAM-004 (0013)
+];
 const RUNTIME_ROLES = ['app', 'sys_relay', 'sys_fn', 'sys_boss'];
 /** Tabel append-only (ERD §1): role runtime tanpa UPDATE/DELETE/TRUNCATE. Ledger modul lain ditambahkan di sini. */
 const APPEND_ONLY = ['platform.audit_log', 'platform.processed_event'];
@@ -129,7 +146,12 @@ describe('AC1 katalog RLS (rls-catalog)', () => {
   it('pagar allowlist: tanpa INSERT/UPDATE/DELETE untuk app; platform.account tanpa SELECT (bila ada)', async () => {
     const present = (await tables()).map((t) => t.fqn).filter((f) => ALLOWLIST.includes(f));
     expect(present).toEqual(
-      expect.arrayContaining(['platform.tenant', 'platform.platform_setting']),
+      expect.arrayContaining([
+        'platform.tenant',
+        'platform.platform_setting',
+        'platform.account',
+        'platform.account_login_grant',
+      ]),
     );
     for (const fqn of present) {
       const { rows } = await admin.query<{
@@ -145,8 +167,8 @@ describe('AC1 katalog RLS (rls-catalog)', () => {
         [fqn],
       );
       const r = rows[0];
-      // account: SELECT pun dilarang (akses lewat fungsi SECURITY DEFINER); tabel allowlist lain boleh dibaca.
-      const selForbidden = fqn === 'platform.account' ? r?.sel : false;
+      // account/account_login_grant: SELECT pun dilarang (akses lewat fungsi SECURITY DEFINER); allowlist lain boleh dibaca.
+      const selForbidden = NO_APP_READ.includes(fqn) ? r?.sel : false;
       expect({ fqn, ins: r?.ins, upd: r?.upd, del: r?.del, selForbidden }).toEqual({
         fqn,
         ins: false,
@@ -248,6 +270,17 @@ describe('AC1 katalog RLS (rls-catalog)', () => {
     for (const f of rows)
       expect(f).toEqual({ fn: f.fn, owner: 'sys_fn', locked: true, public_exec: false });
 
+    // Daftar EKSAK fungsi milik sys_fn yang bisa dieksekusi `app` (pintu SECURITY DEFINER ber-review). Pembantu
+    // internal (`*_`) tidak boleh muncul; fungsi baru wajib ditambahkan di SYS_FN_APP_EXECUTABLE secara sadar.
+    const { rows: appExec } = await admin.query<{ fn: string }>(
+      `select p.oid::regprocedure::text as fn
+         from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where p.proowner = (select oid from pg_roles where rolname = 'sys_fn') and ${SCHEMA_FILTER}
+          and has_function_privilege('app', p.oid, 'EXECUTE')`,
+      [EXCLUDED_SCHEMAS],
+    );
+    expect(appExec.map((r) => r.fn).sort()).toEqual(SYS_FN_APP_EXECUTABLE);
+
     const { rows: owned } = await admin.query<{ n: number }>(
       `select count(*)::int as n from pg_class where relowner = (select oid from pg_roles where rolname = 'sys_fn')
          and relkind in ('r','p','v','m','S','f')`,
@@ -263,18 +296,24 @@ describe('katalog policy & hak sys_fn (CORE_IAM-004 AC3, ADR-002 Adendum 2)', ()
          from pg_policies pp where 'sys_fn' = any(pp.roles) order by 1`,
     );
     expect(rows.map((r) => r.p)).toEqual([
+      'platform.account:account_login_update:UPDATE',
       'platform.account:account_provision_insert:INSERT',
       'platform.account:account_provision_read:SELECT',
+      'platform.account_login_grant:login_grant_consume:UPDATE',
+      'platform.account_login_grant:login_grant_insert:INSERT',
+      'platform.account_login_grant:login_grant_read:SELECT',
       'platform.audit_log:provision_audit_insert:INSERT',
       'platform.audit_log:provision_audit_read:SELECT',
       'platform.audit_log:resolve_audit_insert:INSERT',
       'platform.audit_log:resolve_audit_read:SELECT',
       'platform.audit_log:sentinel_audit_insert:INSERT',
+      'platform.platform_setting:login_setting_read:SELECT',
       'platform.platform_setting:provisioning_setting_read:SELECT',
       'platform.platform_setting:resolve_setting_read:SELECT',
       'platform.subscription:subscription_provision:INSERT',
       'platform.tenant:tenant_provision:INSERT',
       'platform.tenant:tenant_resolve_read:SELECT',
+      'platform.user_tenant_membership:membership_login_read:SELECT',
       'platform.user_tenant_membership:membership_provision:INSERT',
     ]);
   });
@@ -292,14 +331,21 @@ describe('katalog policy & hak sys_fn (CORE_IAM-004 AC3, ADR-002 Adendum 2)', ()
         name: 'sentinel_audit_insert',
         qual: null,
         chk:
-          "((tenant_id = '00000000-0000-0000-0000-000000000000'::uuid) AND (action = 'tenant.resolve'::text) " +
-          "AND (actor_label = 'platform-cli'::text))",
+          "((tenant_id = '00000000-0000-0000-0000-000000000000'::uuid) AND (((action = 'tenant.resolve'::text) " +
+          "AND (actor_label = 'platform-cli'::text)) OR ((action = 'auth.password_locked'::text) " +
+          "AND (actor_label IS NULL) AND (entity_type = 'account'::text))))",
       },
     ]);
   });
 
-  it('resolve_tenant_code: SECURITY DEFINER milik sys_fn, search_path terkunci, EXECUTE hanya app', async () => {
-    const fn = 'platform.resolve_tenant_code(text)';
+  it.each([
+    'platform.resolve_tenant_code(text)',
+    // CORE_IAM-005 (Adendum 3 butir 9)
+    'platform.account_login_lookup(text)',
+    'platform.account_login_record(uuid,boolean)',
+    'platform.account_ticket_redeem(uuid,uuid,integer,boolean)',
+    'platform.account_auth_state(uuid)',
+  ])('%s: SECURITY DEFINER milik sys_fn, search_path terkunci, EXECUTE hanya app', async (fn) => {
     const { rows } = await admin.query(
       `select p.prosecdef as secdef, pg_get_userbyid(p.proowner) as owner, p.proconfig as config
          from pg_proc p where p.oid = $1::regprocedure`,

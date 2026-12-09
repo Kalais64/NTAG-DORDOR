@@ -288,11 +288,17 @@ describe('provision-tenant.tenant-isolation (AC3)', () => {
       'select id from iam."user"',
       'select id from iam.role',
       'select id from device.device',
-      'select password_hash from platform.account',
+      // CORE_IAM-005 (ADR-002 Adendum 3 butir 4, 7a): sys_fn kini boleh SELECT password_hash (hanya keluar lewat
+      // account_login_lookup) dan tenant (name, status); kolom/aksi lain tetap ditolak.
+      'select password_changed_at from platform.account',
+      'select created_at from platform.account',
+      `update platform.account set email = 'x@y.id'`,
+      'update platform.account set token_version = 2',
+      'update platform.account set password_hash = password_hash',
       `update platform.tenant set name = 'x' where id = '${A}'`,
       // CORE_IAM-004: sys_fn kini boleh SELECT (id, code) tenant (resolver kode); kolom lain tetap ditolak.
-      'select name from platform.tenant',
-      'select status from platform.tenant',
+      'select created_at from platform.tenant',
+      'select id from platform.user_tenant_membership',
       'select id from platform.subscription',
     ];
     const { rows: pos } = await admin.query(

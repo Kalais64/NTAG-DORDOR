@@ -76,19 +76,42 @@ describe('provision-catalog (AC5)', () => {
         where has_column_privilege('sys_fn', c.oid, a.attnum, p.priv) order by 1`,
     );
     const g = rows.map((r) => r.g);
-    expect(g.filter((x) => x.endsWith(':UPDATE'))).toEqual([]);
+    // CORE_IAM-005 (ADR-002 Adendum 3 butir 5a/5b/5d): hitungan + kunci akun, konsumsi grant sekali pakai.
+    expect(g.filter((x) => x.endsWith(':UPDATE'))).toEqual([
+      'account.failed_login_count:UPDATE',
+      'account.login_locked_until:UPDATE',
+      'account_login_grant.consumed_at:UPDATE',
+    ]);
     expect(g.filter((x) => x.endsWith(':SELECT'))).toEqual([
       'account.email:SELECT',
+      'account.failed_login_count:SELECT', // CORE_IAM-005
       'account.id:SELECT',
+      'account.login_locked_until:SELECT', // CORE_IAM-005
+      'account.must_change_password:SELECT', // CORE_IAM-005
+      // CORE_IAM-005: HANYA account_login_lookup yang mengeluarkannya, untuk akun active tidak terkunci (Adendum 3 butir 7a).
+      'account.password_hash:SELECT',
       'account.status:SELECT',
+      'account.token_version:SELECT', // CORE_IAM-005
+      'account_login_grant.account_id:SELECT', // CORE_IAM-005 (tabel baru, hanya sys_fn)
+      'account_login_grant.consumed_at:SELECT',
+      'account_login_grant.expires_at:SELECT',
+      'account_login_grant.id:SELECT',
+      'account_login_grant.kind:SELECT',
       'audit_log.action:SELECT',
       'audit_log.occurred_at:SELECT',
       'platform_setting.key:SELECT',
       'platform_setting.value:SELECT',
       'tenant.code:SELECT', // CORE_IAM-004: resolver kode tenant
       'tenant.id:SELECT',
+      'tenant.name:SELECT', // CORE_IAM-005: daftar pilih brand (Adendum 3 butir 4)
+      'tenant.status:SELECT', // CORE_IAM-005: keanggotaan pada tenant tidak `closed` (butir 4)
+      'user_tenant_membership.account_id:SELECT', // CORE_IAM-005: keanggotaan aktif (policy status = active)
+      'user_tenant_membership.status:SELECT',
+      'user_tenant_membership.tenant_id:SELECT',
+      'user_tenant_membership.user_id:SELECT',
     ]);
-    expect(g).not.toContain('account.password_hash:SELECT');
+    expect(g).not.toContain('account.password_changed_at:SELECT');
+    expect(g).not.toContain('account.email:UPDATE');
     expect(g.filter((x) => x.startsWith('outbox_event') || x.startsWith('idempotency'))).toEqual(
       [],
     );

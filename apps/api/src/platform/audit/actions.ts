@@ -97,6 +97,14 @@ export const AUDIT_ACTIONS = {
     requiresAfter: true,
     writer: 'sys_fn',
   },
+  /** CORE_IAM-005: akun backoffice dikunci setelah batas salah sandi; `tenant_id` UUID nol (0025 `account_login_lock_`). */
+  'auth.password_locked': {
+    entityType: 'account',
+    requiresReason: false,
+    requiresBefore: false,
+    requiresAfter: true,
+    writer: 'sys_fn',
+  },
 } as const satisfies Record<string, AuditActionSpec>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;
