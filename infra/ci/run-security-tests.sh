@@ -105,11 +105,13 @@ export E2E_PSQL
 export E2E_DEVICE_TOKEN_KOTA E2E_DEVICE_TOKEN_KOTA_K2 E2E_DEVICE_TOKEN_KOTA_KMG
 export E2E_DEVICE_TOKEN_SINAR E2E_DEVICE_TOKEN_SINAR_K9
 
-shopt -s nullglob
-test_files=(tests/security/*.test.mjs)
-shopt -u nullglob
+# Kumpulkan rekursif (subfolder ikut), kecuali helper di lib/. Urut & aman untuk nama berspasi (NUL-delimited).
+test_files=()
+while IFS= read -r -d '' f; do
+  test_files+=("$f")
+done < <(find tests/security -type f -name '*.test.mjs' -not -path '*/lib/*' -print0 | LC_ALL=C sort -z)
 if [ "${#test_files[@]}" -eq 0 ]; then
-  echo "run-security-tests: GAGAL: tidak ada file tests/security/*.test.mjs" >&2
+  echo "run-security-tests: GAGAL: tidak ada file *.test.mjs di tests/security (di luar lib/)" >&2
   exit 1
 fi
 
@@ -119,17 +121,43 @@ node --test --test-concurrency=1 \
   --test-reporter=tap --test-reporter-destination="$tap_log" \
   "${test_files[@]}"
 
-# Pagar anti silent-skip: di CI dengan seluruh env lengkap, 0 test boleh dilewati.
-# Jika ada test dilewati melebihi ambang atau 0 test lulus, gagalkan job agar API mati / env kosong tidak lolos diam-diam.
-passed="$(awk '/^# pass / { print $3 }' "$tap_log" | tail -n 1)"
-skipped="$(awk '/^# skipped / { print $3 }' "$tap_log" | tail -n 1)"
-max_skipped="${SECURITY_MAX_SKIPPED:-0}"
-if [ -z "$passed" ] || [ "$passed" -lt 1 ]; then
-  echo "run-security-tests: GAGAL: tidak ada test yang lulus (pass=${passed:-0})" >&2
+# Pagar anti silent-skip: di CI dengan seluruh env lengkap, 0 test boleh dilewati/todo/batal dan >=1 lulus.
+# Ambang dikunci 0 (tanpa override env). Baris ringkasan TAP yang hilang = gagal, bukan gerbang mati diam-diam.
+tap_count() {
+  local key="$1" val
+  val="$(awk -v k="# $key" 'index($0, k " ") == 1 { print $3 }' "$tap_log" | tail -n 1)"
+  case "$val" in
+    '' | *[!0-9]*)
+      echo "run-security-tests: GAGAL: baris ringkasan TAP '# $key <n>' tidak ditemukan/tidak valid di $tap_log" >&2
+      return 1
+      ;;
+  esac
+  printf '%s' "$val"
+}
+passed="$(tap_count pass)" || exit 1
+failed="$(tap_count fail)" || exit 1
+skipped="$(tap_count skipped)" || exit 1
+todo="$(tap_count todo)" || exit 1
+cancelled="$(tap_count cancelled)" || exit 1
+max_skipped=0
+if [ "$passed" -lt 1 ]; then
+  echo "run-security-tests: GAGAL: tidak ada test yang lulus (pass=$passed)" >&2
   exit 1
 fi
-if [ -n "$skipped" ] && [ "$skipped" -gt "$max_skipped" ]; then
-  echo "run-security-tests: GAGAL: terlalu banyak test dilewati (skipped=$skipped > $max_skipped)" >&2
+if [ "$failed" -ne 0 ]; then
+  echo "run-security-tests: GAGAL: ada test gagal (fail=$failed)" >&2
   exit 1
 fi
-echo "run-security-tests: LULUS (pass=$passed, skipped=${skipped:-0})"
+if [ "$skipped" -gt "$max_skipped" ]; then
+  echo "run-security-tests: GAGAL: test dilewati (skipped=$skipped > $max_skipped)" >&2
+  exit 1
+fi
+if [ "$todo" -ne 0 ]; then
+  echo "run-security-tests: GAGAL: test berstatus todo (todo=$todo)" >&2
+  exit 1
+fi
+if [ "$cancelled" -ne 0 ]; then
+  echo "run-security-tests: GAGAL: test dibatalkan (cancelled=$cancelled)" >&2
+  exit 1
+fi
+echo "run-security-tests: LULUS (pass=$passed, fail=$failed, skipped=$skipped, todo=$todo, cancelled=$cancelled)"
