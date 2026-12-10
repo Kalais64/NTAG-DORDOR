@@ -129,6 +129,7 @@ describe('katalog action', () => {
       'module.disable', // PLATFORM-010 module:disable
       'module.enable', // PLATFORM-010 module:enable
       'outlet.create',
+      'pos.tax_settings.update', // CORE_POS-005
       'shift.settings.update', // CORE_SHIFT-002
       'tenant.provision',
       'tenant.resolve',
@@ -136,6 +137,12 @@ describe('katalog action', () => {
     expect(auditActionSpec('tenant.provision')?.writer).toBe('sys_fn');
     expect(auditActionSpec('tenant.resolve')?.writer).toBe('sys_fn'); // CORE_IAM-004
     expect(auditActionSpec('outlet.create')?.writer).toBe('app');
+    // CORE_POS-005: ubah setelan pajak wajib before/after.
+    expect(auditActionSpec('pos.tax_settings.update')).toMatchObject({
+      writer: 'app',
+      requiresBefore: true,
+      requiresAfter: true,
+    });
     // CORE_IAM-002: buka kunci PIN wajib alasan + status sebelum.
     expect(auditActionSpec('auth.pin_unlocked')).toMatchObject({
       writer: 'app',

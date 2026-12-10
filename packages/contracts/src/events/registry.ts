@@ -15,6 +15,8 @@ import {
   ORDER_SUBMITTED,
   OrderPaidV1Schema,
   OrderSubmittedV1Schema,
+  TAX_SETTINGS_CHANGED,
+  TaxSettingsChangedV1Schema,
 } from '../pos/events.js';
 import { SHIFT_OPENED, ShiftOpenedV1Schema } from '../shift/index.js';
 import { SseRefSchema } from './stream.js';
@@ -63,6 +65,7 @@ const EVENT_SCHEMAS = {
   'ShiftOpened@1': ShiftOpenedV1Schema,
   'OrderSubmitted@1': OrderSubmittedV1Schema,
   'OrderPaid@1': OrderPaidV1Schema,
+  'TaxSettingsChanged@1': TaxSettingsChangedV1Schema,
   'OutletModuleEnabled@1': OutletModuleEnabledV1Schema,
   'OutletModuleDisabled@1': OutletModuleDisabledV1Schema,
   'CatalogChanged@1': CatalogChangedV1Schema,
@@ -100,6 +103,12 @@ export const EVENT_REGISTRY: ReadonlyMap<string, EventDefinition> = new Map([
   define(SHIFT_OPENED, { emitter: 'core-shift', sse: sseRef(ShiftOpenedV1Schema, 'shiftId') }),
   define(ORDER_SUBMITTED, { emitter: 'core-pos', sse: sseRef(OrderSubmittedV1Schema, 'orderId') }),
   define(ORDER_PAID, { emitter: 'core-pos', sse: sseRef(OrderPaidV1Schema, 'orderId') }),
+  // CORE_POS-005: konsumen = relay SSE saja (POS mengambil ulang snapshot); modul yang kelak bereaksi menambah dirinya
+  // ke `listeners` + `EDGES` di story-nya.
+  define(TAX_SETTINGS_CHANGED, {
+    emitter: 'core-pos',
+    sse: sseRef(TaxSettingsChangedV1Schema, 'outletId'),
+  }),
   // PLATFORM-010 AC6: staff app me-refetch `GET /outlets/:id/modules`. Ref hanya ID (SseRefSchema): kode modul tidak
   // ikut karena klien memuat ulang daftar penuh; tanpa `config`.
   define(OUTLET_MODULE_ENABLED, {

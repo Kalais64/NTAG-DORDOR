@@ -9,5 +9,7 @@ export const CORE_POS_DEFAULT_PERMISSIONS: ModuleDefaultPermissions = {
   grants: [
     ...grantTo(PERMISSION.posOrderCreate, 'owner', 'manager', 'kasir', 'pelayan'),
     ...grantTo(PERMISSION.posPaymentCash, 'owner', 'manager', 'kasir'),
+    // CORE_POS-005: ubah setelan pajak & SC outlet; Manager hanya bila operator menambahkannya (G1-11).
+    ...grantTo(PERMISSION.posSettingsManage, 'owner'),
   ],
 };

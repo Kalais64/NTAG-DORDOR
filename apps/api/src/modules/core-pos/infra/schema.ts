@@ -1,4 +1,5 @@
 import { OutletTaxSettingsSchema, PaymentMethodKindSchema } from '@seduhin/contracts';
+import type { OutletTaxSettings } from '@seduhin/contracts';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -7,6 +8,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgSchema,
   text,
   unique,
@@ -112,6 +114,32 @@ export const outletTaxSettings = posSchema.table(
     unique('outlet_tax_settings_outlet_uq').on(t.tenantId, t.outletId),
     taxChecks(t, 'outlet_tax_settings'),
     check('outlet_tax_settings_version_ck', sql`${t.version} >= 1`),
+  ],
+);
+
+/**
+ * Riwayat setelan pajak (ERD §3, ADR-003 Am. 1): versi yang DIGANTIKAN, ditulis di transaksi PUT yang menaikkan
+ * `outlet_tax_settings.version` (CORE_POS-005). Append-only: `app` SELECT/INSERT saja, tanpa `updated_at`.
+ */
+export const taxSettingsHistory = posSchema.table(
+  'tax_settings_history',
+  {
+    id: idColumn(),
+    tenantId: tenantIdColumn(),
+    outletId: uuid('outlet_id').notNull(),
+    version: integer('version').notNull(),
+    /** Salinan `OutletTaxSettings` (skema CORE_POS-001); dibaca lewat parse kontrak. */
+    settings: jsonb('settings').$type<OutletTaxSettings>().notNull(),
+    createdAt: at('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique('tax_settings_history_version_uq').on(t.tenantId, t.outletId, t.version),
+    foreignKey({
+      name: 'tax_settings_history_settings_fk',
+      columns: [t.tenantId, t.outletId],
+      foreignColumns: [outletTaxSettings.tenantId, outletTaxSettings.outletId],
+    }),
+    check('tax_settings_history_version_ck', sql`${t.version} >= 1`),
   ],
 );
 

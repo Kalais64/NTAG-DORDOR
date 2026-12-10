@@ -18,6 +18,8 @@ export const PERMISSION = {
   // core-pos
   posOrderCreate: 'pos.order.create',
   posPaymentCash: 'pos.payment.cash',
+  /** Ubah setelan pajak & service charge outlet (CORE_POS-005; Owner). */
+  posSettingsManage: 'pos.settings.manage',
 } as const;
 export type Permission = (typeof PERMISSION)[keyof typeof PERMISSION];
 

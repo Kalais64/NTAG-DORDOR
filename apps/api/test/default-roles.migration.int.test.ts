@@ -133,12 +133,12 @@ describe('default-roles.migration (CORE_IAM-002 AC5)', () => {
     ).toEqual([]);
   });
 
-  it('sync 2×: izin baru registry (iam.* Owner & Manager, shift.settings.manage & iam.outlet.manage Owner) ditambah sekali, pos.payment.cash Kasir tetap tercabut', async () => {
+  it('sync 2×: izin baru registry (iam.* Owner & Manager, shift.settings.manage, iam.outlet.manage & pos.settings.manage Owner) ditambah sekali, pos.payment.cash Kasir tetap tercabut', async () => {
     const tenantDb = new TenantDb(drizzle({ client: pool }));
     const before = await granted(A);
     for (let i = 0; i < 2; i++)
       await tenantDb.withTenant(forSeed(A), (tx) => syncSystemRoles(tx, permissionRegistry()));
-    expect(await book(A)).toHaveLength(16);
+    expect(await book(A)).toHaveLength(17);
     const added = (await granted(A)).filter((x) => !before.includes(x));
     expect(added).toEqual([
       'manager:iam.outlet.settings.view',
@@ -146,6 +146,7 @@ describe('default-roles.migration (CORE_IAM-002 AC5)', () => {
       'owner:iam.outlet.manage',
       'owner:iam.outlet.settings.view',
       'owner:iam.pin.unlock',
+      'owner:pos.settings.manage', // CORE_POS-005
       'owner:shift.settings.manage',
     ]);
     expect(await granted(A)).not.toContain('kasir:pos.payment.cash');
