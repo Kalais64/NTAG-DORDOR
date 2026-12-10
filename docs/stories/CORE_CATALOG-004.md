@@ -1,6 +1,6 @@
 # CORE_CATALOG-004 — Modifier di katalog POS + validasi pilihan (opsi default, kuantitas per opsi, galat per grup)
 **Modul:** CORE_CATALOG (facade + kontrak) · endpoint `GET /pos/catalog` di lapisan `api/` core-pos · **BP:** BP-02.S7, BP-04.S1; BR-02-3, BR-02-4
-· **Backlog:** F1-CAT-2 (F3, P1) · **Estimasi:** ≤1 hari agen · **Status:** Ready (menunggu review supervisor)
+· **Backlog:** F1-CAT-2 (F3, P1) · **Estimasi:** ≤1 hari agen · **Status:** Ready (supervisor APPROVED 10 Des)
 **Dependensi:** CORE_CATALOG-003 · **Dibutuhkan oleh:** F1-POS-1 (sheet modifier di keranjang + harga order), mod-table-qr (Q3), snapshot offline F1-OFF
 **Konteks (≤5):** `CLAUDE.md`, `BP-02` (BR-02-3), `ERD.md` §4, `CORE_CATALOG-001.md`, `CORE_CATALOG-003.md`.
 **Draf awal:** Sahabat (teman pemilik), commit 0fff5d6 (`W1.4-modifier-katalog.md`, `resolveModifiers` di `menu-data.js`); diresmikan BA.

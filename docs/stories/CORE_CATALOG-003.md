@@ -1,6 +1,6 @@
 # CORE_CATALOG-003 — Modifier katalog: grup, opsi (+default, kuantitas per opsi), tautan produk, BR-02-3 + jalur versi katalog & `price_snapshot`
 **Modul:** CORE_CATALOG · **BP:** BP-02.S3, S7; BR-02-1, BR-02-3, BR-02-4, BR-02-5, BR-02-11 · **Backlog:** F1-CAT-1 (F3, P1) · **Estimasi:** ≤1 hari agen
-· **Status:** Ready (menunggu review supervisor)
+· **Status:** Ready (supervisor APPROVED 10 Des)
 **Dependensi:** CORE_CATALOG-001, PLATFORM-006 (`outbox.add`), PLATFORM-009 (registry event), PLATFORM-011 (audit) · **Dibutuhkan oleh:** CORE_CATALOG-004, CORE_CATALOG-002 (`bumpVersionOnce`, `modifier.csv`), F1-OFF (`pricesAt`)
 **Konteks (≤5):** `CLAUDE.md`, `BP-02` (BR-02-3, BR-02-11), `ERD.md` §3–5, ADR-003 #2/#6, `CORE_CATALOG-002.md`.
 **Draf awal:** Sahabat (teman pemilik), commit 0fff5d6 (`W1.4-modifier-katalog.md` + prototipe `menu-data.js`); diresmikan BA.
