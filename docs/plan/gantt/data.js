@@ -4,7 +4,7 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-11 03:32',
+  updated: '2026-12-11 04:26',
   // Checkpoint terakhir yang SELESAI (merge ke chore) + yang sedang dikerjakan — dibaca di header Gantt.
   lastStep: '10–11 Des: setelan shift (#72), profil outlet & struk (#74), runbook operator (#67), tests/security di CI (#68); sebelumnya izin per outlet (#64), story modifier (#62), Outlet belum siap di POS (#70), uji keamanan login backoffice (#66)',
   nextSteps: 'Bangun paralel story Ready: ganti sandi → reset sandi → staf; form pajak → metode bayar; setelan shift → profil outlet; story modifier (#62) → katalog CSV; tindak lanjut PIN (#63); uji keamanan login backoffice',
@@ -117,7 +117,7 @@ window.SEDUHIN_GANTT = {
         },
         {
           id: 'W1.4', name: 'Transaksi', tasks: [
-            { name: 'CORE_CATALOG modifier (+opsi default), stok habis', owner: 'Sahabat (spec + prototipe) → BA, Backend + Frontend', planW: [5, 6], actual: ['2026-12-08', null], status: 'active', progress: 15, note: 'Story CORE_CATALOG-003/004 Ready, merged #62 (7b98ec0). Berikutnya: implementasi BE+FE modifier' },
+            { name: 'CORE_CATALOG modifier (+opsi default), stok habis', owner: 'Sahabat (spec + prototipe) → BA, Backend + Frontend', planW: [5, 6], actual: ['2026-12-08', null], status: 'active', progress: 40, note: 'Story CORE_CATALOG-003/004 Ready #62. BE: migrasi modifier + price_snapshot + CatalogChanged@1 #75 (e6d0fec); kontrak + checkGroupRules + modifierGroupsFor #77 (f2b4a30); ModifierWriter PR #78. FE menyusul' },
             { name: 'CORE_POS modifier, diskon, open bill, QRIS statis/EDC, void/refund + CASL outlet', owner: 'Backend + Frontend', planW: [5, 7], status: 'todo', progress: 0, note: '8 story' },
             { name: 'CORE_SHIFT kas masuk/keluar, tutup shift + ShiftTenderPort', owner: 'Backend + Frontend', planW: [6, 7], status: 'todo', progress: 0, note: '3 story' },
           ],

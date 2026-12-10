@@ -118,6 +118,8 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-10 | chore/ai-team-planning | de859af (#74) | backend (akun utama headless) | CORE_IAM-009 profil outlet & teks struk; jam tutup hari berlaku besok | merged |
 | 2026-12-10 | chore/ai-team-planning | 60a6b0a (#67) | devops (Antigravity) + spv Claude (akun2) | Runbook CLI operator module:* & roles:sync | merged |
 | 2026-12-10 | chore/ai-team-planning | 99507e1 (#68) | devops (Antigravity) + spv Claude (akun2) | tests/security dijalankan di job integration CI | merged |
+| 2026-12-11 | chore/ai-team-planning | e6d0fec (#75) | backend (akun utama headless) | CORE_CATALOG-003 1/n: migrasi modifier & price_snapshot, CatalogChanged@1 | merged |
+| 2026-12-11 | chore/ai-team-planning | f2b4a30 (#77) | backend (akun utama headless) | CORE_CATALOG-003 2/n: kontrak modifier, checkGroupRules, modifierGroupsFor | merged |
 | 2026-12-09 | docs/gantt-sync-1209 | (PR draft) | PM | Gantt disinkronkan dengan LOG: platform done, G1-2a/G1-4/F1-IAM-1 aktif, E2 dipangkas (putusan orchestrator), W1.4 modifier aktif (Sahabat) | draft |
 | 2026-12-08 | docs/pm-followups-1208 | (PR draft) | adr, backlog | ADR-002 Ad.3 7c nama env LOGIN_LOG_HMAC_KEY; gerbang PLATFORM-009 AC4; tindak lanjut; retensi Fase 2 | draft |
 
