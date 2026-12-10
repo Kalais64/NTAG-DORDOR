@@ -3,19 +3,20 @@ import type { CanActivate, ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { ModuleCode } from '@seduhin/contracts';
 
-import { principalOf } from '../auth/auth.decorators.js';
+import { principalOf, resolvedOutletOf } from '../auth/auth.decorators.js';
 import { ApiException } from '../http/api-exception.js';
 import { TenantDb } from '../tenancy/with-tenant.js';
 import { ModuleStatus } from './module-status.js';
 
-const REQUIRES_MODULE = 'seduhin:requires-module';
+export const REQUIRES_MODULE = 'seduhin:requires-module';
 type OptionalModule = Extract<ModuleCode, `MOD_${string}`>;
 
 /** Endpoint modul opsional: ditolak 403 `MODULE_INACTIVE` bila modul nonaktif di outlet token. */
 export const RequiresModule = (code: OptionalModule) => SetMetadata(REQUIRES_MODULE, code);
 
 /**
- * Guard global SETELAH AuthGuard (PLATFORM-009): outlet dari principal token (Fase 1: token POS/perangkat ber-`oid`).
+ * Guard global SETELAH AuthGuard (PLATFORM-009): outlet dari principal token (token POS/perangkat ber-`oid`); route
+ * backoffice dievaluasi `BackofficeAuthorizer` atas outlet path sebelum ke sini (CORE_IAM-010).
  * Berjalan sebelum interceptor idempotensi dan controller: penolakan tanpa efek dan tanpa `idempotency_record`.
  */
 @Injectable()
@@ -32,7 +33,10 @@ export class ModuleGuard implements CanActivate {
       context.getClass(),
     ]);
     if (code === undefined) return true;
-    const p = principalOf(context.switchToHttp().getRequest<object>());
+    const req = context.switchToHttp().getRequest<object>();
+    // Route backoffice: modul sudah dievaluasi `BackofficeAuthorizer` atas outlet path (CORE_IAM-010).
+    if (resolvedOutletOf(req) !== undefined) return true;
+    const p = principalOf(req);
     if (!p) throw new Error('@RequiresModule dipakai di route tanpa autentikasi');
     if (!(await this.status.isEnabledCached(this.db, p.ctx, p.outletId, code)))
       throw new ApiException('MODULE_INACTIVE', `Modul ${code} tidak aktif di outlet ini`);

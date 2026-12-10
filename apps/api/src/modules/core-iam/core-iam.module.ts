@@ -1,7 +1,11 @@
 import { Module } from '@nestjs/common';
 import type { DynamicModule } from '@nestjs/common';
 
-import { PERMISSION_PORT, USER_STATUS_PORT } from '../../platform/auth/index.js';
+import {
+  OUTLET_RESOLVER_PORT,
+  PERMISSION_PORT,
+  USER_STATUS_PORT,
+} from '../../platform/auth/index.js';
 import { BackofficeAuthController } from './api/backoffice-auth.controller.js';
 import { PinAuthController } from './api/pin-auth.controller.js';
 import { PinUnlockController } from './api/pin-unlock.controller.js';
@@ -13,13 +17,14 @@ import { PinUnlock } from './application/pin-unlock.js';
 import { StaffDirectory } from './application/staff-directory.js';
 import { buildPermissionRegistry } from './domain/default-roles.js';
 import type { ModuleDefaultPermissions } from './domain/default-roles.js';
+import { OutletResolverAdapter } from './infra/outlet-resolver.adapter.js';
 import { PERMISSION_REGISTRY, PermissionAdapter } from './infra/permission.adapter.js';
 import { UserStatusAdapter } from './infra/user-status.adapter.js';
 
 /**
  * Modul inti core-iam (E1: login PIN kasir + daftar staf outlet, CORE_IAM-001; sesi refresh token PLATFORM-005),
- * penyedia `UserStatusPort` (CORE_IAM-003) dan `PermissionPort` untuk AuthGuard. `forRoot` menerima izin bawaan
- * semua modul dari akar komposisi (CORE_IAM-002); registry tidak sah → app gagal start.
+ * penyedia `UserStatusPort` (CORE_IAM-003), `PermissionPort` dan `OutletResolverPort` (CORE_IAM-010) untuk AuthGuard.
+ * `forRoot` menerima izin bawaan semua modul dari akar komposisi (CORE_IAM-002); registry tidak sah → app gagal start.
  */
 @Module({})
 export class CoreIamModule {
@@ -39,8 +44,10 @@ export class CoreIamModule {
         { provide: PERMISSION_REGISTRY, useFactory: () => buildPermissionRegistry(modules) },
         PermissionAdapter,
         { provide: PERMISSION_PORT, useExisting: PermissionAdapter },
+        OutletResolverAdapter,
+        { provide: OUTLET_RESOLVER_PORT, useExisting: OutletResolverAdapter },
       ],
-      exports: [USER_STATUS_PORT, PERMISSION_PORT, PERMISSION_REGISTRY],
+      exports: [USER_STATUS_PORT, PERMISSION_PORT, OUTLET_RESOLVER_PORT, PERMISSION_REGISTRY],
     };
   }
 }

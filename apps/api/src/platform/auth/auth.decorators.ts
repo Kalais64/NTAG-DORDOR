@@ -46,14 +46,28 @@ export const Public = () => SetMetadata(PUBLIC_ROUTE, true);
 export const REQUIRED_PERMISSIONS = 'seduhin:required-permissions';
 
 /**
- * Route hanya untuk user (access token PIN/backoffice) yang peran efektifnya di outlet token memegang SEMUA izin ini
- * (CORE_IAM-002); selain itu 403 `FORBIDDEN`. Token perangkat tanpa user selalu 403. Dicek AuthGuard per request.
+ * Route hanya untuk user yang peran efektifnya memegang SEMUA izin ini (CORE_IAM-002); selain itu 403 `FORBIDDEN`.
+ * Token PIN: outlet token. Route backoffice: wajib `@PermissionScope` (CORE_IAM-010). Token perangkat selalu 403.
  */
 export const RequiresPermission = (...permissions: [string, ...string[]]) =>
   SetMetadata(REQUIRED_PERMISSIONS, permissions);
 
 const principals = new WeakMap<object, AuthPrincipal>();
 const backoffice = new WeakMap<object, BackofficePrincipal>();
+
+declare const resolved: unique symbol;
+/** Outlet dari path yang lolos RLS + `@RequiresModule` + izin (CORE_IAM-010); hanya dibuat `BackofficeAuthorizer`. */
+export type ResolvedOutlet = { readonly id: string } & { readonly [resolved]: true };
+const outlets = new WeakMap<object, ResolvedOutlet>();
+
+export function setResolvedOutlet(req: object, id: string): void {
+  outlets.set(req, { id } as ResolvedOutlet);
+}
+
+/** Outlet target request backoffice ber-`{scope:'outlet'}` yang sudah diotorisasi (mis. ModuleGuard, `@CurrentOutlet`). */
+export function resolvedOutletOf(req: object): ResolvedOutlet | undefined {
+  return outlets.get(req);
+}
 
 export function setPrincipal(req: object, p: AuthPrincipal): void {
   principals.set(req, p);

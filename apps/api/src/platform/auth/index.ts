@@ -8,6 +8,11 @@ export {
   RequiresPermission,
 } from './auth.decorators.js';
 export { PERMISSION_PORT } from './permission.port.js';
+export { OUTLET_RESOLVER_PORT } from './outlet-resolver.port.js';
+export type { OutletResolverPort } from './outlet-resolver.port.js';
+export { CurrentOutlet, PermissionScope } from './permission-scope.js';
+export type { PermissionScopeSpec } from './permission-scope.js';
+export type { ResolvedOutlet } from './auth.decorators.js';
 export type { PermissionPort } from './permission.port.js';
 export type { AuthPrincipal, AuthScheme, BackofficePrincipal } from './auth.decorators.js';
 export { forLogin } from './for-login.js';

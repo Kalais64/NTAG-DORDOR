@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 
 import type { Tx } from '../../../platform/tenancy/index.js';
-import { role, rolePermission, user, userOutletRole } from '../infra/schema.js';
+import { outlet, role, rolePermission, user, userOutletRole } from '../infra/schema.js';
 
 export interface EffectiveRole {
   roleId: string;
@@ -74,4 +74,72 @@ export async function hasPermission(
     )
     .limit(1);
   return granted !== undefined;
+}
+
+/** Penugasan user (`null` = semua outlet) → perannya memegang SEMUA izin `wanted` (CORE_IAM-010). */
+async function assignmentGrants(
+  tx: Tx,
+  userId: string,
+  wanted: readonly string[],
+): Promise<Map<string | null, boolean>> {
+  const assigned = await tx
+    .select({ outletId: userOutletRole.outletId, roleId: userOutletRole.roleId })
+    .from(userOutletRole)
+    .where(eq(userOutletRole.userId, userId));
+  const roles = [...new Set(assigned.map((a) => a.roleId))];
+  const holding =
+    roles.length === 0 || wanted.length === 0
+      ? []
+      : await tx
+          .select({ roleId: rolePermission.roleId })
+          .from(rolePermission)
+          .where(
+            and(inArray(rolePermission.roleId, roles), inArray(rolePermission.permission, wanted)),
+          )
+          .groupBy(rolePermission.roleId)
+          .having(sql`count(*) = ${wanted.length}`);
+  const ok = new Set(holding.map((h) => h.roleId));
+  return new Map(assigned.map((a) => [a.outletId, ok.has(a.roleId)]));
+}
+
+/**
+ * Outlet tenant `tx` (RLS) yang peran EFEKTIF user di outlet itu memegang SEMUA izin: penugasan khusus outlet
+ * mengalahkan penugasan semua outlet, jadi izin tidak pernah tersebar antar outlet. Urut id.
+ */
+export async function outletsWithAll(
+  tx: Tx,
+  userId: string,
+  permissions: readonly string[],
+): Promise<string[]> {
+  const grants = await assignmentGrants(tx, userId, [...new Set(permissions)]);
+  const tenantWide = grants.get(null);
+  const candidates =
+    tenantWide === undefined
+      ? [...grants.keys()].filter((o): o is string => o !== null)
+      : (await tx.select({ id: outlet.id }).from(outlet)).map((o) => o.id);
+  return candidates.filter((o) => grants.get(o) ?? tenantWide === true).sort();
+}
+
+/** Penugasan semua outlet memegang SEMUA izin dan tidak ada penugasan khusus outlet yang tidak memegangnya. */
+export async function hasAllTenantWide(
+  tx: Tx,
+  userId: string,
+  permissions: readonly string[],
+): Promise<boolean> {
+  const grants = await assignmentGrants(tx, userId, [...new Set(permissions)]);
+  return grants.get(null) === true && [...grants.values()].every(Boolean);
+}
+
+/**
+ * `CoreIam.permittedOutlets(tx, userId, permission)`: outlet tempat user `active` memegang izin, untuk use case route
+ * `@PermissionScope({scope:'any_outlet'})` yang wajib mempersempit sasaran. Tidak dipanggil dari `platform/`.
+ */
+export async function permittedOutlets(
+  tx: Tx,
+  userId: string,
+  permission: string,
+): Promise<string[]> {
+  const [u] = await tx.select({ status: user.status }).from(user).where(eq(user.id, userId));
+  if (u?.status !== 'active') return [];
+  return outletsWithAll(tx, userId, [permission]);
 }

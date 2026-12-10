@@ -18,6 +18,7 @@ import {
 import type { AuthPrincipal, AuthScheme } from './auth.decorators.js';
 import { DEVICE_STATUS_PORT } from './device-status.port.js';
 import type { DeviceStatusPort } from './device-status.port.js';
+import { BackofficeAuthorizer } from './permission-scope.js';
 import { PERMISSION_PORT } from './permission.port.js';
 import type { PermissionPort } from './permission.port.js';
 import { TokenService } from './tokens.js';
@@ -36,7 +37,8 @@ const SCHEME_OF: Record<string, AuthScheme> = {
  * dalam SATU transaksi `withTenant` konteks token, tanpa cache: perangkat dicabut / `ver` usang / staf nonaktif /
  * dicabut dari outlet ditolak di request berikutnya, tanpa menunggu access token kedaluwarsa.
  * Route ber-`@RequiresPermission` juga mengecek izin peran efektif user lewat `PermissionPort` di transaksi yang sama
- * (CORE_IAM-002); tanpa user (token perangkat) atau tanpa izin → 403 `FORBIDDEN`.
+ * (CORE_IAM-002); tanpa user (token perangkat) atau tanpa izin → 403 `FORBIDDEN`. Route backoffice: otorisasi
+ * `BackofficeAuthorizer` (`@PermissionScope`, outlet dari path) di transaksi cek status user (CORE_IAM-010).
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -47,6 +49,7 @@ export class AuthGuard implements CanActivate {
     @Inject(DEVICE_STATUS_PORT) private readonly devices: DeviceStatusPort,
     @Inject(USER_STATUS_PORT) private readonly users: UserStatusPort,
     @Inject(PERMISSION_PORT) private readonly permissions: PermissionPort,
+    @Inject(BackofficeAuthorizer) private readonly authz: BackofficeAuthorizer,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -59,11 +62,8 @@ export class AuthGuard implements CanActivate {
     const required =
       this.reflector.getAllAndOverride<string[] | undefined>(REQUIRED_PERMISSIONS, targets) ?? [];
     const req = context.switchToHttp().getRequest<FastifyRequest>();
-    // Sesi backoffice tanpa outlet di token: izin outlet dicek per endpoint (CoreIam.hasPermission), bukan di sini.
-    // `@RequiresPermission` pada route backoffice = salah konfigurasi → tolak (fail closed).
-    const backofficeRoute =
-      allowed.includes('backoffice') || allowed.includes('backoffice_refresh');
-    if (backofficeRoute && required.length > 0) {
+    // Refresh token backoffice tidak membawa user: `@RequiresPermission` di route itu = salah konfigurasi (fail closed).
+    if (allowed.includes('backoffice_refresh') && required.length > 0) {
       throw new ApiException('FORBIDDEN', 'Tidak berizin untuk aksi ini');
     }
     if (req.headers.authorization === undefined && allowed.includes('backoffice_refresh')) {
@@ -75,7 +75,7 @@ export class AuthGuard implements CanActivate {
     if (!scheme || !allowed.includes(scheme) || token === '' || rest.length > 0) {
       throw new ApiException('UNAUTHENTICATED', 'Autentikasi wajib');
     }
-    if (scheme === 'backoffice') return this.backoffice(req, token);
+    if (scheme === 'backoffice') return this.backoffice(context, req, token);
 
     const claims =
       scheme === 'device'
@@ -130,12 +130,23 @@ export class AuthGuard implements CanActivate {
     return true;
   }
 
-  /** CORE_IAM-005: access token backoffice; tanpa outlet/perangkat, user harus `active` (UserStatusPort tanpa outlet). */
-  private async backoffice(req: FastifyRequest, token: string): Promise<boolean> {
+  /**
+   * CORE_IAM-005: access token backoffice; tanpa outlet/perangkat, user harus `active` (UserStatusPort tanpa outlet).
+   * CORE_IAM-010: lalu `BackofficeAuthorizer` di `tx` yang sama (404 / 403 `MODULE_INACTIVE` / 403 `FORBIDDEN`).
+   */
+  private async backoffice(
+    context: ExecutionContext,
+    req: FastifyRequest,
+    token: string,
+  ): Promise<boolean> {
     const claims = await this.tokens.verifyBackofficeAccess(token);
     if (!claims) throw new ApiException('UNAUTHENTICATED', 'Sesi tidak sah atau kedaluwarsa');
     const ctx = mintTenantContext({ tenantId: claims.tid, userId: claims.sub });
-    const user = await this.db.withTenant(ctx, (tx) => this.users.check(tx, claims.sub));
+    const user = await this.db.withTenant(ctx, async (tx) => {
+      const u = await this.users.check(tx, claims.sub);
+      if (u === 'active') await this.authz.authorize(tx, context, claims.sub);
+      return u;
+    });
     if (user === 'inactive')
       throw new ApiException('UNAUTHENTICATED', 'Sesi tidak sah atau kedaluwarsa');
     const p = { ctx, tenantId: claims.tid, accountId: claims.aid, userId: claims.sub };
