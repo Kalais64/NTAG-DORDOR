@@ -228,6 +228,37 @@ describe('outlet-profile.day-cutoff (AC1)', () => {
       [I.outlet.A_SNP],
     );
   });
+
+  it('dini hari sebelum jam tutup lama: memajukan ke 00:00 menunda ke today+2 agar businessDate tak bergeser (QA-SET-03)', async () => {
+    const early = wib('2026-12-11 04:30');
+    expect(await clockA(early)).toEqual({
+      timezone: 'Asia/Jakarta',
+      businessDate: '2026-12-10',
+      cutoff: '05:00',
+    });
+    try {
+      const res = await service.update(asRina(), snp, { dayCutoff: '00:00' }, early);
+      expect(res).toMatchObject({
+        profile: { dayCutoff: '05:00' },
+        dayCutoffNext: { value: '00:00', from: '2026-12-12' },
+      });
+      expect(await clockA(early)).toEqual({
+        timezone: 'Asia/Jakarta',
+        businessDate: '2026-12-10',
+        cutoff: '05:00',
+      });
+      expect(await clockA(wib('2026-12-12 00:00'))).toEqual({
+        timezone: 'Asia/Jakarta',
+        businessDate: '2026-12-12',
+        cutoff: '00:00',
+      });
+    } finally {
+      await admin.query(
+        `update iam.outlet set day_cutoff = '05:00', day_cutoff_next = null, day_cutoff_next_from = null where id = $1`,
+        [I.outlet.A_SNP],
+      );
+    }
+  });
 });
 
 describe('outlet-profile.validation (AC2)', () => {
@@ -285,6 +316,35 @@ describe('outlet-profile.validation (AC2)', () => {
     });
     expect(same.statusCode).toBe(200);
     expect(await audits()).toHaveLength(n + 2);
+  });
+
+  it('karakter kontrol (NUL/ESC-POS/C0/C1), newline name/npwpd, & pemisah baris Unicode >6 baris → 400 VALIDATION (QA-SET-01/02)', async () => {
+    const before = await outletRow(I.outlet.A_SNP);
+    const n = (await audits()).length;
+    const NUL = String.fromCharCode(0x00);
+    const ESC = String.fromCharCode(0x1b);
+    const GS = String.fromCharCode(0x1d);
+    const DEL = String.fromCharCode(0x7f);
+    for (const body of [
+      { receiptHeader: `Kopi${NUL}Nul` },
+      { receiptFooter: `Terima${NUL}Kasih` },
+      { name: `KOTA${NUL}Nul` },
+      { npwpd: `123${NUL}456` },
+      { receiptHeader: `KOTA${ESC}p\x01\x19\xfa` },
+      { receiptFooter: `Thx${GS}V\x01` },
+      { receiptHeader: `A\x07\x08${DEL}B` },
+      { receiptFooter: 'A\u009b31mB' },
+      { name: 'KOTA\nBaris2' },
+      { npwpd: '123\r456' },
+      { receiptHeader: Array(7).fill('x').join('\u2028') },
+      { receiptHeader: Array(7).fill('x').join('\u2029') },
+      { receiptHeader: Array(7).fill('x').join('\u0085') },
+    ]) {
+      const res = await call(rina, 'PATCH', I.outlet.A_SNP, body);
+      expect([body, res.statusCode, code(res)]).toEqual([body, 400, 'VALIDATION']);
+    }
+    expect(await outletRow(I.outlet.A_SNP)).toEqual(before);
+    expect(await audits()).toHaveLength(n);
   });
 });
 

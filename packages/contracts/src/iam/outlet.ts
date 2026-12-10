@@ -16,21 +16,68 @@ export const DayCutoffSchema = z
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
   .refine((v) => v <= '12:00', { error: 'jam tutup hari 00:00–12:00' });
 
+/** Pemisah baris Unicode: CRLF, CR, LF, NEL (U+0085), LS (U+2028), PS (U+2029). */
+export const UNICODE_LINE_BREAK = /\r\n|\r|\n|\u0085|\u2028|\u2029/;
+
+/** Karakter kontrol C0 (0x00–0x1F), DEL (0x7F), C1 (0x80–0x9F), serta pemisah baris LS/PS (U+2028/U+2029). */
+const SINGLE_LINE_CONTROL = /[\p{Cc}\u2028\u2029]/u;
+
+/** Kontrol terlarang di teks struk multi-baris: seluruh C0/DEL/C1 kecuali LF (0x0A) dan CR (0x0D). */
+function hasForbiddenReceiptControl(v: string): boolean {
+  for (let i = 0; i < v.length; i++) {
+    const c = v.charCodeAt(i);
+    if ((c < 0x20 && c !== 0x0a && c !== 0x0d) || (c >= 0x7f && c <= 0x9f)) return true;
+  }
+  return false;
+}
+
+/** Hitung jumlah baris teks struk memakai seluruh pemisah baris Unicode (satu sumber validasi API & FE). */
+export function countReceiptLines(v: string): number {
+  return v.split(UNICODE_LINE_BREAK).length;
+}
+
+const singleLineText = (max: number) =>
+  z
+    .string()
+    .refine((v) => !SINGLE_LINE_CONTROL.test(v), {
+      error: 'tidak boleh memuat karakter kontrol atau baris baru',
+    })
+    .trim()
+    .min(1)
+    .max(max);
+
+/** Teks kepala/kaki struk: muat di struk 58 mm (aturan sistem, bukan setelan). */
+export const RECEIPT_TEXT_MAX_CHARS = 300;
+export const RECEIPT_TEXT_MAX_LINES = 6;
+export const ReceiptTextSchema = z
+  .string()
+  .max(RECEIPT_TEXT_MAX_CHARS)
+  .refine((v) => !hasForbiddenReceiptControl(v), {
+    error: 'tidak boleh memuat karakter kontrol',
+  })
+  .refine((v) => countReceiptLines(v) <= RECEIPT_TEXT_MAX_LINES, {
+    error: `maks ${String(RECEIPT_TEXT_MAX_LINES)} baris`,
+  });
+
+const OutletName = singleLineText(80);
+const NpwpdText = singleLineText(30);
+const Npwpd = NpwpdText.nullable();
+
 /** Isi outlet baru. `code` dinormalkan huruf besar; tanpa kunci tenant/outlet (tenant dari konteks server). */
 export const CreateOutletInputSchema = z.strictObject({
   code: z.string().trim().toUpperCase().regex(OUTLET_CODE_PATTERN),
-  name: z.string().trim().min(1).max(80),
+  name: OutletName,
   timezone: OutletTimezoneSchema.default('Asia/Jakarta'),
   dayCutoff: DayCutoffSchema.default('04:00'),
-  npwpd: z.string().trim().min(1).max(30).optional(),
-  receiptHeader: z.string().max(300).optional(),
-  receiptFooter: z.string().max(300).optional(),
+  npwpd: NpwpdText.optional(),
+  receiptHeader: ReceiptTextSchema.optional(),
+  receiptFooter: ReceiptTextSchema.optional(),
 });
 
 /** Argumen CLI operator (ADR-002 Adendum 2): kode tenant di-resolve server, `note` wajib. */
 export const CreateOutletArgsSchema = CreateOutletInputSchema.extend({
   tenantCode: z.string().trim().toUpperCase().regex(TENANT_CODE_PATTERN),
-  note: z.string().trim().min(1).max(200),
+  note: singleLineText(200),
 });
 
 export const CreateOutletRejectCodeSchema = z.enum([
@@ -67,19 +114,6 @@ export const OutletCreatedV1Schema = z.object({
 
 /** Status outlet (ERD §4 `iam.outlet.status`). */
 export const OutletStatusSchema = z.enum(['setup', 'active', 'temporarily_closed', 'closed']);
-
-/** Teks kepala/kaki struk: muat di struk 58 mm (aturan sistem, bukan setelan). */
-export const RECEIPT_TEXT_MAX_CHARS = 300;
-export const RECEIPT_TEXT_MAX_LINES = 6;
-export const ReceiptTextSchema = z
-  .string()
-  .max(RECEIPT_TEXT_MAX_CHARS)
-  .refine((v) => v.split(/\r\n|\r|\n/).length <= RECEIPT_TEXT_MAX_LINES, {
-    error: `maks ${String(RECEIPT_TEXT_MAX_LINES)} baris`,
-  });
-
-const OutletName = z.string().trim().min(1).max(80);
-const Npwpd = z.string().trim().min(1).max(30).nullable();
 
 /** Profil outlet; `dayCutoff` = jam tutup yang berlaku untuk tanggal usaha sekarang. */
 export const OutletProfileSchema = z.object({
