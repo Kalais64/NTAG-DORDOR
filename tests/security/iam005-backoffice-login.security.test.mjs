@@ -52,6 +52,7 @@ import {
   randomEmail,
   randomPassword,
   selectTenant,
+  setAccountPassword,
   setPlatformSetting,
   signTestJwt,
 } from './lib/bo-fixture.mjs';
@@ -87,6 +88,24 @@ const dbGuard = (t, ...tokens) => {
   if (guard(t, ...tokens)) return true;
   if (!DB) return (t.skip('E2E_DB_URL kosong'), true);
   return false;
+};
+
+/**
+ * Uji yang butuh JWT bertanda tangan SAH (kunci API uji `E2E_AUTH_JWT_KEYS`). Env kosong → skip EKSPLISIT beralasan
+ * (pola `e1-sit00.security.test.mjs`), bukan lulus diam-diam. Dipakai di subtest agar bagian lain tetap berjalan.
+ */
+const JWT_KEYS_SKIP =
+  'E2E_AUTH_JWT_KEYS kosong (kunci API uji lokal) — JWT bertanda tangan sah tidak bisa dibuat';
+const needJwtKeys = (t) => {
+  if (process.env.E2E_AUTH_JWT_KEYS?.split(',')[0]?.trim()) return false;
+  t.skip(JWT_KEYS_SKIP);
+  return true;
+};
+/** `signTestJwt` yang wajib berhasil (dipanggil setelah `needJwtKeys`). */
+const mustSign = (claims, opts) => {
+  const tok = signTestJwt(claims, opts);
+  assert.ok(tok, 'signTestJwt mengembalikan null walau E2E_AUTH_JWT_KEYS terisi');
+  return tok;
 };
 
 const is401Generic = (r) => {
@@ -234,32 +253,26 @@ describe('CORE_IAM-005 · enumerasi akun, waktu dummy-hash, & lockout', () => {
     setPlatformSetting('auth.password_lock_minutes', 5);
     try {
       // 1) Normalisasi email + sandi NFC (é = U+00E9 vs e + U+0301 NFD).
-      const accNfc = await createAccount([[ID.tenantA, ID.rina]], { tag: 'nfc' });
       const nfcPw = `Kafe\u00e9-${randomBytes(8).toString('base64url')}`;
       const nfdPw = nfcPw.normalize('NFD');
       assert.notEqual(nfcPw, nfdPw);
-      // Tulis hash versi NFC lewat API fixture lalu login dengan NFD + email kapital ber-spasi.
-      const acc2 = await createAccount([[ID.tenantA, ID.rina]], { tag: 'nfc2' });
-      const argon2 = (await import('node:module')).createRequire(
-        new URL('../../apps/api/package.json', import.meta.url),
-      )('argon2');
-      q(
-        `update platform.account set password_hash = ${lit(await argon2.hash(nfcPw, { type: argon2.argon2id }))}
-          where id = ${lit(acc2.id)}`,
-      );
-      const mixedEmail = `  ${acc2.email.toUpperCase()}  `;
+      // Tulis hash versi NFC (fixture) lalu login dengan NFD + email kapital ber-spasi.
+      const accNfc = await createAccount([[ID.tenantA, ID.rina]], { tag: 'nfc' });
+      await setAccountPassword(accNfc.id, nfcPw);
+      const mixedEmail = `  ${accNfc.email.toUpperCase()}  `;
       const ok = await trackedLogin(mixedEmail, nfdPw);
       assert.equal(ok.status, 200, ok.text);
       assert.equal(ok.json.next, 'session');
 
       // 2) Lockout sekuensial: 5× salah → terkunci ~5 mnt, 1 audit UUID nol, sandi benar saat terkunci 401 tanpa perpanjang kunci.
+      const accLock = await createAccount([[ID.tenantA, ID.rina]], { tag: 'lock' });
       const wrong = randomPassword();
       for (let i = 0; i < 5; i++) {
-        const r = await trackedLogin(accNfc.email, wrong);
+        const r = await trackedLogin(accLock.email, wrong);
         assert.equal(r.status, 401);
         assert.deepEqual(r.json, LOGIN_FAILED);
       }
-      const [cntAfterLock, lockedUntil1] = accountRow(accNfc.id);
+      const [cntAfterLock, lockedUntil1] = accountRow(accLock.id);
       assert.equal(cntAfterLock, '0', 'failed_login_count direset saat kunci aktif');
       assert.ok(lockedUntil1, 'login_locked_until harus terisi');
       const lockDiffSec = (Date.parse(lockedUntil1) - Date.now()) / 1000;
@@ -267,19 +280,19 @@ describe('CORE_IAM-005 · enumerasi akun, waktu dummy-hash, & lockout', () => {
         lockDiffSec >= 270 && lockDiffSec <= 330,
         `login_locked_until harus ~5 mnt (${String(Math.round(lockDiffSec))} dtk)`,
       );
-      assert.equal(passwordLockedAudits(accNfc.id), 1, 'tepat 1 audit auth.password_locked');
+      assert.equal(passwordLockedAudits(accLock.id), 1, 'tepat 1 audit auth.password_locked');
 
       // Sandi benar saat terkunci → 401 LOGIN_FAILED, login_locked_until tidak berubah.
-      const duringLock = await trackedLogin(accNfc.email, accNfc.password);
+      const duringLock = await trackedLogin(accLock.email, accLock.password);
       assert.equal(duringLock.status, 401);
       assert.deepEqual(duringLock.json, LOGIN_FAILED);
-      assert.equal(accountRow(accNfc.id)[1], lockedUntil1, 'kunci tidak boleh diperpanjang');
+      assert.equal(accountRow(accLock.id)[1], lockedUntil1, 'kunci tidak boleh diperpanjang');
 
       // Kunci dimundurkan 1 dtk ke masa lalu → sandi benar langsung 200.
       q(
-        `update platform.account set login_locked_until = now() - interval '1 second' where id = ${lit(accNfc.id)}`,
+        `update platform.account set login_locked_until = now() - interval '1 second' where id = ${lit(accLock.id)}`,
       );
-      const afterUnlock = await trackedLogin(accNfc.email, accNfc.password);
+      const afterUnlock = await trackedLogin(accLock.email, accLock.password);
       assert.equal(afterUnlock.status, 200, afterUnlock.text);
 
       // 3) Brute force paralel (8× salah serentak dari hitungan 0, batas=5) → terkunci tepat sekali, 1 audit.
@@ -419,16 +432,20 @@ describe('CORE_IAM-005 · replay/reuse loginTicket, changeTicket, & pagar DB sys
     assertApiError(await trackedSelect(tA), 401, 'UNAUTHENTICATED');
 
     // 3) JWT exp lewat (bertanda tangan sah) → 401 walau grant belum kedaluwarsa.
-    const lExp = await trackedLogin(acc.email, acc.password);
-    const tExpOrig = lExp.json.tenants[0].loginTicket;
-    const [, payExp] = jwtParts(tExpOrig);
-    const expiredSigned = signTestJwt(payExp, {
-      iat: Math.floor(Date.now() / 1000) - 600,
-      exp: Math.floor(Date.now() / 1000) - 10,
-    });
-    if (expiredSigned) {
-      assertApiError(await trackedSelect(expiredSigned), 401, 'UNAUTHENTICATED');
-    }
+    await t.test(
+      'loginTicket JWT exp lewat (bertanda tangan sah, grant masih berlaku) → 401',
+      async (st) => {
+        if (needJwtKeys(st)) return;
+        const lExp = await trackedLogin(acc.email, acc.password);
+        assert.equal(lExp.status, 200, lExp.text);
+        const [, payExp] = jwtParts(lExp.json.tenants[0].loginTicket);
+        const expiredSigned = mustSign(payExp, {
+          iat: Math.floor(Date.now() / 1000) - 600,
+          exp: Math.floor(Date.now() / 1000) - 10,
+        });
+        assertApiError(await trackedSelect(expiredSigned), 401, 'UNAUTHENTICATED');
+      },
+    );
 
     // 4) token_version naik sebelum select-tenant → 401.
     const lVer = await trackedLogin(acc.email, acc.password);
@@ -555,23 +572,28 @@ describe('CORE_IAM-005 · select-tenant ke brand bukan anggota (403 NOT_A_MEMBER
       ],
       { tag: 'notmem-tid' },
     );
-    const l4 = await trackedLogin(accForge.email, accForge.password);
-    const tA4 = l4.json.tenants.find((x) => x.tenantId === ID.tenantA).loginTicket;
-    const [, pay4] = jwtParts(tA4);
-    const forgedMember = signTestJwt(
-      {
-        typ: 'login_ticket',
-        aid: accForge.id,
-        tokenVersion: pay4.tokenVersion,
-        jti: pay4.jti,
-        tid: tForeign.tenantId,
+    await t.test(
+      'tiket bertanda tangan sah dengan tid brand bukan anggota → 403 NOT_A_MEMBER & tiket hangus',
+      async (st) => {
+        if (needJwtKeys(st)) return;
+        const l4 = await trackedLogin(accForge.email, accForge.password);
+        assert.equal(l4.status, 200, l4.text);
+        const tA4 = l4.json.tenants.find((x) => x.tenantId === ID.tenantA).loginTicket;
+        const [, pay4] = jwtParts(tA4);
+        const forgedMember = mustSign(
+          {
+            typ: 'login_ticket',
+            aid: accForge.id,
+            tokenVersion: pay4.tokenVersion,
+            jti: pay4.jti,
+            tid: tForeign.tenantId,
+          },
+          { exp: Math.floor(Date.now() / 1000) + 300 },
+        );
+        assertApiError(await trackedSelect(forgedMember), 403, 'NOT_A_MEMBER');
+        assertApiError(await trackedSelect(tA4), 401, 'UNAUTHENTICATED');
       },
-      { exp: Math.floor(Date.now() / 1000) + 300 },
     );
-    if (forgedMember) {
-      assertApiError(await trackedSelect(forgedMember), 403, 'NOT_A_MEMBER');
-      assertApiError(await trackedSelect(tA4), 401, 'UNAUTHENTICATED');
-    }
 
     // 5) Tenant suspended tetap boleh masuk (200, hanya-baca BR-01-13).
     const l5 = await trackedLogin(accForge.email, accForge.password);
@@ -969,24 +991,36 @@ describe('CORE_IAM-005 · isolasi tenant, RLS, sentinel UUID nol, & tanpa keboco
     );
 
     // Refresh token klaim palsu (aid / tid / sid diubah dan ditandatangani kunci sama) → 401, sesi asli tetap aktif.
-    const [, refPay] = jwtParts(sA.refreshToken);
-    for (const override of [{ aid: uuidv7() }, { tid: ID.tenantB }, { sid: uuidv7() }]) {
-      const forged = signTestJwt(
-        { ...refPay, ...override },
-        { exp: Math.floor(Date.now() / 1000) + 3600 },
-      );
-      if (forged) is401Generic(await trackedRefresh(forged));
-    }
+    await t.test(
+      'refresh token klaim palsu (aid/tid/sid) bertanda tangan sah → 401 generik',
+      async (st) => {
+        if (needJwtKeys(st)) return;
+        const [, refPay] = jwtParts(sA.refreshToken);
+        for (const override of [{ aid: uuidv7() }, { tid: ID.tenantB }, { sid: uuidv7() }]) {
+          const forged = mustSign(
+            { ...refPay, ...override },
+            { exp: Math.floor(Date.now() / 1000) + 3600 },
+          );
+          is401Generic(await trackedRefresh(forged));
+        }
+      },
+    );
     // Access token backoffice kedaluwarsa, sub/tid silang (Dewi di tid A), atau bertipe `typ` tambahan → 401 di /bo/me.
-    const [, accPay] = jwtParts(sA.accessToken);
-    const nowS = Math.floor(Date.now() / 1000);
-    for (const badTok of [
-      signTestJwt(accPay, { iat: nowS - 1000, exp: nowS - 60 }),
-      signTestJwt({ ...accPay, sub: ID.dewi, tid: ID.tenantA }, { exp: nowS + 900 }),
-      signTestJwt({ ...accPay, typ: 'login_ticket' }, { exp: nowS + 900 }),
-    ]) {
-      if (badTok) assertApiError(await boMe(badTok), 401, 'UNAUTHENTICATED');
-    }
+    await t.test(
+      'access token backoffice kedaluwarsa / sub silang / typ lain bertanda tangan sah → 401 di /bo/me',
+      async (st) => {
+        if (needJwtKeys(st)) return;
+        const [, accPay] = jwtParts(sA.accessToken);
+        const nowS = Math.floor(Date.now() / 1000);
+        for (const badTok of [
+          mustSign(accPay, { iat: nowS - 1000, exp: nowS - 60 }),
+          mustSign({ ...accPay, sub: ID.dewi, tid: ID.tenantA }, { exp: nowS + 900 }),
+          mustSign({ ...accPay, typ: 'login_ticket' }, { exp: nowS + 900 }),
+        ]) {
+          assertApiError(await boMe(badTok), 401, 'UNAUTHENTICATED');
+        }
+      },
+    );
     assert.equal(boSessionRow(sA.refreshToken)[0], 'active');
 
     // Logout sesi A tidak mencabut sesi B.
@@ -1051,13 +1085,23 @@ describe('CORE_IAM-005 · isolasi tenant, RLS, sentinel UUID nol, & tanpa keboco
     );
 
     // 3) Audit sentinel UUID nol (`auth.password_locked`) tidak terbaca & tidak bisa disisipkan role `app` dalam 3 ejaan UUID nol.
-    assert.ok(
-      Number(
-        q1(
-          `select count(*) from platform.audit_log where tenant_id = ${lit(ZERO_UUID)} and action = 'auth.password_locked'`,
-        ),
-      ) > 0,
-      'test lockout sebelumnya menulis audit sentinel UUID nol',
+    //    Audit sentinel dibuat di test ini sendiri (kunci akun 5× salah), tidak bergantung urutan test.
+    const accLock = await createAccount([[ID.tenantA, ID.rina]], { tag: 'rls-lock' });
+    setPlatformSetting('auth.password_max_attempts', 5);
+    try {
+      const wrong = randomPassword();
+      for (let i = 0; i < 5; i++)
+        assert.deepEqual((await trackedLogin(accLock.email, wrong)).json, LOGIN_FAILED);
+    } finally {
+      setPlatformSetting('auth.password_max_attempts', 10);
+    }
+    assert.equal(
+      q1(
+        `select count(*) from platform.audit_log where tenant_id = ${lit(ZERO_UUID)}
+           and action = 'auth.password_locked' and entity_id = ${lit(accLock.id)}`,
+      ),
+      '1',
+      'lockout di test ini harus menulis tepat 1 audit sentinel UUID nol',
     );
     for (const spelling of [ZERO_UUID, ZERO_UUID.toUpperCase(), `{${ZERO_UUID}}`]) {
       assert.equal(
@@ -1085,7 +1129,37 @@ describe('CORE_IAM-005 · isolasi tenant, RLS, sentinel UUID nol, & tanpa keboco
 
   test('tanpa kebocoran token, tiket, email mentah, sandi, atau hash di tabel jejak & log API (log gagal login memakai HMAC)', async (t) => {
     if (dbGuard(t)) return;
-    assert.ok(issuedTokens.size > 0, 'test sebelumnya menerbitkan token/tiket');
+    // State sendiri (tidak bergantung urutan test): login multi-brand (tiket), select-tenant (access + refresh),
+    // rotasi refresh, dan login gagal sandi salah + email tak dikenal (sumber log HMAC). Set global juga memuat
+    // token dari test lain sehingga cakupan audit kebocoran tetap seluas suite.
+    const own = await createAccount(
+      [
+        [ID.tenantA, ID.rina],
+        [ID.tenantB, ID.andi],
+      ],
+      { tag: 'leak' },
+    );
+    const ownUnknown = randomEmail('leak-unk');
+    const ownWrong = randomPassword();
+    for (const s of [own.email, own.password, ownUnknown, ownWrong]) sensitiveAuth.add(s);
+    const lOwn = await trackedLogin(own.email, own.password);
+    assert.equal(lOwn.status, 200, lOwn.text);
+    const sOwn = await trackedSelect(lOwn.json.tenants[0].loginTicket);
+    assert.equal(sOwn.status, 200, sOwn.text);
+    assert.equal((await trackedRefresh(sOwn.json.refreshToken)).status, 200);
+    for (const [reason, email, pw] of [
+      ['bad_password', own.email, ownWrong],
+      ['unknown', ownUnknown, own.password],
+    ]) {
+      assert.deepEqual((await trackedLogin(email, pw)).json, LOGIN_FAILED);
+      failedProbes.push({ reason, email });
+    }
+    for (const tok of [
+      lOwn.json.tenants[0].loginTicket,
+      sOwn.json.accessToken,
+      sOwn.json.refreshToken,
+    ])
+      assert.ok(issuedTokens.has(tok), 'token milik test ini harus ikut diaudit');
     const tokenNeedles = [...issuedTokens].flatMap((tok) =>
       tok.split('.').length === 3 ? [tok, tok.split('.')[2], sha256(tok)] : [tok, sha256(tok)],
     );
@@ -1106,13 +1180,20 @@ describe('CORE_IAM-005 · isolasi tenant, RLS, sentinel UUID nol, & tanpa keboco
       assert.ok(!log.includes(s), 'email/sandi mentah muncul di log API');
     assert.ok(!log.includes('$argon2id$'), 'hash argon2id muncul di log API');
 
-    const hmacKey = process.env.E2E_LOGIN_LOG_HMAC_KEY;
-    if (hmacKey) {
-      const keyBuf = Buffer.from(hmacKey, 'base64');
-      for (const { email, reason } of failedProbes) {
-        const expected = createHmac('sha256', keyBuf).update(email).digest('hex');
-        assert.ok(log.includes(expected), `emailHmac tidak ditemukan di log API untuk ${reason}`);
-      }
-    }
+    await t.test(
+      'log gagal login memuat emailHmac (HMAC-SHA256 kunci log) untuk setiap probe gagal',
+      async (st) => {
+        const hmacKey = process.env.E2E_LOGIN_LOG_HMAC_KEY;
+        if (!hmacKey)
+          return st.skip(
+            'E2E_LOGIN_LOG_HMAC_KEY kosong (kunci log API uji) — emailHmac tidak bisa diverifikasi',
+          );
+        const keyBuf = Buffer.from(hmacKey, 'base64');
+        for (const { email, reason } of failedProbes) {
+          const expected = createHmac('sha256', keyBuf).update(email).digest('hex');
+          assert.ok(log.includes(expected), `emailHmac tidak ditemukan di log API untuk ${reason}`);
+        }
+      },
+    );
   });
 });

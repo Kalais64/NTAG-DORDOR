@@ -64,6 +64,12 @@ export async function createAccount(members, { status = 'active', must = false, 
   return { id, email, password };
 }
 
+/** Ganti hash sandi akun dengan argon2id atas `password` apa adanya (tanpa normalisasi — untuk uji NFC/NFD). */
+export async function setAccountPassword(id, password) {
+  const hash = await argon2.hash(password, { type: argon2.argon2id });
+  q(`update platform.account set password_hash = ${lit(hash)} where id = ${lit(id)}`);
+}
+
 export const accountRow = (id) =>
   q(
     `select failed_login_count, coalesce(login_locked_until::text, ''), token_version, status

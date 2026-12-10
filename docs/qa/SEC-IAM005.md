@@ -1,6 +1,6 @@
 # Uji keamanan CORE_IAM-005 (login backoffice, pilih tenant, sesi backoffice)
 
-**Keputusan: LULUS** (0 Blocker/Major keamanan; 1 catatan/temuan regresi minor pada test pagar lama `plat005-refresh.security.test.mjs:91` — lihat tabel di bawah). Basis `50cb348` (`chore/ai-team-planning`, mencakup PR #46/#49/#50/#60/#61) · Postgres 16 cluster sendiri port **5469** (5432/5433 tidak disentuh), role `app` NOBYPASSRLS · API `dist/main.js` :3069 dengan kunci Ed25519 + `LOGIN_LOG_HMAC_KEY` sementara · jam asli.
+**Keputusan: LULUS** (0 Blocker/Major keamanan; QA-I005-01 ditutup lewat putusan supervisor opsi A — lihat tabel di bawah). Basis `50cb348` (`chore/ai-team-planning`, mencakup PR #46/#49/#50/#60/#61) · Postgres 16 cluster sendiri port **5469** (5432/5433 tidak disentuh), role `app` NOBYPASSRLS · API `dist/main.js` :3069 dengan kunci Ed25519 + `LOGIN_LOG_HMAC_KEY` sementara · jam asli.
 
 ## Skenario (`tests/security/iam005-backoffice-login.security.test.mjs`)
 | Kelompok | Isi | Hasil |
@@ -12,13 +12,14 @@
 | Refresh & balapan `lockFamily` | Rotasi normal (`no-store`, klaim tanpa `oid`/`did`, DB hanya SHA-256), body strict 400 · tenggang 2× → family `revoked` + 1 audit · 5× paralel → 2×200, 3×401, family `revoked` · balapan `lockFamily` deterministik (logout di belakang rotasi, refresh di belakang logout, pakai ulang vs rotasi, `token_version` naik saat refresh tertahan, akun `disabled` saat refresh tertahan) → 401 & seluruh family `revoked` · `iam.user` `disabled` → `/bo/me` 401 & refresh 401 + `revoked` | 3/3 |
 | Isolasi tenant & rahasia | Multi-tenant `/bo/me` terisolasi, header `x-tenant-id`/`x-outlet-id` palsu diabaikan, logout A tidak mencabut B · refresh/access token klaim palsu (`aid`/`tid`/`sid`/expired/`sub` silang/`typ`) → 401 · RLS `iam.auth_session` (`backoffice`), trigger kolom akun & CHECK `device_id`, audit sentinel UUID nol (3 ejaan) ditolak untuk `app` · 0 kebocoran token/tiket/email/sandi/hash di tabel jejak & log API (log gagal login memuat `emailHmac` sesuai kunci) | 3/3 |
 
-Total `iam005-backoffice-login.security.test.mjs`: **15/15 lulus, 0 gagal, 0 skip** (diulang 3× berturut-turut: 15/15 setiap kali).
-Regresi suite E1/IAM-003/SIT (`e1-api`, `e1-isolation-input`, `e1-sit00`, `iam003-user-status`, `e1-flow`): **50/50 lulus, 0 gagal** · reproduksi terarah `plat005-refresh.security.test.mjs` (`rotasi: klaim`, baris 91): **0/1 lulus, 1 gagal** (`401 !== 400`, lihat QA-I005-01 di bawah).
+Total `iam005-backoffice-login.security.test.mjs`: **20/20 lulus, 0 gagal, 0 skip** (15 test + 5 subtest yang butuh `E2E_AUTH_JWT_KEYS`/`E2E_LOGIN_LOG_HMAC_KEY`). Env kunci kosong → 5 subtest itu **di-skip eksplisit beralasan** (15 lulus, 5 skip), bukan lulus diam-diam. Test RLS/sentinel dan kebocoran membuat state sendiri (lockout, token, probe gagal) — lulus juga saat dijalankan terpisah (`--test-name-pattern`).
+Suite penuh `tests/security` (runner `infra/ci/run-security-tests.sh` PR #68, cluster port 5442): **70 test, 70 lulus, 0 gagal, 0 skip**.
+Regresi suite E1/IAM-003/SIT (`e1-api`, `e1-isolation-input`, `e1-sit00`, `iam003-user-status`, `e1-flow`): **50/50 lulus, 0 gagal** · `plat005-refresh.security.test.mjs` baris 91 sesudah perbaikan QA-I005-01: lulus.
 
 ## Temuan / Bug
 | ID | Tingkat | Repro singkat | Hasil vs harapan | Pemilik |
 |---|---|---|---|---|
-| QA-I005-01 | **Minor** (regresi test pagar) | Jalankan `tests/security/plat005-refresh.security.test.mjs:91`: `POST /auth/refresh` dengan header `Device` dan `body.refreshToken = <POS accessToken JWT>` | Mengembalikan **401 `UNAUTHENTICATED`** (sebelum PR #46 mengembalikan **400 `VALIDATION`**). Akar: PR #46 memperluas `RefreshRequestSchema` menjadi `z.union([RefreshTokenSchema, SignedTokenSchema])` agar `/auth/refresh` mendukung refresh JWT backoffice. **Tidak ada celah keamanan** (access token tetap ditolak seragam 401 tanpa menyentuh sesi), tetapi `pnpm test:sit` merah di baris 91. File pagar lama tidak diubah sepihak — butuh putusan **Usulan**: (A) perbarui assertion baris 91 ke `is401(...)` (seragam dengan penolakan sesi lain), atau (B) validasi `RefreshTokenSchema` ketat pada cabang `Device` di `PinAuthController.refresh` agar tetap 400 | supervisor + backend / qa-security |
+| QA-I005-01 | **Minor** (regresi test pagar) | Jalankan `tests/security/plat005-refresh.security.test.mjs:91`: `POST /auth/refresh` dengan header `Device` dan `body.refreshToken = <POS accessToken JWT>` | Mengembalikan **401 `UNAUTHENTICATED`** (sebelum PR #46 mengembalikan **400 `VALIDATION`**). Akar: PR #46 memperluas `RefreshRequestSchema` menjadi `z.union([RefreshTokenSchema, SignedTokenSchema])` agar `/auth/refresh` mendukung refresh JWT backoffice. **Tidak ada celah keamanan** (access token tetap ditolak seragam 401 tanpa menyentuh sesi), tetapi `pnpm test:sit` merah di baris 91. **Ditutup** — putusan supervisor opsi A: baris 91 kini `is401(...)` body generik **dan** diperketat: jumlah baris `iam.auth_session` + isi baris family sesi tidak berubah | qa-security (selesai) |
 
 ## Catatan (bukan bug, sesuai story)
 | # | Temuan | Tindak lanjut |
@@ -32,3 +33,4 @@ Regresi suite E1/IAM-003/SIT (`e1-api`, `e1-isolation-input`, `e1-sit00`, `iam00
 
 ## Risiko belum teruji
 Pengujian layar `/backoffice/login` dan penyimpanan refresh token IndexedDB terhadap API nyata di perangkat fisik iPad Safari & tablet Android (smoke AC5 FE berjalan lewat MSW di CI) · rate limiting edge Cloudflare · perilaku saat `must_change_password` diselesaikan (CORE_IAM-006) dan uji keamanan khusus izin per outlet backoffice (CORE_IAM-010).
+**Belum teruji eksplisit:** (1) reuse/kedaluwarsa *challenge* login — `account_login_record` dipanggil dua kali untuk challenge yang sama, dan challenge >60 dtk (hanya `record(true)` tanpa `lookup` yang diuji); (2) **route backoffice berizin lolos tanpa cek** — belum ada route backoffice berizin selain `/bo/me`, jadi belum ada uji bahwa route ber-`@RequiresPermission` menolak user tanpa izin (masuk uji CORE_IAM-010).
