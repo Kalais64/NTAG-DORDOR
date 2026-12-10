@@ -71,8 +71,8 @@ describe('cli roles:sync (CORE_IAM-002)', () => {
       ok: true,
       added: [
         { role: 'owner', permission: 'iam.pin.unlock' },
-        { role: 'manager', permission: 'iam.pin.unlock' },
         { role: 'owner', permission: 'iam.outlet.settings.view' },
+        { role: 'manager', permission: 'iam.pin.unlock' },
         { role: 'manager', permission: 'iam.outlet.settings.view' },
       ],
     });

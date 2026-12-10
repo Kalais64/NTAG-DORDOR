@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { AMOUNT_OUT_OF_RANGE, RupiahCodec } from '../common/rupiah.js';
 import type { Rupiah } from '../common/rupiah.js';
 
-// CORE_SHIFT-002 · Bearer backoffice. Batas = Katalog setelan ERD §5 (satu sumber; CHECK DB `outlet_shift_settings_ck`).
+// CORE_SHIFT-002 · Bearer backoffice. Batas = Katalog setelan ERD §5 (satu sumber). CHECK DB `outlet_shift_settings_ck`
+// hanya menjaga ≥0 dan menit 0–360; batas atas Rupiah ditegakkan skema ini.
 
 /** Batas atas kas awal default, toleransi selisih, dan batas kas keluar: Rp100.000.000. */
 export const SHIFT_SETTING_RUPIAH_MAX: Rupiah = 100_000_000n;

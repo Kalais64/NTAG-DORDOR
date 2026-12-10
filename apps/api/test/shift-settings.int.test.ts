@@ -3,6 +3,7 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ApiErrorSchema, PERMISSION } from '@seduhin/contracts';
 import { E1_IDS } from '@seduhin/contracts/fixtures/e1';
+import { sql } from 'drizzle-orm';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -10,6 +11,7 @@ import { appModule } from '../src/app.module.js';
 import { TokenService } from '../src/platform/auth/index.js';
 import { uuidv7 } from '../src/platform/db/uuidv7.js';
 import { createApp } from '../src/platform/http/create-app.js';
+import { forSeed } from '../src/platform/tenancy/for-seed.js';
 import { seedE1Part2 } from '../src/seed/e1-part2.js';
 import { testConfig } from './auth-support.js';
 import { seedIam } from './iam-support.js';
@@ -284,6 +286,20 @@ describe('shift-settings.tenant-isolation (AC3)', () => {
     expect((await call(andi, 'GET', I.outlet.A_SNP)).statusCode).toBe(404);
     const b = (await audits()).filter((a) => a.tenant_id === I.tenant.B);
     expect(b.map((a) => a.outlet_id)).toEqual([I.outlet.B_SNP]);
+    expect(await settingsRow(I.outlet.A_KMG)).toEqual({ tenant_id: I.tenant.A, ...DEFAULT_WIRE });
+  });
+
+  it('RLS (role app): withTenant(B) tidak melihat/mengubah setelan outlet A', async () => {
+    const res = await h.tenantDb.withTenant(forSeed(I.tenant.B), async (tx) => ({
+      read: await tx.execute(
+        sql`select id from shift.outlet_shift_settings where outlet_id = ${I.outlet.A_KMG}`,
+      ),
+      written: await tx.execute(
+        sql`update shift.outlet_shift_settings set blind_close = false
+             where outlet_id = ${I.outlet.A_KMG} returning id`,
+      ),
+    }));
+    expect([res.read.rows, res.written.rows]).toEqual([[], []]);
     expect(await settingsRow(I.outlet.A_KMG)).toEqual({ tenant_id: I.tenant.A, ...DEFAULT_WIRE });
   });
 });
