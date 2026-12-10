@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { PasswordPolicyDetailsSchema } from '../iam/password.js';
 import { PaymentMethodKindSchema } from '../pos/payment-method.js';
 import { RupiahCodec } from './rupiah.js';
 
@@ -71,6 +72,11 @@ export const ERROR_STATUS = {
   INSUFFICIENT_TENDER: 422,
   PAYMENT_METHOD_INACTIVE: 422,
   IDEMPOTENCY_KEY_REUSED: 422,
+  /**
+   * Kata sandi baru ditolak kebijakan (CORE_IAM-006): `details.reasons`; mode wajib juga `details.changeTicket` (tiket
+   * pengganti, batas 5 mnt sejak login tidak diperpanjang). UI memetakan tiap alasan ke teks Bahasa Indonesia.
+   */
+  PASSWORD_POLICY: 422,
   PIN_LOCKED: 423,
   /** PIN staf diblokir setelah gagal beruntun (CORE_IAM-002); hanya dibuka pemegang `iam.pin.unlock` atau reset PIN. */
   PIN_BLOCKED: 423,
@@ -99,6 +105,7 @@ const DETAIL_CODES = [
   'VARIANT_NOT_FOUND',
   'INSUFFICIENT_TENDER',
   'PAYMENT_METHOD_INACTIVE',
+  'PASSWORD_POLICY',
 ] as const satisfies readonly ApiErrorCode[];
 type PlainCode = Exclude<ApiErrorCode, (typeof DETAIL_CODES)[number]>;
 const PLAIN_CODES = ERROR_CODES.filter(
@@ -125,6 +132,7 @@ export const ApiErrorSchema = z.discriminatedUnion('code', [
   err('INSUFFICIENT_TENDER', z.object({ payable: RupiahCodec })),
   /** Outlet tidak punya metode bayar aktif berjenis `kind` (mis. Tunai dinonaktifkan pemilik). */
   err('PAYMENT_METHOD_INACTIVE', z.object({ kind: PaymentMethodKindSchema })),
+  err('PASSWORD_POLICY', PasswordPolicyDetailsSchema),
   z.object({ code: z.enum(PLAIN_CODES), message: z.string() }),
 ]);
 
