@@ -142,4 +142,27 @@ describe('CORE_CATALOG-003 AC4 (catalog-version.bump)', () => {
       expect(await sqlState(asA((tx) => tx.execute(stmt)))).toBe('42501');
     expect((await snapshots()).length).toBe(12);
   });
+
+  it('bentrok price_snapshot (versi lama sudah ada) → gagal keras 23505, tanpa versi/snapshot/event baru', async () => {
+    const before = {
+      v: await versions(),
+      n: (await snapshots()).length,
+      e: (await events()).length,
+    };
+    await admin.query(
+      `insert into catalog.price_snapshot (id, tenant_id, outlet_id, catalog_version, prices) values ($1, $2, $3, $4, '{}')`,
+      [uuidv7(), I.tenant.A, I.outlet.A_SNP, before.v[I.outlet.A_SNP]],
+    );
+    expect(await sqlState(asA((tx) => CoreCatalog.bumpVersionOnce(tx, 'modifier_change')))).toBe(
+      '23505',
+    );
+    expect({
+      v: await versions(),
+      n: (await snapshots()).length,
+      e: (await events()).length,
+    }).toEqual({
+      ...before,
+      n: before.n + 1,
+    });
+  });
 });

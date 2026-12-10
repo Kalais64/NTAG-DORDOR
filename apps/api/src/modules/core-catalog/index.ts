@@ -1,8 +1,13 @@
 // Facade publik core-catalog. Modul lain (core-pos), seed, dan akar komposisi hanya mengimpor dari sini.
 import { bumpVersionOnce } from './application/catalog-version.js';
+import { modifierGroupsFor } from './application/modifier-groups-for.js';
 import { posMenu } from './application/pos-menu.js';
 import { variantsForSale } from './application/variants-for-sale.js';
 
+export type {
+  ModifierGroupForSale,
+  ModifierOptionForSale,
+} from './application/modifier-groups-for.js';
 export type { PosMenu } from './application/pos-menu.js';
 export type { VariantForSale, VariantsForSale } from './application/variants-for-sale.js';
 
@@ -17,4 +22,6 @@ export const CoreCatalog = {
    * `price_snapshot` versi lama, `CatalogChanged@1` per outlet. Dipanggil penulis katalog sebelum tulisan pertama.
    */
   bumpVersionOnce,
+  /** Grup modifier aktif per varian (tautan produk `active`, urut tampil), CORE_CATALOG-003. */
+  modifierGroupsFor,
 } as const;
