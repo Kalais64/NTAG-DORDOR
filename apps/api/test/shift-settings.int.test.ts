@@ -1,7 +1,7 @@
 // CORE_SHIFT-002 AC1–AC3 lewat HTTP (Fastify inject, app lengkap, Postgres asli role app + RLS), access token
 // backoffice asli. Seed: E1 bagian 1 (CORE_IAM-001) + bagian 2 (outlet_shift_settings semua outlet).
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { ApiErrorSchema, DEFAULT_SHIFT_SETTINGS, PERMISSION } from '@seduhin/contracts';
+import { ApiErrorSchema, PERMISSION } from '@seduhin/contracts';
 import { E1_IDS } from '@seduhin/contracts/fixtures/e1';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -197,7 +197,8 @@ describe('shift-settings.validation (AC2)', () => {
   it('di luar rentang / field kurang / kunci asing → 400 VALIDATION, data & audit tidak berubah', async () => {
     const before = await settingsRow(I.outlet.A_KMG);
     const n = (await audits()).length;
-    const { dayAutoCloseDelayMinutes: _omit, ...missing } = AC1;
+    const missing: Record<string, unknown> = { ...AC1 };
+    delete missing.dayAutoCloseDelayMinutes;
     for (const body of [
       { ...AC1, cashVarianceTolerance: -1 },
       { ...AC1, cashOutApprovalLimit: 100_000_001 },
@@ -207,7 +208,7 @@ describe('shift-settings.validation (AC2)', () => {
       { ...AC1, tenantId: I.tenant.B },
     ]) {
       const res = await call(rina, 'PUT', I.outlet.A_KMG, body);
-      expect([res.statusCode, code(res)], JSON.stringify(body)).toEqual([400, 'VALIDATION']);
+      expect([body, res.statusCode, code(res)]).toEqual([body, 400, 'VALIDATION']);
     }
     expect(await settingsRow(I.outlet.A_KMG)).toEqual(before);
     expect(await audits()).toHaveLength(n);

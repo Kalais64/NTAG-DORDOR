@@ -31,7 +31,8 @@ describe('shift settings contracts (CORE_SHIFT-002)', () => {
 
   it('di luar rentang, bukan integer, field kurang/asing → ditolak (strict)', () => {
     const S = UpdateShiftSettingsRequestSchema;
-    const { blindClose: _omit, ...missing } = AC1;
+    const missing: Record<string, unknown> = { ...AC1 };
+    delete missing.blindClose;
     for (const bad of [
       { ...AC1, cashVarianceTolerance: -1 },
       { ...AC1, cashOutApprovalLimit: 100_000_001 },
@@ -44,7 +45,7 @@ describe('shift settings contracts (CORE_SHIFT-002)', () => {
       missing,
       { ...AC1, outletId: '0193a2b0-0000-7000-8000-000000000001' },
     ])
-      expect(S.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
+      expect([bad, S.safeParse(bad).success]).toEqual([bad, false]);
   });
 
   it('GET: {settings, canEdit}; default ERD §5 lolos skema', () => {
