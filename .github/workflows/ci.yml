@@ -180,25 +180,38 @@ jobs:
       - name: Build pustaka yang dipakai staff
         run: pnpm turbo run build --filter='@seduhin/staff^...'
 
-      - name: Versi Playwright (dari catalog/lockfile)
+      # ImageOS (mis. ubuntu24) hanya ada di env proses runner, bukan konteks `env` ekspresi, jadi dibaca
+      # lewat shell; gagal keras bila kosong. Bukan ImageVersion (berganti mingguan -> cache selalu miss).
+      - name: Versi Playwright (dari catalog/lockfile), image runner & kunci minggu cache apt
         id: pw
-        run: echo "version=$(pnpm --filter @seduhin/staff exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "image=${ImageOS:?ImageOS kosong}" >> "$GITHUB_OUTPUT"
+          echo "version=$(pnpm --filter @seduhin/staff exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+          echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
 
       - name: Cache browser Playwright
         id: pw-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium-webkit
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.image }}-${{ steps.pw.outputs.version }}-headless-webkit
 
-      - name: Pasang browser + dependensi sistem
-        if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: pnpm --filter @seduhin/staff exec playwright install --with-deps chromium webkit
+      - name: Cache paket apt dependensi Playwright
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pw-apt
+          key: pw-apt-${{ runner.os }}-${{ steps.pw.outputs.image }}-${{ steps.pw.outputs.version }}-${{ steps.pw.outputs.week }}
+          restore-keys: |
+            pw-apt-${{ runner.os }}-${{ steps.pw.outputs.image }}-${{ steps.pw.outputs.version }}-
 
-      # Browser dari cache; paket sistem (apt) tetap harus dipasang di runner baru.
-      - name: Pasang dependensi sistem saja (browser dari cache)
-        if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: pnpm --filter @seduhin/staff exec playwright install-deps chromium webkit
+      # Browser dari cache (hanya chromium-headless-shell + webkit); --with-deps hanya bila cache miss.
+      # Paket apt (.deb) dipulihkan dari cache + timeout 20 dtk + batas 240 dtk; bila gagal, sisa apt/dpkg dimatikan
+      # dan archive.ubuntu.com dijadikan priority:1 di /etc/apt/apt-mirrors.txt (sumber `mirror+file:` runner) lalu
+      # dicoba sekali lagi. Skrip gagal keras bila fallback tidak bisa mengubah sumber apt.
+      - name: Pasang browser & dependensi sistem Playwright
+        env:
+          PW_CACHE_HIT: ${{ steps.pw-cache.outputs.cache-hit }}
+        run: bash infra/ci/playwright-install.sh
 
       # Reporter CI ditimpa di sini (config staff tetap list+html): `github` = anotasi gagal/flaky di PR,
       # `json` = bahan ringkasan flaky di step summary. `retries: 1` dibiarkan, tapi flaky tidak boleh tersembunyi.
