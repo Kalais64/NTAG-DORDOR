@@ -130,7 +130,7 @@ describe('CORE_CATALOG-003 AC5 (catalog-modifier.tenant-isolation)', () => {
         .rowCount,
       (
         await tx.execute(
-          sql`delete from catalog.product_modifier_group where group_id = ${GROUP_B}`,
+          sql`update catalog.product_modifier_group set status = 'archived' where group_id = ${GROUP_B}`,
         )
       ).rowCount,
     ]);
@@ -141,6 +141,11 @@ describe('CORE_CATALOG-003 AC5 (catalog-modifier.tenant-isolation)', () => {
       [OPTION_B],
     );
     expect(rows[0]?.price_delta).toBe('9000');
+    const link = await admin.query<{ status: string }>(
+      'select status from catalog.product_modifier_group where group_id = $1',
+      [GROUP_B],
+    );
+    expect(link.rows.map((r) => r.status)).toEqual(['active']);
   });
 
   it('tanpa withTenant: insert ke 4 tabel baru ditolak RLS (42501)', async () => {
