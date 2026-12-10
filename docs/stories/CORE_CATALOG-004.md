@@ -9,7 +9,7 @@
 ditunjukkan per grup sebelum item masuk keranjang, agar pesanan kustom cepat dan harganya sama dengan yang dihitung server.
 
 ## Aturan
-- `GET /pos/catalog` menambah `modifierGroups` per produk: hanya grup & opsi `active`, urut `sort_order` tautan lalu opsi; produk tanpa grup → `[]`.
+- `GET /pos/catalog` menambah `modifierGroups` per produk: hanya tautan, grup & opsi `active`, urut `sort_order` tautan lalu opsi; produk tanpa grup → `[]`.
   Skema yang sama dipakai snapshot offline (Dexie), sehingga aturan di bawah juga berjalan offline.
 - **Satu fungsi murni di contracts** dipakai FE (sheet POS, QR) dan BE (facade): `initialModifierSelection(groups, saved?)` → item baru = semua
   opsi default aktif (qty 1); edit item = pilihan tersimpan apa adanya (default katalog tidak menimpa). `validateModifierSelection(groups, sel)`
@@ -32,7 +32,7 @@ ditunjukkan per grup sebelum item masuk keranjang, agar pesanan kustom cepat dan
 | AC2 | **Given** Susu min 1/maks 1 default Fresh Milk **When** `initialModifierSelection` item baru **Then** `[Fresh ×1]`; **When** edit item tersimpan `[Oat ×1]` **Then** tetap Oat; Oat diarsipkan → isu `OPTION_UNAVAILABLE`; Susu tanpa default → `[]` + isu `BELOW_MIN`; grup min 2/maks 3 dengan 1 default → isu `BELOW_MIN` sampai 1 opsi lagi dipilih | `modifier-selection.initial` (contracts) |
 | AC3 | **Given** Topping min 0/maks 2 **When** validasi 0, 2, 3 opsi berbeda, dan satu `optionId` dua kali **Then** 0 & 2 sah; 3 → `ABOVE_MAX {selected 3, max 2}`; duplikat → `DUPLICATE_OPTION`, tidak dihitung sebagai pilihan kedua | `modifier-selection.limits` |
 | AC4 | **Given** grup Extra Shot (min 0, maks 3, `maxQtyPerOption` 2, Espresso +Rp6.000) **When** `[Espresso ×2]` **Then** sah, `CoreCatalog.resolveModifiers` → `modifiersTotal` 12.000; `[Espresso ×3]` → `OPTION_QTY_ABOVE_MAX`; `[Espresso ×2, Caramel ×2]` → `ABOVE_MAX` (4 > 3); grup `maxQtyPerOption` 1 dengan `qty` 2 → `OPTION_QTY_ABOVE_MAX` | `modifier-selection.quantity`, `catalog-facade.resolve-modifiers` |
-| AC5 | **Given** konteks tenant A **When** `resolveModifiers` menerima opsi arsip, opsi grup yang tidak ditautkan ke produk varian itu, dan opsi tenant B **Then** tiga isu `OPTION_UNAVAILABLE` dengan `optionId` yang dikirim saja; respons galat lolos `ApiErrorSchema`; tidak ada nama/harga B; opsi default berbayar yang tidak dikirim tidak ditambahkan | `catalog-facade.resolve-modifiers.isolation` |
+| AC5 | **Given** konteks tenant A **When** `resolveModifiers` menerima opsi arsip, opsi grup yang tidak ditautkan ke produk varian itu, dan opsi tenant B **Then** tiga isu `OPTION_UNAVAILABLE` dengan `optionId` yang dikirim saja; isu lolos `ModifierIssueSchema` (amplop 422 diuji di F1-POS-1); tidak ada nama/harga B; opsi default berbayar yang tidak dikirim tidak ditambahkan | `catalog-facade.resolve-modifiers.isolation` |
 
 ## Sketsa kontrak (`packages/contracts/src/catalog/`)
 | Bagian | Bentuk (Zod) |
@@ -46,14 +46,14 @@ ditunjukkan per grup sebelum item masuk keranjang, agar pesanan kustom cepat dan
 ## Dampak data
 | Tabel | Baca / tulis | Level |
 |---|---|---|
-| catalog.modifier_group, modifier_option, product_modifier_group, variant | baca (`active`, RLS) | tenant |
+| catalog.modifier_group, modifier_option, product_modifier_group (tautan `active`), variant | baca (`active`, RLS) | tenant |
 | pos.order_line_modifier (skema di ERD §4, ditulis F1-POS-1) | — | outlet |
 
 ## Pembagian tugas
 | Peran | Tugas | Area file |
 |---|---|---|
 | BE · PR tunggal (±260 baris non-test) | Kontrak + kode galat (±70), fungsi murni `initial`/`validate` (±80), query grup di `posMenu` (±50), facade `resolveModifiers` (±60), test AC1–5 | `packages/contracts/src/catalog/`, `packages/contracts/src/common/http.ts`, `apps/api/src/modules/core-catalog/`, `core-pos/api/catalog.controller.ts` |
-| FE | Buat folder baru `apps/staff/src/mocks/` (belum ada; `msw` 3.0.8 sudah di catalog `pnpm-workspace.yaml`) + fixture MSW `modifierGroups` (Latte: Susu + Topping + Extra Shot) untuk sheet F1-POS-1; tanpa UI di story ini | `apps/staff/src/mocks/` |
+| FE | Folder `apps/staff/src/mocks/` + `handlers.ts` induk dibuat oleh PR yang merge lebih dulu (story ini atau CORE_CATALOG-002 PR 3); PR berikutnya hanya menambah entri (`msw` 3.0.8 sudah di catalog `pnpm-workspace.yaml`) + fixture MSW `modifierGroups` (Latte: Susu + Topping + Extra Shot) untuk sheet F1-POS-1; tanpa UI di story ini | `apps/staff/src/mocks/` |
 | DevOps | — | — |
 
 **Keputusan & sumber (c).** Satu kode + daftar isu per lokasi seperti RFC 9457 §3 (`errors[]` dengan penunjuk per galat validasi,

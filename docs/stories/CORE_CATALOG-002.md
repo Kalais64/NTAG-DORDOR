@@ -24,7 +24,7 @@ lalu mengunggahnya kembali; saya melihat ringkasan perubahan dan semua galat per
   `requires_preparation`, `modifier_groups`) wajib sama di semua barisnya → `PRODUCT_FIELDS_MISMATCH`. Kategori baru dibuat dari namanya, tidak
   pernah dihapus. Tepat satu `is_default_variant` per produk di antara varian aktif (kosong → varian aktif pertama menurut `sort_order`; >1 →
   `DEFAULT_VARIANT_MULTIPLE`). Produk `archived` bila semua variannya `archived`. `modifier_groups` (kode dipisah `|`) harus grup aktif yang ada
-  → `GROUP_CODE_UNKNOWN`; tautan produk diganti sesuai daftar (urutan = urutan tampil). Varian/produk yang tidak ada di file **tidak disentuh**.
+  → `GROUP_CODE_UNKNOWN`; tautan produk diganti sesuai daftar (urutan = urutan tampil; grup yang dilepas → tautan `archived`, bukan dihapus). Varian/produk yang tidak ada di file **tidak disentuh**.
 - **Semantik `modifier.csv`** (satu baris per opsi; diimpor lebih dulu): kunci (`group_code`, `option_code`), kosong = baru (grup baru dikelompokkan
   menurut `group_name`); kolom grup sama di semua barisnya → `GROUP_FIELDS_MISMATCH`; BR-02-3 lewat `checkGroupRules` CORE_CATALOG-003
   (kode galatnya dipakai apa adanya: min ≤ maks, maks ≥1, `max_qty_per_option` 1–10 ≤ maks, default aktif ≤ maks, grup aktif dapat dipenuhi
@@ -72,7 +72,7 @@ lalu mengunggahnya kembali; saya melihat ringkasan perubahan dan semua galat per
 |---|---|---|
 | BE · PR 1 (±340 baris non-test) | Parser/formatter CSV + sel Rupiah di contracts (±90), ekspor + impor `menu.csv` (validasi, upsert, panggil `bumpVersionOnce`, audit) (±200), facade baca `pricesAt` (±20), kontrak + izin + entri registry core-catalog (±30), test AC1, AC2, AC4 | `packages/contracts/src/catalog/` (termasuk `events.ts`: `reason` += `'csv_import'`), `packages/contracts/src/iam/permission.ts`, `apps/api/src/modules/core-catalog/` (termasuk izin bawaannya), `apps/api/src/permission-registry.ts` + `apps/api/src/permission-registry.test.ts` (diserialkan: satu PR penambah izin per waktu) |
 | BE · PR 2 (±150 baris non-test) | Ekspor + impor `modifier.csv` lewat `checkGroupRules` + `ModifierWriter.apply` (CORE_CATALOG-003) + tautan dari `menu.csv`, pemetaan galat ke baris/kolom, test AC3 | `apps/api/src/modules/core-catalog/` |
-| FE · PR 3 (±200 baris non-test) | `/backoffice/catalog`: unduh, unggah, pratinjau galat, terapkan, MSW, smoke AC5 | `apps/staff/src/routes/backoffice/`, `apps/staff/src/features/catalog-csv/`, `apps/staff/src/mocks/` |
+| FE · PR 3 (±200 baris non-test) | `/backoffice/catalog`: unduh, unggah, pratinjau galat, terapkan, MSW (`mocks/handlers.ts` induk dibuat PR yang merge lebih dulu antara ini dan CORE_CATALOG-004; yang belakangan menambah entri), smoke AC5 | `apps/staff/src/routes/backoffice/`, `apps/staff/src/features/catalog-csv/`, `apps/staff/src/mocks/` |
 | QA | Injeksi formula, file besar/rusak (encoding, kutip tak tertutup), `sku` tenant lain, eskalasi Manager | `tests/security/` |
 
 **Di luar scope:** UI CRUD katalog, foto produk, harga per outlet lewat CSV (F4), resep, hapus permanen, impor `.xlsx`.
