@@ -61,11 +61,12 @@ cli outlet:create --tenant-code KOPC --code SNP --name "Kopi C Senopati" --note 
 #    opsional: --timezone Asia/Jakarta|Asia/Makassar|Asia/Jayapura  --day-cutoff 04:00 (00:00–12:00)
 #              --npwpd …  --receipt-header …  --receipt-footer …
 
-# 2. Sinkron izin bawaan peran sistem (jalankan per tenant setelah deploy image rilis + db:migrate yang menambah izin)
+# 2. Sinkron izin bawaan peran sistem (jalankan per tenant setelah deploy image rilis yang menambah izin (sesudah `db:migrate`); izin baru datang dari registry modul di image rilis)
 cli roles:sync --tenant-code KOPC --note "rilis izin baru"
 
 # 3. Kelola modul opsional per outlet (tersedia saat ini: MOD_TABLE_QR, MOD_KDS)
-cli module:list --tenant-code KOPC [--outlet-code SNP]
+cli module:list --tenant-code KOPC
+cli module:list --tenant-code KOPC --outlet-code SNP
 cli module:enable --tenant-code KOPC --outlet-code SNP --module MOD_KDS --note "aktivasi atas permintaan owner"
 cli module:disable --tenant-code KOPC --outlet-code SNP --module MOD_KDS --note "nonaktif atas permintaan owner"
 ```
@@ -81,7 +82,7 @@ cli module:disable --tenant-code KOPC --outlet-code SNP --module MOD_KDS --note 
 
 - **`provision:tenant`:** `tempPassword` muncul **sekali** di stdout — serahkan ke Owner lewat kanal privat; jangan `tee` ke file/log.
 - **`roles:sync` (CORE_IAM-002):** menerapkan izin baru dari registry modul ke peran sistem (`owner`, `manager`, `kasir`, `barista`, `pelayan`) lewat buku append-only `iam.role_default_grant`; izin yang pernah dicabut operator **tidak** dikembalikan. Idempoten: jalan ulang mengembalikan `added:[]` tanpa audit `iam.role_defaults_synced` (resolve kode tenant tetap teraudit `tenant.resolve`); penambahan menulis audit `iam.role_defaults_synced`.
-- **`module:enable|disable|list` (PLATFORM-010):** modul inti selalu aktif; modul Fase 2–3 (`MOD_INVENTORY`, dst.) ditolak `MODULE_UNAVAILABLE`. Aktivasi mematuhi Module Dependency Matrix (`requires` harus aktif dulu; penonaktifan ditolak bila masih ada modul aktif yang `requires`). Aktivasi pertama mengisi `config` bawaan; nonaktif/aktif ulang menjaga `config` dan data modul (BR-01-4). Sudah dalam keadaan diminta → exit 0 `changed:false` (diaudit, tanpa event). Perubahan status menulis audit `module.enable`/`module.disable` dan event `OutletModuleEnabled@1`/`OutletModuleDisabled@1` → cache `ModuleGuard` segar ≤ `OUTBOX_POLL_MS` + 1 dtk hanya di instance API yang menjalankan relay; instance lain menunggu TTL `MODULE_CACHE_TTL_MS` (60 dtk). Klien staff **belum** memuat ulang modul otomatis (FE PLATFORM-010 AC6 belum dikerjakan): operator minta staff me-reload halaman setelah perubahan. `module:list` baca saja (hanya audit `tenant.resolve`).
+- **`module:enable|disable|list` (PLATFORM-010):** modul inti selalu aktif (`module:enable|disable` dengan kode modul inti ditolak `MODULE_UNAVAILABLE`, exit 1, tetap diaudit); modul Fase 2–3 (`MOD_INVENTORY`, dst.) ditolak `MODULE_UNAVAILABLE`. Aktivasi mematuhi Module Dependency Matrix (`requires` harus aktif dulu; penonaktifan ditolak bila masih ada modul aktif yang `requires`). Aktivasi pertama mengisi `config` bawaan; nonaktif/aktif ulang menjaga `config` dan data modul (BR-01-4). Sudah dalam keadaan diminta → exit 0 `changed:false` (diaudit, tanpa event). Perubahan status menulis audit `module.enable`/`module.disable` dan event `OutletModuleEnabled@1`/`OutletModuleDisabled@1` → cache `ModuleGuard` segar ≤ `OUTBOX_POLL_MS` + 1 dtk hanya di instance API yang menjalankan relay; instance lain menunggu TTL `MODULE_CACHE_TTL_MS` (60 dtk). Klien staff **belum** memuat ulang modul otomatis (FE PLATFORM-010 AC6 belum dikerjakan): operator minta staff me-reload halaman setelah perubahan. `module:list` baca saja (hanya audit `tenant.resolve`).
 - **Keamanan & konkurensi:** `--tenant-code` di-resolve server (`platform.resolve_tenant_code`, teraudit `tenant.resolve`); `tenant_id` tidak pernah diketik operator. Kode tenant tak dikenal → audit sentinel UUID nol, dibaca hanya sebagai `migrator` (ADR-002 Adendum 3 A.2c). Operasi tulis memakai advisory lock per tenant (`platform-cli`), sehingga perintah paralel pada tenant sama berjalan berurutan.
 
 ## SSE lewat tunnel + HSTS di edge (PLATFORM-008)
