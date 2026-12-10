@@ -316,7 +316,9 @@ async function getProbeApp() {
   class InheritedSubController extends InheritedBaseController {}
   Controller('sec-iam010-inherited')(InheritedSubController);
 
-  class SecProbeModule {}
+  class SecProbeModule {
+    readonly = true;
+  }
   Module({ controllers: [SecProbeController, InheritedSubController] })(SecProbeModule);
 
   const authKeys =
@@ -1239,15 +1241,33 @@ describe('CORE_IAM-010 · pemindai rute fail-closed & penolakan runtime', () => 
     };
 
     class BadMethodCtrl {
-      noScope() {}
-      scopeOnly() {}
-      paramMissing() {}
-      multiPathPartial() {}
-      emptyOutletParam() {}
-      invalidScope() {}
-      scopeOnPin() {}
-      moduleTenant() {}
-      moduleNoScope() {}
+      noScope() {
+        return true;
+      }
+      scopeOnly() {
+        return true;
+      }
+      paramMissing() {
+        return true;
+      }
+      multiPathPartial() {
+        return true;
+      }
+      emptyOutletParam() {
+        return true;
+      }
+      invalidScope() {
+        return true;
+      }
+      scopeOnPin() {
+        return true;
+      }
+      moduleTenant() {
+        return true;
+      }
+      moduleNoScope() {
+        return true;
+      }
     }
     Controller('bad-m')(BadMethodCtrl);
     dec(BadMethodCtrl, 'noScope', [Get('a'), AuthSchemes('backoffice'), RequiresPermission(P)]);
@@ -1299,22 +1319,28 @@ describe('CORE_IAM-010 · pemindai rute fail-closed & penolakan runtime', () => 
     ]);
 
     class BadClassCtrl {
-      unscopedFromClass() {}
+      unscopedFromClass() {
+        return true;
+      }
     }
     Controller('bad-c')(BadClassCtrl);
     AuthSchemes('backoffice')(BadClassCtrl);
     RequiresPermission(P)(BadClassCtrl);
     dec(BadClassCtrl, 'unscopedFromClass', [Get('x')]);
 
-    class NestedMod {}
+    class NestedMod {
+      tag = 'nested';
+    }
     Module({ controllers: [BadMethodCtrl, BadClassCtrl] })(NestedMod);
-    class RootMod {}
+    class RootMod {
+      tag = 'root';
+    }
     Module({})(RootMod);
+    class MidMod {
+      tag = 'mid';
+    }
 
-    const dynamicRoot = {
-      module: RootMod,
-      imports: [{ module: class Mid {}, imports: [NestedMod] }],
-    };
+    const dynamicRoot = { module: RootMod, imports: [{ module: MidMod, imports: [NestedMod] }] };
     const found = routePermissionViolations(collectRoutes(collectControllers(dynamicRoot)));
     const of = (name) => found.filter((v) => v.startsWith(`${name} `));
 
