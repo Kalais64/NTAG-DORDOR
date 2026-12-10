@@ -68,6 +68,18 @@ const selectBody = async (): Promise<[auth: string, body: object]> => {
   return ['', { loginTicket: ticket }];
 };
 
+/** CORE_IAM-006: akun anggota A saja; tiap panggilan sah menukar sandi P1 ↔ P2 (ganti sandi sukarela, Bearer backoffice). */
+const PWC = { email: 'ganti@kota.id', pw: [`Uji-${uuidv7()}`, `Uji-${uuidv7()}`] as const };
+const changeBody = async (): Promise<[auth: string, body: object]> => {
+  for (const [cur, next] of [PWC.pw, [...PWC.pw].reverse()]) {
+    const res = await call('POST', '/api/auth/login', '', { email: PWC.email, password: cur });
+    const body = BackofficeLoginResponseSchema.safeParse(res.json());
+    if (body.success && body.data.next === 'session')
+      return [`Bearer ${body.data.accessToken}`, { currentPassword: cur, newPassword: next }];
+  }
+  throw new Error('akun ganti sandi tidak bisa login');
+};
+
 /** Satu panggilan sah per endpoint POST (tenant A); test menambah kunci tenant/outlet ke body-nya. */
 /** Route berparameter memberi path konkret di elemen ketiga (route di kunci = pola Fastify). */
 type PostCall = [auth: string, body: object, path?: string];
@@ -77,6 +89,7 @@ const POSTS: Record<string, () => Promise<PostCall>> = {
   '/api/auth/logout': refreshBody,
   '/api/auth/login': () => Promise.resolve(['', BO]),
   '/api/auth/select-tenant': selectBody,
+  '/api/auth/password/change': changeBody,
   // K2: K1 sudah punya shift terbuka (dibuka di awal test pool) → buka lagi di K1 = 409.
   '/api/shifts/open': async () => [
     await bearer({ ...SARI, did: I.device.A_SNP_K2 }),
@@ -126,6 +139,17 @@ beforeAll(async () => {
        values ($1, $2, $3, $4, 'active')`,
       [uuidv7(), t, accountId, u],
     );
+  const pwcId = uuidv7();
+  await admin.query(`insert into platform.account (id, email, password_hash) values ($1, $2, $3)`, [
+    pwcId,
+    PWC.email,
+    await hashArgon2id(PWC.pw[0]),
+  ]);
+  await admin.query(
+    `insert into platform.user_tenant_membership (id, tenant_id, account_id, user_id, status)
+     values ($1, $2, $3, $4, 'active')`,
+    [uuidv7(), I.tenant.A, pwcId, I.user.Sari],
+  );
   await admin.end();
   const devices = e1SeedDevices();
   const lines = await deviceTokenLines(tokens, devices);

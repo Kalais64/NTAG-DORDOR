@@ -46,7 +46,10 @@ export class PasswordChange {
     if (!r) return { kind: 'unauthenticated' };
     const reasons = await this.check(next, r.email, r.account, current);
     if (reasons.length > 0) {
-      const t = r.nextJti === undefined ? {} : { changeTicket: await this.login.ticket(r.account, r.nextJti) };
+      const t =
+        r.nextJti === undefined
+          ? {}
+          : { changeTicket: await this.login.ticket(r.account, r.nextJti) };
       return { kind: 'policy', reasons, ...t };
     }
     const changed = await this.accounts.changePassword(r.account, await hash(next));

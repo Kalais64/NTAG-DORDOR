@@ -51,7 +51,11 @@ export interface PwHarness {
   change(body: object, auth?: string): Promise<Res>;
   refresh(refreshToken: string): Promise<Res>;
   /** Akun + keanggotaan aktif (ditulis admin seperti CORE_IAM-005). */
-  account(email: string, members: [tenant: string, user: string][], must?: boolean): Promise<string>;
+  account(
+    email: string,
+    members: [tenant: string, user: string][],
+    must?: boolean,
+  ): Promise<string>;
   /** Login → 403 `PASSWORD_CHANGE_REQUIRED` → `changeTicket`. */
   ticket(email: string, password?: string): Promise<string>;
   /** Login → 200 sesi langsung. */

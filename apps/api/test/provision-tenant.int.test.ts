@@ -293,8 +293,10 @@ describe('provision-tenant.tenant-isolation (AC3)', () => {
       'select password_changed_at from platform.account',
       'select created_at from platform.account',
       `update platform.account set email = 'x@y.id'`,
-      'update platform.account set token_version = 2',
-      'update platform.account set password_hash = password_hash',
+      // CORE_IAM-006: token_version/password_hash kini boleh UPDATE (hanya lewat account_change_password; daftar kolom
+      // eksak di provision-catalog.int.test); status/email/created_at tetap ditolak.
+      `update platform.account set status = 'disabled'`,
+      'update platform.account set created_at = now()',
       `update platform.tenant set name = 'x' where id = '${A}'`,
       // CORE_IAM-004: sys_fn kini boleh SELECT (id, code) tenant (resolver kode); kolom lain tetap ditolak.
       'select created_at from platform.tenant',

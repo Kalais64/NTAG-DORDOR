@@ -76,7 +76,11 @@ describe('password-change.forced.ticket-chain (AC1a)', () => {
     expect(details(r1).reasons).toEqual(['too_short']);
     const t1 = details(r1).changeTicket ?? '';
     expect(await grantExpiry(t1)).toBe(await grantExpiry(t0));
-    const again = await x.change({ changeTicket: t0, currentPassword: temp, newPassword: phrase() });
+    const again = await x.change({
+      changeTicket: t0,
+      currentPassword: temp,
+      newPassword: phrase(),
+    });
     expect(code(again)).toEqual([401, 'UNAUTHENTICATED']);
 
     x.advance(4 * MIN);
@@ -110,13 +114,24 @@ describe('password-change.forced.ticket-chain (AC1a)', () => {
     expect(await audits(row.id)).toEqual([{ tenant_id: ZERO, result: 'ok', actor_user_id: null }]);
     expect(code(await x.login(email, temp))).toEqual([401, 'LOGIN_FAILED']);
     expect((await x.login(email, pw)).statusCode).toBe(200);
-    const reuse = await x.change({ changeTicket: t3, currentPassword: temp, newPassword: phrase() });
+    const reuse = await x.change({
+      changeTicket: t3,
+      currentPassword: temp,
+      newPassword: phrase(),
+    });
     expect(code(reuse)).toEqual([401, 'UNAUTHENTICATED']);
   });
 
   it('tiket pilih brand (ber-`tid`) dan JWT lain bukan changeTicket → 401; >1 keanggotaan → select_tenant', async () => {
     const email = 'dua@kota.id';
-    await x.account(email, [[I.tenant.A, I.user.Joko], [I.tenant.B, I.userB.Dewi]], true);
+    await x.account(
+      email,
+      [
+        [I.tenant.A, I.user.Joko],
+        [I.tenant.B, I.userB.Dewi],
+      ],
+      true,
+    );
     const t = await x.ticket(email);
     const ok = await x.change({ changeTicket: t, currentPassword: PW, newPassword: phrase() });
     expect(ok.statusCode).toBe(200);
@@ -124,7 +139,11 @@ describe('password-change.forced.ticket-chain (AC1a)', () => {
     if (body.next !== 'select_tenant') throw new Error('bukan pilih brand');
     expect(body.tenants.map((m) => m.tenantId).sort()).toEqual([I.tenant.A, I.tenant.B].sort());
     const withTid = body.tenants[0]?.loginTicket ?? '';
-    const bad = await x.change({ changeTicket: withTid, currentPassword: PW, newPassword: phrase() });
+    const bad = await x.change({
+      changeTicket: withTid,
+      currentPassword: PW,
+      newPassword: phrase(),
+    });
     expect(code(bad)).toEqual([401, 'UNAUTHENTICATED']);
     // Ditolak sebelum redeem: jti tiket pilih brand tidak ikut terkonsumsi.
     const sel = await x.inject('POST', '/api/auth/select-tenant', { loginTicket: withTid });
@@ -171,7 +190,10 @@ describe('password-change.settings (AC3)', () => {
     await x.account(email, [[I.tenant.A, I.user.Sari]], true);
     await x.setMinLength(20);
     const pol = await x.inject('GET', '/api/auth/password-policy');
-    expect(PasswordPolicyResponseSchema.parse(pol.json())).toEqual({ minLength: 20, maxLength: 128 });
+    expect(PasswordPolicyResponseSchema.parse(pol.json())).toEqual({
+      minLength: 20,
+      maxLength: 128,
+    });
     const t = await x.ticket(email);
     const p19 = 'teh manis dan roti!'; // 19 karakter
     const r = await x.change({ changeTicket: t, currentPassword: PW, newPassword: p19 });
@@ -185,10 +207,15 @@ describe('password-change.settings (AC3)', () => {
 
     for (const v of [10, 65, 'dua puluh']) {
       await x.setMinLength(v);
-      const p = PasswordPolicyResponseSchema.parse((await x.inject('GET', '/api/auth/password-policy')).json());
+      const p = PasswordPolicyResponseSchema.parse(
+        (await x.inject('GET', '/api/auth/password-policy')).json(),
+      );
       expect(p.minLength).toBe(15);
     }
-    await x.admin.query(`update platform.account set must_change_password = true where email = $1`, [email]);
+    await x.admin.query(
+      `update platform.account set must_change_password = true where email = $1`,
+      [email],
+    );
     const t2 = await x.ticket(email, `${p19}z`);
     const long = await x.change({
       changeTicket: t2,
@@ -207,7 +234,9 @@ describe('password-change.settings (AC3)', () => {
     expect(details(short).reasons).toEqual(['too_short']); // 14 code point NFC walau 15 unit UTF-16
     t = details(short).changeTicket ?? '';
     const pw = `${base}xé`; // 15 code point setelah NFC
-    expect((await x.change({ changeTicket: t, currentPassword: PW, newPassword: pw })).statusCode).toBe(200);
+    expect(
+      (await x.change({ changeTicket: t, currentPassword: PW, newPassword: pw })).statusCode,
+    ).toBe(200);
     expect((await x.login(email, `${base}xé`)).statusCode).toBe(200);
     expect(code(await x.login(email, `ｔ${pw.slice(1)}`))).toEqual([401, 'LOGIN_FAILED']);
   });
@@ -228,7 +257,9 @@ describe('password-change.isolation (AC4)', () => {
       accountId: before.id,
     });
     expect(code(extra)).toEqual([400, 'VALIDATION']);
-    expect((await x.change({ changeTicket: t, currentPassword: PW, newPassword: phrase() })).statusCode).toBe(200);
+    expect(
+      (await x.change({ changeTicket: t, currentPassword: PW, newPassword: phrase() })).statusCode,
+    ).toBe(200);
     expect(await accountRow(ey)).toEqual(before);
     const xr = await accountRow(ex);
     expect(xr.ver).toBe(2);

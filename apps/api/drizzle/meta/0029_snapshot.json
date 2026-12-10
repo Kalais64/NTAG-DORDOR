@@ -88,9 +88,7 @@
       "uniqueConstraints": {
         "account_email_uq": {
           "name": "account_email_uq",
-          "columns": [
-            "email"
-          ],
+          "columns": ["email"],
           "nullsNotDistinct": false
         }
       },
@@ -190,14 +188,10 @@
         "account_login_grant_account_id_account_id_fk": {
           "name": "account_login_grant_account_id_account_id_fk",
           "tableFrom": "account_login_grant",
-          "columnsFrom": [
-            "account_id"
-          ],
+          "columnsFrom": ["account_id"],
           "tableTo": "account",
           "schemaTo": "platform",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -264,28 +258,20 @@
         "user_tenant_membership_tenant_id_tenant_id_fk": {
           "name": "user_tenant_membership_tenant_id_tenant_id_fk",
           "tableFrom": "user_tenant_membership",
-          "columnsFrom": [
-            "tenant_id"
-          ],
+          "columnsFrom": ["tenant_id"],
           "tableTo": "tenant",
           "schemaTo": "platform",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         },
         "user_tenant_membership_account_id_account_id_fk": {
           "name": "user_tenant_membership_account_id_account_id_fk",
           "tableFrom": "user_tenant_membership",
-          "columnsFrom": [
-            "account_id"
-          ],
+          "columnsFrom": ["account_id"],
           "tableTo": "account",
           "schemaTo": "platform",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -294,10 +280,7 @@
       "uniqueConstraints": {
         "user_tenant_membership_uq": {
           "name": "user_tenant_membership_uq",
-          "columns": [
-            "account_id",
-            "tenant_id"
-          ],
+          "columns": ["account_id", "tenant_id"],
           "nullsNotDistinct": false
         }
       },
@@ -531,14 +514,10 @@
         "processed_event_tenant_id_tenant_id_fk": {
           "name": "processed_event_tenant_id_tenant_id_fk",
           "tableFrom": "processed_event",
-          "columnsFrom": [
-            "tenant_id"
-          ],
+          "columnsFrom": ["tenant_id"],
           "tableTo": "tenant",
           "schemaTo": "platform",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -547,10 +526,7 @@
       "uniqueConstraints": {
         "processed_event_event_handler_uq": {
           "name": "processed_event_event_handler_uq",
-          "columns": [
-            "event_id",
-            "handler"
-          ],
+          "columns": ["event_id", "handler"],
           "nullsNotDistinct": false
         }
       },
@@ -620,14 +596,10 @@
         "outlet_module_tenant_id_tenant_id_fk": {
           "name": "outlet_module_tenant_id_tenant_id_fk",
           "tableFrom": "outlet_module",
-          "columnsFrom": [
-            "tenant_id"
-          ],
+          "columnsFrom": ["tenant_id"],
           "tableTo": "tenant",
           "schemaTo": "platform",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -636,11 +608,7 @@
       "uniqueConstraints": {
         "outlet_module_outlet_module_uq": {
           "name": "outlet_module_outlet_module_uq",
-          "columns": [
-            "tenant_id",
-            "outlet_id",
-            "module"
-          ],
+          "columns": ["tenant_id", "outlet_id", "module"],
           "nullsNotDistinct": false
         }
       },
@@ -776,14 +744,10 @@
         "outbox_event_tenant_id_tenant_id_fk": {
           "name": "outbox_event_tenant_id_tenant_id_fk",
           "tableFrom": "outbox_event",
-          "columnsFrom": [
-            "tenant_id"
-          ],
+          "columnsFrom": ["tenant_id"],
           "tableTo": "tenant",
           "schemaTo": "platform",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -792,9 +756,7 @@
       "uniqueConstraints": {
         "outbox_event_seq_uq": {
           "name": "outbox_event_seq_uq",
-          "columns": [
-            "seq"
-          ],
+          "columns": ["seq"],
           "nullsNotDistinct": false
         }
       },
@@ -882,14 +844,10 @@
         "idempotency_record_tenant_id_tenant_id_fk": {
           "name": "idempotency_record_tenant_id_tenant_id_fk",
           "tableFrom": "idempotency_record",
-          "columnsFrom": [
-            "tenant_id"
-          ],
+          "columnsFrom": ["tenant_id"],
           "tableTo": "tenant",
           "schemaTo": "platform",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -898,10 +856,7 @@
       "uniqueConstraints": {
         "idempotency_record_tenant_key_uq": {
           "name": "idempotency_record_tenant_key_uq",
-          "columns": [
-            "tenant_id",
-            "key"
-          ],
+          "columns": ["tenant_id", "key"],
           "nullsNotDistinct": false
         }
       },
@@ -1035,14 +990,10 @@
         "subscription_tenant_id_tenant_id_fk": {
           "name": "subscription_tenant_id_tenant_id_fk",
           "tableFrom": "subscription",
-          "columnsFrom": [
-            "tenant_id"
-          ],
+          "columnsFrom": ["tenant_id"],
           "tableTo": "tenant",
           "schemaTo": "platform",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -1109,9 +1060,7 @@
       "uniqueConstraints": {
         "tenant_code_uq": {
           "name": "tenant_code_uq",
-          "columns": [
-            "code"
-          ],
+          "columns": ["code"],
           "nullsNotDistinct": false
         }
       },
@@ -1178,10 +1127,7 @@
       "uniqueConstraints": {
         "catalog_version_outlet_uq": {
           "name": "catalog_version_outlet_uq",
-          "columns": [
-            "tenant_id",
-            "outlet_id"
-          ],
+          "columns": ["tenant_id", "outlet_id"],
           "nullsNotDistinct": false
         }
       },
@@ -1252,10 +1198,7 @@
       "uniqueConstraints": {
         "category_tenant_id_uq": {
           "name": "category_tenant_id_uq",
-          "columns": [
-            "tenant_id",
-            "id"
-          ],
+          "columns": ["tenant_id", "id"],
           "nullsNotDistinct": false
         }
       },
@@ -1348,18 +1291,12 @@
       "uniqueConstraints": {
         "modifier_group_tenant_id_uq": {
           "name": "modifier_group_tenant_id_uq",
-          "columns": [
-            "tenant_id",
-            "id"
-          ],
+          "columns": ["tenant_id", "id"],
           "nullsNotDistinct": false
         },
         "modifier_group_tenant_code_uq": {
           "name": "modifier_group_tenant_code_uq",
-          "columns": [
-            "tenant_id",
-            "code"
-          ],
+          "columns": ["tenant_id", "code"],
           "nullsNotDistinct": false
         }
       },
@@ -1467,16 +1404,10 @@
         "modifier_option_group_fk": {
           "name": "modifier_option_group_fk",
           "tableFrom": "modifier_option",
-          "columnsFrom": [
-            "tenant_id",
-            "group_id"
-          ],
+          "columnsFrom": ["tenant_id", "group_id"],
           "tableTo": "modifier_group",
           "schemaTo": "catalog",
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
+          "columnsTo": ["tenant_id", "id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -1485,19 +1416,12 @@
       "uniqueConstraints": {
         "modifier_option_tenant_id_uq": {
           "name": "modifier_option_tenant_id_uq",
-          "columns": [
-            "tenant_id",
-            "id"
-          ],
+          "columns": ["tenant_id", "id"],
           "nullsNotDistinct": false
         },
         "modifier_option_group_code_uq": {
           "name": "modifier_option_group_code_uq",
-          "columns": [
-            "tenant_id",
-            "group_id",
-            "code"
-          ],
+          "columns": ["tenant_id", "group_id", "code"],
           "nullsNotDistinct": false
         }
       },
@@ -1570,11 +1494,7 @@
       "uniqueConstraints": {
         "price_snapshot_version_uq": {
           "name": "price_snapshot_version_uq",
-          "columns": [
-            "tenant_id",
-            "outlet_id",
-            "catalog_version"
-          ],
+          "columns": ["tenant_id", "outlet_id", "catalog_version"],
           "nullsNotDistinct": false
         }
       },
@@ -1657,16 +1577,10 @@
         "product_category_fk": {
           "name": "product_category_fk",
           "tableFrom": "product",
-          "columnsFrom": [
-            "tenant_id",
-            "category_id"
-          ],
+          "columnsFrom": ["tenant_id", "category_id"],
           "tableTo": "category",
           "schemaTo": "catalog",
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
+          "columnsTo": ["tenant_id", "id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -1675,10 +1589,7 @@
       "uniqueConstraints": {
         "product_tenant_id_uq": {
           "name": "product_tenant_id_uq",
-          "columns": [
-            "tenant_id",
-            "id"
-          ],
+          "columns": ["tenant_id", "id"],
           "nullsNotDistinct": false
         }
       },
@@ -1771,32 +1682,20 @@
         "product_modifier_group_product_fk": {
           "name": "product_modifier_group_product_fk",
           "tableFrom": "product_modifier_group",
-          "columnsFrom": [
-            "tenant_id",
-            "product_id"
-          ],
+          "columnsFrom": ["tenant_id", "product_id"],
           "tableTo": "product",
           "schemaTo": "catalog",
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
+          "columnsTo": ["tenant_id", "id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         },
         "product_modifier_group_group_fk": {
           "name": "product_modifier_group_group_fk",
           "tableFrom": "product_modifier_group",
-          "columnsFrom": [
-            "tenant_id",
-            "group_id"
-          ],
+          "columnsFrom": ["tenant_id", "group_id"],
           "tableTo": "modifier_group",
           "schemaTo": "catalog",
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
+          "columnsTo": ["tenant_id", "id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -1805,11 +1704,7 @@
       "uniqueConstraints": {
         "product_modifier_group_uq": {
           "name": "product_modifier_group_uq",
-          "columns": [
-            "tenant_id",
-            "product_id",
-            "group_id"
-          ],
+          "columns": ["tenant_id", "product_id", "group_id"],
           "nullsNotDistinct": false
         }
       },
@@ -1892,16 +1787,10 @@
         "variant_product_fk": {
           "name": "variant_product_fk",
           "tableFrom": "variant",
-          "columnsFrom": [
-            "tenant_id",
-            "product_id"
-          ],
+          "columnsFrom": ["tenant_id", "product_id"],
           "tableTo": "product",
           "schemaTo": "catalog",
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
+          "columnsTo": ["tenant_id", "id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -1910,18 +1799,12 @@
       "uniqueConstraints": {
         "variant_tenant_id_uq": {
           "name": "variant_tenant_id_uq",
-          "columns": [
-            "tenant_id",
-            "id"
-          ],
+          "columns": ["tenant_id", "id"],
           "nullsNotDistinct": false
         },
         "variant_tenant_sku_uq": {
           "name": "variant_tenant_sku_uq",
-          "columns": [
-            "tenant_id",
-            "sku"
-          ],
+          "columns": ["tenant_id", "sku"],
           "nullsNotDistinct": false
         }
       },
@@ -2064,11 +1947,7 @@
       "uniqueConstraints": {
         "device_outlet_code_uq": {
           "name": "device_outlet_code_uq",
-          "columns": [
-            "tenant_id",
-            "outlet_id",
-            "code"
-          ],
+          "columns": ["tenant_id", "outlet_id", "code"],
           "nullsNotDistinct": false
         }
       },
@@ -2258,16 +2137,10 @@
         "auth_session_user_fk": {
           "name": "auth_session_user_fk",
           "tableFrom": "auth_session",
-          "columnsFrom": [
-            "tenant_id",
-            "user_id"
-          ],
+          "columnsFrom": ["tenant_id", "user_id"],
           "tableTo": "user",
           "schemaTo": "iam",
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
+          "columnsTo": ["tenant_id", "id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -2276,9 +2149,7 @@
       "uniqueConstraints": {
         "auth_session_refresh_token_hash_uq": {
           "name": "auth_session_refresh_token_hash_uq",
-          "columns": [
-            "refresh_token_hash"
-          ],
+          "columns": ["refresh_token_hash"],
           "nullsNotDistinct": false
         }
       },
@@ -2417,18 +2288,12 @@
       "uniqueConstraints": {
         "outlet_tenant_id_uq": {
           "name": "outlet_tenant_id_uq",
-          "columns": [
-            "tenant_id",
-            "id"
-          ],
+          "columns": ["tenant_id", "id"],
           "nullsNotDistinct": false
         },
         "outlet_tenant_code_uq": {
           "name": "outlet_tenant_code_uq",
-          "columns": [
-            "tenant_id",
-            "code"
-          ],
+          "columns": ["tenant_id", "code"],
           "nullsNotDistinct": false
         }
       },
@@ -2516,16 +2381,10 @@
         "pin_device_throttle_outlet_fk": {
           "name": "pin_device_throttle_outlet_fk",
           "tableFrom": "pin_device_throttle",
-          "columnsFrom": [
-            "tenant_id",
-            "outlet_id"
-          ],
+          "columnsFrom": ["tenant_id", "outlet_id"],
           "tableTo": "outlet",
           "schemaTo": "iam",
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
+          "columnsTo": ["tenant_id", "id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -2534,10 +2393,7 @@
       "uniqueConstraints": {
         "pin_device_throttle_device_uq": {
           "name": "pin_device_throttle_device_uq",
-          "columns": [
-            "tenant_id",
-            "device_id"
-          ],
+          "columns": ["tenant_id", "device_id"],
           "nullsNotDistinct": false
         }
       },
@@ -2613,18 +2469,12 @@
       "uniqueConstraints": {
         "role_tenant_id_uq": {
           "name": "role_tenant_id_uq",
-          "columns": [
-            "tenant_id",
-            "id"
-          ],
+          "columns": ["tenant_id", "id"],
           "nullsNotDistinct": false
         },
         "role_tenant_code_uq": {
           "name": "role_tenant_code_uq",
-          "columns": [
-            "tenant_id",
-            "code"
-          ],
+          "columns": ["tenant_id", "code"],
           "nullsNotDistinct": false
         }
       },
@@ -2678,16 +2528,10 @@
         "role_default_grant_role_fk": {
           "name": "role_default_grant_role_fk",
           "tableFrom": "role_default_grant",
-          "columnsFrom": [
-            "tenant_id",
-            "role_id"
-          ],
+          "columnsFrom": ["tenant_id", "role_id"],
           "tableTo": "role",
           "schemaTo": "iam",
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
+          "columnsTo": ["tenant_id", "id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -2696,11 +2540,7 @@
       "uniqueConstraints": {
         "role_default_grant_uq": {
           "name": "role_default_grant_uq",
-          "columns": [
-            "tenant_id",
-            "role_id",
-            "permission"
-          ],
+          "columns": ["tenant_id", "role_id", "permission"],
           "nullsNotDistinct": false
         }
       },
@@ -2756,16 +2596,10 @@
         "role_permission_role_fk": {
           "name": "role_permission_role_fk",
           "tableFrom": "role_permission",
-          "columnsFrom": [
-            "tenant_id",
-            "role_id"
-          ],
+          "columnsFrom": ["tenant_id", "role_id"],
           "tableTo": "role",
           "schemaTo": "iam",
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
+          "columnsTo": ["tenant_id", "id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -2774,11 +2608,7 @@
       "uniqueConstraints": {
         "role_permission_uq": {
           "name": "role_permission_uq",
-          "columns": [
-            "tenant_id",
-            "role_id",
-            "permission"
-          ],
+          "columns": ["tenant_id", "role_id", "permission"],
           "nullsNotDistinct": false
         }
       },
@@ -2875,10 +2705,7 @@
       "uniqueConstraints": {
         "user_tenant_id_uq": {
           "name": "user_tenant_id_uq",
-          "columns": [
-            "tenant_id",
-            "id"
-          ],
+          "columns": ["tenant_id", "id"],
           "nullsNotDistinct": false
         }
       },
@@ -2945,48 +2772,30 @@
         "user_outlet_role_user_fk": {
           "name": "user_outlet_role_user_fk",
           "tableFrom": "user_outlet_role",
-          "columnsFrom": [
-            "tenant_id",
-            "user_id"
-          ],
+          "columnsFrom": ["tenant_id", "user_id"],
           "tableTo": "user",
           "schemaTo": "iam",
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
+          "columnsTo": ["tenant_id", "id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         },
         "user_outlet_role_role_fk": {
           "name": "user_outlet_role_role_fk",
           "tableFrom": "user_outlet_role",
-          "columnsFrom": [
-            "tenant_id",
-            "role_id"
-          ],
+          "columnsFrom": ["tenant_id", "role_id"],
           "tableTo": "role",
           "schemaTo": "iam",
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
+          "columnsTo": ["tenant_id", "id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         },
         "user_outlet_role_outlet_fk": {
           "name": "user_outlet_role_outlet_fk",
           "tableFrom": "user_outlet_role",
-          "columnsFrom": [
-            "tenant_id",
-            "outlet_id"
-          ],
+          "columnsFrom": ["tenant_id", "outlet_id"],
           "tableTo": "outlet",
           "schemaTo": "iam",
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
+          "columnsTo": ["tenant_id", "id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -2995,11 +2804,7 @@
       "uniqueConstraints": {
         "user_outlet_role_uq": {
           "name": "user_outlet_role_uq",
-          "columns": [
-            "tenant_id",
-            "user_id",
-            "outlet_id"
-          ],
+          "columns": ["tenant_id", "user_id", "outlet_id"],
           "nullsNotDistinct": true
         }
       },
@@ -3298,20 +3103,12 @@
       "uniqueConstraints": {
         "order_outlet_id_uq": {
           "name": "order_outlet_id_uq",
-          "columns": [
-            "tenant_id",
-            "outlet_id",
-            "id"
-          ],
+          "columns": ["tenant_id", "outlet_id", "id"],
           "nullsNotDistinct": false
         },
         "order_receipt_no_uq": {
           "name": "order_receipt_no_uq",
-          "columns": [
-            "tenant_id",
-            "outlet_id",
-            "receipt_no"
-          ],
+          "columns": ["tenant_id", "outlet_id", "receipt_no"],
           "nullsNotDistinct": false
         }
       },
@@ -3492,18 +3289,10 @@
         "order_line_order_fk": {
           "name": "order_line_order_fk",
           "tableFrom": "order_line",
-          "columnsFrom": [
-            "tenant_id",
-            "outlet_id",
-            "order_id"
-          ],
+          "columnsFrom": ["tenant_id", "outlet_id", "order_id"],
           "tableTo": "order",
           "schemaTo": "pos",
-          "columnsTo": [
-            "tenant_id",
-            "outlet_id",
-            "id"
-          ],
+          "columnsTo": ["tenant_id", "outlet_id", "id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -3512,11 +3301,7 @@
       "uniqueConstraints": {
         "order_line_no_uq": {
           "name": "order_line_no_uq",
-          "columns": [
-            "tenant_id",
-            "order_id",
-            "line_no"
-          ],
+          "columns": ["tenant_id", "order_id", "line_no"],
           "nullsNotDistinct": false
         }
       },
@@ -3652,20 +3437,12 @@
       "uniqueConstraints": {
         "outlet_payment_method_outlet_id_uq": {
           "name": "outlet_payment_method_outlet_id_uq",
-          "columns": [
-            "tenant_id",
-            "outlet_id",
-            "id"
-          ],
+          "columns": ["tenant_id", "outlet_id", "id"],
           "nullsNotDistinct": false
         },
         "outlet_payment_method_code_uq": {
           "name": "outlet_payment_method_code_uq",
-          "columns": [
-            "tenant_id",
-            "outlet_id",
-            "code"
-          ],
+          "columns": ["tenant_id", "outlet_id", "code"],
           "nullsNotDistinct": false
         }
       },
@@ -3783,10 +3560,7 @@
       "uniqueConstraints": {
         "outlet_tax_settings_outlet_uq": {
           "name": "outlet_tax_settings_outlet_uq",
-          "columns": [
-            "tenant_id",
-            "outlet_id"
-          ],
+          "columns": ["tenant_id", "outlet_id"],
           "nullsNotDistinct": false
         }
       },
@@ -3958,36 +3732,20 @@
         "payment_order_fk": {
           "name": "payment_order_fk",
           "tableFrom": "payment",
-          "columnsFrom": [
-            "tenant_id",
-            "outlet_id",
-            "order_id"
-          ],
+          "columnsFrom": ["tenant_id", "outlet_id", "order_id"],
           "tableTo": "order",
           "schemaTo": "pos",
-          "columnsTo": [
-            "tenant_id",
-            "outlet_id",
-            "id"
-          ],
+          "columnsTo": ["tenant_id", "outlet_id", "id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         },
         "payment_method_fk": {
           "name": "payment_method_fk",
           "tableFrom": "payment",
-          "columnsFrom": [
-            "tenant_id",
-            "outlet_id",
-            "payment_method_id"
-          ],
+          "columnsFrom": ["tenant_id", "outlet_id", "payment_method_id"],
           "tableTo": "outlet_payment_method",
           "schemaTo": "pos",
-          "columnsTo": [
-            "tenant_id",
-            "outlet_id",
-            "id"
-          ],
+          "columnsTo": ["tenant_id", "outlet_id", "id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -4072,20 +3830,12 @@
       "uniqueConstraints": {
         "business_day_outlet_id_uq": {
           "name": "business_day_outlet_id_uq",
-          "columns": [
-            "tenant_id",
-            "outlet_id",
-            "id"
-          ],
+          "columns": ["tenant_id", "outlet_id", "id"],
           "nullsNotDistinct": false
         },
         "business_day_outlet_date_uq": {
           "name": "business_day_outlet_date_uq",
-          "columns": [
-            "tenant_id",
-            "outlet_id",
-            "business_date"
-          ],
+          "columns": ["tenant_id", "outlet_id", "business_date"],
           "nullsNotDistinct": false
         }
       },
@@ -4171,10 +3921,7 @@
       "uniqueConstraints": {
         "outlet_shift_settings_outlet_uq": {
           "name": "outlet_shift_settings_outlet_uq",
-          "columns": [
-            "tenant_id",
-            "outlet_id"
-          ],
+          "columns": ["tenant_id", "outlet_id"],
           "nullsNotDistinct": false
         }
       },
@@ -4360,18 +4107,10 @@
         "shift_business_day_fk": {
           "name": "shift_business_day_fk",
           "tableFrom": "shift",
-          "columnsFrom": [
-            "tenant_id",
-            "outlet_id",
-            "business_day_id"
-          ],
+          "columnsFrom": ["tenant_id", "outlet_id", "business_day_id"],
           "tableTo": "business_day",
           "schemaTo": "shift",
-          "columnsTo": [
-            "tenant_id",
-            "outlet_id",
-            "id"
-          ],
+          "columnsTo": ["tenant_id", "outlet_id", "id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -4392,176 +4131,102 @@
     "platform.account_login_grant_kind": {
       "name": "account_login_grant_kind",
       "schema": "platform",
-      "values": [
-        "challenge",
-        "ticket"
-      ]
+      "values": ["challenge", "ticket"]
     },
     "platform.account_status": {
       "name": "account_status",
       "schema": "platform",
-      "values": [
-        "active",
-        "disabled"
-      ]
+      "values": ["active", "disabled"]
     },
     "platform.membership_status": {
       "name": "membership_status",
       "schema": "platform",
-      "values": [
-        "invited",
-        "active",
-        "revoked"
-      ]
+      "values": ["invited", "active", "revoked"]
     },
     "platform.audit_result": {
       "name": "audit_result",
       "schema": "platform",
-      "values": [
-        "ok",
-        "rejected"
-      ]
+      "values": ["ok", "rejected"]
     },
     "platform.processed_event_outcome": {
       "name": "processed_event_outcome",
       "schema": "platform",
-      "values": [
-        "done",
-        "skipped_module_inactive"
-      ]
+      "values": ["done", "skipped_module_inactive"]
     },
     "platform.idempotency_status": {
       "name": "idempotency_status",
       "schema": "platform",
-      "values": [
-        "in_progress",
-        "completed"
-      ]
+      "values": ["in_progress", "completed"]
     },
     "platform.subscription_status": {
       "name": "subscription_status",
       "schema": "platform",
-      "values": [
-        "trial",
-        "active",
-        "past_due",
-        "cancelled"
-      ]
+      "values": ["trial", "active", "past_due", "cancelled"]
     },
     "platform.tenant_status": {
       "name": "tenant_status",
       "schema": "platform",
-      "values": [
-        "trial",
-        "active",
-        "suspended",
-        "closed"
-      ]
+      "values": ["trial", "active", "suspended", "closed"]
     },
     "catalog.item_status": {
       "name": "item_status",
       "schema": "catalog",
-      "values": [
-        "active",
-        "archived"
-      ]
+      "values": ["active", "archived"]
     },
     "device.device_kind": {
       "name": "device_kind",
       "schema": "device",
-      "values": [
-        "pos",
-        "kds",
-        "print_station"
-      ]
+      "values": ["pos", "kds", "print_station"]
     },
     "device.device_platform": {
       "name": "device_platform",
       "schema": "device",
-      "values": [
-        "android",
-        "ipad"
-      ]
+      "values": ["android", "ipad"]
     },
     "device.device_status": {
       "name": "device_status",
       "schema": "device",
-      "values": [
-        "pending",
-        "active",
-        "revoked"
-      ]
+      "values": ["pending", "active", "revoked"]
     },
     "iam.auth_session_kind": {
       "name": "auth_session_kind",
       "schema": "iam",
-      "values": [
-        "backoffice",
-        "pos_pin"
-      ]
+      "values": ["backoffice", "pos_pin"]
     },
     "iam.auth_session_status": {
       "name": "auth_session_status",
       "schema": "iam",
-      "values": [
-        "active",
-        "rotated",
-        "revoked"
-      ]
+      "values": ["active", "rotated", "revoked"]
     },
     "iam.outlet_status": {
       "name": "outlet_status",
       "schema": "iam",
-      "values": [
-        "setup",
-        "active",
-        "temporarily_closed",
-        "closed"
-      ]
+      "values": ["setup", "active", "temporarily_closed", "closed"]
     },
     "iam.outlet_timezone": {
       "name": "outlet_timezone",
       "schema": "iam",
-      "values": [
-        "Asia/Jakarta",
-        "Asia/Makassar",
-        "Asia/Jayapura"
-      ]
+      "values": ["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"]
     },
     "iam.user_status": {
       "name": "user_status",
       "schema": "iam",
-      "values": [
-        "active",
-        "disabled"
-      ]
+      "values": ["active", "disabled"]
     },
     "pos.cash_rounding_mode": {
       "name": "cash_rounding_mode",
       "schema": "pos",
-      "values": [
-        "none",
-        "down"
-      ]
+      "values": ["none", "down"]
     },
     "pos.fulfillment_status": {
       "name": "fulfillment_status",
       "schema": "pos",
-      "values": [
-        "pending",
-        "ready",
-        "served"
-      ]
+      "values": ["pending", "ready", "served"]
     },
     "pos.order_channel": {
       "name": "order_channel",
       "schema": "pos",
-      "values": [
-        "pos",
-        "table",
-        "qr",
-        "aggregator"
-      ]
+      "values": ["pos", "table", "qr", "aggregator"]
     },
     "pos.order_flag": {
       "name": "order_flag",
@@ -4578,102 +4243,57 @@
     "pos.order_line_status": {
       "name": "order_line_status",
       "schema": "pos",
-      "values": [
-        "active",
-        "voided"
-      ]
+      "values": ["active", "voided"]
     },
     "pos.order_status": {
       "name": "order_status",
       "schema": "pos",
-      "values": [
-        "pending_acceptance",
-        "open",
-        "paid",
-        "rejected",
-        "voided"
-      ]
+      "values": ["pending_acceptance", "open", "paid", "rejected", "voided"]
     },
     "pos.payment_method_kind": {
       "name": "payment_method_kind",
       "schema": "pos",
-      "values": [
-        "cash",
-        "qris_static",
-        "edc",
-        "qris_dynamic",
-        "aggregator",
-        "transfer"
-      ]
+      "values": ["cash", "qris_static", "edc", "qris_dynamic", "aggregator", "transfer"]
     },
     "pos.payment_provider": {
       "name": "payment_provider",
       "schema": "pos",
-      "values": [
-        "manual",
-        "midtrans"
-      ]
+      "values": ["manual", "midtrans"]
     },
     "pos.payment_status": {
       "name": "payment_status",
       "schema": "pos",
-      "values": [
-        "pending",
-        "succeeded",
-        "failed",
-        "expired",
-        "cancelled"
-      ]
+      "values": ["pending", "succeeded", "failed", "expired", "cancelled"]
     },
     "pos.refund_status": {
       "name": "refund_status",
       "schema": "pos",
-      "values": [
-        "none",
-        "partial",
-        "full"
-      ]
+      "values": ["none", "partial", "full"]
     },
     "pos.sc_base": {
       "name": "sc_base",
       "schema": "pos",
-      "values": [
-        "after_discount",
-        "before_discount"
-      ]
+      "values": ["after_discount", "before_discount"]
     },
     "pos.service_type": {
       "name": "service_type",
       "schema": "pos",
-      "values": [
-        "dine_in",
-        "take_away",
-        "delivery"
-      ]
+      "values": ["dine_in", "take_away", "delivery"]
     },
     "shift.business_day_status": {
       "name": "business_day_status",
       "schema": "shift",
-      "values": [
-        "open",
-        "close_pending",
-        "closed"
-      ]
+      "values": ["open", "close_pending", "closed"]
     },
     "shift.shift_flag": {
       "name": "shift_flag",
       "schema": "shift",
-      "values": [
-        "shift_overlap"
-      ]
+      "values": ["shift_overlap"]
     },
     "shift.shift_status": {
       "name": "shift_status",
       "schema": "shift",
-      "values": [
-        "open",
-        "closed"
-      ]
+      "values": ["open", "closed"]
     }
   },
   "schemas": {

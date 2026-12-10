@@ -62,7 +62,10 @@ export class BackofficeLogin {
     const r = await this.authenticate(email, password, meta);
     if (!r) return { kind: 'failed' };
     if (r.mustChangePassword) {
-      return { kind: 'password_change_required', changeTicket: await this.ticket(r.account, r.ticketJti) };
+      return {
+        kind: 'password_change_required',
+        changeTicket: await this.ticket(r.account, r.ticketJti),
+      };
     }
     return this.complete(r.account, r.ticketJti);
   }
@@ -81,10 +84,13 @@ export class BackofficeLogin {
     if (!l.ok) {
       // Jumlah panggilan DB setara jalur sandi salah (lookup + argon2id + record): challenge acak → `bad_challenge`.
       await this.accounts.record(randomUUID(), await verify(await this.dummyHash, pw));
-      return this.fail(email, l.reason, meta);
+      this.fail(email, l.reason, meta);
+      return undefined;
     }
     const r = await this.accounts.record(l.challengeId, await verify(l.passwordHash, pw));
-    return r.ok ? r : this.fail(email, r.reason, meta);
+    if (r.ok) return r;
+    this.fail(email, r.reason, meta);
+    return undefined;
   }
 
   /** Akun terbukti tanpa sandi wajib diganti: 0/1/>1 keanggotaan → tanpa keanggotaan / sesi / pilih brand. */
@@ -157,10 +163,9 @@ export class BackofficeLogin {
     return { ...session, accessToken };
   }
 
-  private fail(email: string, reason: LoginFailReason, meta: RequestMeta): undefined {
+  private fail(email: string, reason: LoginFailReason, meta: RequestMeta): void {
     const emailHmac = createHmac('sha256', this.config.loginLogHmacKey).update(email).digest('hex');
     this.logger.warn(JSON.stringify({ event: 'auth.login_failed', ...meta, emailHmac, reason }));
-    return undefined;
   }
 }
 
