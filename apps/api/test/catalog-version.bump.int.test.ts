@@ -126,7 +126,9 @@ describe('CORE_CATALOG-003 AC4 (catalog-version.bump)', () => {
   });
 
   it('dua transaksi paralel diserialkan kunci catalog.write: masing-masing +1, tanpa bentrok snapshot', async () => {
-    await Promise.all([1, 2].map(() => asA((tx) => CoreCatalog.bumpVersionOnce(tx, 'modifier_change'))));
+    await Promise.all(
+      [1, 2].map(() => asA((tx) => CoreCatalog.bumpVersionOnce(tx, 'modifier_change'))),
+    );
     expect(await versions()).toEqual({ [I.outlet.A_SNP]: 9, [I.outlet.A_KMG]: 5, [THIRD]: 5 });
     const snp = (await snapshots()).filter((s) => s.outlet_id === I.outlet.A_SNP);
     expect(snp.map((s) => s.catalog_version)).toEqual([5, 6, 7, 8]);

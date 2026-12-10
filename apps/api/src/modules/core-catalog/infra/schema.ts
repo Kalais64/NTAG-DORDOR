@@ -140,7 +140,9 @@ export const modifierOption = catalogSchema.table(
     /** Kunci upsert impor CSV, unik per (tenant, grup). */
     code: text('code').notNull(),
     name: text('name').notNull(),
-    priceDelta: rupiah('price_delta').notNull().default(sql`0`),
+    priceDelta: rupiah('price_delta')
+      .notNull()
+      .default(sql`0`),
     isDefault: boolean('is_default').notNull().default(false),
     sortOrder: integer('sort_order').notNull().default(0),
     status: catalogStatus('status').notNull().default('active'),
@@ -157,7 +159,10 @@ export const modifierOption = catalogSchema.table(
     check('modifier_option_code_ck', sql`char_length(${t.code}) between 1 and 40`),
     check('modifier_option_name_ck', sql`char_length(${t.name}) between 1 and 80`),
     check('modifier_option_price_delta_ck', sql`${t.priceDelta} between 0 and 999999999999`),
-    check('modifier_option_archived_default_ck', sql`not (${t.status} = 'archived' and ${t.isDefault})`),
+    check(
+      'modifier_option_archived_default_ck',
+      sql`not (${t.status} = 'archived' and ${t.isDefault})`,
+    ),
   ],
 );
 

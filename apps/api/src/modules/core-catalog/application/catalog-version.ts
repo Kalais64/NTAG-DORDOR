@@ -20,7 +20,8 @@ import {
 } from '../infra/schema.js';
 
 const TENANT = sql`platform.current_tenant_id()`;
-const BUMPED = 'app.catalog_bumped';
+/** Transaksi yang sudah menaikkan versi (objek `tx` per transaksi `withTenant`; rollback = objek dibuang). */
+const bumped = new WeakSet<object>();
 
 /**
  * Kunci penulis katalog `catalog.write:<tenant>` (re-entrant dalam transaksi): setiap penulis katalog (ModifierWriter,
@@ -49,7 +50,10 @@ async function currentPrices(tx: Tx): Promise<PriceSnapshotPrices> {
       status: active(variant, product, category),
     })
     .from(variant)
-    .innerJoin(product, and(eq(product.tenantId, variant.tenantId), eq(product.id, variant.productId)))
+    .innerJoin(
+      product,
+      and(eq(product.tenantId, variant.tenantId), eq(product.id, variant.productId)),
+    )
     .innerJoin(
       category,
       and(eq(category.tenantId, product.tenantId), eq(category.id, product.categoryId)),
@@ -81,8 +85,7 @@ async function currentPrices(tx: Tx): Promise<PriceSnapshotPrices> {
  * tenant (semua status) naik +1, versi lama disalin ke `price_snapshot`, satu `CatalogChanged@1` per outlet.
  */
 export async function bumpVersionOnce(tx: Tx, reason: CatalogChangeReason): Promise<void> {
-  const flag = await tx.execute<{ v: string | null }>(sql`select current_setting(${BUMPED}, true) as v`);
-  if (flag.rows[0]?.v === '1') return;
+  if (bumped.has(tx)) return;
   await lockCatalogWrite(tx);
   const outletIds = await CoreIam.outletIdsOfTenant(tx);
   if (outletIds.length > 0) {
@@ -90,7 +93,7 @@ export async function bumpVersionOnce(tx: Tx, reason: CatalogChangeReason): Prom
       .insert(catalogVersion)
       .values(outletIds.map((outletId) => ({ tenantId: TENANT, outletId })))
       .onConflictDoNothing();
-    const bumped = await tx
+    const rows = await tx
       .update(catalogVersion)
       .set({ version: sql`${catalogVersion.version} + 1`, updatedAt: sql`now()` })
       .where(inArray(catalogVersion.outletId, outletIds))
@@ -99,7 +102,7 @@ export async function bumpVersionOnce(tx: Tx, reason: CatalogChangeReason): Prom
     await tx
       .insert(priceSnapshot)
       .values(
-        bumped.map((b) => ({
+        rows.map((b) => ({
           id: uuidv7(),
           tenantId: TENANT,
           outletId: b.outletId,
@@ -111,5 +114,5 @@ export async function bumpVersionOnce(tx: Tx, reason: CatalogChangeReason): Prom
     for (const outletId of outletIds)
       await outbox.add(tx, { ...CATALOG_CHANGED, payload: { outletId, reason } }, { outletId });
   }
-  await tx.execute(sql`select set_config(${BUMPED}, '1', true)`);
+  bumped.add(tx);
 }
