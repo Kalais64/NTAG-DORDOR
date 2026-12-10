@@ -83,6 +83,12 @@ async function currentPrices(tx: Tx): Promise<PriceSnapshotPrices> {
  * `CoreCatalog.bumpVersionOnce(tx, reason)`: satu-satunya jalur naik `catalog_version` (BR-02-11, ADR-003 #2),
  * dipanggil penulis katalog sebelum tulisan pertama. Sekali per transaksi (`reason` = panggilan pertama): semua outlet
  * tenant (semua status) naik +1, versi lama disalin ke `price_snapshot`, satu `CatalogChanged@1` per outlet.
+ *
+ * Penanda "sudah naik" = objek `tx` transaksi akar `withTenant`. Savepoint bersarang (`tx.transaction(...)`) memberi
+ * objek tx LAIN: memanggil fungsi ini di dalam savepoint lalu di tx akar akan menaikkan versi dua kali, dan rollback
+ * savepoint meninggalkan penanda pada objek yang sudah dibuang. Bila kelak penulis katalog memakai savepoint,
+ * panggil `bumpVersionOnce(rootTx)` di luar savepoint (atau pasang penanda ke tx akar) sebelum masuk savepoint.
+ * Snapshot append-only: bentrok UNIQUE(tenant, outlet, versi) = invarian rusak → galat, transaksi batal.
  */
 export async function bumpVersionOnce(tx: Tx, reason: CatalogChangeReason): Promise<void> {
   if (bumped.has(tx)) return;
@@ -99,18 +105,15 @@ export async function bumpVersionOnce(tx: Tx, reason: CatalogChangeReason): Prom
       .where(inArray(catalogVersion.outletId, outletIds))
       .returning({ outletId: catalogVersion.outletId, version: catalogVersion.version });
     const prices = z.encode(PriceSnapshotPricesSchema, await currentPrices(tx));
-    await tx
-      .insert(priceSnapshot)
-      .values(
-        rows.map((b) => ({
-          id: uuidv7(),
-          tenantId: TENANT,
-          outletId: b.outletId,
-          catalogVersion: b.version - 1,
-          prices,
-        })),
-      )
-      .onConflictDoNothing();
+    await tx.insert(priceSnapshot).values(
+      rows.map((b) => ({
+        id: uuidv7(),
+        tenantId: TENANT,
+        outletId: b.outletId,
+        catalogVersion: b.version - 1,
+        prices,
+      })),
+    );
     for (const outletId of outletIds)
       await outbox.add(tx, { ...CATALOG_CHANGED, payload: { outletId, reason } }, { outletId });
   }
