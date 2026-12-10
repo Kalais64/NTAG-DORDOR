@@ -88,7 +88,21 @@ describe('PLATFORM-005 · rotasi & pakai ulang (jam asli)', () => {
     );
     // Refresh token bukan Bearer; access token bukan refresh token.
     is401(await call('GET', '/pos/catalog', { auth: `Bearer ${r.json.refreshToken}` }));
-    assert.equal((await refresh(T.kota, r.json.accessToken)).status, 400);
+    // Access token sebagai refreshToken → 401 generik (seragam dengan penolakan sesi lain; putusan supervisor atas
+    // QA-I005-01 opsi A, setelah RefreshRequestSchema menerima JWT refresh backoffice) dan TIDAK mengubah baris sesi.
+    const sessionRows = () => [
+      q1('select count(*) from iam.auth_session'),
+      ...q(
+        `select t::text from iam.auth_session t where family_id = ${lit(row(r.json.refreshToken)[2])} order by id`,
+      ).map((x) => x[0]),
+    ];
+    const rowsBefore = sessionRows();
+    is401(await refresh(T.kota, r.json.accessToken));
+    assert.deepEqual(
+      sessionRows(),
+      rowsBefore,
+      'access token sebagai refresh tidak boleh mengubah sesi',
+    );
     assert.equal(
       q1(
         `select count(*) from iam.auth_session where refresh_token_hash in (${lit(s.refreshToken)}, ${lit(r.json.refreshToken)})`,
