@@ -11,7 +11,7 @@ lalu mengunggahnya kembali; saya melihat ringkasan perubahan dan semua galat per
 ## Aturan
 - **Izin** `catalog.manage` (bawaan Owner & Manager, didaftarkan core-catalog di registry izin CORE_IAM-002: entri baru
   `CORE_CATALOG_DEFAULT_PERMISSIONS` di `MODULE_DEFAULT_PERMISSIONS`), semua route ber-`@PermissionScope({scope:'tenant'})` (CORE_IAM-010):
-  hanya penugasan "semua outlet" (katalog milik tenant, BR-02-1). Impor diserialkan `pg_advisory_xact_lock('catalog.import:' + tenant)`.
+  hanya penugasan "semua outlet" (katalog milik tenant, BR-02-1). Impor diserialkan `pg_advisory_xact_lock` kunci `catalog.write:<tenant>` (kunci penulis katalog yang sama dengan CORE_CATALOG-003).
 - **Format (aturan sistem):** UTF-8 (+BOM saat ekspor), CRLF, RFC 4180; pemisah ekspor `,` atau `;` (`?delimiter=`; `;` untuk Excel berlokal
   Indonesia), impor mendeteksi `,`/`;` dari baris header. Header = kolom BR-02-13 (tanpa beda huruf besar/kecil, urutan bebas); kolom kurang/tak
   dikenal → 400 `CSV_HEADER_INVALID`. ≤1 MB dan ≤2.000 baris data → selebihnya 413 `CSV_TOO_LARGE`. **Injeksi formula** (OWASP): sel ekspor yang
@@ -24,7 +24,7 @@ lalu mengunggahnya kembali; saya melihat ringkasan perubahan dan semua galat per
   `requires_preparation`, `modifier_groups`) wajib sama di semua barisnya → `PRODUCT_FIELDS_MISMATCH`. Kategori baru dibuat dari namanya, tidak
   pernah dihapus. Tepat satu `is_default_variant` per produk di antara varian aktif (kosong → varian aktif pertama menurut `sort_order`; >1 →
   `DEFAULT_VARIANT_MULTIPLE`). Produk `archived` bila semua variannya `archived`. `modifier_groups` (kode dipisah `|`) harus grup aktif yang ada
-  → `GROUP_CODE_UNKNOWN`; tautan produk diganti sesuai daftar (urutan = urutan tampil). Varian/produk yang tidak ada di file **tidak disentuh**.
+  → `GROUP_CODE_UNKNOWN`; tautan produk diganti sesuai daftar (urutan = urutan tampil; grup yang dilepas → tautan `archived`, bukan dihapus). Varian/produk yang tidak ada di file **tidak disentuh**.
 - **Semantik `modifier.csv`** (satu baris per opsi; diimpor lebih dulu): kunci (`group_code`, `option_code`), kosong = baru (grup baru dikelompokkan
   menurut `group_name`); kolom grup sama di semua barisnya → `GROUP_FIELDS_MISMATCH`; BR-02-3 lewat `checkGroupRules` CORE_CATALOG-003
   (kode galatnya dipakai apa adanya: min ≤ maks, maks ≥1, `max_qty_per_option` 1–10 ≤ maks, default aktif ≤ maks, grup aktif dapat dipenuhi
@@ -38,7 +38,7 @@ lalu mengunggahnya kembali; saya melihat ringkasan perubahan dan semua galat per
   baris lazy di-upsert) dan menyalin harga efektif versi lama per outlet ke `catalog.price_snapshot` (varian + `options.priceDelta`, ERD
   `catalog.price_snapshot`; append-only, untuk hitung ulang order offline F1-OFF), sekali per transaksi walau `ModifierWriter` ikut dipanggil.
   Story ini tidak menulis `catalog_version`/`price_snapshot` sendiri; `CatalogChanged@1 {outletId, reason: 'csv_import'}` satu per outlet ikut
-  terbit dari jalur itu (reason pertama dalam transaksi; `reason` += `'csv_import'`). Kemudian upsert, audit ringkasan `catalog.import` (jenis file, hitungan, SHA-256 file)
+  terbit dari jalur itu (reason pertama dalam transaksi). Skema + entri registry `CatalogChanged@1` milik CORE_CATALOG-003; story ini hanya menambah `'csv_import'` pada enum `reason`. Kemudian upsert, audit ringkasan `catalog.import` (jenis file, hitungan, SHA-256 file)
   + satu audit per varian/opsi yang harga atau namanya berubah (`catalog.variant.update` / `catalog.modifier_option.update`, before/after;
   BR-02-4). Tanpa perubahan → 200 `unchanged`, tanpa versi/event/audit. Order lama tidak berubah (salinan nama/harga, BR-02-4).
 
@@ -57,7 +57,7 @@ lalu mengunggahnya kembali; saya melihat ringkasan perubahan dan semua galat per
 | `GET /catalog/export/{menu\|modifier}.csv?delimiter=comma\|semicolon` | — | 200 `text/csv; charset=utf-8` + `Content-Disposition` |
 | `POST /catalog/import/{menu\|modifier}?dryRun=true\|false` | body `text/csv` ≤1 MB | 200 `{ applied: boolean, summary: {created, updated, archived, unchanged} }` · 400 `CSV_HEADER_INVALID` · 403 · 413 `CSV_TOO_LARGE` · 422 `CSV_INVALID {errors}` |
 | Unit bersama | `MENU_CSV_COLUMNS`, `MODIFIER_CSV_COLUMNS`, `parseCsv(text) → {delimiter, rows}`, `toCsv(rows, delimiter)` (escape formula), `parseRupiahCell` | — |
-| Event | `CatalogChangedV1Schema { outletId, reason: 'csv_import' \| … }` |
+| Event | enum `CatalogChangedV1Schema.reason` += `'csv_import'` (skema & registry dari CORE_CATALOG-003) |
 
 ## Dampak data
 | Tabel | Baca / tulis | Level |
@@ -70,9 +70,9 @@ lalu mengunggahnya kembali; saya melihat ringkasan perubahan dan semua galat per
 ## Pembagian tugas
 | Peran | Tugas | Area file |
 |---|---|---|
-| BE · PR 1 (±340 baris non-test) | Parser/formatter CSV + sel Rupiah di contracts (±90), ekspor + impor `menu.csv` (validasi, upsert, panggil `bumpVersionOnce`, audit) (±200), facade baca `pricesAt` (±20), kontrak + izin + entri registry core-catalog (±30), test AC1, AC2, AC4 | `packages/contracts/src/catalog/`, `packages/contracts/src/events/` (`reason` += `'csv_import'`), `packages/contracts/src/iam/permission.ts`, `apps/api/src/modules/core-catalog/` (termasuk izin bawaannya), `apps/api/src/permission-registry.ts` + `apps/api/src/permission-registry.test.ts` (diserialkan: satu PR penambah izin per waktu) |
+| BE · PR 1 (±340 baris non-test) | Parser/formatter CSV + sel Rupiah di contracts (±90), ekspor + impor `menu.csv` (validasi, upsert, panggil `bumpVersionOnce`, audit) (±200), facade baca `pricesAt` (±20), kontrak + izin + entri registry core-catalog (±30), test AC1, AC2, AC4 | `packages/contracts/src/catalog/` (termasuk `events.ts`: `reason` += `'csv_import'`), `packages/contracts/src/iam/permission.ts`, `apps/api/src/modules/core-catalog/` (termasuk izin bawaannya), `apps/api/src/permission-registry.ts` + `apps/api/src/permission-registry.test.ts` (diserialkan: satu PR penambah izin per waktu) |
 | BE · PR 2 (±150 baris non-test) | Ekspor + impor `modifier.csv` lewat `checkGroupRules` + `ModifierWriter.apply` (CORE_CATALOG-003) + tautan dari `menu.csv`, pemetaan galat ke baris/kolom, test AC3 | `apps/api/src/modules/core-catalog/` |
-| FE · PR 3 (±200 baris non-test) | `/backoffice/catalog`: unduh, unggah, pratinjau galat, terapkan, MSW, smoke AC5 | `apps/staff/src/routes/backoffice/`, `apps/staff/src/features/catalog-csv/`, `apps/staff/src/mocks/` |
+| FE · PR 3 (±200 baris non-test) | `/backoffice/catalog`: unduh, unggah, pratinjau galat, terapkan, MSW (`mocks/handlers.ts` induk dibuat PR yang merge lebih dulu antara ini dan CORE_CATALOG-004; yang belakangan menambah entri), smoke AC5 | `apps/staff/src/routes/backoffice/`, `apps/staff/src/features/catalog-csv/`, `apps/staff/src/mocks/` |
 | QA | Injeksi formula, file besar/rusak (encoding, kutip tak tertutup), `sku` tenant lain, eskalasi Manager | `tests/security/` |
 
 **Di luar scope:** UI CRUD katalog, foto produk, harga per outlet lewat CSV (F4), resep, hapus permanen, impor `.xlsx`.
