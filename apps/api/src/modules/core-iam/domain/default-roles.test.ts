@@ -39,6 +39,8 @@ describe('buildPermissionRegistry (CORE_IAM-002 AC5 default-roles.registry)', ()
     expect(reg).toEqual([
       { role: 'owner', permission: 'iam.pin.unlock' },
       { role: 'manager', permission: 'iam.pin.unlock' },
+      { role: 'owner', permission: 'iam.outlet.settings.view' },
+      { role: 'manager', permission: 'iam.outlet.settings.view' },
       { role: 'owner', permission: 'shift.open' },
       { role: 'kasir', permission: 'shift.open' },
     ]);
