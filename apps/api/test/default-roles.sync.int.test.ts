@@ -64,7 +64,7 @@ describe('default-roles.sync (PLATFORM-004 AC6, CORE_IAM-002 AC5)', () => {
     ]);
     expect(await perms(A.tenant, 'manager')).toContain('iam.pin.unlock');
     const before = await bookRows(A.tenant);
-    expect(before).toBe(15); // owner 6, manager 5, kasir 3, pelayan 1
+    expect(before).toBe(16); // owner 7, manager 5, kasir 3, pelayan 1
 
     // Operator mencabut pos.payment.cash dari Kasir dan iam.pin.unlock dari Manager (CLI teraudit, disimulasikan).
     await revoke('kasir', 'pos.payment.cash');

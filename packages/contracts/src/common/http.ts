@@ -60,6 +60,13 @@ export const ERROR_STATUS = {
    */
   OUTLET_NOT_READY: 409,
   IDEMPOTENCY_IN_PROGRESS: 409,
+  /** Zona waktu outlet hanya bisa diubah selama outlet `setup` (CORE_IAM-009; nomor nota & tanggal usaha bergantung). */
+  OUTLET_NOT_IN_SETUP: 409,
+  /**
+   * Jam tutup hari baru berlaku < 3 hari lalu (jendela sinkron offline, CORE_IAM-009); `details.availableFrom` = tanggal
+   * usaha pertama perubahan berikutnya boleh diajukan.
+   */
+  DAY_CUTOFF_RECENTLY_CHANGED: 409,
   VARIANT_NOT_FOUND: 422,
   INSUFFICIENT_TENDER: 422,
   PAYMENT_METHOD_INACTIVE: 422,
@@ -88,6 +95,7 @@ const DETAIL_CODES = [
   'RATE_LIMITED',
   'PASSWORD_CHANGE_REQUIRED',
   'SHIFT_ALREADY_OPEN',
+  'DAY_CUTOFF_RECENTLY_CHANGED',
   'VARIANT_NOT_FOUND',
   'INSUFFICIENT_TENDER',
   'PAYMENT_METHOD_INACTIVE',
@@ -111,6 +119,7 @@ export const ApiErrorSchema = z.discriminatedUnion('code', [
   err('RATE_LIMITED', z.object({ retryAt: TimestampSchema })),
   err('PASSWORD_CHANGE_REQUIRED', z.object({ changeTicket: z.jwt() })),
   err('SHIFT_ALREADY_OPEN', z.object({ shiftId: z.uuid() })),
+  err('DAY_CUTOFF_RECENTLY_CHANGED', z.object({ availableFrom: BusinessDateSchema })),
   err('VARIANT_NOT_FOUND', z.object({ variantIds: z.array(z.uuid()).min(1) })),
   /** `payable` = total yang ditagih setelah pembulatan tunai (CORE_POS-002); UI menampilkan kekurangannya. */
   err('INSUFFICIENT_TENDER', z.object({ payable: RupiahCodec })),

@@ -72,6 +72,7 @@ describe('cli roles:sync (CORE_IAM-002)', () => {
       added: [
         { role: 'owner', permission: 'iam.pin.unlock' },
         { role: 'owner', permission: 'iam.outlet.settings.view' },
+        { role: 'owner', permission: 'iam.outlet.manage' },
         { role: 'manager', permission: 'iam.pin.unlock' },
         { role: 'manager', permission: 'iam.outlet.settings.view' },
       ],
@@ -79,6 +80,7 @@ describe('cli roles:sync (CORE_IAM-002)', () => {
     expect((await granted(kopc)).filter((x) => !before.includes(x))).toEqual([
       'manager:iam.outlet.settings.view',
       'manager:iam.pin.unlock',
+      'owner:iam.outlet.manage',
       'owner:iam.outlet.settings.view',
       'owner:iam.pin.unlock',
     ]);
@@ -122,7 +124,7 @@ describe('cli roles:sync (CORE_IAM-002)', () => {
       {
         async sync(tx, input) {
           const added = await real.sync(tx, input);
-          expect(added).toHaveLength(4);
+          expect(added).toHaveLength(5);
           throw new Error('gagal setelah audit');
         },
       },

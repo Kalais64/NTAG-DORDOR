@@ -66,7 +66,7 @@ describe('tenant-context.nil (AC6)', () => {
 });
 
 describe('outlet-clock.facade (AC6)', () => {
-  it('--timezone Asia/Makassar --day-cutoff 05:00 → CoreIam.outletClock = {Asia/Makassar, 05:00}', async () => {
+  it('--timezone Asia/Makassar --day-cutoff 05:00 → CoreIam.outletClock = {Asia/Makassar, 05:00, tanggal usaha}', async () => {
     const t = await makeTenant(admin, 'KOPM');
     const r = await outletCli(h, {
       ...outletArgs('KOPM', 'MKS'),
@@ -77,10 +77,19 @@ describe('outlet-clock.facade (AC6)', () => {
     });
     expect(r.exit).toBe(0);
     const outletId = String(r.result?.outletId);
-    const clock = await h.tenantDb.withTenant(forSeed(t), (tx) =>
-      CoreIam.outletClock(tx, outletId),
-    );
-    expect(clock).toEqual({ timezone: 'Asia/Makassar', dayCutoff: '05:00' });
+    // 04:59 WITA 8 Des → masih hari usaha 7 Des; 05:00 → 8 Des (CORE_IAM-009: facade menerima instan).
+    const clock = (at: string) =>
+      h.tenantDb.withTenant(forSeed(t), (tx) => CoreIam.outletClock(tx, outletId, new Date(at)));
+    expect(await clock('2026-12-07T20:59:00Z')).toEqual({
+      timezone: 'Asia/Makassar',
+      businessDate: '2026-12-07',
+      cutoff: '05:00',
+    });
+    expect(await clock('2026-12-07T21:00:00Z')).toEqual({
+      timezone: 'Asia/Makassar',
+      businessDate: '2026-12-08',
+      cutoff: '05:00',
+    });
   });
 });
 

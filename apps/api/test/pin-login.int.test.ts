@@ -354,22 +354,28 @@ describe('AC4 pin-login.tenant-outlet-isolation + outlet-clock.facade', () => {
   });
 
   it('CoreIam.outletClock: B·SNP di withTenant(A) → OUTLET_NOT_FOUND; B → Makassar 04:00; A·SNP → Jakarta 05:00', async () => {
+    // CORE_IAM-009: facade menerima instan `at` dan mengembalikan tanggal usaha + jam tutup yang berlaku.
+    const at = new Date('2026-12-07T20:30:00Z'); // 04:30 WITA / 03:30 WIB 8 Des → keduanya sebelum jam tutup
     await expect(
-      h.tenantDb.withTenant(forSeed(I.tenant.A), (tx) => CoreIam.outletClock(tx, I.outlet.B_SNP)),
+      h.tenantDb.withTenant(forSeed(I.tenant.A), (tx) =>
+        CoreIam.outletClock(tx, I.outlet.B_SNP, at),
+      ),
     ).rejects.toMatchObject({ code: 'OUTLET_NOT_FOUND' });
     await expect(
-      h.tenantDb.withTenant(forSeed(I.tenant.A), (tx) => CoreIam.outletClock(tx, I.outlet.B_SNP)),
+      h.tenantDb.withTenant(forSeed(I.tenant.A), (tx) =>
+        CoreIam.outletClock(tx, I.outlet.B_SNP, at),
+      ),
     ).rejects.toBeInstanceOf(OutletNotFoundError);
     expect(
       await h.tenantDb.withTenant(forSeed(I.tenant.B), (tx) =>
-        CoreIam.outletClock(tx, I.outlet.B_SNP),
+        CoreIam.outletClock(tx, I.outlet.B_SNP, at),
       ),
-    ).toEqual({ timezone: 'Asia/Makassar', dayCutoff: '04:00' });
+    ).toEqual({ timezone: 'Asia/Makassar', businessDate: '2026-12-08', cutoff: '04:00' });
     expect(
       await h.tenantDb.withTenant(forSeed(I.tenant.A), (tx) =>
-        CoreIam.outletClock(tx, I.outlet.A_SNP),
+        CoreIam.outletClock(tx, I.outlet.A_SNP, at),
       ),
-    ).toEqual({ timezone: 'Asia/Jakarta', dayCutoff: '05:00' });
+    ).toEqual({ timezone: 'Asia/Jakarta', businessDate: '2026-12-07', cutoff: '05:00' });
     expect(E1_TENANTS.B.outlets[0]?.code).toBe('SNP');
   });
 });

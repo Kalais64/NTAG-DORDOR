@@ -120,6 +120,7 @@ describe('katalog action', () => {
       'auth.pin_unlocked', // CORE_IAM-002
       'auth.refresh_reuse',
       'auth.session_revoked',
+      'iam.outlet.update', // CORE_IAM-009
       'iam.role_defaults_synced', // CORE_IAM-002 roles:sync
       'module.disable', // PLATFORM-010 module:disable
       'module.enable', // PLATFORM-010 module:enable
@@ -142,6 +143,13 @@ describe('katalog action', () => {
     // CORE_SHIFT-002: ubah setelan kas wajib before/after, ditulis role app.
     expect(auditActionSpec('shift.settings.update')).toMatchObject({
       writer: 'app',
+      requiresBefore: true,
+      requiresAfter: true,
+    });
+    // CORE_IAM-009: ubah profil outlet wajib before/after, ditulis role app.
+    expect(auditActionSpec('iam.outlet.update')).toMatchObject({
+      writer: 'app',
+      entityType: 'iam.outlet',
       requiresBefore: true,
       requiresAfter: true,
     });
