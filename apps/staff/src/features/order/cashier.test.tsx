@@ -3,8 +3,10 @@ import { ShiftSchema } from '@seduhin/contracts';
 import { E1_IDS } from '@seduhin/contracts/fixtures/e1';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { mockServer } from '../../../mocks/node';
 import { loginAs, renderApp } from '../../../test/harness';
 import { api, bearerAuth } from '../../lib/api';
 import { uuidv7 } from '../../lib/uuidv7';
@@ -103,5 +105,26 @@ describe('layar kasir [CORE_POS-003 AC1-AC2]', () => {
       const details = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
       expect(details && within(details).getByText('PB1 10%')).toBeTruthy();
     });
+  });
+
+  it('CORE_POS-004: katalog 409 OUTLET_NOT_READY → pesan hubungi Owner, bukan galat koneksi', async () => {
+    await loginAs('A_SNP_K1', E1_IDS.user.Sari, '111111');
+    await api('/shifts/open', {
+      method: 'POST',
+      auth: bearerAuth(),
+      body: { id: uuidv7() },
+      schema: ShiftSchema,
+    });
+    mockServer.use(
+      http.get('/api/pos/catalog', () =>
+        HttpResponse.json({ code: 'OUTLET_NOT_READY', message: 'x' }, { status: 409 }),
+      ),
+    );
+    renderApp('/pos');
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Outlet belum siap dipakai. Hubungi Owner untuk menyelesaikan pengaturan outlet.',
+    );
+    expect(screen.queryByText(/Periksa koneksi/)).toBeNull();
   });
 });

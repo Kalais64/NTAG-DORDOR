@@ -148,6 +148,25 @@ describe('bayar tunai [CORE_POS-003]', () => {
     expect(mockOrderCount()).toBe(0);
   });
 
+  it('CORE_POS-004: 409 OUTLET_NOT_READY → ditolak pasti (bukan antrean/coba lagi), pesan hubungi Owner', async () => {
+    mockServer.use(
+      http.post(
+        '/api/pos/orders',
+        () => HttpResponse.json({ code: 'OUTLET_NOT_READY', message: 'x' }, { status: 409 }),
+        { once: true },
+      ),
+    );
+    const keys = recordKeys(); // didaftarkan terakhir → dijalankan pertama
+    const e = await payCash().catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(ApiFailure);
+    expect(payErrorText(e)).toBe(
+      'Outlet belum siap dipakai. Hubungi Owner untuk menyelesaikan pengaturan outlet.',
+    );
+    expect(cartStore.get().pending?.state).toBe('rejected');
+    expect(keys).toHaveLength(1);
+    expect(mockOrderCount()).toBe(0);
+  });
+
   it('PLATFORM-005: token habis → refresh diam-diam, bayar diulang sekali dengan kunci yang sama', async () => {
     const keys = recordKeys();
     expireMockSessions();
