@@ -1,6 +1,6 @@
 # CORE_IAM-007 — Staf: tambah/ubah/nonaktifkan, 5 peran bawaan, penugasan outlet, atur/reset PIN
 **Modul:** CORE_IAM · **BP:** BP-01.S5; BR-01-2 (aktivasi outlet, G1-8), BR-01-5, BR-01-6, BR-01-9 · **Backlog:** G1-6 (+ AC G1-8)
-· **Estimasi:** ≤1 hari agen · **Status:** Draft (re-review)
+· **Estimasi:** ≤1 hari agen · **Status:** Ready
 **Dependensi:** CORE_IAM-010 (`@PermissionScope({scope:'any_outlet'})`, facade `CoreIam.permittedOutlets`), CORE_IAM-005 (sesi backoffice), CORE_IAM-003 (merge paling lambat bersama story ini), CORE_IAM-002 (kolom PIN, registry izin),
 PLATFORM-011 (audit) · **Dibutuhkan oleh:** G1-3 (aktivasi outlet memakai evaluator yang sama), onboarding pilot
 **Konteks (≤5):** `CLAUDE.md`, `BP-01`, `ERD.md` §3–5, `CORE_IAM-002.md`, `CORE_IAM-003.md`.

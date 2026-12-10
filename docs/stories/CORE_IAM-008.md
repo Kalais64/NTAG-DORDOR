@@ -1,6 +1,6 @@
 # CORE_IAM-008 — Reset kata sandi oleh operator (CLI `account:reset-password --tenant-code`)
 **Modul:** lapisan platform (`platform/provisioning`, `platform/account`) + CORE_IAM (cabut sesi) · **BP:** BP-01.S5, BP-01.S8; BR-01-9
-· **Backlog:** G1-9 · **Estimasi:** ≤0,5 hari agen · **Status:** Draft (re-review)
+· **Backlog:** G1-9 · **Estimasi:** ≤0,5 hari agen · **Status:** Ready
 **Dependensi:** CORE_IAM-004 (resolver `--tenant-code`, `forOperator`, lock `platform-cli`), CORE_IAM-005 (`token_version`, sesi backoffice),
 CORE_IAM-006 (ganti sandi wajib; **merge sesudah CORE_IAM-006 BE**: area `platform/account/` + migrasi fungsi `sys_fn` sama, seri), PLATFORM-004 (generator sandi sementara) · **Dibutuhkan oleh:** onboarding/pemulihan pilot (CORE_IAM-002: Owner
 terblokir PIN dan lupa sandi)

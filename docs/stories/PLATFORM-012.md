@@ -1,6 +1,6 @@
 # PLATFORM-012 — Job pembersihan sesi kedaluwarsa (`iam.auth_session`) dan grant login (`platform.account_login_grant`)
 **Modul:** lapisan platform (`platform/jobs`) + CORE_IAM (`iam.auth_session`) · **BP:** BP-03.S1, BP-01.S5 (pemeliharaan) · **Backlog:** F1-PLT-8
-(P3, selama pilot) · **Estimasi:** ≤0,5 hari agen · **Status:** Draft (re-review)
+(P3, selama pilot) · **Estimasi:** ≤0,5 hari agen · **Status:** Ready
 **Dependensi:** PLATFORM-007 (worker `app`, penjadwal `sys_boss`, ADR-001 Amandemen 1),
 PLATFORM-005 (`auth_session`), CORE_IAM-005 (`account_login_grant`), PLATFORM-011 (audit) · **Dibutuhkan oleh:** operasi pilot (tabel tidak tumbuh tanpa batas)
 **Konteks (≤5):** `CLAUDE.md`, `adr/0001-outbox-relay-event-rules.md` (Amandemen 1), `adr/0002-security-definer-functions.md` (Adendum 3 B5d), `ERD.md` §4, `PLATFORM-005.md`.

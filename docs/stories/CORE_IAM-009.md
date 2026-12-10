@@ -1,6 +1,6 @@
 # CORE_IAM-009 — Profil outlet & teks struk, jam tutup hari berlaku hari usaha berikutnya
 **Modul:** CORE_IAM · **BP:** BP-01.S3, BP-09.S1/S2; BR-01-8, BR-09-1, BR-09-2 · **Backlog:** G1-5c (dari G1-5b, dipecah 8 Des)
-· **Estimasi:** ≤0,5 hari agen · **Status:** Draft (re-review)
+· **Estimasi:** ≤0,5 hari agen · **Status:** Ready
 **Dependensi:** CORE_IAM-010 (`@PermissionScope({scope:'outlet'})`, izin baca `iam.outlet.settings.view`), CORE_POS-005 (kerangka halaman
 setelan), CORE_IAM-005, CORE_IAM-002 (registry izin), PLATFORM-011 · **Dibutuhkan oleh:**
 onboarding pilot (nama, NPWPD, teks struk), G1-10 (header/footer struk), job tutup hari BR-09-2
@@ -27,7 +27,8 @@ hari usaha yang sedang berjalan.
   `outletClock` (`pin-login.int.test.ts`, `create-outlet.int.test.ts`, `open-shift.test.ts`) dipindah ke bentuk baru dengan assertion zona +
   jam tetap ada, ditambah `businessDate`.
 - **Konsolidasi (tanpa pemindahan malas):** PATCH apa pun memindahkan `day_cutoff_next` ke `day_cutoff` dan mengosongkan pasangan itu bila
-  `day_cutoff_next_from ≤ businessDate(now) − 3` (lewat jendela offline maks 72 jam, `auth.offline_pin_window_hours`, jadi instan yang masih bisa
+  `day_cutoff_next_from ≤ businessDate(now) − 3` (lewat jendela offline maks 72 jam, `auth.offline_pin_window_hours`; angka 3 hari diturunkan di
+  kode dari konstanta batas atas rentang setelan itu di `packages/contracts` — `ceil(maks jam / 24)` — bukan literal; jadi instan yang masih bisa
   disinkron tetap dihitung tepat); tidak mengubah hasil `outletClock` untuk instan sesudahnya, tanpa audit tersendiri. PATCH `dayCutoff` saat
   peralihan terakhir sudah berlaku tetapi belum lewat 3 hari → 409 `DAY_CUTOFF_RECENTLY_CHANGED {availableFrom}`. Hari usaha yang sedang
   berjalan dan `business_day` yang sudah dibuka tidak bergeser; tanggal usaha yang sudah tersimpan tidak dihitung ulang.

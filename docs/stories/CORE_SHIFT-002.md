@@ -1,6 +1,6 @@
 # CORE_SHIFT-002 — Setelan shift & kas outlet (kas awal, toleransi selisih, batas kas keluar, hitung buta, jeda tutup hari)
 **Modul:** CORE_SHIFT · **BP:** BP-01.S3, BP-03.S2/S4/S7, BP-09.S2; BR-01-8, BR-03-3, BR-03-5, BR-03-6, BR-03-7, BR-09-2 · **Backlog:** G1-5d
-(dari G1-5b, dipecah 8 Des) · **Estimasi:** ≤0,5 hari agen · **Status:** Draft (re-review)
+(dari G1-5b, dipecah 8 Des) · **Estimasi:** ≤0,5 hari agen · **Status:** Ready
 **Dependensi:** CORE_IAM-010 (`@PermissionScope({scope:'outlet'})`, izin baca `iam.outlet.settings.view`), CORE_SHIFT-001, CORE_POS-004 (baris bawaan `outlet_shift_settings`), CORE_POS-005 (kerangka halaman), CORE_IAM-005,
 CORE_IAM-002 (registry izin), PLATFORM-011 · **Dibutuhkan oleh:** F1-SH (kas keluar, tutup shift), job tutup hari BR-09-2
 **Konteks (≤5):** `CLAUDE.md`, `BP-03`, `ERD.md` §4–5, `CORE_SHIFT-001.md`, `CORE_POS-005.md`.

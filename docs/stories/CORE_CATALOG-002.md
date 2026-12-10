@@ -1,6 +1,6 @@
 # CORE_CATALOG-002 — Katalog lewat CSV: ekspor → edit → impor (`modifier.csv` lalu `menu.csv`, upsert per kunci, tanpa hapus)
 **Modul:** CORE_CATALOG · **BP:** BP-02.S1–S3, S7; BR-02-1..5, BR-02-11, BR-02-13, BR-01-8 · **Backlog:** G1-7 (U1, F3) · **Estimasi:** ≤1 hari agen
-· **Status:** Draft (re-review)
+· **Status:** Ready (menunggu CORE_CATALOG-003 #62)
 **Dependensi:** CORE_CATALOG-003 (F1-CAT-1: tabel modifier + use case `ModifierWriter` + `checkGroupRules`, BR-02-3), CORE_IAM-005 (sesi backoffice), PLATFORM-006 (`outbox.add`), PLATFORM-011 (audit),
 CORE_IAM-002 (registry izin), CORE_IAM-010 (`@PermissionScope({scope:'tenant'})`) · **Dibutuhkan oleh:** onboarding pilot (menu kafe dimuat sebelum go-live)
 **Konteks (≤5):** `CLAUDE.md`, `BP-02` (BR-02-13), `ERD.md` §3–5, `CORE_CATALOG-001.md`, `E1-seed.md`.

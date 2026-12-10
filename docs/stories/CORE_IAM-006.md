@@ -1,6 +1,6 @@
 # CORE_IAM-006 — Ganti kata sandi (wajib saat sandi sementara + sukarela) dan kebijakan kata sandi
 **Modul:** CORE_IAM + lapisan platform (`platform/account`) · **BP:** BP-01.S1, BP-01.S5; BR-01-9 · **Backlog:** G1-2 (bagian 2/2)
-· **Estimasi:** ≤0,5 hari agen · **Status:** Draft (re-review)
+· **Estimasi:** ≤0,5 hari agen · **Status:** Ready
 **Dependensi:** CORE_IAM-005 (tiket ganti sandi, fungsi `account_*`, sesi backoffice) · **Dibutuhkan oleh:** onboarding pilot (Owner dari
 PLATFORM-004 menerima sandi sementara), CORE_IAM-008
 **Konteks (≤5):** `CLAUDE.md`, `BP-01` (BR-01-9), `ERD.md` §4–5, `CORE_IAM-005.md`, `PLATFORM-004.md`.

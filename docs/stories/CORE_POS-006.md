@@ -1,6 +1,6 @@
 # CORE_POS-006 — Setelan metode bayar outlet (aktif, wajib referensi, label)
 **Modul:** CORE_POS · **BP:** BP-01.S3, BP-01.S7; BR-01-8, BR-04-7 · **Backlog:** G1-5b (B7; dipecah 8 Des per modul pemilik: profil &
-struk → CORE_IAM-009, shift → CORE_SHIFT-002, `autoPrint` → G1-10) · **Estimasi:** ≤0,5 hari agen · **Status:** Draft (re-review)
+struk → CORE_IAM-009, shift → CORE_SHIFT-002, `autoPrint` → G1-10) · **Estimasi:** ≤0,5 hari agen · **Status:** Ready
 **Dependensi:** CORE_IAM-010 (`@PermissionScope({scope:'outlet'})`, izin baca `iam.outlet.settings.view`), CORE_POS-005 (kerangka halaman setelan), CORE_POS-004 (baris bawaan), CORE_IAM-005, CORE_IAM-002 (registry izin), PLATFORM-011
 · **Dibutuhkan oleh:** onboarding pilot (Owner meninjau metode bayar sekali), F1-POS QRIS statis/EDC
 **Konteks (≤5):** `CLAUDE.md`, `BP-01`, `ERD.md` §4–5, `CORE_POS-005.md`, `CORE_POS-004.md`.

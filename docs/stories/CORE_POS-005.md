@@ -1,5 +1,5 @@
 # CORE_POS-005 — Form setelan pajak & service charge outlet (satu form, berlaku untuk order baru)
-**Modul:** CORE_POS · **BP:** BP-01.S3; BR-01-7, BR-01-8, BR-04-3/4/16 · **Backlog:** G1-5 (U4) · **Estimasi:** ≤1 hari agen · **Status:** Draft (re-review)
+**Modul:** CORE_POS · **BP:** BP-01.S3; BR-01-7, BR-01-8, BR-04-3/4/16 · **Backlog:** G1-5 (U4) · **Estimasi:** ≤1 hari agen · **Status:** Ready
 **Dependensi:** CORE_IAM-010 (`@PermissionScope({scope:'outlet'})`, izin baca `iam.outlet.settings.view`), CORE_IAM-005 (sesi backoffice, `/bo/me`), CORE_POS-004 (baris setelan bawaan), PLATFORM-006 (`outbox.add`), PLATFORM-011 (audit),
 CORE_IAM-002 (registry izin), CORE_POS-001 (`OutletTaxSettingsSchema`, `computeOrderTotals`) · **Dibutuhkan oleh:** CORE_POS-006, CORE_IAM-009, CORE_SHIFT-002 (halaman setelan yang sama), F1-OFF (snapshot `tax.version`, riwayat pajak)
 **Konteks (≤5):** `CLAUDE.md`, `BP-01` (BR-01-7/8), `ERD.md` §4–5, `CORE_POS-001.md`, `CORE_IAM-005.md`.
