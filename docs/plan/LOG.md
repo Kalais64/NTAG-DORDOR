@@ -109,6 +109,8 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-09 | chore/ai-team-planning | 5b85009 (#60) · 081f44d (#61) | frontend (akun2) | CORE_IAM-005 FE: klien sesi backoffice + MSW; halaman login, pilih brand (loginTicket), shell backoffice; LOGIN_FAILED/NOT_A_MEMBER | merged |
 | 2026-12-09 | chore/ai-team-planning | 18b41bf (#56) | PM + orchestrator | Gantt disinkronkan dengan LOG (37 done), E2 dipangkas, W1.4 modifier aktif (Sahabat) | merged |
 | 2026-12-09 | chore/ai-team-planning | c622f34 (#57) | backend (+ review akun2) | PLATFORM-010: CLI module:enable/disable/list, penulis tunggal outlet_module, audit + event OutletModuleEnabled/Disabled@1, tanpa migrasi | merged |
+| 2026-12-10 | chore/ai-team-planning | 88dff30 (#64) | backend (akun2) | CORE_IAM-010: izin per outlet route backoffice (PermissionPort/OutletResolverPort, @PermissionScope, pemindai rute fail-closed); 417 baris non-test diterima spv; unit 183, integrasi 393 | merged |
+| 2026-12-10 | chore/ai-team-planning | b904398 (#65) | BA + spv (akun2) | Perbaikan DoR 9 story → Ready (IAM-006/007/008/009, POS-005/006, SHIFT-002, PLATFORM-012; CATALOG-002 menunggu #62); izin baca iam.outlet.settings.view | merged |
 | 2026-12-09 | docs/gantt-sync-1209 | (PR draft) | PM | Gantt disinkronkan dengan LOG: platform done, G1-2a/G1-4/F1-IAM-1 aktif, E2 dipangkas (putusan orchestrator), W1.4 modifier aktif (Sahabat) | draft |
 | 2026-12-08 | docs/pm-followups-1208 | (PR draft) | adr, backlog | ADR-002 Ad.3 7c nama env LOGIN_LOG_HMAC_KEY; gerbang PLATFORM-009 AC4; tindak lanjut; retensi Fase 2 | draft |
 

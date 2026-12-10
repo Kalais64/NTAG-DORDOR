@@ -4,10 +4,10 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-09 18:14',
+  updated: '2026-12-10 08:44',
   // Checkpoint terakhir yang SELESAI (merge ke chore) + yang sedang dikerjakan — dibaca di header Gantt.
-  lastStep: '9 Des: login backoffice BE+FE selesai (#46/#49/#50/#60/#61), blokir & buka kunci PIN (#58/#59), setelan default outlet (#55), aktif/nonaktif modul per outlet lewat CLI (#57), Gantt disinkronkan (#56), modifier prototipe dari Sahabat',
-  nextSteps: 'Izin per outlet backoffice (CORE_IAM-010); perbaikan 9 story setelan/staf/sandi lalu dibangun paralel; tindak lanjut PIN (hierarki buka kunci, tampilan kasir, uji keamanan); story modifier CORE_CATALOG-003/004; uji keamanan login backoffice',
+  lastStep: '10 Des pagi: izin per outlet backoffice (CORE_IAM-010, #64) dan perbaikan 9 story jadi Ready (#65); 9 Des: login backoffice BE+FE, blokir/buka kunci PIN, setelan default outlet, aktif/nonaktif modul per outlet',
+  nextSteps: 'Bangun paralel story Ready: ganti sandi → reset sandi → staf; form pajak → metode bayar; setelan shift → profil outlet; story modifier (#62) → katalog CSV; tindak lanjut PIN (#63); uji keamanan login backoffice',
   start: '2026-12-01',
   weeks: 40,
 
@@ -100,7 +100,7 @@ window.SEDUHIN_GANTT = {
             { name: 'G1-2a Login backoffice, pilih tenant, kunci akun', owner: 'Backend + Frontend', planW: [3, 3], actual: ['2026-12-08', null], status: 'done', progress: 100, stories: ['CORE_IAM-005'], note: 'BE #46/#49/#50 (migrasi 0024/0025, /auth/login + select-tenant, AuthGuard kind + /bo/me) dan FE #60 (klien sesi + MSW, 5b85009) / #61 (login + pilih brand + shell, 081f44d) merged 9 Des; uji keamanan QA CORE_IAM-005 menyusul' },
             { name: 'G1-2b Ganti kata sandi wajib + sukarela', owner: 'Backend + Frontend', planW: [3, 3], status: 'todo', progress: 0, stories: ['CORE_IAM-006'], note: 'Setelah G1-2a' },
             { name: 'G1-6 Staf + 5 peran bawaan BR-01-6 + PIN', owner: 'Backend + Frontend', planW: [3, 4], status: 'todo', progress: 0, note: 'U2: editor peran ditunda; izin lewat CLI operator' },
-            { name: 'G1-5a Izin per outlet untuk backoffice (prasyarat G1-5)', owner: 'Backend + Frontend', planW: [4, 4], status: 'todo', progress: 0, stories: ['CORE_IAM-010'], note: 'Story Draft (#54); ADR-002 Ad. 3 Am. 1: sampai ada, route backoffice berizin 403' },
+            { name: 'G1-5a Izin per outlet untuk backoffice (prasyarat G1-5)', owner: 'Backend + Frontend', planW: [4, 4], actual: ['2026-12-10', '2026-12-10'], status: 'done', progress: 100, stories: ['CORE_IAM-010'], note: 'CORE_IAM-010 merged #64 (88dff30): guard @RequiresPermission + @PermissionScope lewat PermissionPort/OutletResolverPort, pemindai rute, unit 183 + integrasi 393. Sisa kecil: tampilan izin FE (AC6), /bo/me tenantPermissions, uji QA manipulasi outletId' },
             { name: 'G1-5 Form setelan pajak (satu form semua field)', owner: 'Backend + Frontend', planW: [4, 4], status: 'todo', progress: 0, note: 'U4' },
             { name: 'G1-7 Katalog CSV ekspor → edit → impor (upsert per sku)', owner: 'Backend', planW: [4, 4], status: 'todo', progress: 0, note: 'U1: tanpa hapus, tanpa UI CRUD' },
             { name: 'G1-9 Reset kata sandi oleh operator (CLI)', owner: 'Backend', planW: [4, 4], status: 'todo', progress: 0, note: 'CLI --tenant-code (ADR-002 Adendum 2)' },
