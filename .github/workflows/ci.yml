@@ -126,6 +126,17 @@ jobs:
             "select current_user || ' superuser=' || current_setting('is_superuser')" \
             | tee /dev/stderr | grep -qx 'app superuser=off'
 
+      # Suite keamanan eksternal (tests/security/*.test.mjs) terhadap API nyata + Postgres docker-compose di atas.
+      # Hanya memperketat job integration tanpa duplikasi setup/Postgres.
+      - name: Test keamanan (tests/security terhadap API + Postgres asli)
+        env:
+          DATABASE_URL: postgres://app:dev-app-change-me@127.0.0.1:5432/seduhin
+          MIGRATOR_DATABASE_URL: postgres://migrator:dev-migrator-change-me@127.0.0.1:5432/seduhin
+          SYS_RELAY_DATABASE_URL: postgres://sys_relay:dev-relay-change-me@127.0.0.1:5432/seduhin
+          SYS_BOSS_DATABASE_URL: postgres://sys_boss:dev-boss-change-me@127.0.0.1:5432/seduhin
+          E2E_DB_URL: postgres://postgres:dev-superuser-change-me@127.0.0.1:5432/seduhin
+        run: bash infra/ci/run-security-tests.sh
+
       - name: Bersihkan
         if: always()
         run: docker compose down -v
