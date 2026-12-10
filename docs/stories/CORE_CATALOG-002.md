@@ -1,15 +1,16 @@
 # CORE_CATALOG-002 — Katalog lewat CSV: ekspor → edit → impor (`modifier.csv` lalu `menu.csv`, upsert per kunci, tanpa hapus)
 **Modul:** CORE_CATALOG · **BP:** BP-02.S1–S3, S7; BR-02-1..5, BR-02-11, BR-02-13, BR-01-8 · **Backlog:** G1-7 (U1, F3) · **Estimasi:** ≤1 hari agen
-· **Status:** Draft (review)
-**Dependensi:** F1-CAT-1/2 (tabel & aturan modifier BR-02-3), CORE_IAM-005 (sesi backoffice), PLATFORM-006 (`outbox.add`), PLATFORM-011 (audit),
-CORE_IAM-002 (registry izin) · **Dibutuhkan oleh:** onboarding pilot (menu kafe dimuat sebelum go-live)
+· **Status:** Ready (menunggu CORE_CATALOG-003 #62)
+**Dependensi:** CORE_CATALOG-003 (F1-CAT-1: tabel modifier + use case `ModifierWriter` + `checkGroupRules`, BR-02-3), CORE_IAM-005 (sesi backoffice), PLATFORM-006 (`outbox.add`), PLATFORM-011 (audit),
+CORE_IAM-002 (registry izin), CORE_IAM-010 (`@PermissionScope({scope:'tenant'})`) · **Dibutuhkan oleh:** onboarding pilot (menu kafe dimuat sebelum go-live)
 **Konteks (≤5):** `CLAUDE.md`, `BP-02` (BR-02-13), `ERD.md` §3–5, `CORE_CATALOG-001.md`, `E1-seed.md`.
 
 **User story:** Sebagai Owner, saya mengunduh menu sebagai CSV, mengeditnya di Excel/Google Sheets (harga baru, item baru, arsipkan item),
 lalu mengunggahnya kembali; saya melihat ringkasan perubahan dan semua galat per baris sebelum diterapkan, dan tidak ada item yang terhapus.
 
 ## Aturan
-- **Izin** `catalog.manage` (bawaan Owner & Manager, didaftarkan core-catalog di registry izin CORE_IAM-002), dicek di **level tenant**:
+- **Izin** `catalog.manage` (bawaan Owner & Manager, didaftarkan core-catalog di registry izin CORE_IAM-002: entri baru
+  `CORE_CATALOG_DEFAULT_PERMISSIONS` di `MODULE_DEFAULT_PERMISSIONS`), semua route ber-`@PermissionScope({scope:'tenant'})` (CORE_IAM-010):
   hanya penugasan "semua outlet" (katalog milik tenant, BR-02-1). Impor diserialkan `pg_advisory_xact_lock('catalog.import:' + tenant)`.
 - **Format (aturan sistem):** UTF-8 (+BOM saat ekspor), CRLF, RFC 4180; pemisah ekspor `,` atau `;` (`?delimiter=`; `;` untuk Excel berlokal
   Indonesia), impor mendeteksi `,`/`;` dari baris header. Header = kolom BR-02-13 (tanpa beda huruf besar/kecil, urutan bebas); kolom kurang/tak
@@ -25,14 +26,19 @@ lalu mengunggahnya kembali; saya melihat ringkasan perubahan dan semua galat per
   `DEFAULT_VARIANT_MULTIPLE`). Produk `archived` bila semua variannya `archived`. `modifier_groups` (kode dipisah `|`) harus grup aktif yang ada
   → `GROUP_CODE_UNKNOWN`; tautan produk diganti sesuai daftar (urutan = urutan tampil). Varian/produk yang tidak ada di file **tidak disentuh**.
 - **Semantik `modifier.csv`** (satu baris per opsi; diimpor lebih dulu): kunci (`group_code`, `option_code`), kosong = baru (grup baru dikelompokkan
-  menurut `group_name`); kolom grup sama di semua barisnya → `GROUP_FIELDS_MISMATCH`; BR-02-3 (min ≤ maks, maks ≥1, default aktif ≤ maks,
-  opsi `archived` bukan default → `ARCHIVED_DEFAULT`); kode terisi tak dikenal → `CODE_NOT_FOUND`.
+  menurut `group_name`); kolom grup sama di semua barisnya → `GROUP_FIELDS_MISMATCH`; BR-02-3 lewat `checkGroupRules` CORE_CATALOG-003
+  (kode galatnya dipakai apa adanya: min ≤ maks, maks ≥1, `max_qty_per_option` 1–10 ≤ maks, default aktif ≤ maks, grup aktif dapat dipenuhi
+  → `MIN_SELECT_UNSATISFIABLE`, opsi `archived` bukan default → `ARCHIVED_DEFAULT`); kode terisi tak dikenal → `CODE_NOT_FOUND`.
+  **Validator domain sama:** pratinjau dan penerapan memakai `checkGroupRules` + `ModifierWriter.apply` CORE_CATALOG-003 (grup/opsi dan tautan
+  `modifier_groups` dari `menu.csv`); impor CSV tidak punya salinan aturan BR-02-3 sendiri, hanya memetakan galatnya ke `{row, column, code}`.
 - **Semua atau tidak sama sekali:** validasi seluruh file dulu → galat 422 `CSV_INVALID {errors: [{row, column, code}]}` (≤100 ditampilkan, nomor
   baris = baris file) tanpa tulisan. `?dryRun=true` → 200 ringkasan `{created, updated, archived, unchanged}` tanpa tulisan/audit.
-- **Penerapan (satu transaksi):** bila ada perubahan: kunci + naikkan `catalog_version` semua outlet tenant (BR-02-11; `UPDATE … RETURNING`,
-  baris lazy di-upsert), **lalu salin harga efektif versi lama per outlet ke `catalog.price_snapshot`** (append-only, `ON CONFLICT DO NOTHING`;
-  ERD §3, untuk hitung ulang order offline F1-OFF) **sebelum** upsert diterapkan; kemudian upsert, satu `CatalogChanged@1
-  {outletId, reason: 'csv_import'}` per outlet (didaftarkan bila belum ada), audit ringkasan `catalog.import` (jenis file, hitungan, SHA-256 file)
+- **Penerapan (satu transaksi):** bila ada perubahan: panggil **jalur kenaikan versi tunggal** `CoreCatalog.bumpVersionOnce(tx, 'csv_import')`
+  milik CORE_CATALOG-003 (F1-CAT-1) **sebelum** upsert diterapkan — ia mengunci + menaikkan `catalog_version` semua outlet tenant (BR-02-11,
+  baris lazy di-upsert) dan menyalin harga efektif versi lama per outlet ke `catalog.price_snapshot` (varian + `options.priceDelta`, ERD
+  `catalog.price_snapshot`; append-only, untuk hitung ulang order offline F1-OFF), sekali per transaksi walau `ModifierWriter` ikut dipanggil.
+  Story ini tidak menulis `catalog_version`/`price_snapshot` sendiri; `CatalogChanged@1 {outletId, reason: 'csv_import'}` satu per outlet ikut
+  terbit dari jalur itu (reason pertama dalam transaksi; `reason` += `'csv_import'`). Kemudian upsert, audit ringkasan `catalog.import` (jenis file, hitungan, SHA-256 file)
   + satu audit per varian/opsi yang harga atau namanya berubah (`catalog.variant.update` / `catalog.modifier_option.update`, before/after;
   BR-02-4). Tanpa perubahan → 200 `unchanged`, tanpa versi/event/audit. Order lama tidak berubah (salinan nama/harga, BR-02-4).
 
@@ -41,8 +47,8 @@ lalu mengunggahnya kembali; saya melihat ringkasan perubahan dan semua galat per
 |---|---|---|
 | AC1 | **Given** seed A **When** ekspor `menu.csv` lalu impor apa adanya **Then** 200 semua `unchanged`, versi tetap. **When** harga Large diubah ke `39.000` dan baris baru tanpa `sku` (kategori Kopi, produk Es Kopi Susu, varian Regular, harga 25000), file disimpan berpemisah `;` **Then** 200 `updated 1, created 1`, `sku` baru berawalan `V`, audit harga 38.000 → 39.000, `catalog_version` SNP & KMG +1 (v→v+1), 2 `CatalogChanged@1`, 2 `price_snapshot` versi v berisi Large Rp38.000; `CoreCatalog.pricesAt(SNP, v)` → Large Rp38.000, `pricesAt(SNP, v+1)` → Rp39.000 + item baru, versi tak dikenal → `null`; `GET /pos/catalog` memuat item baru; order sebelumnya tetap Rp38.000; impor `unchanged` dan impor 422 → tanpa `price_snapshot` | `catalog-csv.menu.roundtrip` |
 | AC2 | **Given** file berisi 1 perubahan valid + harga `32.5` + `sku` tak dikenal + kolom produk tidak sama **When** impor **Then** 422 dengan 3 galat (baris, kolom, kode) dan tidak ada tulisan; tanpa kolom `sku` → 400; 2.001 baris → 413; `dryRun=true` untuk file valid → ringkasan tanpa tulisan | `catalog-csv.validation` |
-| AC3 | **Given** `modifier.csv` grup baru "Gula" (min 1, maks 1) dengan 3 opsi, satu default **When** impor lalu `menu.csv` menautkan kodenya ke Aren Palm Latte **Then** grup + tautan tersimpan, versi +1; 2 default dengan maks 1 → 422; mengarsipkan opsi default → `ARCHIVED_DEFAULT`; `menu.csv` merujuk kode grup tak dikenal → `GROUP_CODE_UNKNOWN` | `catalog-csv.modifier` |
-| AC4 | **Isolasi & keamanan.** **Given** `sku` varian tenant B di file tenant A → `SKU_NOT_FOUND`, varian B tidak berubah; ekspor A tidak memuat baris B; nama `=HYPERLINK("x")` diekspor sebagai `'=HYPERLINK("x")` dan diimpor kembali tanpa `'`; Mila (Manager per outlet) → 403; dua impor paralel → berurutan, versi naik 2× | `catalog-csv.tenant-isolation`, `catalog-csv.security` |
+| AC3 | **Given** `modifier.csv` grup baru "Gula" (min 1, maks 1) dengan 3 opsi, satu default **When** impor lalu `menu.csv` menautkan kodenya ke Aren Palm Latte **Then** grup + tautan tersimpan lewat `ModifierWriter`, versi +1 sekali per impor (satu baris `price_snapshot` per outlet, memuat `options.priceDelta`); 2 default dengan maks 1 → 422 `DEFAULT_EXCEEDS_MAX`; grup "Extra Shot" min 2, `max_qty_per_option` 1, satu opsi aktif → 422 `MIN_SELECT_UNSATISFIABLE`; satu baris opsi `archived` + `is_default` → `ARCHIVED_DEFAULT`; kode galat = kode `checkGroupRules` (CORE_CATALOG-003), sama untuk `dryRun` dan penerapan; `menu.csv` merujuk kode grup tak dikenal → `GROUP_CODE_UNKNOWN` | `catalog-csv.modifier` |
+| AC4 | **Isolasi & keamanan.** **Given** `sku` varian tenant B di file tenant A → `SKU_NOT_FOUND`, varian B tidak berubah; ekspor A tidak memuat baris B; nama `=HYPERLINK("x")` diekspor sebagai `'=HYPERLINK("x")` dan diimpor kembali tanpa `'`; Mila (Manager per outlet, memegang `catalog.manage` hanya di SNP) → 403 untuk ekspor dan impor (`{scope:'tenant'}`); dua impor paralel → berurutan, versi naik 2× | `catalog-csv.tenant-isolation`, `catalog-csv.security` |
 | AC5 | **Given** `/backoffice/catalog` di Chrome Android (tablet + HP) dan Safari iPad **Then** tombol unduh dengan pilihan "Excel Indonesia (;)" / "Google Sheets (,)" (diingat perangkat), unggah lewat pemilih file (`accept=".csv,text/csv"`), pratinjau `dryRun` otomatis (ringkasan + tabel galat baris/kolom), tombol "Terapkan" baru aktif bila tanpa galat, urutan petunjuk "modifier dulu, lalu menu". Smoke di `Galaxy Tab S4 landscape`, `iPad (gen 7) landscape`, `Pixel 7` | `e2e/bo-catalog-csv.spec.ts` |
 
 ## Sketsa kontrak (`packages/contracts/src/catalog/csv.ts`) · Bearer backoffice · izin `catalog.manage`
@@ -57,16 +63,15 @@ lalu mengunggahnya kembali; saya melihat ringkasan perubahan dan semua galat per
 | Tabel | Baca / tulis | Level |
 |---|---|---|
 | catalog.category, product, variant, modifier_group, modifier_option, product_modifier_group | baca / upsert (tanpa DELETE) | tenant |
-| catalog.catalog_version | tulis (+1 per outlet tenant, upsert lazy) | outlet |
-| catalog.price_snapshot (baru; RLS + FORCE, `app` SELECT/INSERT saja) | tulis (harga versi yang digantikan) · baca facade `CoreCatalog.pricesAt` | outlet |
+| catalog.catalog_version, price_snapshot (tabel & penulis milik CORE_CATALOG-003) | tulis hanya lewat `CoreCatalog.bumpVersionOnce` · baca `price_snapshot` lewat facade baru `CoreCatalog.pricesAt` | outlet |
 | platform.audit_log, outbox_event | tulis | tenant (+outlet) |
 | iam.outlet (daftar outlet tenant), user_outlet_role, role_permission | baca lewat facade core-iam | tenant |
 
 ## Pembagian tugas
 | Peran | Tugas | Area file |
 |---|---|---|
-| BE · PR 1 (±370 baris non-test) | Parser/formatter CSV + sel Rupiah di contracts (±90), ekspor + impor `menu.csv` (validasi, upsert, versi, audit, event) (±200), migrasi + penulis `price_snapshot` di jalur kenaikan versi + facade `pricesAt` (±50), kontrak + izin (±30), test AC1, AC2, AC4 | `apps/api/drizzle/`, `packages/contracts/src/catalog/`, `packages/contracts/src/events/`, `apps/api/src/modules/core-catalog/` (termasuk registry izinnya) |
-| BE · PR 2 (±180 baris non-test) | Ekspor + impor `modifier.csv` + validasi BR-02-3 + tautan dari `menu.csv`, test AC3 | `apps/api/src/modules/core-catalog/` |
+| BE · PR 1 (±340 baris non-test) | Parser/formatter CSV + sel Rupiah di contracts (±90), ekspor + impor `menu.csv` (validasi, upsert, panggil `bumpVersionOnce`, audit) (±200), facade baca `pricesAt` (±20), kontrak + izin + entri registry core-catalog (±30), test AC1, AC2, AC4 | `packages/contracts/src/catalog/`, `packages/contracts/src/events/` (`reason` += `'csv_import'`), `packages/contracts/src/iam/permission.ts`, `apps/api/src/modules/core-catalog/` (termasuk izin bawaannya), `apps/api/src/permission-registry.ts` + `apps/api/src/permission-registry.test.ts` (diserialkan: satu PR penambah izin per waktu) |
+| BE · PR 2 (±150 baris non-test) | Ekspor + impor `modifier.csv` lewat `checkGroupRules` + `ModifierWriter.apply` (CORE_CATALOG-003) + tautan dari `menu.csv`, pemetaan galat ke baris/kolom, test AC3 | `apps/api/src/modules/core-catalog/` |
 | FE · PR 3 (±200 baris non-test) | `/backoffice/catalog`: unduh, unggah, pratinjau galat, terapkan, MSW, smoke AC5 | `apps/staff/src/routes/backoffice/`, `apps/staff/src/features/catalog-csv/`, `apps/staff/src/mocks/` |
 | QA | Injeksi formula, file besar/rusak (encoding, kutip tak tertutup), `sku` tenant lain, eskalasi Manager | `tests/security/` |
 

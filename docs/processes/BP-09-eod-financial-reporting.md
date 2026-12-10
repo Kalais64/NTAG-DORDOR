@@ -30,6 +30,8 @@ flowchart LR
 ## Aturan bisnis
 - **BR-09-1** Tanggal usaha ditentukan jam tutup hari outlet (`outlet.day_cutoff`): default 04:00 waktu lokal outlet (WIB/WITA/WIT),
   dapat diatur Owner per outlet, rentang 00:00–12:00, berlaku mulai hari usaha berikutnya. Dengan default, transaksi 00:00–03:59 masuk hari sebelumnya.
+  Malam peralihan: hari usaha terakhir dengan jam lama berakhir pada jam tutup yang baru, jadi bisa lebih pendek atau lebih panjang dari
+  24 jam; setiap waktu tetap punya tepat satu tanggal usaha, tanpa tanggal terlewat atau ganda (rincian CORE_IAM-009).
 - **BR-09-2** Bila hari belum ditutup manual, job menutupnya setelah jeda sesudah jam tutup hari (default 60 menit, dapat diatur
   Owner per outlet, rentang 0–360 menit). Bila prasyarat gagal, hari ditandai
   `close_pending` dan owner diberi peringatan; job tidak menutup shift atau membatalkan order secara paksa.
