@@ -4,9 +4,9 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-10 22:35',
+  updated: '2026-12-11 03:32',
   // Checkpoint terakhir yang SELESAI (merge ke chore) + yang sedang dikerjakan — dibaca di header Gantt.
-  lastStep: '10 Des: izin per outlet (#64), 9 story Ready (#65), story modifier Ready (#62), pesan Outlet belum siap di POS (#70), uji keamanan login backoffice oleh Antigravity (#66)',
+  lastStep: '10–11 Des: setelan shift (#72), profil outlet & struk (#74), runbook operator (#67), tests/security di CI (#68); sebelumnya izin per outlet (#64), story modifier (#62), Outlet belum siap di POS (#70), uji keamanan login backoffice (#66)',
   nextSteps: 'Bangun paralel story Ready: ganti sandi → reset sandi → staf; form pajak → metode bayar; setelan shift → profil outlet; story modifier (#62) → katalog CSV; tindak lanjut PIN (#63); uji keamanan login backoffice',
   start: '2026-12-01',
   weeks: 40,
@@ -88,7 +88,7 @@ window.SEDUHIN_GANTT = {
       waves: [
         {
           id: 'W1.1', name: 'Platform lanjutan & provisioning', tasks: [
-            { name: 'Platform: audit, relay outbox, worker pg-boss, refresh token, SSE, ModuleGuard (PLATFORM-005..009, 011)', owner: 'Backend + Frontend + DevOps', planW: [2, 3], actual: ['2026-12-06', '2026-12-09'], status: 'done', progress: 100, stories: ['PLATFORM-005','PLATFORM-006','PLATFORM-007','PLATFORM-008','PLATFORM-009','PLATFORM-011'], note: '011 (#20), 006 (#21), 005 (#27/#34/#33/#48), 007 (#30/#31/#39), 008 SSE BE+FE (#35/#36/#32/#41/#52), 009 bag.1 + AC4 (#38/#53). Sisa: uji perangkat nyata (AC5 SSE, AC5 PLATFORM-009) menunggu tunnel → task W1.6. PLATFORM-010 = G1-11 C4' },
+            { name: 'Platform: audit, relay outbox, worker pg-boss, refresh token, SSE, ModuleGuard (PLATFORM-005..009, 011)', owner: 'Backend + Frontend + DevOps', planW: [2, 3], actual: ['2026-12-06', '2026-12-09'], status: 'done', progress: 100, stories: ['PLATFORM-005','PLATFORM-006','PLATFORM-007','PLATFORM-008','PLATFORM-009','PLATFORM-011'], note: '011 (#20), 006 (#21), 005 (#27/#34/#33/#48), 007 (#30/#31/#39), 008 SSE BE+FE (#35/#36/#32/#41/#52), 009 bag.1 + AC4 (#38/#53). Sisa: uji perangkat nyata (AC5 SSE, AC5 PLATFORM-009) menunggu tunnel → task W1.6. PLATFORM-010 = G1-11 C4; tests/security kini dijalankan di CI job integration #68 (99507e1)' },
             { name: 'CORE_IAM-003 cek status user per request + uji keamanan QA (CORE_IAM-003, PLATFORM-005)', owner: 'Backend + Frontend + QA', planW: [2, 2], actual: ['2026-12-07', '2026-12-08'], status: 'done', progress: 100, stories: ['CORE_IAM-003'], note: 'BE #22, FE #28, QA #37 (50 security + 13 SIT; tests/security belum di CI)' },
             { name: 'PLATFORM-004 provisioning tenant (CLI) — G1-0', owner: 'Backend + DevOps', planW: [1, 1], actual: ['2026-12-03', '2026-12-04'], status: 'done', progress: 100, stories: ['PLATFORM-004'], note: 'Merged lewat PR #4' },
           ],
@@ -101,12 +101,12 @@ window.SEDUHIN_GANTT = {
             { name: 'G1-2b Ganti kata sandi wajib + sukarela', owner: 'Backend + Frontend', planW: [3, 3], status: 'todo', progress: 0, stories: ['CORE_IAM-006'], note: 'Setelah G1-2a' },
             { name: 'G1-6 Staf + 5 peran bawaan BR-01-6 + PIN', owner: 'Backend + Frontend', planW: [3, 4], status: 'todo', progress: 0, note: 'U2: editor peran ditunda; izin lewat CLI operator' },
             { name: 'G1-5a Izin per outlet untuk backoffice (prasyarat G1-5)', owner: 'Backend + Frontend', planW: [4, 4], actual: ['2026-12-10', '2026-12-10'], status: 'done', progress: 100, stories: ['CORE_IAM-010'], note: 'CORE_IAM-010 merged #64 (88dff30): guard @RequiresPermission + @PermissionScope lewat PermissionPort/OutletResolverPort, pemindai rute, unit 183 + integrasi 393. Sisa kecil: tampilan izin FE (AC6), /bo/me tenantPermissions, uji QA manipulasi outletId' },
-            { name: 'G1-5 Form setelan pajak (satu form semua field)', owner: 'Backend + Frontend', planW: [4, 4], status: 'todo', progress: 0, note: 'U4' },
+            { name: 'G1-5 Form setelan pajak (satu form semua field)', owner: 'Backend + Frontend', planW: [4, 4], actual: ['2026-12-10', null], status: 'active', progress: 30, note: 'CORE_POS-005 BE PR #71 (draft, review). FE menyusul' },
             { name: 'G1-7 Katalog CSV ekspor → edit → impor (upsert per sku)', owner: 'Backend', planW: [4, 4], status: 'todo', progress: 0, note: 'U1: tanpa hapus, tanpa UI CRUD' },
             { name: 'G1-9 Reset kata sandi oleh operator (CLI)', owner: 'Backend', planW: [4, 4], status: 'todo', progress: 0, note: 'CLI --tenant-code (ADR-002 Adendum 2)' },
             { name: 'F1-IAM-1 Registry izin + batas gagal PIN + buka kunci manager', owner: 'Backend + Frontend', planW: [3, 4], actual: ['2026-12-08', null], status: 'active', progress: 50, stories: ['CORE_IAM-002'], note: 'Bag.1 registry izin (#45) dan roles:sync + audit (#47) merged; batas gagal PIN + throttle (#58) dan buka kunci iam.pin.unlock + status PIN (#59) merged 9 Des; sisa: tampilan PIN di POS (AC6) + uji keamanan QA. Syarat pilot (NIST 800-63B)' },
-            { name: 'G1-11 Izin & batas diskon per peran (CLI) + aktif/nonaktif modul per outlet', owner: 'Backend', planW: [4, 4], actual: ['2026-12-09', null], status: 'active', progress: 60, stories: ['PLATFORM-010'], note: 'PLATFORM-010 merged #57 (c622f34): CLI module:enable|disable|list, audit + event OutletModuleEnabled/Disabled@1. Sisa: izin & batas diskon per peran (F5)' },
-            { name: 'G1-5b Setelan shift, metode bayar, profil & struk', owner: 'Backend + Frontend', planW: [5, 5], status: 'todo', progress: 0, note: 'Seleksi fitur' },
+            { name: 'G1-11 Izin & batas diskon per peran (CLI) + aktif/nonaktif modul per outlet', owner: 'Backend', planW: [4, 4], actual: ['2026-12-09', null], status: 'active', progress: 60, stories: ['PLATFORM-010'], note: 'PLATFORM-010 merged #57 (c622f34): CLI module:enable|disable|list, audit + event OutletModuleEnabled/Disabled@1. Sisa: izin & batas diskon per peran (F5); runbook CLI operator module:* & roles:sync merged #67 (60a6b0a)' },
+            { name: 'G1-5b Setelan shift, metode bayar, profil & struk', owner: 'Backend + Frontend', planW: [5, 5], actual: ['2026-12-10', null], status: 'active', progress: 50, note: 'BE merged: setelan shift & kas outlet #72 (732421a, CORE_SHIFT-002), profil outlet & teks struk + jam tutup hari berlaku besok #74 (de859af, CORE_IAM-009). Sisa: metode bayar (CORE_POS-006), FE' },
           ],
         },
         {
