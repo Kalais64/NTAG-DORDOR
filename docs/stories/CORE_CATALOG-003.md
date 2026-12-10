@@ -23,6 +23,7 @@ menandai opsi bawaan, dan mengizinkan add-on berulang (2× extra shot), agar set
   melampaui batas tidak keduanya berhasil.
 - `ModifierWriter.apply(tx, changes)` dipakai impor `modifier.csv`/`menu.csv` (CORE_CATALOG-002) dan UI katalog nanti (BR-02-13). Fase 1 tanpa
   endpoint CRUD. Urutan: kunci → baca → validasi keadaan akhir → bila ada perubahan nyata: `bumpVersionOnce(tx, 'modifier_change')` → tulis → audit.
+- **Kode (kunci upsert):** `code` kosong → baris baru, kode dibuat server `G…` (grup, unik per tenant) / `O…` (opsi, unik per grup) + 6 karakter base32, format sama dengan `sku` CORE_CATALOG-002, dibuat ulang bila bentrok; `code` terisi & tak dikenal di tenant (termasuk kode milik tenant lain) → `NOT_FOUND` (CSV: `CODE_NOT_FOUND`); kode grup, kode opsi dalam satu grup, atau `productId` ganda dalam satu operasi → `DUPLICATE_CODE`; galat apa pun → tanpa tulisan.
 - **Validasi keadaan akhir** (semua perubahan satu operasi digabung): `0 ≤ min_select ≤ max_select`, `max_select ≥ 1`;
   `1 ≤ max_qty_per_option ≤ min(10, max_select)`; opsi default `active` per grup ≤ `max_select`; opsi `archived` bukan default.
   Grup input wajib ≥1 opsi (`options.min(1)` di skema; grup tanpa opsi tidak bisa dibuat).

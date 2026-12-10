@@ -120,6 +120,10 @@ describe('katalog action', () => {
       'auth.pin_unlocked', // CORE_IAM-002
       'auth.refresh_reuse',
       'auth.session_revoked',
+      'catalog.modifier_group.update', // CORE_CATALOG-003
+      'catalog.modifier_option.archive', // CORE_CATALOG-003
+      'catalog.modifier_option.update', // CORE_CATALOG-003
+      'catalog.product_modifier_group.update', // CORE_CATALOG-003
       'iam.outlet.update', // CORE_IAM-009
       'iam.role_defaults_synced', // CORE_IAM-002 roles:sync
       'module.disable', // PLATFORM-010 module:disable
@@ -140,6 +144,13 @@ describe('katalog action', () => {
     });
     expect(auditActionSpec('auth.password_locked')?.writer).toBe('sys_fn'); // CORE_IAM-005
     expect(auditActionSpec('auth.backoffice_login')?.writer).toBe('app'); // CORE_IAM-005
+    // CORE_CATALOG-003: arsip opsi & ganti tautan produk wajib before/after (BR-02-4).
+    for (const a of ['catalog.modifier_option.archive', 'catalog.product_modifier_group.update'])
+      expect(auditActionSpec(a)).toMatchObject({
+        writer: 'app',
+        requiresBefore: true,
+        requiresAfter: true,
+      });
     // CORE_SHIFT-002: ubah setelan kas wajib before/after, ditulis role app.
     expect(auditActionSpec('shift.settings.update')).toMatchObject({
       writer: 'app',
