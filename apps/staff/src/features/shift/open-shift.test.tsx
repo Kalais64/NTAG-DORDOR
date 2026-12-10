@@ -99,4 +99,19 @@ describe('buka shift [CORE_SHIFT-001 AC5]', () => {
     setOnline(false);
     expect(await screen.findByText('Butuh koneksi untuk membuka shift.')).toBeTruthy();
   });
+
+  it('CORE_POS-004: shift kini 409 OUTLET_NOT_READY → pesan hubungi pemilik, tanpa form buka shift', async () => {
+    await loginAs('A_SNP_K1', E1_IDS.user.Sari, '111111');
+    mockServer.use(
+      http.get('/api/shifts/current', () =>
+        HttpResponse.json({ code: 'OUTLET_NOT_READY', message: 'x' }, { status: 409 }),
+      ),
+    );
+    renderApp('/pos');
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Outlet belum siap dipakai. Hubungi pemilik untuk menyelesaikan pengaturan outlet.',
+    );
+    expect(screen.queryByRole('button', { name: 'Buka Shift' })).toBeNull();
+  });
 });

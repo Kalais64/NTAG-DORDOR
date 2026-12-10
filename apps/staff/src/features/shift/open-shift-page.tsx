@@ -8,7 +8,7 @@ import { Button } from '../../components/button';
 import { Keypad, type KeypadKey } from '../../components/keypad';
 import { Shell } from '../../components/shell';
 import { api, ApiFailure, bearerAuth, NetworkFailure } from '../../lib/api';
-import { commonErrorText } from '../../lib/error-text';
+import { commonErrorText, isOutletNotReady } from '../../lib/error-text';
 import { useOnline } from '../../lib/online';
 import { useSession } from '../../lib/session';
 import { uuidv7 } from '../../lib/uuidv7';
@@ -29,6 +29,14 @@ function errorText(e: unknown): string {
 export function OpenShiftPage() {
   const current = useCurrentShift();
   if (current.isPending) return <Shell title="Buka shift">{null}</Shell>;
+  if (isOutletNotReady(current.error))
+    return (
+      <Shell title="Buka shift">
+        <p role="alert" className="p-6 text-center font-semibold text-danger">
+          {commonErrorText(current.error)}
+        </p>
+      </Shell>
+    );
   if (current.data?.shift) return <Navigate to="/pos" />;
   return <OpenShiftForm defaultFloat={current.data?.defaultOpeningFloat ?? 0n} />;
 }

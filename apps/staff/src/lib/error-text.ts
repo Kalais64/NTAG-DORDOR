@@ -11,7 +11,13 @@ const COMMON: Partial<Record<ApiErrorCode, string>> = {
   VALIDATION: 'Data yang dikirim tidak valid. Periksa isian lalu coba lagi.',
   BUSINESS_DAY_CLOSED: 'Hari usaha sudah ditutup.',
   NOT_FOUND: 'Data tidak ditemukan di server.',
+  OUTLET_NOT_READY:
+    'Outlet belum siap dipakai. Hubungi pemilik untuk menyelesaikan pengaturan outlet.',
 };
+
+/** Setelan awal outlet belum ada (CORE_POS-004): ditolak pasti, bukan gagal jaringan; jangan diulang/diantrekan. */
+export const isOutletNotReady = (e: unknown) =>
+  e instanceof ApiFailure && e.error?.code === 'OUTLET_NOT_READY';
 
 /**
  * Pesan galat umum untuk kasir, dipetakan dari `code` (bukan `message` server). Fitur memetakan kode khususnya

@@ -7,6 +7,7 @@ import { createPortal } from 'react-dom';
 import { Button } from '../../components/button';
 import { Shell } from '../../components/shell';
 import { cn } from '../../lib/cn';
+import { commonErrorText, isOutletNotReady } from '../../lib/error-text';
 import { useMediaQuery } from '../../lib/media';
 import { useOnline } from '../../lib/online';
 import { ApiFailure } from '../../lib/api';
@@ -49,7 +50,9 @@ export function CashierPage() {
     <Shell title="Kasir" fill>
       {catalog.isError && (
         <p role="alert" className="p-6 text-center font-semibold text-danger">
-          Katalog gagal dimuat. Periksa koneksi lalu muat ulang.
+          {isOutletNotReady(catalog.error)
+            ? commonErrorText(catalog.error)
+            : 'Katalog gagal dimuat. Periksa koneksi lalu muat ulang.'}
         </p>
       )}
       {catalog.data && loaded.isSuccess && (
