@@ -12,6 +12,7 @@ import pg from 'pg';
 
 import { AccountAuth } from './account/account-auth.js';
 import { AuthGuard } from './auth/auth.guard.js';
+import { BackofficeAuthorizer } from './auth/permission-scope.js';
 import { TokenService } from './auth/tokens.js';
 import { withPoolErrorLog } from './db/pool-errors.js';
 import { CLOCK, systemClock } from './clock/clock.js';
@@ -51,8 +52,8 @@ export interface PlatformOptions {
  * Fondasi bersama (global) sekaligus modul akar: pool role `app`, `TenantDb` (satu-satunya pintu data tenant),
  * jam, setelan platform, token, AuthGuard global, idempotensi, health. Tidak mengimpor modul ERP sendiri
  * (dependency-cruiser `platform-not-to-modules`); modul ERP dirangkai lewat `options.imports` oleh `app.module.ts`.
- * AuthGuard butuh `DEVICE_STATUS_PORT` + `USER_STATUS_PORT` + `PERMISSION_PORT`: tanpa modul penyedianya, app gagal
- * saat startup.
+ * AuthGuard butuh `DEVICE_STATUS_PORT` + `USER_STATUS_PORT` + `PERMISSION_PORT` + `OUTLET_RESOLVER_PORT`: tanpa modul
+ * penyedianya, app gagal saat startup.
  */
 @Global()
 @Module({})
@@ -151,6 +152,7 @@ export class PlatformModule implements OnApplicationShutdown {
         { provide: APP_INTERCEPTOR, useExisting: IdempotencyNestInterceptor },
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_GUARD, useClass: ModuleGuard }, // setelah AuthGuard (urutan provider)
+        BackofficeAuthorizer,
       ],
       exports: [
         API_CONFIG,

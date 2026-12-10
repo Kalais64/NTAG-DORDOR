@@ -3,7 +3,7 @@
 import { createOutlet } from './application/create-outlet.js';
 import { outletClock } from './application/outlet-clock.js';
 import { outletCode } from './application/outlet-code.js';
-import { hasPermission } from './application/permissions.js';
+import { hasPermission, permittedOutlets } from './application/permissions.js';
 
 export {
   CORE_IAM_DEFAULT_PERMISSIONS,
@@ -38,6 +38,11 @@ export const CoreIam = {
   outletCode,
   /** User aktif dan peran efektifnya di outlet memegang izin (mis. `shift.open`), dibaca ulang per panggilan. */
   hasPermission,
+  /**
+   * Outlet tempat user aktif memegang izin (urut id; CORE_IAM-010). Wajib dipakai use case route
+   * `@PermissionScope({scope:'any_outlet'})` untuk mempersempit sasaran; tidak dari `platform/`.
+   */
+  permittedOutlets,
   /** Buat outlet `setup` (kunci kuota, audit, `OutletCreated@1`); penolakan = `{ok:false, code}` teraudit. */
   createOutlet,
 } as const;
