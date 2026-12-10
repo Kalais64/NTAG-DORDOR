@@ -119,11 +119,11 @@ node --test --test-concurrency=1 \
   --test-reporter=tap --test-reporter-destination="$tap_log" \
   "${test_files[@]}"
 
-# Pagar anti silent-skip: di CI dengan seluruh env lengkap, hanya 1 skip yang diketahui (QA-E1-02 KOTA·K2 setelah e1-api).
-# Jika skip melebihi ambang atau 0 test lulus, gagalkan job agar API mati / env kosong tidak lolos diam-diam.
+# Pagar anti silent-skip: di CI dengan seluruh env lengkap, 0 test boleh dilewati.
+# Jika ada test dilewati melebihi ambang atau 0 test lulus, gagalkan job agar API mati / env kosong tidak lolos diam-diam.
 passed="$(awk '/^# pass / { print $3 }' "$tap_log" | tail -n 1)"
 skipped="$(awk '/^# skipped / { print $3 }' "$tap_log" | tail -n 1)"
-max_skipped="${SECURITY_MAX_SKIPPED:-1}"
+max_skipped="${SECURITY_MAX_SKIPPED:-0}"
 if [ -z "$passed" ] || [ "$passed" -lt 1 ]; then
   echo "run-security-tests: GAGAL: tidak ada test yang lulus (pass=${passed:-0})" >&2
   exit 1
