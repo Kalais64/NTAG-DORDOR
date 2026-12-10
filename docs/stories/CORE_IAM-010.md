@@ -28,13 +28,18 @@ walau keduanya masuk lewat backoffice yang sama.
   `FORBIDDEN`**. Outlet yang lolos diteruskan ke handler sebagai `ResolvedOutlet` bermerek; handler tidak membaca ulang `outletId` mentah.
 - **Fail-closed tetap:** route backoffice + `@RequiresPermission` tanpa cakupan sah → 403 saat runtime, dan test CI pemindai metadata gagal
   (menggantikan penanganan sementara CORE_IAM-005). Route ber-token PIN tidak berubah (outlet dari `oid` token, CORE_IAM-001).
+- **Izin baca halaman setelan outlet (putusan orchestrator 9 Des):** `iam.outlet.settings.view`, bawaan Owner & Manager, didaftarkan core-iam di
+  registry izin (`CORE_IAM_DEFAULT_PERMISSIONS`, kontrak `PERMISSION`, matriks `permission-registry.test.ts`). Setiap `GET` bagian halaman
+  `/backoffice/outlets/:outletId/settings` (CORE_POS-005/006, CORE_IAM-009, CORE_SHIFT-002) memakai `@RequiresPermission('iam.outlet.settings.view')`
+  + `{scope:'outlet', outletParam:'outletId'}`; izin tulis tetap milik modul tiap bagian. Berprefiks `iam.` karena registry menolak izin yang
+  prefiksnya bukan milik modul pendaftar (`MODULE_PERMISSION_PREFIX`, `core-iam/domain/default-roles.ts`).
 - Penolakan izin dicatat di log aplikasi (`authz.denied`: userId, perm, outletId, route); bukan audit (tidak mengubah data).
 - Tenant `suspended` (BR-01-13) ditangani per endpoint tulis, bukan di story ini.
 
 ## Acceptance criteria
 | # | Given / When / Then | Test |
 |---|---|---|
-| AC1 | **Given** tenant A: Rina Owner semua outlet, Dodi Manager hanya SNP; route uji `PUT /outlets/{outletId}/x` `{scope:'outlet'}` izin `pos.settings.manage` (bawaan Owner & Manager di fixture) **When** Dodi ke SNP → 200; Dodi ke KMG → 403 `FORBIDDEN`; Rina ke KMG → 200; izin Manager dicabut operator lalu request berikutnya Dodi ke SNP → 403 (tanpa login ulang) | `bo-permission.outlet` |
+| AC1 | **Given** tenant A: Rina Owner semua outlet, Dodi Manager hanya SNP; route uji `PUT /outlets/{outletId}/x` `{scope:'outlet'}` izin `pos.settings.manage` (bawaan Owner & Manager di fixture) **When** Dodi ke SNP → 200; Dodi ke KMG → 403 `FORBIDDEN`; Rina ke KMG → 200; izin Manager dicabut operator lalu request berikutnya Dodi ke SNP → 403 (tanpa login ulang). Registry: `iam.outlet.settings.view` dipegang Owner & Manager, tidak dipegang Kasir/Barista/Pelayan | `bo-permission.outlet`, `permission-registry.test.ts` |
 | AC2 | **Isolasi tenant.** **Given** token Rina (`tid=A`) **When** path berisi id outlet tenant B, atau uuid acak **Then** 404 `NOT_FOUND` dengan body identik; `outletId` di body/query/header diabaikan untuk cek izin (handler menerima `ResolvedOutlet` dari path) | `bo-permission.tenant-isolation` |
 | AC3 | **Given** route uji `{scope:'tenant'}` izin `catalog.manage` **Then** Rina (semua outlet) → 200; Dodi (Manager SNP, memegang `catalog.manage` di SNP) → 403. Route `{scope:'any_outlet'}` izin `iam.staff.manage`: Dodi → 200 dan `permittedOutlets` = [SNP]; user tanpa izin di outlet mana pun → 403. **Penyempitan wajib:** Dodi menyasar staf/data KMG lewat route `any_outlet` (`POST /iam/staff` dengan penugasan KMG, `PATCH /iam/staff/{staf KMG}`) → 403 `FORBIDDEN`; route uji `any_outlet` yang sengaja tidak mempersempit di use case tertangkap test ini (gagal) | `bo-permission.scope`, `bo-permission.any-outlet-narrowing` |
 | AC4 | **Given** route uji ber-`@RequiresModule('MOD_KDS')` + `{scope:'outlet'}` **When** modul aktif di SNP saja **Then** SNP → 200, KMG → 403 `MODULE_INACTIVE` (dicek sebelum izin) | `bo-permission.module` |
@@ -59,7 +64,7 @@ walau keduanya masuk lewat backoffice yang sama.
 ## Pembagian tugas
 | Peran | Tugas | Area file |
 |---|---|---|
-| BE · PR 1 (±170 baris non-test) | `@PermissionScope` + guard + `ResolvedOutlet` (±60), perluasan `PermissionPort` + `OutletResolverPort` di `platform/auth` dan adapter di `core-iam/infra` (±45), facade `permittedOutlets` (±15), urutan dengan `@RequiresModule` (±15), test pemindai metadata (±25), route uji khusus test, test AC1–5; dependency-cruiser lulus tanpa diubah | `apps/api/src/platform/auth/`, `apps/api/src/modules/core-iam/`, `apps/api/test/` |
+| BE · PR 1 (±170 baris non-test) | `@PermissionScope` + guard + `ResolvedOutlet` (±60), perluasan `PermissionPort` + `OutletResolverPort` di `platform/auth` dan adapter di `core-iam/infra` (±45), facade `permittedOutlets` (±15), urutan dengan `@RequiresModule` (±15), test pemindai metadata (±25), izin `iam.outlet.settings.view` di registry core-iam + kontrak + matriks test registry (±5), route uji khusus test, test AC1–5; dependency-cruiser lulus tanpa diubah | `apps/api/src/platform/auth/`, `apps/api/src/modules/core-iam/`, `apps/api/test/`, `packages/contracts/src/iam/permission.ts`, `apps/api/src/permission-registry.test.ts` |
 | FE · PR 2 (±60 baris non-test) | Helper `can(outletId, perm)` dari `/bo/me`, sembunyikan aksi tanpa izin, pesan 403, MSW, smoke AC6 | `apps/staff/src/features/backoffice-auth/`, `apps/staff/src/mocks/`, `apps/staff/e2e/` |
 | QA | Manipulasi `outletId` path/body/header, outlet tenant lain, izin dicabut di tengah sesi, route tanpa cakupan | `tests/security/` |
 
