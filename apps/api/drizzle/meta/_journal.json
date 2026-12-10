@@ -218,6 +218,13 @@
       "when": 1796938275090,
       "tag": "0030_tax_settings_history_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796939513075,
+      "tag": "0031_password_change",
+      "breakpoints": true
     }
   ]
 }

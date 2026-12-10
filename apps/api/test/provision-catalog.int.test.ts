@@ -77,9 +77,14 @@ describe('provision-catalog (AC5)', () => {
     );
     const g = rows.map((r) => r.g);
     // CORE_IAM-005 (ADR-002 Adendum 3 butir 5a/5b/5d): hitungan + kunci akun, konsumsi grant sekali pakai.
+    // CORE_IAM-006: `account_change_password` (satu UPDATE bersyarat token_version) menulis sandi baru + versi.
     expect(g.filter((x) => x.endsWith(':UPDATE'))).toEqual([
       'account.failed_login_count:UPDATE',
       'account.login_locked_until:UPDATE',
+      'account.must_change_password:UPDATE', // CORE_IAM-006
+      'account.password_changed_at:UPDATE', // CORE_IAM-006
+      'account.password_hash:UPDATE', // CORE_IAM-006
+      'account.token_version:UPDATE', // CORE_IAM-006
       'account_login_grant.consumed_at:UPDATE',
     ]);
     expect(g.filter((x) => x.endsWith(':SELECT'))).toEqual([
@@ -112,6 +117,20 @@ describe('provision-catalog (AC5)', () => {
     ]);
     expect(g).not.toContain('account.password_changed_at:SELECT');
     expect(g).not.toContain('account.email:UPDATE');
+    expect(g).not.toContain('account.status:UPDATE');
+    // CORE_IAM-006: audit mode sukarela mencatat aktor user sesi; kolom audit lain tetap sempit.
+    expect(g.filter((x) => x.startsWith('audit_log.') && x.endsWith(':INSERT'))).toEqual([
+      'audit_log.action:INSERT',
+      'audit_log.actor_label:INSERT',
+      'audit_log.actor_user_id:INSERT',
+      'audit_log.after:INSERT',
+      'audit_log.entity_id:INSERT',
+      'audit_log.entity_type:INSERT',
+      'audit_log.id:INSERT',
+      'audit_log.reason:INSERT',
+      'audit_log.result:INSERT',
+      'audit_log.tenant_id:INSERT',
+    ]);
     expect(g.filter((x) => x.startsWith('outbox_event') || x.startsWith('idempotency'))).toEqual(
       [],
     );

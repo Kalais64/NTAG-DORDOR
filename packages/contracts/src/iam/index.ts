@@ -7,6 +7,9 @@ import { OutletTimezoneSchema } from './outlet.js';
 // CORE_IAM-005: login backoffice + sesi backoffice.
 export * from './backoffice.js';
 
+// CORE_IAM-006: ganti kata sandi + kebijakan (`checkPassword`, `loadCommonPasswords`).
+export * from './password.js';
+
 // CORE_IAM-004: buat outlet + event `OutletCreated` (`OutletTimezoneSchema` pindah ke sana, tetap diekspor di sini).
 export * from './outlet.js';
 

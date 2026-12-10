@@ -21,8 +21,10 @@ const NO_APP_READ = ['platform.account', 'platform.account_login_grant'];
 /** Fungsi milik `sys_fn` yang boleh dieksekusi `app` (sorted). Menambah = review supervisor (ADR-002). */
 const SYS_FN_APP_EXECUTABLE = [
   'platform.account_auth_state(uuid)', // CORE_IAM-005 (0025)
+  'platform.account_change_password(uuid,integer,text)', // CORE_IAM-006 (0031)
   'platform.account_login_lookup(text)', // CORE_IAM-005 (0025)
   'platform.account_login_record(uuid,boolean)', // CORE_IAM-005 (0025)
+  'platform.account_password_min_length()', // CORE_IAM-006 (0031)
   'platform.account_ticket_redeem(uuid,uuid,integer,boolean)', // CORE_IAM-005 (0025)
   'platform.provision_tenant(uuid,text,text,text,text,uuid,text)', // PLATFORM-004 (0005)
   'platform.resolve_tenant_code(text)', // CORE_IAM-004 (0013)
@@ -302,6 +304,7 @@ describe('katalog policy & hak sys_fn (CORE_IAM-004 AC3, ADR-002 Adendum 2)', ()
       'platform.account_login_grant:login_grant_consume:UPDATE',
       'platform.account_login_grant:login_grant_insert:INSERT',
       'platform.account_login_grant:login_grant_read:SELECT',
+      'platform.audit_log:password_change_audit_insert:INSERT',
       'platform.audit_log:provision_audit_insert:INSERT',
       'platform.audit_log:provision_audit_read:SELECT',
       'platform.audit_log:resolve_audit_insert:INSERT',
@@ -321,10 +324,26 @@ describe('katalog policy & hak sys_fn (CORE_IAM-004 AC3, ADR-002 Adendum 2)', ()
   it('predikat policy resolver sempit: baca hanya tenant.resolve, setelan hanya kuncinya, UUID nol hanya sentinel', async () => {
     const { rows } = await admin.query<{ name: string; qual: string | null; chk: string | null }>(
       `select policyname as name, qual, with_check as chk from pg_policies
-        where policyname in ('resolve_audit_read', 'resolve_setting_read', 'sentinel_audit_insert')
+        where policyname in ('resolve_audit_read', 'resolve_setting_read', 'sentinel_audit_insert',
+                             'password_change_audit_insert', 'login_setting_read')
         order by 1`,
     );
     expect(rows).toEqual([
+      {
+        name: 'login_setting_read',
+        qual:
+          "(key = ANY (ARRAY['auth.password_max_attempts'::text, 'auth.password_lock_minutes'::text, " +
+          "'auth.password_min_length'::text]))",
+        chk: null,
+      },
+      // CORE_IAM-006: audit mode sukarela hanya di tenant konteks, hanya action ganti sandi, tanpa label.
+      {
+        name: 'password_change_audit_insert',
+        qual: null,
+        chk:
+          "((tenant_id = platform.current_tenant_id()) AND (action = 'account.password_change'::text) " +
+          "AND (actor_label IS NULL) AND (entity_type = 'account'::text))",
+      },
       { name: 'resolve_audit_read', qual: "(action = 'tenant.resolve'::text)", chk: null },
       { name: 'resolve_setting_read', qual: "(key = 'cli.resolve_max_per_hour'::text)", chk: null },
       {
@@ -332,7 +351,8 @@ describe('katalog policy & hak sys_fn (CORE_IAM-004 AC3, ADR-002 Adendum 2)', ()
         qual: null,
         chk:
           "((tenant_id = '00000000-0000-0000-0000-000000000000'::uuid) AND (((action = 'tenant.resolve'::text) " +
-          "AND (actor_label = 'platform-cli'::text)) OR ((action = 'auth.password_locked'::text) " +
+          "AND (actor_label = 'platform-cli'::text)) OR ((action = ANY (ARRAY['auth.password_locked'::text, " +
+          "'account.password_change'::text])) " +
           "AND (actor_label IS NULL) AND (entity_type = 'account'::text))))",
       },
     ]);
@@ -345,6 +365,9 @@ describe('katalog policy & hak sys_fn (CORE_IAM-004 AC3, ADR-002 Adendum 2)', ()
     'platform.account_login_record(uuid,boolean)',
     'platform.account_ticket_redeem(uuid,uuid,integer,boolean)',
     'platform.account_auth_state(uuid)',
+    // CORE_IAM-006
+    'platform.account_change_password(uuid,integer,text)',
+    'platform.account_password_min_length()',
   ])('%s: SECURITY DEFINER milik sys_fn, search_path terkunci, EXECUTE hanya app', async (fn) => {
     const { rows } = await admin.query(
       `select p.prosecdef as secdef, pg_get_userbyid(p.proowner) as owner, p.proconfig as config

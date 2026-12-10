@@ -1,0 +1,120 @@
+// CORE_IAM-006 AC1b/AC3 (`password-policy.unit`): satu fungsi kebijakan untuk FE & BE. Sandi uji dibangun di sini,
+// bukan rahasia (gitleaks): semuanya contoh lemah atau frasa contoh.
+import { describe, expect, it } from 'vitest';
+
+import { ApiErrorSchema } from '../common/http.js';
+import { COMMON_PASSWORDS } from './common-passwords.js';
+import {
+  PASSWORD_MAX_LENGTH,
+  PasswordChangeRequestSchema,
+  checkPassword,
+  loadCommonPasswords,
+  passwordLength,
+} from './password.js';
+
+const common = new Set(COMMON_PASSWORDS);
+const base = { minLength: 15, identity: ['owner.kopc', 'Kop Central'], common };
+const check = (pw: string, extra: Partial<typeof base & { current: string }> = {}) =>
+  checkPassword(pw, { ...base, ...extra }).reasons;
+
+describe('password-policy.unit', () => {
+  it('file daftar: jumlah entri di kepala file = isi; entri ≥15, huruf kecil NFC, unik; memuat contoh AC', async () => {
+    const { readFileSync } = await import('node:fs');
+    const head = readFileSync(new URL('./common-passwords.ts', import.meta.url), 'utf8');
+    expect(head).toContain(`// ${String(COMMON_PASSWORDS.length)} entri`);
+    expect(new Set(COMMON_PASSWORDS).size).toBe(COMMON_PASSWORDS.length);
+    for (const e of COMMON_PASSWORDS) {
+      expect(passwordLength(e)).toBeGreaterThanOrEqual(15);
+      expect(e).toBe(e.normalize('NFC').toLowerCase());
+    }
+    for (const e of ['passwordpassword', '123456789012345', 'iloveyouiloveyou'])
+      expect(COMMON_PASSWORDS).toContain(e);
+    expect(await loadCommonPasswords()).toEqual(common);
+  });
+
+  it('panjang per code point setelah NFC; batas min (setelan) dan 128', () => {
+    expect(check('kopisusu')).toEqual(['too_short']);
+    expect(check('pagi ini kopc ramai')).toEqual([]);
+    const twenty = 'kopi tubruk pagi ini';
+    expect(check(twenty.slice(0, 19), { minLength: 20 })).toEqual(['too_short']);
+    expect(checkPassword(twenty, { ...base, minLength: 20 }).ok).toBe(true);
+    // é tersusun (U+00E9) = e + U+0301 terurai: 1 karakter, setara setelah NFC.
+    const composed = 'café di sudut kota';
+    const decomposed = 'café di sudut kota';
+    expect(passwordLength(composed)).toBe(passwordLength(decomposed));
+    expect(passwordLength('é')).toBe(1);
+    expect(passwordLength('é')).toBe(1);
+    expect(check(decomposed, { current: composed })).toEqual(['same_as_current']);
+    // Huruf lebar penuh TIDAK dilipat (NFC, bukan NFKC).
+    expect('ｋｏｐｉ'.normalize('NFC')).not.toBe('kopi');
+    expect(check('ｐａｓｓｗｏｒｄpassword')).toEqual([]);
+    expect(check('a'.repeat(PASSWORD_MAX_LENGTH + 1))).toContain('too_long');
+  });
+
+  it('daftar umum dibandingkan utuh (tanpa beda huruf) + pola struktural', () => {
+    for (const pw of [
+      'passwordpassword',
+      'PasswordPassword',
+      '123456789012345',
+      'iloveyouiloveyou',
+    ])
+      expect(check(pw)).toEqual(['common']);
+    for (const pw of [
+      'qwertyuiopasdfgh',
+      '1q2w3e4r5t6y7u8i',
+      'zzzzzzzzzzzzzzzzzz',
+      'abcabcabcabcabcabc',
+      '543210987654321',
+    ])
+      expect(check(pw)).toEqual(['common']);
+    expect(check('ada password di kalimat ini')).toEqual([]); // bukan perbandingan potongan
+  });
+
+  it('kata konteks utuh / + angka / tanda baca / diulang → contains_identity; di tengah kalimat → lolos', () => {
+    expect(check('owner.kopc12345')).toEqual(['contains_identity']);
+    expect(check('kopcentral123456')).toEqual(['contains_identity']);
+    expect(check('KopCentral!2026#')).toEqual(['contains_identity']);
+    expect(check('seduhinseduhin1')).toEqual(['contains_identity']);
+    expect(check('pagi ini kop central ramai')).toEqual([]);
+  });
+
+  it('same_as_current: utuh, tanpa beda huruf; reasons terurut tetap', () => {
+    const tmp = 'Sementara-Dari-Operator-42';
+    expect(check(tmp, { current: tmp })).toEqual(['same_as_current']);
+    expect(check(tmp.toLowerCase(), { current: tmp })).toEqual(['same_as_current']);
+    expect(check('owner.kopc', { current: 'owner.kopc' })).toEqual([
+      'too_short',
+      'contains_identity',
+      'same_as_current',
+    ]);
+  });
+
+  it('request strict; 129 code point → gagal validasi; 422 PASSWORD_POLICY ber-details', () => {
+    const ok = 'kopi tubruk pagi ini';
+    expect(
+      PasswordChangeRequestSchema.safeParse({ currentPassword: ok, newPassword: ok }).success,
+    ).toBe(true);
+    expect(
+      PasswordChangeRequestSchema.safeParse({ currentPassword: ok, newPassword: 'é'.repeat(128) })
+        .success,
+    ).toBe(true);
+    expect(
+      PasswordChangeRequestSchema.safeParse({ currentPassword: ok, newPassword: 'a'.repeat(129) })
+        .success,
+    ).toBe(false);
+    expect(
+      PasswordChangeRequestSchema.safeParse({ currentPassword: ok, newPassword: ok, tenantId: 'x' })
+        .success,
+    ).toBe(false);
+    const e = ApiErrorSchema.parse({
+      code: 'PASSWORD_POLICY',
+      message: 'x',
+      details: { reasons: ['too_short'] },
+    });
+    expect(e.code).toBe('PASSWORD_POLICY');
+    expect(
+      ApiErrorSchema.safeParse({ code: 'PASSWORD_POLICY', message: 'x', details: { reasons: [] } })
+        .success,
+    ).toBe(false);
+  });
+});
