@@ -105,6 +105,41 @@ export class AuthSessions {
     });
   }
 
+  /**
+   * CORE_IAM-006 (ganti sandi sukarela), di transaksi `withTenant` sesi: kunci SEMUA family `backoffice` user ini terurut
+   * `family_id` (urutan sama dengan jalur cabut-banyak lain → tanpa deadlock dengan refresh/logout) → baca ulang →
+   * `change()` (`account_change_password`) → cabut semua family itu → family baru dengan `tokenVersion` baru.
+   * `change()` → undefined (`STALE`) = tanpa perubahan sesi.
+   */
+  async replaceBackoffice(
+    tx: Tx,
+    ctx: TenantContext,
+    userId: string,
+    change: () => Promise<{ accountId: string; tokenVersion: number } | undefined>,
+  ): Promise<IssuedSession | undefined> {
+    const families = async () =>
+      (
+        await tx
+          .selectDistinct({ familyId: authSession.familyId })
+          .from(authSession)
+          .where(
+            and(
+              eq(authSession.userId, userId),
+              eq(authSession.kind, 'backoffice'),
+              ne(authSession.status, 'revoked'),
+            ),
+          )
+          .orderBy(authSession.familyId)
+      ).map((r) => r.familyId);
+    for (const f of await families()) await this.lockFamily(tx, ctx.tenantId, f);
+    const locked = await families(); // statement baru: melihat rotasi yang commit sebelum kunci didapat
+    const account = await change();
+    if (!account) return undefined;
+    const now = this.clock.now();
+    for (const f of locked) await this.revokeFamily(tx, ctx.tenantId, f, now);
+    return this.startBackoffice(tx, ctx, userId, account);
+  }
+
   async refresh(ctx: TenantContext, refreshToken: string): Promise<RefreshResult> {
     return this.refreshWith(ctx, refreshToken, (s) => this.isPosDevice(s, ctx));
   }

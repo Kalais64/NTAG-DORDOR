@@ -204,6 +204,13 @@
       "when": 1796919176683,
       "tag": "0028_modifier_price_snapshot_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796938760269,
+      "tag": "0029_password_change",
+      "breakpoints": true
     }
   ]
 }
