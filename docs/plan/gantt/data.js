@@ -4,7 +4,7 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-11 04:26',
+  updated: '2026-12-11 05:26',
   // Checkpoint terakhir yang SELESAI (merge ke chore) + yang sedang dikerjakan — dibaca di header Gantt.
   lastStep: '10–11 Des: setelan shift (#72), profil outlet & struk (#74), runbook operator (#67), tests/security di CI (#68); sebelumnya izin per outlet (#64), story modifier (#62), Outlet belum siap di POS (#70), uji keamanan login backoffice (#66)',
   nextSteps: 'Bangun paralel story Ready: ganti sandi → reset sandi → staf; form pajak → metode bayar; setelan shift → profil outlet; story modifier (#62) → katalog CSV; tindak lanjut PIN (#63); uji keamanan login backoffice',
@@ -101,7 +101,7 @@ window.SEDUHIN_GANTT = {
             { name: 'G1-2b Ganti kata sandi wajib + sukarela', owner: 'Backend + Frontend', planW: [3, 3], status: 'todo', progress: 0, stories: ['CORE_IAM-006'], note: 'Setelah G1-2a' },
             { name: 'G1-6 Staf + 5 peran bawaan BR-01-6 + PIN', owner: 'Backend + Frontend', planW: [3, 4], status: 'todo', progress: 0, note: 'U2: editor peran ditunda; izin lewat CLI operator' },
             { name: 'G1-5a Izin per outlet untuk backoffice (prasyarat G1-5)', owner: 'Backend + Frontend', planW: [4, 4], actual: ['2026-12-10', '2026-12-10'], status: 'done', progress: 100, stories: ['CORE_IAM-010'], note: 'CORE_IAM-010 merged #64 (88dff30): guard @RequiresPermission + @PermissionScope lewat PermissionPort/OutletResolverPort, pemindai rute, unit 183 + integrasi 393. Sisa kecil: tampilan izin FE (AC6), /bo/me tenantPermissions, uji QA manipulasi outletId' },
-            { name: 'G1-5 Form setelan pajak (satu form semua field)', owner: 'Backend + Frontend', planW: [4, 4], actual: ['2026-12-10', null], status: 'active', progress: 30, note: 'CORE_POS-005 BE PR #71 (draft, review). FE menyusul' },
+            { name: 'G1-5 Form setelan pajak (satu form semua field)', owner: 'Backend + Frontend', planW: [4, 4], actual: ['2026-12-10', null], status: 'active', progress: 50, note: 'CORE_POS-005 BE merged #71 (93169ab): GET/PUT setelan pajak & SC + riwayat versi. FE menyusul' },
             { name: 'G1-7 Katalog CSV ekspor → edit → impor (upsert per sku)', owner: 'Backend', planW: [4, 4], status: 'todo', progress: 0, note: 'U1: tanpa hapus, tanpa UI CRUD' },
             { name: 'G1-9 Reset kata sandi oleh operator (CLI)', owner: 'Backend', planW: [4, 4], status: 'todo', progress: 0, note: 'CLI --tenant-code (ADR-002 Adendum 2)' },
             { name: 'F1-IAM-1 Registry izin + batas gagal PIN + buka kunci manager', owner: 'Backend + Frontend', planW: [3, 4], actual: ['2026-12-08', null], status: 'active', progress: 50, stories: ['CORE_IAM-002'], note: 'Bag.1 registry izin (#45) dan roles:sync + audit (#47) merged; batas gagal PIN + throttle (#58) dan buka kunci iam.pin.unlock + status PIN (#59) merged 9 Des; sisa: tampilan PIN di POS (AC6) + uji keamanan QA. Syarat pilot (NIST 800-63B)' },
@@ -117,7 +117,7 @@ window.SEDUHIN_GANTT = {
         },
         {
           id: 'W1.4', name: 'Transaksi', tasks: [
-            { name: 'CORE_CATALOG modifier (+opsi default), stok habis', owner: 'Sahabat (spec + prototipe) → BA, Backend + Frontend', planW: [5, 6], actual: ['2026-12-08', null], status: 'active', progress: 40, note: 'Story CORE_CATALOG-003/004 Ready #62. BE: migrasi modifier + price_snapshot + CatalogChanged@1 #75 (e6d0fec); kontrak + checkGroupRules + modifierGroupsFor #77 (f2b4a30); ModifierWriter PR #78. FE menyusul' },
+            { name: 'CORE_CATALOG modifier (+opsi default), stok habis', owner: 'Sahabat (spec + prototipe) → BA, Backend + Frontend', planW: [5, 6], actual: ['2026-12-08', null], status: 'active', progress: 50, note: 'Story CORE_CATALOG-003/004 Ready #62. BE: migrasi modifier + price_snapshot + CatalogChanged@1 #75 (e6d0fec); kontrak + checkGroupRules + modifierGroupsFor #77 (f2b4a30); ModifierWriter + kunci catalog.write + audit #78 (d2346d3) — BE 3/3 selesai. FE menyusul' },
             { name: 'CORE_POS modifier, diskon, open bill, QRIS statis/EDC, void/refund + CASL outlet', owner: 'Backend + Frontend', planW: [5, 7], status: 'todo', progress: 0, note: '8 story' },
             { name: 'CORE_SHIFT kas masuk/keluar, tutup shift + ShiftTenderPort', owner: 'Backend + Frontend', planW: [6, 7], status: 'todo', progress: 0, note: '3 story' },
           ],
