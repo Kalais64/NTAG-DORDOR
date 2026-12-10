@@ -13,10 +13,23 @@ const matrix = () => {
 
 // Dipindah dari core-iam/domain/default-roles.test.ts (CORE_IAM-002): matriks sekarang gabungan registry semua modul.
 describe('registry izin bawaan (BR-01-6, E1-seed §Peran & izin, CORE_IAM-002)', () => {
-  it('matriks E1 + iam.pin.unlock untuk Owner & Manager; Barista tanpa izin', () => {
+  it('matriks E1 + iam.pin.unlock & iam.outlet.settings.view Owner/Manager + shift.settings.manage Owner; Barista tanpa izin', () => {
     expect(matrix()).toEqual({
-      owner: ['iam.pin.unlock', 'pos.order.create', 'pos.payment.cash', 'shift.open'],
-      manager: ['iam.pin.unlock', 'pos.order.create', 'pos.payment.cash', 'shift.open'],
+      owner: [
+        'iam.outlet.settings.view',
+        'iam.pin.unlock',
+        'pos.order.create',
+        'pos.payment.cash',
+        'shift.open',
+        'shift.settings.manage',
+      ],
+      manager: [
+        'iam.outlet.settings.view',
+        'iam.pin.unlock',
+        'pos.order.create',
+        'pos.payment.cash',
+        'shift.open',
+      ],
       kasir: ['pos.order.create', 'pos.payment.cash', 'shift.open'],
       pelayan: ['pos.order.create'],
     });

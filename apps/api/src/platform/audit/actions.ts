@@ -131,6 +131,14 @@ export const AUDIT_ACTIONS = {
     requiresAfter: true,
     writer: 'app',
   },
+  /** CORE_SHIFT-002: Owner mengubah setelan shift & kas outlet; `before`/`after` = setelan lengkap (Rupiah angka). */
+  'shift.settings.update': {
+    entityType: 'shift.outlet_shift_settings',
+    requiresReason: false,
+    requiresBefore: true,
+    requiresAfter: true,
+    writer: 'app',
+  },
 } as const satisfies Record<string, AuditActionSpec>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

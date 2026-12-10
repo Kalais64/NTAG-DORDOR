@@ -8,8 +8,11 @@ import { z } from 'zod';
 export const PERMISSION = {
   // core-iam
   iamPinUnlock: 'iam.pin.unlock',
+  /** Baca setiap bagian halaman setelan outlet (CORE_IAM-010 putusan 9 Des); izin tulis milik modul bagian. */
+  iamOutletSettingsView: 'iam.outlet.settings.view',
   // core-shift
   shiftOpen: 'shift.open',
+  shiftSettingsManage: 'shift.settings.manage',
   // core-pos
   posOrderCreate: 'pos.order.create',
   posPaymentCash: 'pos.payment.cash',

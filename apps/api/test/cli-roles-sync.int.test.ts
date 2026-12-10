@@ -59,7 +59,7 @@ afterAll(async () => {
 });
 
 describe('cli roles:sync (CORE_IAM-002)', () => {
-  it('menambah iam.pin.unlock ke Owner & Manager sekali + satu audit; jalan kedua tanpa perubahan/audit', async () => {
+  it('menambah izin core-iam ke Owner & Manager sekali + satu audit; jalan kedua tanpa perubahan/audit', async () => {
     await h.tenantDb.withTenant(forSeed(kopc), (tx) =>
       tx.execute(sql`delete from iam.role_permission p using iam.role r
                       where r.id = p.role_id and r.code = 'kasir' and p.permission = 'pos.payment.cash'`),
@@ -71,11 +71,15 @@ describe('cli roles:sync (CORE_IAM-002)', () => {
       ok: true,
       added: [
         { role: 'owner', permission: 'iam.pin.unlock' },
+        { role: 'owner', permission: 'iam.outlet.settings.view' },
         { role: 'manager', permission: 'iam.pin.unlock' },
+        { role: 'manager', permission: 'iam.outlet.settings.view' },
       ],
     });
     expect((await granted(kopc)).filter((x) => !before.includes(x))).toEqual([
+      'manager:iam.outlet.settings.view',
       'manager:iam.pin.unlock',
+      'owner:iam.outlet.settings.view',
       'owner:iam.pin.unlock',
     ]);
     expect(await granted(kopc)).not.toContain('kasir:pos.payment.cash'); // dicabut tetap tercabut
@@ -118,7 +122,7 @@ describe('cli roles:sync (CORE_IAM-002)', () => {
       {
         async sync(tx, input) {
           const added = await real.sync(tx, input);
-          expect(added).toHaveLength(2);
+          expect(added).toHaveLength(4);
           throw new Error('gagal setelah audit');
         },
       },

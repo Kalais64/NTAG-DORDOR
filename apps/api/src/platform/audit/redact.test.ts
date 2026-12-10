@@ -124,6 +124,7 @@ describe('katalog action', () => {
       'module.disable', // PLATFORM-010 module:disable
       'module.enable', // PLATFORM-010 module:enable
       'outlet.create',
+      'shift.settings.update', // CORE_SHIFT-002
       'tenant.provision',
       'tenant.resolve',
     ]);
@@ -138,6 +139,12 @@ describe('katalog action', () => {
     });
     expect(auditActionSpec('auth.password_locked')?.writer).toBe('sys_fn'); // CORE_IAM-005
     expect(auditActionSpec('auth.backoffice_login')?.writer).toBe('app'); // CORE_IAM-005
+    // CORE_SHIFT-002: ubah setelan kas wajib before/after, ditulis role app.
+    expect(auditActionSpec('shift.settings.update')).toMatchObject({
+      writer: 'app',
+      requiresBefore: true,
+      requiresAfter: true,
+    });
     expect(auditActionSpec('toString')).toBeUndefined();
     expect(auditActionSpec('__proto__')).toBeUndefined();
   });

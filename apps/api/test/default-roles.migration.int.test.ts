@@ -1,6 +1,6 @@
 // CORE_IAM-002 AC5 (bagian migrasi): tenant lama (izin E1 `sinceVersion` 1, `defaults_version` 1, `pos.payment.cash`
 // Kasir sudah dicabut operator) → migrasi 0017–0019 mengisi buku dari izin yang pernah diterapkan, termasuk yang
-// dicabut; sync berikutnya hanya menambah `iam.pin.unlock` dan tidak mengembalikan yang dicabut.
+// dicabut; sync berikutnya hanya menambah izin baru registry (`iam.pin.unlock`, ...) dan tidak mengembalikan yang dicabut.
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -133,14 +133,20 @@ describe('default-roles.migration (CORE_IAM-002 AC5)', () => {
     ).toEqual([]);
   });
 
-  it('sync 2×: iam.pin.unlock ditambah sekali ke Owner & Manager, pos.payment.cash Kasir tetap tercabut', async () => {
+  it('sync 2×: izin baru registry (iam.* Owner & Manager, shift.settings.manage Owner) ditambah sekali, pos.payment.cash Kasir tetap tercabut', async () => {
     const tenantDb = new TenantDb(drizzle({ client: pool }));
     const before = await granted(A);
     for (let i = 0; i < 2; i++)
       await tenantDb.withTenant(forSeed(A), (tx) => syncSystemRoles(tx, permissionRegistry()));
-    expect(await book(A)).toHaveLength(12);
+    expect(await book(A)).toHaveLength(15);
     const added = (await granted(A)).filter((x) => !before.includes(x));
-    expect(added).toEqual(['manager:iam.pin.unlock', 'owner:iam.pin.unlock']);
+    expect(added).toEqual([
+      'manager:iam.outlet.settings.view',
+      'manager:iam.pin.unlock',
+      'owner:iam.outlet.settings.view',
+      'owner:iam.pin.unlock',
+      'owner:shift.settings.manage',
+    ]);
     expect(await granted(A)).not.toContain('kasir:pos.payment.cash');
   });
 });
