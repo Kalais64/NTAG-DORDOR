@@ -7,7 +7,10 @@ import {
   CreateOutletInputSchema,
   CreateOutletResultSchema,
   OutletCreatedV1Schema,
+  OutletProfileResponseSchema,
+  UpdateOutletProfileRequestSchema,
 } from './index.js';
+import { ApiErrorSchema, ERROR_STATUS } from '../common/http.js';
 
 const ARGS = { tenantCode: ' kopc ', code: 'snp', name: ' Kopi C Senopati ', note: 'onboarding' };
 const ID = '019300aa-0000-7000-8000-000000000001';
@@ -69,5 +72,64 @@ describe('kontrak buat outlet (CORE_IAM-004)', () => {
     };
     expect(z.encode(def?.schema ?? z.never(), payload)).toEqual(payload);
     expect(OutletCreatedV1Schema.safeParse({ ...payload, dayCutoff: '13:00' }).success).toBe(false);
+  });
+});
+
+describe('kontrak profil outlet (CORE_IAM-009)', () => {
+  const parse = (body: unknown) => UpdateOutletProfileRequestSchema.safeParse(body).success;
+
+  it('PATCH: ≥1 field, npwpd null sah, header/footer ≤300 karakter dan ≤6 baris, jam tutup 00:00–12:00', () => {
+    expect(parse({})).toBe(false);
+    expect(parse({ npwpd: null })).toBe(true);
+    expect(parse({ receiptFooter: Array(6).fill('x').join('\n') })).toBe(true);
+    expect(parse({ receiptFooter: Array(7).fill('x').join('\n') })).toBe(false);
+    expect(parse({ receiptHeader: Array(7).fill('x').join('\r\n') })).toBe(false);
+    expect(parse({ receiptHeader: 'x'.repeat(300) })).toBe(true);
+    expect(parse({ receiptHeader: 'x'.repeat(301) })).toBe(false);
+    expect(parse({ dayCutoff: '12:00' })).toBe(true);
+    expect(parse({ dayCutoff: '13:00' })).toBe(false);
+    expect(parse({ name: '  ' })).toBe(false);
+    expect(parse({ name: 'x'.repeat(81) })).toBe(false);
+    expect(parse({ npwpd: '1'.repeat(31) })).toBe(false);
+    expect(parse({ name: 'A', outletId: ID })).toBe(false);
+  });
+
+  it('respons: dayCutoffNext opsional (tanggal usaha), canEdit wajib', () => {
+    const profile = {
+      name: 'Kopi',
+      npwpd: null,
+      receiptHeader: '',
+      receiptFooter: 'Terima kasih',
+      timezone: 'Asia/Jakarta',
+      dayCutoff: '05:00',
+      status: 'active',
+    };
+    expect(OutletProfileResponseSchema.safeParse({ profile, canEdit: false }).success).toBe(true);
+    const next = { value: '03:00', from: '2026-12-08' };
+    expect(
+      OutletProfileResponseSchema.safeParse({ profile, dayCutoffNext: next, canEdit: true })
+        .success,
+    ).toBe(true);
+    expect(
+      OutletProfileResponseSchema.safeParse({
+        profile,
+        dayCutoffNext: { ...next, from: '8 Des' },
+        canEdit: true,
+      }).success,
+    ).toBe(false);
+  });
+
+  it('galat 409 OUTLET_NOT_IN_SETUP polos; DAY_CUTOFF_RECENTLY_CHANGED membawa availableFrom', () => {
+    expect([ERROR_STATUS.OUTLET_NOT_IN_SETUP, ERROR_STATUS.DAY_CUTOFF_RECENTLY_CHANGED]).toEqual([
+      409, 409,
+    ]);
+    const e = { code: 'DAY_CUTOFF_RECENTLY_CHANGED', message: 'm' };
+    expect(ApiErrorSchema.safeParse(e).success).toBe(false);
+    expect(
+      ApiErrorSchema.safeParse({ ...e, details: { availableFrom: '2026-12-11' } }).success,
+    ).toBe(true);
+    expect(ApiErrorSchema.safeParse({ code: 'OUTLET_NOT_IN_SETUP', message: 'm' }).success).toBe(
+      true,
+    );
   });
 });

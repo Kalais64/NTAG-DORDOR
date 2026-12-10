@@ -7,11 +7,13 @@ import {
   USER_STATUS_PORT,
 } from '../../platform/auth/index.js';
 import { BackofficeAuthController } from './api/backoffice-auth.controller.js';
+import { OutletProfileController } from './api/outlet-profile.controller.js';
 import { PinAuthController } from './api/pin-auth.controller.js';
 import { PinUnlockController } from './api/pin-unlock.controller.js';
 import { AuthSessions } from './application/auth-sessions.js';
 import { BackofficeLogin } from './application/backoffice-login.js';
 import { BackofficeMe } from './application/backoffice-me.js';
+import { OutletProfileService } from './application/outlet-profile.js';
 import { PinLogin } from './application/pin-login.js';
 import { PinUnlock } from './application/pin-unlock.js';
 import { StaffDirectory } from './application/staff-directory.js';
@@ -23,7 +25,7 @@ import { UserStatusAdapter } from './infra/user-status.adapter.js';
 
 /**
  * Modul inti core-iam (E1: login PIN kasir + daftar staf outlet, CORE_IAM-001; sesi refresh token PLATFORM-005),
- * penyedia `UserStatusPort` (CORE_IAM-003), `PermissionPort` dan `OutletResolverPort` (CORE_IAM-010) untuk AuthGuard.
+ * profil outlet & teks struk (CORE_IAM-009), penyedia `UserStatusPort` (CORE_IAM-003), `PermissionPort` dan `OutletResolverPort` (CORE_IAM-010) untuk AuthGuard.
  * `forRoot` menerima izin bawaan semua modul dari akar komposisi (CORE_IAM-002); registry tidak sah → app gagal start.
  */
 @Module({})
@@ -31,11 +33,17 @@ export class CoreIamModule {
   static forRoot(modules: readonly ModuleDefaultPermissions[]): DynamicModule {
     return {
       module: CoreIamModule,
-      controllers: [PinAuthController, PinUnlockController, BackofficeAuthController],
+      controllers: [
+        PinAuthController,
+        PinUnlockController,
+        BackofficeAuthController,
+        OutletProfileController,
+      ],
       providers: [
         AuthSessions,
         BackofficeLogin,
         BackofficeMe,
+        OutletProfileService,
         PinLogin,
         PinUnlock,
         StaffDirectory,

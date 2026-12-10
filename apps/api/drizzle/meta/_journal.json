@@ -183,6 +183,13 @@
       "when": 1796787079198,
       "tag": "0025_backoffice_login_fns",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796918028338,
+      "tag": "0026_outlet_day_cutoff_next",
+      "breakpoints": true
     }
   ]
 }

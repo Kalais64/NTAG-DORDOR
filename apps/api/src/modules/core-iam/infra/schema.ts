@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -40,6 +41,9 @@ export const outlet = iamSchema.table(
     name: text('name').notNull(),
     timezone: outletTimezone('timezone').notNull().default('Asia/Jakarta'),
     dayCutoff: time('day_cutoff').notNull().default('04:00'),
+    // CORE_IAM-009 (BR-09-1): jam tutup tertunda, berlaku mulai tanggal usaha `day_cutoff_next_from`; selalu berpasangan.
+    dayCutoffNext: time('day_cutoff_next'),
+    dayCutoffNextFrom: date('day_cutoff_next_from', { mode: 'string' }),
     npwpd: text('npwpd'),
     receiptHeader: text('receipt_header').notNull().default(''),
     receiptFooter: text('receipt_footer').notNull().default(''),
@@ -52,6 +56,11 @@ export const outlet = iamSchema.table(
     unique('outlet_tenant_code_uq').on(t.tenantId, t.code),
     check('outlet_code_ck', sql`${t.code} ~ '^[A-Z]{2,6}$'`),
     check('outlet_day_cutoff_ck', sql`${t.dayCutoff} between '00:00' and '12:00'`),
+    check(
+      'outlet_day_cutoff_next_ck',
+      sql`(${t.dayCutoffNext} is null) = (${t.dayCutoffNextFrom} is null)
+          and (${t.dayCutoffNext} is null or ${t.dayCutoffNext} between '00:00' and '12:00')`,
+    ),
   ],
 );
 

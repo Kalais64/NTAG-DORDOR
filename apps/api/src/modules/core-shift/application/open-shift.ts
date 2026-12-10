@@ -10,7 +10,6 @@ import { outbox } from '../../../platform/outbox/index.js';
 import { TenantDb } from '../../../platform/tenancy/index.js';
 import type { Tx } from '../../../platform/tenancy/index.js';
 import { CoreIam } from '../../core-iam/index.js';
-import { businessDateFor } from '../domain/business-date.js';
 import {
   defaultOpeningFloat,
   ensureBusinessDay,
@@ -61,8 +60,8 @@ export class OpenShift {
       // Setelan shift wajib ada walau klien mengirim kas awal sendiri (CORE_POS-004: 409 OUTLET_NOT_READY).
       const defaultFloat = await defaultOpeningFloat(tx, outletId);
       const openedAt = this.clock.now(); // jam server, tidak pernah dari timestamp UUIDv7
-      const oc = await CoreIam.outletClock(tx, outletId);
-      const businessDate = businessDateFor(openedAt, oc.timezone, oc.dayCutoff);
+      // Tanggal usaha dari facade (CORE_IAM-009: termasuk jam tutup tertunda), tidak dihitung sendiri.
+      const { businessDate } = await CoreIam.outletClock(tx, outletId, openedAt);
       const day = await ensureBusinessDay(tx, tenantId, outletId, businessDate);
       if (day.status === 'closed') {
         throw new ApiException('BUSINESS_DAY_CLOSED', 'Hari usaha sudah ditutup');

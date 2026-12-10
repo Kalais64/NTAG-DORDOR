@@ -19,7 +19,10 @@ vi.mock('../infra/shift.repository.js', () => repo);
 vi.mock('../../core-iam/index.js', () => ({
   CoreIam: {
     hasPermission: vi.fn(() => Promise.resolve(true)),
-    outletClock: vi.fn(() => Promise.resolve({ timezone: 'Asia/Jakarta', dayCutoff: '05:00' })),
+    // CORE_IAM-009: facade menghitung tanggal usaha (`outletClock(tx, outletId, at)`).
+    outletClock: vi.fn(() =>
+      Promise.resolve({ timezone: 'Asia/Jakarta', businessDate: '2026-12-09', cutoff: '05:00' }),
+    ),
   },
 }));
 

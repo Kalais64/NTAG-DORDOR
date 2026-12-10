@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { BusinessDateSchema } from '../common/http.js';
 import { TENANT_CODE_PATTERN } from '../platform/index.js';
 
 // CORE_IAM-004. Buat outlet (BP-01.S2): Fase 1 lewat CLI operator `outlet:create --tenant-code …`; skema isi dipakai
@@ -62,6 +63,70 @@ export const OutletCreatedV1Schema = z.object({
   dayCutoff: DayCutoffSchema,
 });
 
+// CORE_IAM-009. Profil outlet & teks struk (BP-01.S3, BR-09-1). Bearer backoffice, `{scope:'outlet'}` (CORE_IAM-010).
+
+/** Status outlet (ERD §4 `iam.outlet.status`). */
+export const OutletStatusSchema = z.enum(['setup', 'active', 'temporarily_closed', 'closed']);
+
+/** Teks kepala/kaki struk: muat di struk 58 mm (aturan sistem, bukan setelan). */
+export const RECEIPT_TEXT_MAX_CHARS = 300;
+export const RECEIPT_TEXT_MAX_LINES = 6;
+export const ReceiptTextSchema = z
+  .string()
+  .max(RECEIPT_TEXT_MAX_CHARS)
+  .refine((v) => v.split(/\r\n|\r|\n/).length <= RECEIPT_TEXT_MAX_LINES, {
+    error: `maks ${String(RECEIPT_TEXT_MAX_LINES)} baris`,
+  });
+
+const OutletName = z.string().trim().min(1).max(80);
+const Npwpd = z.string().trim().min(1).max(30).nullable();
+
+/** Profil outlet; `dayCutoff` = jam tutup yang berlaku untuk tanggal usaha sekarang. */
+export const OutletProfileSchema = z.object({
+  name: OutletName,
+  npwpd: Npwpd,
+  receiptHeader: ReceiptTextSchema,
+  receiptFooter: ReceiptTextSchema,
+  timezone: OutletTimezoneSchema,
+  dayCutoff: DayCutoffSchema,
+  status: OutletStatusSchema,
+});
+
+/**
+ * `GET /outlets/{outletId}/profile` (izin `iam.outlet.settings.view`) dan respons 200 `PATCH`. `dayCutoffNext` hanya
+ * bila perubahan jam tutup belum berlaku (`from` = tanggal usaha pertama dengan jam baru). `canEdit` = `iam.outlet.manage`.
+ */
+export const OutletProfileResponseSchema = z.object({
+  profile: OutletProfileSchema,
+  dayCutoffNext: z.object({ value: DayCutoffSchema, from: BusinessDateSchema }).optional(),
+  canEdit: z.boolean(),
+});
+
+/**
+ * `PATCH /outlets/{outletId}/profile` (izin `iam.outlet.manage`), strict, ≥1 field. `timezone` hanya saat outlet `setup`
+ * (409 `OUTLET_NOT_IN_SETUP`); `dayCutoff` berlaku hari usaha berikutnya (409 `DAY_CUTOFF_RECENTLY_CHANGED`).
+ */
+export const UpdateOutletProfileRequestSchema = z
+  .strictObject({
+    name: OutletName.optional(),
+    npwpd: Npwpd.optional(),
+    receiptHeader: ReceiptTextSchema.optional(),
+    receiptFooter: ReceiptTextSchema.optional(),
+    timezone: OutletTimezoneSchema.optional(),
+    dayCutoff: DayCutoffSchema.optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, { error: 'minimal satu field' });
+
+/**
+ * Batas atas `auth.offline_pin_window_hours` (ERD §5 Katalog setelan, 1–72 jam, default 24): instan offline tertua yang
+ * masih bisa disinkron. Dipakai core-iam untuk menurunkan jeda konsolidasi jam tutup hari (CORE_IAM-009).
+ */
+export const OFFLINE_PIN_WINDOW_HOURS = { min: 1, default: 24, max: 72 } as const;
+
+export type OutletStatus = z.output<typeof OutletStatusSchema>;
+export type OutletProfile = z.output<typeof OutletProfileSchema>;
+export type OutletProfileResponse = z.output<typeof OutletProfileResponseSchema>;
+export type UpdateOutletProfileRequest = z.output<typeof UpdateOutletProfileRequestSchema>;
 export type CreateOutletInput = z.output<typeof CreateOutletInputSchema>;
 export type CreateOutletArgs = z.output<typeof CreateOutletArgsSchema>;
 export type CreateOutletRejectCode = z.output<typeof CreateOutletRejectCodeSchema>;

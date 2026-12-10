@@ -97,12 +97,13 @@ export const grantTo = (permission: string, ...roles: SystemRoleCode[]): Default
 
 /**
  * Izin bawaan milik core-iam: buka kunci PIN (CORE_IAM-002) dan baca halaman setelan outlet (CORE_IAM-010 putusan
- * 9 Des; pertama dipakai CORE_SHIFT-002), keduanya Owner & Manager.
+ * 9 Des; pertama dipakai CORE_SHIFT-002), keduanya Owner & Manager; ubah profil outlet (CORE_IAM-009) Owner.
  */
 export const CORE_IAM_DEFAULT_PERMISSIONS: ModuleDefaultPermissions = {
   module: 'core-iam',
   grants: [
     ...grantTo(PERMISSION.iamPinUnlock, 'owner', 'manager'),
     ...grantTo(PERMISSION.iamOutletSettingsView, 'owner', 'manager'),
+    ...grantTo(PERMISSION.iamOutletManage, 'owner'),
   ],
 };

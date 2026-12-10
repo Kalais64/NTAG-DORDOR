@@ -131,6 +131,17 @@ export const AUDIT_ACTIONS = {
     requiresAfter: true,
     writer: 'app',
   },
+  /**
+   * CORE_IAM-009: Owner mengubah profil outlet & teks struk; `before`/`after` = kolom profil + jadwal jam tutup
+   * (`dayCutoff`, `dayCutoffNext {value, from}`). Isi sama → tanpa audit.
+   */
+  'iam.outlet.update': {
+    entityType: 'iam.outlet',
+    requiresReason: false,
+    requiresBefore: true,
+    requiresAfter: true,
+    writer: 'app',
+  },
   /** CORE_SHIFT-002: Owner mengubah setelan shift & kas outlet; `before`/`after` = setelan lengkap (Rupiah angka). */
   'shift.settings.update': {
     entityType: 'shift.outlet_shift_settings',

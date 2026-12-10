@@ -10,6 +10,8 @@ export const PERMISSION = {
   iamPinUnlock: 'iam.pin.unlock',
   /** Baca setiap bagian halaman setelan outlet (CORE_IAM-010 putusan 9 Des); izin tulis milik modul bagian. */
   iamOutletSettingsView: 'iam.outlet.settings.view',
+  /** Ubah profil outlet & teks struk (CORE_IAM-009), bawaan Owner. */
+  iamOutletManage: 'iam.outlet.manage',
   // core-shift
   shiftOpen: 'shift.open',
   shiftSettingsManage: 'shift.settings.manage',
