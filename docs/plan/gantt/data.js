@@ -4,9 +4,9 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-10 08:44',
+  updated: '2026-12-10 22:35',
   // Checkpoint terakhir yang SELESAI (merge ke chore) + yang sedang dikerjakan — dibaca di header Gantt.
-  lastStep: '10 Des pagi: izin per outlet backoffice (CORE_IAM-010, #64) dan perbaikan 9 story jadi Ready (#65); 9 Des: login backoffice BE+FE, blokir/buka kunci PIN, setelan default outlet, aktif/nonaktif modul per outlet',
+  lastStep: '10 Des: izin per outlet (#64), 9 story Ready (#65), story modifier Ready (#62), pesan Outlet belum siap di POS (#70), uji keamanan login backoffice oleh Antigravity (#66)',
   nextSteps: 'Bangun paralel story Ready: ganti sandi → reset sandi → staf; form pajak → metode bayar; setelan shift → profil outlet; story modifier (#62) → katalog CSV; tindak lanjut PIN (#63); uji keamanan login backoffice',
   start: '2026-12-01',
   weeks: 40,
@@ -96,7 +96,7 @@ window.SEDUHIN_GANTT = {
         {
           id: 'W1.2', name: 'Onboarding: outlet, akses, katalog (G1)', tasks: [
             { name: 'G1-1 Buat outlet (CLI operator, OutletCreated)', owner: 'Backend', planW: [2, 3], actual: ['2026-12-08', '2026-12-08'], status: 'done', progress: 100, stories: ['CORE_IAM-004'], note: 'PR #29 merged' },
-            { name: 'G1-4 Setelan default outlet (handler OutletCreated)', owner: 'Backend', planW: [2, 3], actual: ['2026-12-09', null], status: 'active', progress: 80, stories: ['CORE_POS-004'], note: 'BE merged #55 (62d688f): setelan pajak/shift/metode bayar dibuat otomatis saat outlet dibuat, POS 409 OUTLET_NOT_READY bila belum siap. Sisa: pesan OUTLET_NOT_READY di layar POS (FE ±20 baris)' },
+            { name: 'G1-4 Setelan default outlet (handler OutletCreated)', owner: 'Backend', planW: [2, 3], actual: ['2026-12-09', '2026-12-10'], status: 'done', progress: 100, stories: ['CORE_POS-004'], note: 'BE merged #55 (62d688f) + FE merged #70 (13926ae): setelan default otomatis saat outlet dibuat; POS menampilkan pesan Outlet belum siap untuk 409 OUTLET_NOT_READY. Tindak lanjut: galat 5xx/jaringan di /shifts/current masih menampilkan form Rp0' },
             { name: 'G1-2a Login backoffice, pilih tenant, kunci akun', owner: 'Backend + Frontend', planW: [3, 3], actual: ['2026-12-08', null], status: 'done', progress: 100, stories: ['CORE_IAM-005'], note: 'BE #46/#49/#50 (migrasi 0024/0025, /auth/login + select-tenant, AuthGuard kind + /bo/me) dan FE #60 (klien sesi + MSW, 5b85009) / #61 (login + pilih brand + shell, 081f44d) merged 9 Des; uji keamanan QA CORE_IAM-005 menyusul' },
             { name: 'G1-2b Ganti kata sandi wajib + sukarela', owner: 'Backend + Frontend', planW: [3, 3], status: 'todo', progress: 0, stories: ['CORE_IAM-006'], note: 'Setelah G1-2a' },
             { name: 'G1-6 Staf + 5 peran bawaan BR-01-6 + PIN', owner: 'Backend + Frontend', planW: [3, 4], status: 'todo', progress: 0, note: 'U2: editor peran ditunda; izin lewat CLI operator' },
@@ -117,7 +117,7 @@ window.SEDUHIN_GANTT = {
         },
         {
           id: 'W1.4', name: 'Transaksi', tasks: [
-            { name: 'CORE_CATALOG modifier (+opsi default), stok habis', owner: 'Sahabat (spec + prototipe) → BA, Backend + Frontend', planW: [5, 6], actual: ['2026-12-08', null], status: 'active', progress: 15, note: 'Sahabat: draf story W1.4 + modifier di prototipe (branch sahabat, merged 0fff5d6). Diresmikan BA jadi CORE_CATALOG-003 (F1-CAT-1) + -004 (F1-CAT-2); berikutnya review supervisor, lalu BE/FE di monorepo. Stok habis & harga per outlet (F4) belum' },
+            { name: 'CORE_CATALOG modifier (+opsi default), stok habis', owner: 'Sahabat (spec + prototipe) → BA, Backend + Frontend', planW: [5, 6], actual: ['2026-12-08', null], status: 'active', progress: 15, note: 'Story CORE_CATALOG-003/004 Ready, merged #62 (7b98ec0). Berikutnya: implementasi BE+FE modifier' },
             { name: 'CORE_POS modifier, diskon, open bill, QRIS statis/EDC, void/refund + CASL outlet', owner: 'Backend + Frontend', planW: [5, 7], status: 'todo', progress: 0, note: '8 story' },
             { name: 'CORE_SHIFT kas masuk/keluar, tutup shift + ShiftTenderPort', owner: 'Backend + Frontend', planW: [6, 7], status: 'todo', progress: 0, note: '3 story' },
           ],

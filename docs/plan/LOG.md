@@ -111,6 +111,9 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-09 | chore/ai-team-planning | c622f34 (#57) | backend (+ review akun2) | PLATFORM-010: CLI module:enable/disable/list, penulis tunggal outlet_module, audit + event OutletModuleEnabled/Disabled@1, tanpa migrasi | merged |
 | 2026-12-10 | chore/ai-team-planning | 88dff30 (#64) | backend (akun2) | CORE_IAM-010: izin per outlet route backoffice (PermissionPort/OutletResolverPort, @PermissionScope, pemindai rute fail-closed); 417 baris non-test diterima spv; unit 183, integrasi 393 | merged |
 | 2026-12-10 | chore/ai-team-planning | b904398 (#65) | BA + spv (akun2) | Perbaikan DoR 9 story → Ready (IAM-006/007/008/009, POS-005/006, SHIFT-002, PLATFORM-012; CATALOG-002 menunggu #62); izin baca iam.outlet.settings.view | merged |
+| 2026-12-10 | chore/ai-team-planning | 7b98ec0 (#62) | BA + spv (akun2) | Story modifier Sahabat diresmikan: CORE_CATALOG-003/004 → Ready; perbaikan gitleaks (entri daftar sandi umum di branch IAM-006) | merged |
+| 2026-12-10 | chore/ai-team-planning | 13926ae (#70) | frontend (akun2) | CORE_POS-004 FE: 409 OUTLET_NOT_READY → pesan Outlet belum siap di katalog/bayar/buka shift | merged |
+| 2026-12-10 | chore/ai-team-planning | 7f382b2 (#66) | qa-security (Antigravity/Gemini) + spv Claude | Uji keamanan login backoffice CORE_IAM-005 + laporan docs/qa | merged |
 | 2026-12-09 | docs/gantt-sync-1209 | (PR draft) | PM | Gantt disinkronkan dengan LOG: platform done, G1-2a/G1-4/F1-IAM-1 aktif, E2 dipangkas (putusan orchestrator), W1.4 modifier aktif (Sahabat) | draft |
 | 2026-12-08 | docs/pm-followups-1208 | (PR draft) | adr, backlog | ADR-002 Ad.3 7c nama env LOGIN_LOG_HMAC_KEY; gerbang PLATFORM-009 AC4; tindak lanjut; retensi Fase 2 | draft |
 
