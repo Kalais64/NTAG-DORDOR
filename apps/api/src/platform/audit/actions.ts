@@ -150,6 +150,39 @@ export const AUDIT_ACTIONS = {
     requiresAfter: true,
     writer: 'app',
   },
+  /**
+   * CORE_CATALOG-003 (BR-02-4) lewat `ModifierWriter`: grup/opsi baru (tanpa `before`) atau berubah; `before`/`after` =
+   * baris (nama, min/maks/kuantitas, harga Rupiah angka, default, urutan, status). Isi sama → tanpa audit.
+   */
+  'catalog.modifier_group.update': {
+    entityType: 'catalog.modifier_group',
+    requiresReason: false,
+    requiresBefore: false,
+    requiresAfter: true,
+    writer: 'app',
+  },
+  'catalog.modifier_option.update': {
+    entityType: 'catalog.modifier_option',
+    requiresReason: false,
+    requiresBefore: false,
+    requiresAfter: true,
+    writer: 'app',
+  },
+  'catalog.modifier_option.archive': {
+    entityType: 'catalog.modifier_option',
+    requiresReason: false,
+    requiresBefore: true,
+    requiresAfter: true,
+    writer: 'app',
+  },
+  /** CORE_CATALOG-003: daftar grup modifier produk diganti; entity = produk, `before`/`after` `{groups: code[]}` urut tampil. */
+  'catalog.product_modifier_group.update': {
+    entityType: 'catalog.product',
+    requiresReason: false,
+    requiresBefore: true,
+    requiresAfter: true,
+    writer: 'app',
+  },
 } as const satisfies Record<string, AuditActionSpec>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

@@ -1,16 +1,19 @@
-// CORE_CATALOG-003 AC5 (`catalog-modifier.tenant-isolation`) bagian PR 1/2: `bumpVersionOnce`/`outletIdsOfTenant`
-// konteks A tidak menyentuh/memuat data B; 4 tabel baru tanpa withTenant → ditolak RLS. Kasus ModifierWriter: PR 2/2.
+// CORE_CATALOG-003 AC5 (`catalog-modifier.tenant-isolation`): `bumpVersionOnce`/`outletIdsOfTenant` konteks A tidak
+// menyentuh/memuat data B; 4 tabel baru tanpa withTenant → ditolak RLS (PR 1/2); ModifierWriter & modifierGroupsFor
+// konteks A tidak menautkan/mengubah/memuat grup, opsi, atau produk B (PR 2/2).
 import { E1_IDS } from '@seduhin/contracts/fixtures/e1';
 import { sql } from 'drizzle-orm';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { ModifierWriter } from '../src/modules/core-catalog/application/modifier-writer.js';
 import { CoreCatalog } from '../src/modules/core-catalog/index.js';
 import { CoreIam } from '../src/modules/core-iam/index.js';
 import { uuidv7 } from '../src/platform/db/uuidv7.js';
 import { forSeed } from '../src/platform/tenancy/for-seed.js';
 import type { Tx } from '../src/platform/tenancy/with-tenant.js';
 import { seedE1Part2 } from '../src/seed/e1-part2.js';
+import { changes, group, opt } from './catalog-modifier-support.js';
 import { seedIam } from './iam-support.js';
 import { sqlState, startHarness } from './support.js';
 import type { Harness } from './support.js';
@@ -174,5 +177,60 @@ describe('CORE_CATALOG-003 AC5 (catalog-modifier.tenant-isolation)', () => {
         fqn,
         state: '42501',
       });
+  });
+  it('ModifierWriter A: tautkan grup B ke produk A / grup A ke produk B → NOT_FOUND; data & versi B tetap', async () => {
+    const before = { state: await stateB(), counts: await countsB() };
+    const own = group('kopi-a', 'Pilihan Kopi', [opt('arabika', 'Arabika', 0)], { minSelect: 0 });
+    expect(
+      await asA((tx) =>
+        ModifierWriter.apply(
+          tx,
+          changes(
+            [own],
+            [
+              { productId: I.catalogA.arenLatte, groupCodes: ['susu'] },
+              { productId: I.catalogB.americano, groupCodes: ['kopi-a'] },
+            ],
+          ),
+        ),
+      ),
+    ).toEqual({
+      changed: false,
+      errors: [
+        { code: 'NOT_FOUND', group: 'susu', productId: I.catalogA.arenLatte },
+        { code: 'NOT_FOUND', productId: I.catalogB.americano },
+      ],
+    });
+    expect({ state: await stateB(), counts: await countsB() }).toEqual(before);
+  });
+
+  it('ModifierWriter A dengan kode grup/opsi B: membuat grup milik A, opsi B tetap; modifierGroupsFor A tanpa grup B', async () => {
+    const before = { state: await stateB(), counts: await countsB() };
+    const res = await asA((tx) =>
+      ModifierWriter.apply(
+        tx,
+        changes(
+          [group('susu', 'Susu A', [opt('oat', 'Oat A', 1)], { minSelect: 0 })],
+          [{ productId: I.catalogA.arenLatte, groupCodes: ['susu'] }],
+        ),
+      ),
+    );
+    expect(res).toEqual({ changed: true, errors: [] });
+    expect({ state: await stateB(), counts: await countsB() }).toEqual(before);
+    const { rows } = await admin.query<{ tenant_id: string; price_delta: string }>(
+      `select tenant_id, price_delta from catalog.modifier_option where code = 'oat' order by price_delta`,
+    );
+    expect(rows).toEqual([
+      { tenant_id: I.tenant.A, price_delta: '1' },
+      { tenant_id: I.tenant.B, price_delta: '9000' },
+    ]);
+    const map = await asA((tx) =>
+      CoreCatalog.modifierGroupsFor(tx, [I.catalogA.medium, I.catalogB.medium, I.catalogB.large]),
+    );
+    expect([...map.keys()]).toEqual([I.catalogA.medium]);
+    const groups = map.get(I.catalogA.medium) ?? [];
+    expect(
+      groups.map((g) => [g.id === GROUP_B, g.name, g.options.map((o) => o.id === OPTION_B)]),
+    ).toEqual([[false, 'Susu A', [false]]]);
   });
 });
