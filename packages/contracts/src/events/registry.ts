@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { CATALOG_CHANGED, CatalogChangedV1Schema } from '../catalog/events.js';
 import { OUTLET_CREATED, OutletCreatedV1Schema } from '../iam/outlet.js';
 import {
   OUTLET_MODULE_DISABLED,
@@ -64,6 +65,7 @@ const EVENT_SCHEMAS = {
   'OrderPaid@1': OrderPaidV1Schema,
   'OutletModuleEnabled@1': OutletModuleEnabledV1Schema,
   'OutletModuleDisabled@1': OutletModuleDisabledV1Schema,
+  'CatalogChanged@1': CatalogChangedV1Schema,
 } as const satisfies Record<string, z.ZodType>;
 
 /** Kunci event terdaftar, mis. `'OrderPaid@1'`. */
@@ -107,5 +109,11 @@ export const EVENT_REGISTRY: ReadonlyMap<string, EventDefinition> = new Map([
   define(OUTLET_MODULE_DISABLED, {
     emitter: 'platform',
     sse: sseRef(OutletModuleDisabledV1Schema, 'outletId'),
+  }),
+  // CORE_CATALOG-003: satu event per outlet tiap kenaikan `catalog_version`; staff app menarik snapshot katalog baru
+  // (BP-02.S7). Tanpa pendengar modul.
+  define(CATALOG_CHANGED, {
+    emitter: 'core-catalog',
+    sse: sseRef(CatalogChangedV1Schema, 'outletId'),
   }),
 ]);

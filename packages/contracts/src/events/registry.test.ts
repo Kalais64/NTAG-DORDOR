@@ -9,6 +9,7 @@ import type { EventKey, EventPayload } from './registry.js';
 describe('EVENT_REGISTRY (PLATFORM-006)', () => {
   it('berisi event yang sudah dipancarkan, kunci = Type@version', () => {
     expect([...EVENT_REGISTRY.keys()].sort()).toEqual([
+      'CatalogChanged@1',
       'OrderPaid@1',
       'OrderSubmitted@1',
       'OutletCreated@1',
@@ -29,6 +30,7 @@ describe('EVENT_REGISTRY (PLATFORM-006)', () => {
 
   it('tipe EventKey/EventPayload (PLATFORM-007) sama dengan isi registry', () => {
     const keys = [
+      'CatalogChanged@1',
       'OrderPaid@1',
       'OrderSubmitted@1',
       'OutletCreated@1',

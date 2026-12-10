@@ -13,6 +13,7 @@ const EXCLUDED_SCHEMAS = ['pg_catalog', 'information_schema', 'pg_toast', 'drizz
 /** Kolom uang wajib (ERD §4). Pola nama di bawah menangkap kolom uang baru. */
 const MONEY = {
   'catalog.variant': ['base_price'],
+  'catalog.modifier_option': ['price_delta'],
   'pos.order': [
     'gross_total',
     'discount_total',
@@ -209,6 +210,14 @@ describe('AC4 constraint unik (schema-types)', () => {
   it('check: harga varian ≥0, qty >0, pembulatan ≤0, nilai pajak dalam rentang', async () => {
     const bad: [string, number, Record<string, unknown>][] = [
       ['catalog.variant', 30, { base_price: -1 }],
+      // CORE_CATALOG-003: batas modifier (BR-02-3) juga di DB.
+      ['catalog.modifier_group', 40, { min_select: 2, max_select: 1 }],
+      ['catalog.modifier_group', 41, { max_select: 0 }],
+      ['catalog.modifier_group', 42, { max_select: 20, max_qty_per_option: 11 }],
+      ['catalog.modifier_group', 43, { max_select: 2, max_qty_per_option: 3 }],
+      ['catalog.modifier_option', 44, { price_delta: -1 }],
+      ['catalog.modifier_option', 45, { status: 'archived', is_default: true }],
+      ['catalog.price_snapshot', 0, {}],
       ['pos.order_line', 31, { qty: '0' }],
       ['pos.order', 32, { rounding_total: 1 }],
       ['pos.order', 33, { gross_total: -1 }],

@@ -29,7 +29,7 @@ const SYS_FN_APP_EXECUTABLE = [
 ];
 const RUNTIME_ROLES = ['app', 'sys_relay', 'sys_fn', 'sys_boss'];
 /** Tabel append-only (ERD §1): role runtime tanpa UPDATE/DELETE/TRUNCATE. Ledger modul lain ditambahkan di sini. */
-const APPEND_ONLY = ['platform.audit_log', 'platform.processed_event'];
+const APPEND_ONLY = ['platform.audit_log', 'platform.processed_event', 'catalog.price_snapshot'];
 /** View/matview tanpa security_invoker yang sudah di-review (QA-E3-05). Menambah = review supervisor. */
 const VIEW_ALLOWLIST: string[] = [];
 
