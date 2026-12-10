@@ -16,6 +16,7 @@ describe('EVENT_REGISTRY (PLATFORM-006)', () => {
       'OutletModuleDisabled@1',
       'OutletModuleEnabled@1',
       'ShiftOpened@1',
+      'TaxSettingsChanged@1',
       'TenantProvisioned@1',
     ]);
     for (const [key, d] of EVENT_REGISTRY) expect(key).toBe(eventKey(d.type, d.version));
@@ -37,6 +38,7 @@ describe('EVENT_REGISTRY (PLATFORM-006)', () => {
       'OutletModuleDisabled@1',
       'OutletModuleEnabled@1',
       'ShiftOpened@1',
+      'TaxSettingsChanged@1',
       'TenantProvisioned@1',
     ] as const satisfies readonly EventKey[];
     expectTypeOf<EventKey>().toEqualTypeOf<(typeof keys)[number]>();

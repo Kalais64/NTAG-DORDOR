@@ -55,6 +55,16 @@ const taxSnapshot = {
   cash_rounding_unit: 100,
 };
 
+const taxSettingsJson = {
+  priceIncludesTax: false,
+  taxBp: 1000,
+  scBp: 0,
+  scBase: 'after_discount',
+  taxOnServiceCharge: true,
+  cashRoundingMode: 'none',
+  cashRoundingUnit: 100,
+};
+
 /**
  * Baris contoh per tabel tenant. n=1 = baris seed; n≥2 = baris baru (kunci unik berbeda).
  * Test AC2 mengambil daftar tabel dari katalog dan GAGAL bila tabel baru belum punya fixture di sini.
@@ -183,6 +193,14 @@ export const FIXTURES: Record<string, (t: TenantIds, n: number) => Row> = {
     id: uuidv7(),
     tenant_id: t.tenant,
     outlet_id: pick(n, t.outlet),
+  }),
+  // CORE_POS-005: versi yang digantikan; FK (tenant, outlet) → outlet_tax_settings seed.
+  'pos.tax_settings_history': (t, n) => ({
+    id: uuidv7(),
+    tenant_id: t.tenant,
+    outlet_id: t.outlet,
+    version: n,
+    settings: JSON.stringify(taxSettingsJson),
   }),
   'pos.outlet_payment_method': (t, n) => ({
     id: pick(n, t.paymentMethod),

@@ -67,6 +67,11 @@ export const ERROR_STATUS = {
    * usaha pertama perubahan berikutnya boleh diajukan.
    */
   DAY_CUTOFF_RECENTLY_CHANGED: 409,
+  /**
+   * Kunci optimistik (CORE_POS-005): `version` request ≠ versi tersimpan. `details.current` = isi + versi kini
+   * (bentuk per sumber daya, mis. `TaxSettingsConflictSchema`). UI: "Setelan diubah orang lain, muat ulang".
+   */
+  VERSION_CONFLICT: 409,
   VARIANT_NOT_FOUND: 422,
   INSUFFICIENT_TENDER: 422,
   PAYMENT_METHOD_INACTIVE: 422,
@@ -99,6 +104,7 @@ const DETAIL_CODES = [
   'VARIANT_NOT_FOUND',
   'INSUFFICIENT_TENDER',
   'PAYMENT_METHOD_INACTIVE',
+  'VERSION_CONFLICT',
 ] as const satisfies readonly ApiErrorCode[];
 type PlainCode = Exclude<ApiErrorCode, (typeof DETAIL_CODES)[number]>;
 const PLAIN_CODES = ERROR_CODES.filter(
@@ -125,6 +131,7 @@ export const ApiErrorSchema = z.discriminatedUnion('code', [
   err('INSUFFICIENT_TENDER', z.object({ payable: RupiahCodec })),
   /** Outlet tidak punya metode bayar aktif berjenis `kind` (mis. Tunai dinonaktifkan pemilik). */
   err('PAYMENT_METHOD_INACTIVE', z.object({ kind: PaymentMethodKindSchema })),
+  err('VERSION_CONFLICT', z.object({ current: z.looseObject({ version: z.int().positive() }) })),
   z.object({ code: z.enum(PLAIN_CODES), message: z.string() }),
 ]);
 

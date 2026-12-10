@@ -33,3 +33,39 @@ export const DEFAULT_OUTLET_TAX_SETTINGS: Readonly<OutletTaxSettings> = Object.f
   cashRoundingMode: 'none',
   cashRoundingUnit: 100,
 });
+
+// CORE_POS-005 · Bearer backoffice · izin per outlet dari path (CORE_IAM-010). Isi = SELURUH setelan (bukan patch).
+
+/** Setelan + versi kunci optimistik (`outlet_tax_settings.version`). */
+export const TaxSettingsStateSchema = z.object({
+  settings: OutletTaxSettingsSchema,
+  version: z.int().positive(),
+});
+
+/** `GET /outlets/{outletId}/tax-settings` · izin `iam.outlet.settings.view`. `canEdit` = memegang `pos.settings.manage`. */
+export const TaxSettingsResponseSchema = z.object({
+  ...TaxSettingsStateSchema.shape,
+  canEdit: z.boolean(),
+});
+
+/**
+ * `PUT /outlets/{outletId}/tax-settings` · izin `pos.settings.manage`. `version` = versi yang sedang dilihat; berbeda
+ * dengan yang tersimpan → 409 `VERSION_CONFLICT` (`TaxSettingsConflictSchema`). Isi sama → 200 tanpa menaikkan versi.
+ */
+export const UpdateTaxSettingsRequestSchema = z.strictObject({
+  settings: OutletTaxSettingsSchema,
+  version: z.int().positive(),
+});
+export const UpdateTaxSettingsResponseSchema = TaxSettingsStateSchema;
+
+/** Body 409 `VERSION_CONFLICT` PUT pajak: `details.current` = setelan + versi tersimpan saat ini. */
+export const TaxSettingsConflictSchema = z.object({
+  code: z.literal('VERSION_CONFLICT'),
+  message: z.string(),
+  details: z.object({ current: TaxSettingsStateSchema }),
+});
+
+export type TaxSettingsState = z.output<typeof TaxSettingsStateSchema>;
+export type TaxSettingsResponse = z.output<typeof TaxSettingsResponseSchema>;
+export type UpdateTaxSettingsRequest = z.output<typeof UpdateTaxSettingsRequestSchema>;
+export type UpdateTaxSettingsResponse = z.output<typeof UpdateTaxSettingsResponseSchema>;

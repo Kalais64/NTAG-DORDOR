@@ -183,6 +183,17 @@ export const AUDIT_ACTIONS = {
     requiresAfter: true,
     writer: 'app',
   },
+  /**
+   * CORE_POS-005: setelan pajak & SC outlet diubah dari backoffice (versi naik). `before`/`after` = seluruh setelan +
+   * `version`; entity = baris `outlet_tax_settings`, `outlet_id` = outlet path. Isi sama → tanpa audit.
+   */
+  'pos.tax_settings.update': {
+    entityType: 'pos.outlet_tax_settings',
+    requiresReason: false,
+    requiresBefore: true,
+    requiresAfter: true,
+    writer: 'app',
+  },
 } as const satisfies Record<string, AuditActionSpec>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

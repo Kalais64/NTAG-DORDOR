@@ -204,6 +204,20 @@
       "when": 1796919176683,
       "tag": "0028_modifier_price_snapshot_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796938265995,
+      "tag": "0029_tax_settings_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796938275090,
+      "tag": "0030_tax_settings_history_rls",
+      "breakpoints": true
     }
   ]
 }

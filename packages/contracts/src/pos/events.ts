@@ -41,5 +41,16 @@ export const OrderPaidV1Schema = z.object({
   payments: z.array(z.object({ kind: PaymentMethodKindSchema, amount: RupiahCodec })).min(1),
 });
 
+/**
+ * Setelan pajak outlet berubah (CORE_POS-005): `version` = versi baru. Konsumen = relay SSE saja (ref `{outletId}`);
+ * POS mengambil ulang snapshot. Tanpa pendengar server.
+ */
+export const TAX_SETTINGS_CHANGED = { type: 'TaxSettingsChanged', version: 1 } as const;
+export const TaxSettingsChangedV1Schema = z.object({
+  outletId: z.uuid(),
+  version: z.int().positive(),
+});
+
 export type OrderSubmittedV1 = z.output<typeof OrderSubmittedV1Schema>;
 export type OrderPaidV1 = z.output<typeof OrderPaidV1Schema>;
+export type TaxSettingsChangedV1 = z.output<typeof TaxSettingsChangedV1Schema>;
