@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { RupiahCodec } from '../common/rupiah.js';
 import { OutletTaxSettingsSchema } from '../pos/tax-settings.js';
 
+export * from './events.js';
+
 // CORE_CATALOG-001 · `GET /pos/catalog` (Bearer PIN, outlet dari token). Hanya item `active`, urut server.
 
 /**

@@ -190,6 +190,20 @@
       "when": 1796918028338,
       "tag": "0026_outlet_day_cutoff_next",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796919176179,
+      "tag": "0027_modifier_price_snapshot",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796919176683,
+      "tag": "0028_modifier_price_snapshot_rls",
+      "breakpoints": true
     }
   ]
 }

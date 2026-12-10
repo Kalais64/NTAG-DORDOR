@@ -3,6 +3,7 @@
 import { createOutlet } from './application/create-outlet.js';
 import { outletClock } from './application/outlet-clock.js';
 import { outletCode } from './application/outlet-code.js';
+import { outletIdsOfTenant } from './application/outlet-ids.js';
 import { hasPermission, permittedOutlets } from './application/permissions.js';
 
 export {
@@ -36,6 +37,8 @@ export const CoreIam = {
   outletClock,
   /** Kode outlet (prefiks nomor nota); `OutletNotFoundError` bila outlet tidak ada di tenant `tx`. */
   outletCode,
+  /** ID semua outlet tenant `tx`, semua status, urut id (CORE_CATALOG-003 `bumpVersionOnce`). */
+  outletIdsOfTenant,
   /** User aktif dan peran efektifnya di outlet memegang izin (mis. `shift.open`), dibaca ulang per panggilan. */
   hasPermission,
   /**

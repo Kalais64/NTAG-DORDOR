@@ -19,6 +19,7 @@ export interface TenantIds {
   role: string;
   category: string;
   product: string;
+  modifierGroup: string;
   paymentMethod: string;
   order: string;
   businessDay: string;
@@ -31,6 +32,7 @@ const ids = (): TenantIds => ({
   role: uuidv7(),
   category: uuidv7(),
   product: uuidv7(),
+  modifierGroup: uuidv7(),
   paymentMethod: uuidv7(),
   order: uuidv7(),
   businessDay: uuidv7(),
@@ -143,6 +145,34 @@ export const FIXTURES: Record<string, (t: TenantIds, n: number) => Row> = {
     sku: `S-${String(n)}`,
     name: 'Medium',
     base_price: 32000,
+  }),
+  // CORE_CATALOG-003: modifier (induk sebelum anak FK). n≥2 pada tautan = grup lain (tanpa baris; hanya untuk uji RLS).
+  'catalog.modifier_group': (t, n) => ({
+    id: pick(n, t.modifierGroup),
+    tenant_id: t.tenant,
+    code: `G-${String(n)}`,
+    name: 'Susu',
+  }),
+  'catalog.modifier_option': (t, n) => ({
+    id: uuidv7(),
+    tenant_id: t.tenant,
+    group_id: t.modifierGroup,
+    code: `O-${String(n)}`,
+    name: 'Oat Milk',
+    price_delta: 8000,
+  }),
+  'catalog.product_modifier_group': (t, n) => ({
+    id: uuidv7(),
+    tenant_id: t.tenant,
+    product_id: t.product,
+    group_id: pick(n, t.modifierGroup),
+  }),
+  'catalog.price_snapshot': (t, n) => ({
+    id: uuidv7(),
+    tenant_id: t.tenant,
+    outlet_id: t.outlet,
+    catalog_version: n,
+    prices: { variants: {}, options: {} },
   }),
   'catalog.catalog_version': (t, n) => ({
     id: uuidv7(),

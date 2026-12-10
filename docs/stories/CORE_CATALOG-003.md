@@ -10,14 +10,14 @@ menandai opsi bawaan, dan mengizinkan add-on berulang (2× extra shot), agar set
 
 ## Aturan
 - **Jalur versi tunggal `CoreCatalog.bumpVersionOnce(tx, reason)`** (BR-02-11, ADR-003 #2), dipanggil penulis katalog **sebelum tulisan pertama**:
-  (1) penanda transaksi `current_setting('app.catalog_bumped', true) = '1'` → no-op (sekali per transaksi; `reason` = panggilan pertama);
+  (1) penanda transaksi `WeakSet<tx>` di modul (bukan GUC: pagar `tenant-context-sources.test.ts` hanya mengizinkan `set_config` `app.*` di `with-tenant.ts`; penanda hilang bersama `tx` saat rollback) → no-op (sekali per transaksi; `reason` = panggilan pertama; savepoint bersarang `tx.transaction()` adalah objek tx lain → penanda dipasang ke tx akar bila kelak dipakai);
   (2) daftar outlet dari facade baru `CoreIam.outletIdsOfTenant(tx)` (tepi CATALOG→IAM ada di `EDGES`), **semua status** termasuk `setup`,
   `temporarily_closed`, `closed`: katalog milik tenant, sehingga outlet yang aktif kembali langsung konsisten tanpa jalur khusus (biaya 1 baris/outlet); outlet baru yang commit setelah daftar dibaca
   tetap versi 1 dan aman karena outlet `setup` belum mengunduh snapshot (versinya naik pada perubahan katalog berikutnya);
   (3) upsert lazy `catalog_version` (`version` 1, `ON CONFLICT DO NOTHING`; tanpa baris = versi 1) lalu `UPDATE … SET version = version + 1
   RETURNING` (kunci baris); (4) per outlet satu `price_snapshot` versi lama: varian `{price = base_price, taxable, productId, name, status}` +
   opsi `{priceDelta, name, status}` (Fase 1 tanpa `outlet_price`); (5) satu `CatalogChanged@1 {outletId, reason}` per outlet (`outlet_id` terisi);
-  (6) `set_config('app.catalog_bumped', '1', true)`.
+  (6) tandai `tx` di `WeakSet`.
 - **Serialisasi:** setiap penulis katalog (use case ini, impor CSV) mengambil `pg_advisory_xact_lock` kunci `catalog.write:<tenant>` (re-entrant)
   lalu membaca ulang, sehingga kunci baris versi dan baris grup tidak saling menunggu (tanpa deadlock), dan dua penulisan paralel yang bersama-sama
   melampaui batas tidak keduanya berhasil.

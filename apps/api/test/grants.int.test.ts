@@ -96,6 +96,24 @@ describe('AC2 GRANT (grants)', () => {
     expect(await sqlState(upd)).toBe('42501');
   });
 
+  it('catalog.price_snapshot: app hanya SELECT + INSERT; tabel modifier tanpa DELETE (CORE_CATALOG-003)', async () => {
+    expect(await privileges('app', 'catalog.price_snapshot')).toEqual(['INSERT', 'SELECT']);
+    for (const fqn of [
+      'catalog.modifier_group',
+      'catalog.modifier_option',
+      'catalog.product_modifier_group',
+    ])
+      expect({ fqn, privs: await privileges('app', fqn) }).toEqual({
+        fqn,
+        privs: ['INSERT', 'SELECT', 'UPDATE'],
+      });
+    for (const role of ['sys_relay', 'sys_fn', 'sys_boss'])
+      expect({ role, privs: await privileges(role, 'catalog.price_snapshot') }).toEqual({
+        role,
+        privs: [],
+      });
+  });
+
   it('platform.platform_setting dan platform.tenant: app hanya SELECT', async () => {
     expect(await privileges('app', 'platform.platform_setting')).toEqual(['SELECT']);
     expect(await privileges('app', 'platform.tenant')).toEqual(['SELECT']);

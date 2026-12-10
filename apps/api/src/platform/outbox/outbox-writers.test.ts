@@ -22,6 +22,7 @@ describe('penulis outbox (PLATFORM-006 AC4)', () => {
     const writer = prodFiles.find((f) => f.path === 'platform/outbox/outbox.ts');
     expect(writer?.text).toMatch(/\.insert\(outboxEvent\)/);
     expect(offenders(/\boutbox\.add\(/).sort()).toEqual([
+      'modules/core-catalog/application/catalog-version.ts', // CORE_CATALOG-003 CatalogChanged@1
       'modules/core-iam/application/create-outlet.ts',
       'modules/core-pos/application/create-cash-order.ts',
       'modules/core-shift/application/open-shift.ts',
