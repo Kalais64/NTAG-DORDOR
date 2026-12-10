@@ -20,8 +20,10 @@ ditunjukkan per grup sebelum item masuk keranjang, agar pesanan kustom cepat dan
   diperbaiki. Opsi arsip, opsi produk lain, dan opsi tenant lain → satu alasan `OPTION_UNAVAILABLE` (tidak membedakan, tidak membocorkan data).
 - Harga opsi selalu dari katalog server; klien tidak mengirim harga. Server **tidak** menambah opsi default yang tidak dikirim.
   `modifiersTotal` per unit = Σ(`priceDelta` × `qty`); tambahan harga ikut status kena PB1 produknya (pajak per nota, setelan outlet).
-- Android (Chrome) dan iPad (Safari) sama: fungsi murni tanpa API perangkat. Tanpa modul opsional terlibat; QR (MOD_TABLE_QR) memakai fungsi yang sama bila aktif. Order offline yang opsinya sudah diarsipkan saat sinkron
-  mengikuti ADR-003 (diterima, flag) di story F1-OFF.
+- Android (Chrome) dan iPad (Safari) sama: fungsi murni tanpa API perangkat. Tanpa modul opsional terlibat; QR (MOD_TABLE_QR) memakai fungsi yang sama bila aktif.
+- **Online saja:** `resolveModifiers` (versi kini) dipakai order online. Sinkron order offline (F1-OFF) **tidak** memakainya: harga & nama opsi
+  diambil dari `CoreCatalog.pricesAt(tx, outletId, catalogVersion)` (snapshot versi yang dirujuk klien, `options`), sehingga opsi yang diarsipkan
+  setelah order dibuat tetap diterima + flag (ADR-003), bukan `OPTION_UNAVAILABLE`.
 
 ## Acceptance criteria
 | # | Given / When / Then | Test |
@@ -51,7 +53,7 @@ ditunjukkan per grup sebelum item masuk keranjang, agar pesanan kustom cepat dan
 | Peran | Tugas | Area file |
 |---|---|---|
 | BE · PR tunggal (±260 baris non-test) | Kontrak + kode galat (±70), fungsi murni `initial`/`validate` (±80), query grup di `posMenu` (±50), facade `resolveModifiers` (±60), test AC1–5 | `packages/contracts/src/catalog/`, `packages/contracts/src/common/http.ts`, `apps/api/src/modules/core-catalog/`, `core-pos/api/catalog.controller.ts` |
-| FE | Tambah fixture MSW `modifierGroups` (Latte: Susu + Topping + Extra Shot) untuk dipakai sheet F1-POS-1; tanpa UI di story ini | `apps/staff/src/mocks/` |
+| FE | Buat folder baru `apps/staff/src/mocks/` (belum ada; `msw` 3.0.8 sudah di catalog `pnpm-workspace.yaml`) + fixture MSW `modifierGroups` (Latte: Susu + Topping + Extra Shot) untuk sheet F1-POS-1; tanpa UI di story ini | `apps/staff/src/mocks/` |
 | DevOps | — | — |
 
 **Keputusan & sumber (c).** Satu kode + daftar isu per lokasi seperti RFC 9457 §3 (`errors[]` dengan penunjuk per galat validasi,
