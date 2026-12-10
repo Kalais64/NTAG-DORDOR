@@ -16,7 +16,7 @@ export type PaidOrder = CreateCashOrderResponse['order'];
 
 /**
  * Hasil belum pasti (kunci dipakai ulang): jaringan, timeout, 5xx, 401, IDEMPOTENCY_IN_PROGRESS.
- * `PAYMENT_METHOD_INACTIVE` (tunai nonaktif di outlet) selalu ditolak pasti, bukan "coba lagi".
+ * `PAYMENT_METHOD_INACTIVE` (tunai nonaktif) dan `OUTLET_NOT_READY` (409, setelan outlet belum ada) selalu ditolak pasti, bukan "coba lagi".
  */
 export function outcomeOf(e: unknown): KeyState {
   if (!(e instanceof ApiFailure)) return 'uncertain';

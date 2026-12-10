@@ -12,7 +12,7 @@ const COMMON: Partial<Record<ApiErrorCode, string>> = {
   BUSINESS_DAY_CLOSED: 'Hari usaha sudah ditutup.',
   NOT_FOUND: 'Data tidak ditemukan di server.',
   OUTLET_NOT_READY:
-    'Outlet belum siap dipakai. Hubungi Owner untuk menyelesaikan pengaturan outlet.',
+    'Outlet belum siap dipakai. Hubungi pemilik untuk menyelesaikan pengaturan outlet.',
 };
 
 /** Setelan awal outlet belum ada (CORE_POS-004): ditolak pasti, bukan gagal jaringan; jangan diulang/diantrekan. */

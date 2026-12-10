@@ -107,7 +107,7 @@ describe('layar kasir [CORE_POS-003 AC1-AC2]', () => {
     });
   });
 
-  it('CORE_POS-004: katalog 409 OUTLET_NOT_READY → pesan hubungi Owner, bukan galat koneksi', async () => {
+  it('CORE_POS-004: katalog 409 OUTLET_NOT_READY → pesan hubungi pemilik, bukan galat koneksi', async () => {
     await loginAs('A_SNP_K1', E1_IDS.user.Sari, '111111');
     await api('/shifts/open', {
       method: 'POST',
@@ -123,7 +123,7 @@ describe('layar kasir [CORE_POS-003 AC1-AC2]', () => {
     renderApp('/pos');
 
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'Outlet belum siap dipakai. Hubungi Owner untuk menyelesaikan pengaturan outlet.',
+      'Outlet belum siap dipakai. Hubungi pemilik untuk menyelesaikan pengaturan outlet.',
     );
     expect(screen.queryByText(/Periksa koneksi/)).toBeNull();
   });

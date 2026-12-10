@@ -148,7 +148,7 @@ describe('bayar tunai [CORE_POS-003]', () => {
     expect(mockOrderCount()).toBe(0);
   });
 
-  it('CORE_POS-004: 409 OUTLET_NOT_READY → ditolak pasti (bukan antrean/coba lagi), pesan hubungi Owner', async () => {
+  it('CORE_POS-004: 409 OUTLET_NOT_READY → ditolak pasti (bukan antrean/coba lagi), pesan hubungi pemilik', async () => {
     mockServer.use(
       http.post(
         '/api/pos/orders',
@@ -160,7 +160,7 @@ describe('bayar tunai [CORE_POS-003]', () => {
     const e = await payCash().catch((x: unknown) => x);
     expect(e).toBeInstanceOf(ApiFailure);
     expect(payErrorText(e)).toBe(
-      'Outlet belum siap dipakai. Hubungi Owner untuk menyelesaikan pengaturan outlet.',
+      'Outlet belum siap dipakai. Hubungi pemilik untuk menyelesaikan pengaturan outlet.',
     );
     expect(cartStore.get().pending?.state).toBe('rejected');
     expect(keys).toHaveLength(1);
