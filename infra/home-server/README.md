@@ -46,29 +46,43 @@ bukan `127.0.0.1`. Secret (`AUTH_JWT_KEYS`, `LOGIN_LOG_HMAC_KEY`) dibuat per lin
 isi password-nya di `.env` → `docker compose --env-file .env up -d --wait postgres` (container dibuat ulang dengan env
 baru, data tetap) → `docker compose --env-file .env exec postgres bash /docker-entrypoint-initdb.d/10-roles.sh` (idempoten).
 
-## Onboarding kafe: `provision:tenant` → `outlet:create`
+## CLI operator (onboarding, sinkron izin, modul outlet)
 
-CLI operator di image API (PLATFORM-004, CORE_IAM-004), tanpa endpoint HTTP, role `app`. Sebelum layanan `api` ada di
-compose, jalankan dari checkout: `cd apps/api && pnpm build && node --env-file=../../.env dist/cli.js …`.
+CLI operator di image API (`PLATFORM-004`, `CORE_IAM-002`, `CORE_IAM-004`, `PLATFORM-010`), tanpa endpoint HTTP, memakai
+`DATABASE_URL` (role `app`). Sebelum layanan `api` ada di compose, jalankan dari checkout:
+`cd apps/api && pnpm build && node --env-file=../../.env dist/cli.js …`.
 
 ```bash
 cli() { docker compose --env-file .env exec -T api node dist/cli.js "$@"; }
+
+# 1. Onboarding kafe & outlet baru
 cli provision:tenant --code KOPC --name "Kopi C" --owner-email owner@kopic.id --owner-name Citra --note "pilot #1"
 cli outlet:create --tenant-code KOPC --code SNP --name "Kopi C Senopati" --note "onboarding pilot #1"
-#   opsional: --timezone Asia/Jakarta|Asia/Makassar|Asia/Jayapura  --day-cutoff 04:00 (00:00–12:00)
-#             --npwpd …  --receipt-header …  --receipt-footer …
+#    opsional: --timezone Asia/Jakarta|Asia/Makassar|Asia/Jayapura  --day-cutoff 04:00 (00:00–12:00)
+#              --npwpd …  --receipt-header …  --receipt-footer …
+
+# 2. Sinkron izin bawaan peran sistem (jalankan per tenant setelah db:migrate rilis yang menambah izin)
+cli roles:sync --tenant-code KOPC --note "rilis izin baru"
+
+# 3. Kelola modul opsional per outlet (tersedia saat ini: MOD_TABLE_QR, MOD_KDS)
+cli module:list --tenant-code KOPC [--outlet-code SNP]
+cli module:enable --tenant-code KOPC --outlet-code SNP --module MOD_KDS --note "aktivasi atas permintaan owner"
+cli module:disable --tenant-code KOPC --outlet-code SNP --module MOD_KDS --note "nonaktif atas permintaan owner"
 ```
 
-| Exit | Arti                                                                                                                                                                                    | Tindakan                                                                                                     |
-| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| 0    | stdout satu baris JSON `ok:true` (`tenantId`/`outletId`; outlet `status:"setup"`)                                                                                                       | lanjut pairing POS + kasir (outlet → `active`)                                                               |
-| 1    | ditolak, **teraudit**: `RATE_LIMITED`, `VALIDATION`, `TENANT_CONFLICT` (tenant) · `NOT_FOUND`, `TENANT_INACTIVE`, `OUTLET_QUOTA_EXCEEDED`, `OUTLET_CODE_TAKEN`, `RATE_LIMITED` (outlet) | perbaiki data / naikkan kuota langganan; jangan diulang membabi buta (rate-limit `cli.resolve_max_per_hour`) |
-| 2    | argumen salah (kode `[A-Z]{2,6}`, zona di luar WIB/WITA/WIT, `--note` kosong); tanpa transaksi & audit                                                                                  | perbaiki argumen                                                                                             |
-| 3    | galat teknis, transaksi dibatalkan                                                                                                                                                      | cek log/DB, ulangi setelah penyebab diperbaiki                                                               |
+| Exit | Arti                                                                                                                                                                                                                                                                                                                                                                                             | Tindakan                                                                                                                 |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| 0    | stdout satu baris JSON `ok:true`: `tenantId`/`outletId` (outlet `status:"setup"`) · `added:[]` (`roles:sync`) · `outlets:[…]` (`module:list`) · `changed,enabled,outletModuleId?` (`module:enable\|disable`)                                                                                                                                                                                     | lanjut pairing POS + kasir (outlet → `active`), atau verifikasi keluaran JSON                                            |
+| 1    | ditolak, **teraudit**: `RATE_LIMITED`, `VALIDATION`, `TENANT_CONFLICT` (tenant) · `NOT_FOUND`, `TENANT_INACTIVE`, `OUTLET_QUOTA_EXCEEDED`, `OUTLET_CODE_TAKEN`, `RATE_LIMITED` (outlet) · `NOT_FOUND`, `RATE_LIMITED` (`roles:sync`) · `MODULE_UNAVAILABLE`, `MODULE_DEPENDENCY_MISSING`, `MODULE_HAS_DEPENDENTS`, `OUTLET_CLOSED`, `OUTLET_NOT_FOUND`, `NOT_FOUND`, `RATE_LIMITED` (`module:*`) | perbaiki data / urutan dependensi / kuota langganan; jangan diulang membabi buta (rate-limit `cli.resolve_max_per_hour`) |
+| 2    | argumen salah (kode `[A-Z]{2,6}`, zona di luar WIB/WITA/WIT, `--note` kosong/>200, kode modul tak dikenal) atau `DATABASE_URL` kosong; tanpa transaksi & audit                                                                                                                                                                                                                                   | perbaiki argumen atau env                                                                                                |
+| 3    | galat teknis, transaksi dibatalkan (rollback)                                                                                                                                                                                                                                                                                                                                                    | cek log/DB, ulangi setelah penyebab diperbaiki                                                                           |
 
-- `tempPassword` dari `provision:tenant` muncul **sekali** di stdout: serahkan ke Owner lewat kanal privat; jangan `tee` ke file/log.
-- `--tenant-code` di-resolve server (kode → id, teraudit `tenant.resolve`); `tenant_id` tidak pernah diketik operator.
-- Kode tenant tak dikenal → audit sentinel UUID nol, dibaca hanya sebagai `migrator` (ADR-002 Adendum 3 A.2c).
+**Aturan operasional CLI:**
+
+- **`provision:tenant`:** `tempPassword` muncul **sekali** di stdout — serahkan ke Owner lewat kanal privat; jangan `tee` ke file/log.
+- **`roles:sync` (CORE_IAM-002):** menerapkan izin baru dari registry modul ke peran sistem (`owner`, `manager`, `kasir`, `barista`, `pelayan`) lewat buku append-only `iam.role_default_grant`; izin yang pernah dicabut operator **tidak** dikembalikan. Idempoten: jalan ulang mengembalikan `added:[]` tanpa baris audit baru; penambahan menulis audit `iam.role_defaults_synced`.
+- **`module:enable|disable|list` (PLATFORM-010):** modul inti selalu aktif; modul Fase 2–3 (`MOD_INVENTORY`, dst.) ditolak `MODULE_UNAVAILABLE`. Aktivasi mematuhi Module Dependency Matrix (`requires` harus aktif dulu; penonaktifan ditolak bila masih ada modul aktif yang `requires`). Aktivasi pertama mengisi `config` bawaan; nonaktif/aktif ulang menjaga `config` dan data modul (BR-01-4). Sudah dalam keadaan diminta → exit 0 `changed:false` (diaudit, tanpa event). Perubahan status menulis audit `module.enable`/`module.disable` dan event `OutletModuleEnabled@1`/`OutletModuleDisabled@1` → `ModuleGuard` API menyegarkan cache ≤ `OUTBOX_POLL_MS` + 1 dtk dan klien SSE staff memuat ulang `/outlets/:id/modules` tanpa reload. `module:list` baca saja (hanya audit `tenant.resolve`).
+- **Keamanan & konkurensi:** `--tenant-code` di-resolve server (`platform.resolve_tenant_code`, teraudit `tenant.resolve`); `tenant_id` tidak pernah diketik operator. Kode tenant tak dikenal → audit sentinel UUID nol, dibaca hanya sebagai `migrator` (ADR-002 Adendum 3 A.2c). Operasi tulis memakai advisory lock per tenant (`platform-cli`), sehingga perintah paralel pada tenant sama berjalan berurutan.
 
 ## SSE lewat tunnel + HSTS di edge (PLATFORM-008)
 
