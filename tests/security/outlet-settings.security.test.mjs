@@ -959,8 +959,9 @@ describe('3. Validasi input CORE_IAM-009 (teks struk, kontrol/ESC-POS, HTML, zon
     assert.equal(beforeDay.businessDate, '2026-12-10');
 
     // Owner memajukan jam tutup ke 00:00 saat hari usaha 10 Des masih berjalan (BR-09-1: hari berjalan tak boleh bergeser).
-    const plan = planDayCutoff(beforeSchedule, beforeDay.businessDate, '00:00');
+    const plan = planDayCutoff(beforeSchedule, now, 'Asia/Jakarta', '00:00');
     assert.equal(plan.ok, true);
+    assert.deepEqual(plan.schedule.next, { value: '00:00', from: '2026-12-12' });
     const afterDay = businessDay(now, 'Asia/Jakarta', plan.schedule);
     assert.equal(
       afterDay.businessDate,
@@ -968,6 +969,47 @@ describe('3. Validasi input CORE_IAM-009 (teks struk, kontrol/ESC-POS, HTML, zon
       `[QA-SET-03] hari usaha berjalan bergeser retroaktif ${beforeDay.businessDate} -> ${afterDay.businessDate} (from=${plan.schedule.next?.from ?? 'null'})`,
     );
     assert.equal(afterDay.cutoff, '05:00');
+
+    // Transisi hari usaha harus monoton tanpa hari terlewat atau ganda: 10 Des -> 11 Des -> 12 Des -> 13 Des.
+    assert.deepEqual(
+      businessDay(new Date('2026-12-11T04:59:00+07:00'), 'Asia/Jakarta', plan.schedule),
+      {
+        businessDate: '2026-12-10',
+        cutoff: '05:00',
+      },
+    );
+    assert.deepEqual(
+      businessDay(new Date('2026-12-11T05:00:00+07:00'), 'Asia/Jakarta', plan.schedule),
+      {
+        businessDate: '2026-12-11',
+        cutoff: '05:00',
+      },
+    );
+    assert.deepEqual(
+      businessDay(new Date('2026-12-11T23:59:00+07:00'), 'Asia/Jakarta', plan.schedule),
+      {
+        businessDate: '2026-12-11',
+        cutoff: '05:00',
+      },
+    );
+    assert.deepEqual(
+      businessDay(new Date('2026-12-12T00:00:00+07:00'), 'Asia/Jakarta', plan.schedule),
+      {
+        businessDate: '2026-12-12',
+        cutoff: '00:00',
+      },
+    );
+    const transitions = [];
+    const startMs = Date.parse('2026-12-11T04:00:00+07:00');
+    for (let h = 0; h <= 50; h += 1) {
+      const d = businessDay(
+        new Date(startMs + h * 3_600_000),
+        'Asia/Jakarta',
+        plan.schedule,
+      ).businessDate;
+      if (transitions.at(-1) !== d) transitions.push(d);
+    }
+    assert.deepEqual(transitions, ['2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13']);
   });
 });
 

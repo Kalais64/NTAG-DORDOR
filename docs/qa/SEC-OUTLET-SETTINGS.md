@@ -1,7 +1,7 @@
 # Uji keamanan setelan outlet (CORE_SHIFT-002 & CORE_IAM-009)
 
-**Keputusan: GAGAL** (2 **Major**, 1 **Minor** ke `backend-engineer`; 0 Blocker / 0 kebocoran lintas tenant).
-Basis `9a30c88` (`chore/ai-team-planning`, mencakup PR #72 `CORE_SHIFT-002` & PR #74 `CORE_IAM-009`; **PR #71 `CORE_POS-005` pajak & `pos.tax_settings_history` belum merge saat mulai → dilewati**, hanya RLS dasar `pos.outlet_tax_settings` dari `CORE_POS-004` yang diuji).
+**Keputusan: LULUS pasca PR #81 (`2743fb2`)** — awalnya **GAGAL** pada `9a30c88` (2 **Major**, 1 **Minor** ke `backend-engineer`, seluruhnya teratasi di PR #81; 0 Blocker / 0 kebocoran lintas tenant).
+Basis awal `9a30c88`, diuji ulang di atas PR #81 `fix/CORE_IAM-009-outlet-settings-validation` (`2743fb2`; **PR #71 `CORE_POS-005` pajak & `pos.tax_settings_history` belum tercakup di suite HTTP ini**, hanya RLS dasar `pos.outlet_tax_settings` dari `CORE_POS-004`).
 Lingkungan: Postgres 16 cluster sendiri port **5477** (5432/5433 tidak disentuh), role `app` NOBYPASSRLS · API `dist/main.js` `:3077` dengan kunci Ed25519 + `LOGIN_LOG_HMAC_KEY` runtime.
 
 ## Skenario & hasil (`tests/security/outlet-settings.security.test.mjs` — BP-01.S3, BP-03.S2/S4, BP-09.S1/S2)
@@ -29,7 +29,7 @@ Lingkungan: Postgres 16 cluster sendiri port **5477** (5432/5433 tidak disentuh)
 
 ## Perintah & ringkasan output
 - Cluster uji: `SEDUHIN_PG_PORT=5477 SEDUHIN_PG_DATA=$TMPDIR/seduhin-pg-5477 bash infra/local-pg/local-pg.sh up` · `pnpm turbo run build --filter=@seduhin/api` · `migrate-cli.js` · `e1-cli.js` · API `:3077`.
-- Suite baru (`tests/security/outlet-settings.security.test.mjs`): **14 test — 11 lulus, 3 gagal (`QA-SET-01/02/03`), 0 skip** · env kosong: **14/14 skip dinamis**.
+- Suite baru (`tests/security/outlet-settings.security.test.mjs`): awal `9a30c88` **11/14 lulus (3 gagal `QA-SET-01/02/03`)** → uji ulang di atas PR #81 (`2743fb2`): **14/14 lulus, 0 gagal, 0 skip**.
 - Regresi keamanan (6 file lama `tests/security/`): **70/70 lulus, 0 gagal, 0 skip**.
 - Integrasi Vitest (Postgres 5477): `shift-settings.int.test.ts` + `outlet-profile.int.test.ts` → **12/12 lulus**.
 - Gerbang kualitas: `pnpm format:check`, `pnpm depcruise`, `pnpm exec eslint tests/security/outlet-settings.security.test.mjs`, `pnpm turbo run lint typecheck test --filter='...[HEAD]'` — semua hijau; cluster Postgres 5477 dimatikan dan dihapus pasca-uji.
