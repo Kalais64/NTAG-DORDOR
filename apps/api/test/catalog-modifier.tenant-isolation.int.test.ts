@@ -13,7 +13,7 @@ import { uuidv7 } from '../src/platform/db/uuidv7.js';
 import { forSeed } from '../src/platform/tenancy/for-seed.js';
 import type { Tx } from '../src/platform/tenancy/with-tenant.js';
 import { seedE1Part2 } from '../src/seed/e1-part2.js';
-import { changes, group, opt } from './catalog-modifier-support.js';
+import { changes, group, opt, seedGroup } from './catalog-modifier-support.js';
 import { seedIam } from './iam-support.js';
 import { sqlState, startHarness } from './support.js';
 import type { Harness } from './support.js';
@@ -179,14 +179,14 @@ describe('CORE_CATALOG-003 AC5 (catalog-modifier.tenant-isolation)', () => {
       });
   });
   it('ModifierWriter A: tautkan grup B ke produk A / grup A ke produk B → NOT_FOUND; data & versi B tetap', async () => {
+    await seedGroup(admin, I.tenant.A, 'kopi-a', { min: 0 }, [['arabika', 'Arabika', 0]]);
     const before = { state: await stateB(), counts: await countsB() };
-    const own = group('kopi-a', 'Pilihan Kopi', [opt('arabika', 'Arabika', 0)], { minSelect: 0 });
     expect(
       await asA((tx) =>
         ModifierWriter.apply(
           tx,
           changes(
-            [own],
+            [],
             [
               { productId: I.catalogA.arenLatte, groupCodes: ['susu'] },
               { productId: I.catalogB.americano, groupCodes: ['kopi-a'] },
@@ -204,33 +204,44 @@ describe('CORE_CATALOG-003 AC5 (catalog-modifier.tenant-isolation)', () => {
     expect({ state: await stateB(), counts: await countsB() }).toEqual(before);
   });
 
-  it('ModifierWriter A dengan kode grup/opsi B: membuat grup milik A, opsi B tetap; modifierGroupsFor A tanpa grup B', async () => {
+  it('ModifierWriter A dengan kode grup `susu`/opsi `oat` milik B → NOT_FOUND, data B utuh; modifierGroupsFor A tanpa grup B', async () => {
     const before = { state: await stateB(), counts: await countsB() };
-    const res = await asA((tx) =>
-      ModifierWriter.apply(
-        tx,
-        changes(
-          [group('susu', 'Susu A', [opt('oat', 'Oat A', 1)], { minSelect: 0 })],
-          [{ productId: I.catalogA.arenLatte, groupCodes: ['susu'] }],
+    const apply = (...groups: Parameters<typeof changes>[0]) =>
+      asA((tx) => ModifierWriter.apply(tx, changes(groups)));
+    expect(
+      await apply(group('susu', 'Susu A', [opt('oat', 'Oat A', 1)], { minSelect: 0 })),
+    ).toEqual({
+      changed: false,
+      errors: [{ code: 'NOT_FOUND', group: 'susu' }],
+    });
+    expect(
+      await apply(group('kopi-a', 'kopi-a', [opt('oat', 'Oat A', 1)], { minSelect: 0 })),
+    ).toEqual({
+      changed: false,
+      errors: [{ code: 'NOT_FOUND', group: 'kopi-a', option: 'oat' }],
+    });
+    expect({ state: await stateB(), counts: await countsB() }).toEqual(before);
+    const { rows } = await admin.query<{ tenant_id: string; price_delta: string; name: string }>(
+      `select tenant_id, price_delta, name from catalog.modifier_option where code = 'oat'`,
+    );
+    expect(rows).toEqual([{ tenant_id: I.tenant.B, price_delta: '9000', name: 'Oat B' }]);
+
+    expect(
+      await asA((tx) =>
+        ModifierWriter.apply(
+          tx,
+          changes([], [{ productId: I.catalogA.arenLatte, groupCodes: ['kopi-a'] }]),
         ),
       ),
-    );
-    expect(res).toEqual({ changed: true, errors: [] });
-    expect({ state: await stateB(), counts: await countsB() }).toEqual(before);
-    const { rows } = await admin.query<{ tenant_id: string; price_delta: string }>(
-      `select tenant_id, price_delta from catalog.modifier_option where code = 'oat' order by price_delta`,
-    );
-    expect(rows).toEqual([
-      { tenant_id: I.tenant.A, price_delta: '1' },
-      { tenant_id: I.tenant.B, price_delta: '9000' },
-    ]);
+    ).toEqual({ changed: true, errors: [] });
     const map = await asA((tx) =>
       CoreCatalog.modifierGroupsFor(tx, [I.catalogA.medium, I.catalogB.medium, I.catalogB.large]),
     );
     expect([...map.keys()]).toEqual([I.catalogA.medium]);
     const groups = map.get(I.catalogA.medium) ?? [];
     expect(
-      groups.map((g) => [g.id === GROUP_B, g.name, g.options.map((o) => o.id === OPTION_B)]),
-    ).toEqual([[false, 'Susu A', [false]]]);
+      groups.map((g) => [g.id === GROUP_B, g.code, g.options.map((o) => o.id === OPTION_B)]),
+    ).toEqual([[false, 'kopi-a', [false]]]);
+    expect({ state: await stateB(), counts: await countsB() }).toEqual(before);
   });
 });

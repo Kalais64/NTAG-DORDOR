@@ -4,19 +4,24 @@ import { E1_IDS } from '@seduhin/contracts/fixtures/e1';
 import type pg from 'pg';
 
 import { ModifierWriter } from '../src/modules/core-catalog/application/modifier-writer.js';
+import { uuidv7 } from '../src/platform/db/uuidv7.js';
 import { forSeed } from '../src/platform/tenancy/for-seed.js';
 import type { Tx } from '../src/platform/tenancy/with-tenant.js';
 import type { Harness } from './support.js';
 
 export const I = E1_IDS;
+/** Kode buatan server (CORE_CATALOG-002 format `sku`): `G`/`O` + 6 karakter base32. */
+export const GROUP_CODE = /^G[A-Z2-7]{6}$/;
+export const OPTION_CODE = /^O[A-Z2-7]{6}$/;
 
+/** `code` null = opsi baru (kode dibuat server). */
 export const opt = (
-  code: string,
+  code: string | null,
   name: string,
   priceDelta: number,
   patch: Partial<ModifierOptionInput> = {},
 ): ModifierOptionInput => ({
-  code,
+  ...(code === null ? {} : { code }),
   name,
   priceDelta: BigInt(priceDelta),
   isDefault: false,
@@ -25,13 +30,14 @@ export const opt = (
   ...patch,
 });
 
+/** `code` null = grup baru (kode dibuat server). */
 export const group = (
-  code: string,
+  code: string | null,
   name: string,
   options: ModifierOptionInput[],
   patch: Partial<Omit<ModifierGroupInput, 'options'>> = {},
 ): ModifierGroupInput => ({
-  code,
+  ...(code === null ? {} : { code }),
   name,
   minSelect: 1,
   maxSelect: 1,
@@ -41,16 +47,68 @@ export const group = (
   ...patch,
 });
 
-/** Grup Susu AC1: min 1, maks 1, Fresh Milk Rp0 default + Oat Milk +Rp8.000. */
-export const susu = (patch: Partial<Omit<ModifierGroupInput, 'options'>> = {}) =>
+/**
+ * Grup Susu AC1: min 1, maks 1, Fresh Milk Rp0 default + Oat Milk +Rp8.000. Default: kode `susu`/`fresh`/`oat` (baris
+ * yang di-seed `seedSusu`); `isNew` = tanpa kode (dibuat lewat ModifierWriter).
+ */
+export const susu = (patch: Partial<Omit<ModifierGroupInput, 'options'>> = {}, isNew = false) =>
   group(
-    'susu',
+    isNew ? null : 'susu',
     'Susu',
     [
-      opt('fresh', 'Fresh Milk', 0, { isDefault: true, sortOrder: 1 }),
-      opt('oat', 'Oat Milk', 8000, { sortOrder: 2 }),
+      opt(isNew ? null : 'fresh', 'Fresh Milk', 0, { isDefault: true, sortOrder: 1 }),
+      opt(isNew ? null : 'oat', 'Oat Milk', 8000, { sortOrder: 2 }),
     ],
     patch,
+  );
+
+type SeedOption = [
+  code: string,
+  name: string,
+  delta: number,
+  o?: { def?: boolean; status?: string; sort?: number },
+];
+/** Baris modifier berkode tetap (superuser), untuk test yang mengubah baris yang sudah ada. */
+export async function seedGroup(
+  admin: pg.Client,
+  tenant: string,
+  code: string,
+  g: { min?: number; max?: number; qty?: number },
+  options: SeedOption[],
+  linkTo: string[] = [],
+): Promise<string> {
+  const id = uuidv7();
+  await admin.query(
+    `insert into catalog.modifier_group (id, tenant_id, code, name, min_select, max_select, max_qty_per_option)
+     values ($1, $2, $3, $3, $4, $5, $6)`,
+    [id, tenant, code, g.min ?? 1, g.max ?? 1, g.qty ?? 1],
+  );
+  for (const [oc, name, delta, o = {}] of options)
+    await admin.query(
+      `insert into catalog.modifier_option (id, tenant_id, group_id, code, name, price_delta, is_default, sort_order, status)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [uuidv7(), tenant, id, oc, name, delta, o.def ?? false, o.sort ?? 0, o.status ?? 'active'],
+    );
+  for (const productId of linkTo)
+    await admin.query(
+      `insert into catalog.product_modifier_group (id, tenant_id, product_id, group_id) values ($1, $2, $3, $4)`,
+      [uuidv7(), tenant, productId, id],
+    );
+  return id;
+}
+
+/** Susu tenant A berkode `susu` (Fresh default kecuali `oatDefault`), ditautkan ke Aren Palm Latte. */
+export const seedSusu = (admin: pg.Client, { oatDefault = false } = {}) =>
+  seedGroup(
+    admin,
+    I.tenant.A,
+    'susu',
+    {},
+    [
+      ['fresh', 'Fresh Milk', 0, { def: !oatDefault, sort: 1 }],
+      ['oat', 'Oat Milk', 8000, { def: oatDefault, sort: 2 }],
+    ],
+    [I.catalogA.arenLatte],
   );
 
 export const changes = (
@@ -65,12 +123,6 @@ export const inTenant =
 
 export const applyAs = (h: Harness, tenant: string, c: ModifierChanges) =>
   inTenant(h, tenant)((tx) => ModifierWriter.apply(tx, c));
-
-/** Data awal lewat ModifierWriter (di beforeAll); galat → lempar. */
-export async function seedModifiers(h: Harness, tenant: string, c: ModifierChanges): Promise<void> {
-  const res = await applyAs(h, tenant, c);
-  if (!res.changed) throw new Error(`seed modifier gagal: ${JSON.stringify(res.errors)}`);
-}
 
 /** Jejak satu tenant (superuser): versi per outlet, jumlah snapshot, event CatalogChanged, audit katalog. */
 export async function trail(admin: pg.Client, tenant: string) {

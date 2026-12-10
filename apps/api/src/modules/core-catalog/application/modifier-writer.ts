@@ -1,6 +1,9 @@
-import { checkGroupRules } from '@seduhin/contracts';
+import { randomInt } from 'node:crypto';
+
+import { RupiahCodec, checkGroupRules } from '@seduhin/contracts';
 import type { ModifierApplyError, ModifierChanges } from '@seduhin/contracts';
 import { and, asc, eq, inArray, notInArray, sql } from 'drizzle-orm';
+import { z } from 'zod';
 
 import { audit } from '../../../platform/audit/index.js';
 import { uuidv7 } from '../../../platform/db/uuidv7.js';
@@ -52,20 +55,18 @@ const view = (row: object, keys: readonly string[]) =>
   Object.fromEntries(
     ['code', ...keys].map((k) => {
       const v = (row as Record<string, unknown>)[k];
-      return [k, typeof v === 'bigint' ? Number(v) : v];
+      return [k, typeof v === 'bigint' ? z.encode(RupiahCodec, v) : v];
     }),
   );
-/** Kode otomatis untuk baris tanpa `code` (ERD §4): slug nama, akhiran `-n` bila sudah terpakai. */
-function autoCode(name: string, taken: Set<string>): string {
-  const base =
-    name
-      .normalize('NFKD')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 32) || 'x';
-  let code = base;
-  for (let n = 2; taken.has(code); n++) code = `${base}-${String(n)}`;
+const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+/**
+ * Kode buatan server untuk baris tanpa `code` (format CORE_CATALOG-002: huruf awalan + 6 karakter base32, `G` grup unik
+ * per tenant, `O` opsi unik per grup), dibuat ulang bila bentrok dengan kode yang sudah terpakai.
+ */
+function serverCode(prefix: 'G' | 'O', taken: Set<string>): string {
+  let code: string;
+  do code = prefix + Array.from({ length: 6 }, () => BASE32.charAt(randomInt(32))).join('');
+  while (taken.has(code));
   taken.add(code);
   return code;
 }
@@ -78,7 +79,8 @@ function duplicates(values: readonly string[]): string[] {
  * `ModifierWriter.apply(tx, changes)` (CORE_CATALOG-003, BR-02-3/4/5/11): kunci `catalog.write` → baca ulang → validasi
  * keadaan akhir (data lama + semua perubahan) → bila ada perubahan nyata: `bumpVersionOnce` → tulis → audit.
  * Galat → tanpa tulisan. Opsi lama yang tidak disebut tetap; status grup = `active` bila ada opsi aktif.
- * Kode milik tenant lain tidak terlihat (RLS): grup dengan kode itu dibuat baru, tautan ke kode itu `NOT_FOUND`.
+ * Baris baru = tanpa `code` (kode dibuat server); `code` terisi = baris yang ada, selain itu `NOT_FOUND` (termasuk
+ * kode milik tenant lain, yang tidak terlihat lewat RLS).
  */
 async function apply(
   tx: Tx,
@@ -100,8 +102,12 @@ async function apply(
   const plans: (Change<Group> & { options: Change<Option>[] })[] = [];
   for (const g of changes.groups) {
     const before = g.code === undefined ? undefined : byCode.get(g.code);
+    if (g.code !== undefined && !before) {
+      errors.push({ code: 'NOT_FOUND', group: g.code });
+      continue;
+    }
     const id = before?.id ?? uuidv7();
-    const code = g.code ?? autoCode(g.name, takenGroup);
+    const code = g.code ?? serverCode('G', takenGroup);
     const current = oldOptions.filter((o) => o.groupId === id);
     const optCodes = g.options.flatMap((o) => o.code ?? []);
     const takenOpt = new Set([...current.map((o) => o.code), ...optCodes]);
@@ -109,7 +115,9 @@ async function apply(
       errors.push({ code: 'DUPLICATE_CODE', group: code, option });
     const options = g.options.map((o): Change<Option> => {
       const prev = current.find((c) => c.code === o.code);
-      const optCode = o.code ?? autoCode(o.name, takenOpt);
+      if (o.code !== undefined && !prev)
+        errors.push({ code: 'NOT_FOUND', group: code, option: o.code });
+      const optCode = o.code ?? serverCode('O', takenOpt);
       return {
         before: prev,
         after: { ...o, id: prev?.id ?? uuidv7(), groupId: id, code: optCode },

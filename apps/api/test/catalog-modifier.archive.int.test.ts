@@ -10,12 +10,12 @@ import { seedE1Part2 } from '../src/seed/e1-part2.js';
 import {
   I,
   applyAs,
-  seedModifiers,
   audits,
   changes,
   group,
   inTenant,
   opt,
+  seedSusu,
   trail,
 } from './catalog-modifier-support.js';
 import { seedIam } from './iam-support.js';
@@ -50,11 +50,7 @@ beforeAll(async () => {
   await seedIam(h, h.tenantDb);
   await seedE1Part2(h.tenantDb);
   admin = await h.db.connect('admin');
-  await seedModifiers(
-    h,
-    A,
-    changes([susu({ isDefault: true })], [{ productId: LATTE, groupCodes: ['susu'] }]),
-  );
+  await seedSusu(admin, { oatDefault: true });
 });
 afterAll(async () => {
   await admin.end();
@@ -63,13 +59,12 @@ afterAll(async () => {
 
 describe('CORE_CATALOG-003 AC4 bagian 2 (catalog-modifier.archive)', () => {
   it('Oat default diarsipkan: baris tetap (archived, bukan default), versi +1, snapshot versi lama memuat Oat 8.000 active', async () => {
-    const v = await version();
-    expect(v).toBe(2);
+    expect(await version()).toBeUndefined(); // tanpa baris catalog_version = versi 1
     expect(await applyAs(h, A, changes([susu({ status: 'archived' })]))).toEqual({
       changed: true,
       errors: [],
     });
-    expect(await version()).toBe(3);
+    expect(await version()).toBe(2);
     const { rows } = await admin.query<{ id: string; status: string; is_default: boolean }>(
       `select id, status, is_default from catalog.modifier_option where tenant_id = $1 and code = 'oat'`,
       [A],
@@ -80,7 +75,7 @@ describe('CORE_CATALOG-003 AC4 bagian 2 (catalog-modifier.archive)', () => {
     const oatId = rows[0]?.id ?? '';
     const snap = await admin.query<{ prices: { options: Record<string, unknown> } }>(
       'select prices from catalog.price_snapshot where tenant_id = $1 and outlet_id = $2 and catalog_version = $3',
-      [A, I.outlet.A_SNP, v],
+      [A, I.outlet.A_SNP, 1],
     );
     expect(snap.rows[0]?.prices.options[oatId]).toEqual({
       priceDelta: 8000,

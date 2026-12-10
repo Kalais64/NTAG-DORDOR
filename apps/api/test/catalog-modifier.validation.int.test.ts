@@ -9,13 +9,15 @@ import { CoreCatalog } from '../src/modules/core-catalog/index.js';
 import { ModifierWriter } from '../src/modules/core-catalog/application/modifier-writer.js';
 import { seedE1Part2 } from '../src/seed/e1-part2.js';
 import {
+  GROUP_CODE,
   I,
   applyAs,
-  seedModifiers,
   changes,
   group,
   inTenant,
   opt,
+  seedGroup,
+  seedSusu,
   susu,
   trail,
 } from './catalog-modifier-support.js';
@@ -48,11 +50,7 @@ beforeAll(async () => {
   await seedIam(h, h.tenantDb);
   await seedE1Part2(h.tenantDb);
   admin = await h.db.connect('admin');
-  await seedModifiers(
-    h,
-    A,
-    changes([susu()], [{ productId: I.catalogA.arenLatte, groupCodes: ['susu'] }]),
-  );
+  await seedSusu(admin);
 });
 afterAll(async () => {
   await admin.end();
@@ -94,23 +92,33 @@ describe('CORE_CATALOG-003 AC2 (catalog-modifier.validation)', () => {
     }).toEqual(before);
   });
 
-  it('grup tanpa opsi → ditolak skema; kode grup/opsi ganda → DUPLICATE_CODE tanpa tulisan', async () => {
+  it('grup tanpa opsi → ditolak skema; kode ganda → DUPLICATE_CODE; kode tak dikenal → NOT_FOUND; tanpa tulisan', async () => {
     const wire = { name: 'Susu', minSelect: 0, maxSelect: 1, options: [] };
     expect(ModifierChangesSchema.safeParse({ groups: [wire], links: [] }).success).toBe(false);
     const before = await trail(admin, A);
-    const dupOpt = group('sirup', 'Sirup', [
-      opt('vanila', 'Vanila', 5000),
-      opt('vanila', 'Vanila 2', 5000),
+    const dupOpt = group('susu', 'Susu', [
+      opt('fresh', 'Fresh Milk', 0),
+      opt('fresh', 'Fresh Milk 2', 0),
     ]);
-    expect(await applyAs(h, A, changes([susu(), susu(), dupOpt]))).toEqual({
+    expect(await applyAs(h, A, changes([susu(), susu()]))).toEqual({
+      changed: false,
+      errors: [{ code: 'DUPLICATE_CODE', group: 'susu' }],
+    });
+    expect((await applyAs(h, A, changes([dupOpt]))).errors).toEqual([
+      { code: 'DUPLICATE_CODE', group: 'susu', option: 'fresh' },
+    ]);
+    const unknownOpt = group('susu', 'Susu', [opt('kedelai', 'Soy Milk', 7000)], { minSelect: 0 });
+    const unknownGroup = group('sirup', 'Sirup', [opt(null, 'Vanila', 5000)], { minSelect: 0 });
+    expect(await applyAs(h, A, changes([unknownOpt, unknownGroup]))).toEqual({
       changed: false,
       errors: [
-        { code: 'DUPLICATE_CODE', group: 'susu' },
-        { code: 'DUPLICATE_CODE', group: 'sirup', option: 'vanila' },
+        { code: 'NOT_FOUND', group: 'susu', option: 'kedelai' },
+        { code: 'NOT_FOUND', group: 'sirup' },
       ],
     });
     expect(await trail(admin, A)).toEqual(before);
     expect(await groupRow('sirup')).toEqual([]);
+    expect((await options('susu')).map((o) => o.code)).toEqual(['fresh', 'oat']);
   });
 });
 
@@ -120,9 +128,10 @@ describe('CORE_CATALOG-003 AC2 (catalog-modifier.concurrency)', () => {
       group('manis', 'Tingkat Manis', options, { minSelect: 0 });
     const normal = (isDefault: boolean) => opt('normal', 'Normal', 0, { isDefault });
     const less = (isDefault: boolean) => opt('less', 'Less Sugar', 0, { isDefault });
-    expect(await applyAs(h, A, changes([manis(normal(false), less(false))]))).toMatchObject({
-      changed: true,
-    });
+    await seedGroup(admin, A, 'manis', { min: 0 }, [
+      ['normal', 'Normal', 0],
+      ['less', 'Less Sugar', 0],
+    ]);
     // masing-masing hanya menyebut opsinya sendiri; opsi lain tetap dari data lama (dibaca ulang setelah kunci)
     let applied!: () => void;
     let release!: () => void;
@@ -192,24 +201,35 @@ describe('CORE_CATALOG-003 AC3 (catalog-modifier.satisfiable)', () => {
   });
 
   it('Extra Shot min 2: satu opsi × kuantitas 1 → UNSATISFIABLE; kuantitas 2 atau opsi kedua → diterima', async () => {
-    const shot = (code: string, maxQtyPerOption: number, extra = false) =>
+    const shot = (maxQtyPerOption: number, extra = false) =>
       group(
-        code,
+        null,
         'Extra Shot',
-        [opt('espresso', 'Espresso', 5000), ...(extra ? [opt('decaf', 'Decaf', 6000)] : [])],
+        [opt(null, 'Espresso', 5000), ...(extra ? [opt(null, 'Decaf', 6000)] : [])],
         { minSelect: 2, maxSelect: 2, maxQtyPerOption },
       );
     const before = await trail(admin, A);
-    expect(await applyAs(h, A, changes([shot('shot', 1)]))).toEqual({
+    expect(await applyAs(h, A, changes([shot(1)]))).toEqual({
       changed: false,
-      errors: [{ code: 'MIN_SELECT_UNSATISFIABLE', group: 'shot' }],
+      errors: [
+        { code: 'MIN_SELECT_UNSATISFIABLE', group: expect.stringMatching(GROUP_CODE) as string },
+      ],
     });
     expect(await trail(admin, A)).toEqual(before);
-    expect(await applyAs(h, A, changes([shot('shot', 2)]))).toEqual({ changed: true, errors: [] });
-    expect(await applyAs(h, A, changes([shot('shot-b', 1, true)]))).toEqual({
-      changed: true,
-      errors: [],
-    });
+    expect(await applyAs(h, A, changes([shot(2)]))).toEqual({ changed: true, errors: [] });
+    expect(await applyAs(h, A, changes([shot(1, true)]))).toEqual({ changed: true, errors: [] });
+    expect(
+      (
+        await rows(
+          `select count(*)::int as n from catalog.modifier_group where tenant_id = $1 and name = 'Extra Shot'`,
+        )
+      )[0],
+    ).toEqual({ n: 2 });
+
+    await seedGroup(admin, A, 'shot-b', { min: 2, max: 2 }, [
+      ['espresso', 'Espresso', 5000],
+      ['decaf', 'Decaf', 6000],
+    ]);
 
     // mengarsipkan satu dari dua opsi (kuantitas 1, min 2) → tidak dapat dipenuhi; opsi pengganti di operasi sama → sah
     const archiveDecaf = group(
@@ -225,7 +245,7 @@ describe('CORE_CATALOG-003 AC3 (catalog-modifier.satisfiable)', () => {
       changed: false,
       errors: [{ code: 'MIN_SELECT_UNSATISFIABLE', group: 'shot-b' }],
     });
-    archiveDecaf.options.push(opt('ristretto', 'Ristretto', 6000));
+    archiveDecaf.options.push(opt(null, 'Ristretto', 6000));
     expect(await applyAs(h, A, changes([archiveDecaf]))).toEqual({ changed: true, errors: [] });
   });
 });
