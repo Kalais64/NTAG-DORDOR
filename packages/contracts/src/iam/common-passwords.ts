@@ -1,5 +1,5 @@
 // CORE_IAM-006 · daftar sandi umum (dibandingkan UTUH setelah NFC + huruf kecil, bukan potongan kata; NIST SP 800-63B-4).
-// 310 entri = 69 dari SecLists `Passwords/Common-Credentials/xato-net-10-million-passwords-100000.txt`
+// 311 entri = 70 dari SecLists `Passwords/Common-Credentials/xato-net-10-million-passwords-100000.txt`
 // (dulu `10-million-password-list-top-100000.txt`; lisensi MIT, (c) Daniel Miessler; sha256 1472aafa…388b), hanya entri
 // ≥15 karakter (yang lebih pendek sudah ditolak panjang minimum), huruf kecil, unik + 241 pola buatan: kata umum
 // EN/ID diulang, jalan angka/keyboard (`123456789012345`, `qwertyuiopasdfgh`, `1q2w3e4r5t6y7u8i`), satu karakter ×15.
@@ -54,6 +54,7 @@ export const COMMON_PASSWORDS: readonly string[] = [
   'momsanaladventure',
   'ne_e_pod_chehyl',
   'nemvxyheqdd5oqxyxyzi',
+  'neversaymypassword',
   'nick1234-rem936',
   'passwordassword',
   'passwordpassword',

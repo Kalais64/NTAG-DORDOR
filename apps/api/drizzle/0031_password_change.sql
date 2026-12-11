@@ -27,7 +27,9 @@ CREATE FUNCTION platform.account_password_min_length() RETURNS integer
   AS $$ SELECT platform.account_login_setting_('auth.password_min_length', 15, 15, 64) $$;
 
 -- ── account_change_password(accountId, expectedTokenVersion, newHash): satu UPDATE atomik bersyarat `token_version`;
--- 0 baris → `STALE` (tiket/sesi usang, akun nonaktif, atau bukan anggota user sesi). Setiap panggilan diaudit (butir 7).
+-- 0 baris → `STALE` (tiket/sesi usang, akun nonaktif, bukan anggota user sesi, atau mode wajib atas akun tanpa
+-- `must_change_password`). Setiap panggilan diaudit (butir 7). Mode wajib (tanpa konteks tenant) hanya berlaku untuk akun
+-- yang memang wajib ganti sandi: tanpa syarat ini `app` dapat menimpa sandi akun mana pun cukup dengan (id, token_version).
 -- Di konteks tenant: akun harus keanggotaan aktif tenant itu dengan user = `app.user_id` sesi. Tanpa konteks + >1
 -- keanggotaan → tiket pilih brand baru (5 mnt), seperti `account_login_record`.
 CREATE FUNCTION platform.account_change_password(p_account uuid, p_expected integer, p_hash text) RETURNS jsonb
@@ -53,6 +55,7 @@ BEGIN
        SET password_hash = p_hash, must_change_password = false, token_version = token_version + 1,
            password_changed_at = now(), failed_login_count = 0
      WHERE id = p_account AND token_version = p_expected AND status = 'active'
+       AND (v_tenant IS NOT NULL OR must_change_password)
     RETURNING token_version INTO v_ver;
   END IF;
   INSERT INTO platform.audit_log (id, tenant_id, actor_user_id, action, result, entity_type, entity_id, after)

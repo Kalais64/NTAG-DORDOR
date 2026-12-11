@@ -27,7 +27,12 @@ describe('password-policy.unit', () => {
       expect(passwordLength(e)).toBeGreaterThanOrEqual(15);
       expect(e).toBe(e.normalize('NFC').toLowerCase());
     }
-    for (const e of ['passwordpassword', '123456789012345', 'iloveyouiloveyou'])
+    for (const e of [
+      'passwordpassword',
+      '123456789012345',
+      'iloveyouiloveyou',
+      'neversaymypassword',
+    ])
       expect(COMMON_PASSWORDS).toContain(e);
     expect(await loadCommonPasswords()).toEqual(common);
   });
