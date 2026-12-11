@@ -1,6 +1,6 @@
 # Uji keamanan CORE_IAM-002 (PIN kasir: blokir beruntun, throttle perangkat, buka kunci)
 
-**Keputusan: LULUS** (retest pasca `ccfd78a`, PR #73): `QA-I002-01` (Major), `QA-I002-02` & `QA-I002-03` (Minor) **tertutup**; 0 Blocker / 0 kebocoran lintas tenant. Uji awal **GAGAL** (basis `7f382b2`/`732421a`, cluster 5475, API :3075). Retest: basis `ccfd78a` di atas `1cd13a2` + `3053dc9` (chore dengan PR #69/#71/#79/#81 sudah merge; PR #80 merge sesudahnya, lihat Risiko) · Postgres 16 cluster sendiri port **5444** (5432/5433 tidak disentuh), role `app` NOBYPASSRLS · API `dist/main.js` :3444 lewat `infra/ci/run-security-tests.sh`, kunci Ed25519 + `LOGIN_LOG_HMAC_KEY` sementara runtime · jam asli.
+**Keputusan: LULUS** (retest pasca `ccfd78a`, PR #73): `QA-I002-01` (Major), `QA-I002-02` & `QA-I002-03` (Minor) **tertutup**; 0 Blocker / 0 kebocoran lintas tenant. Uji awal **GAGAL** (basis `7f382b2`/`732421a`, cluster 5475, API :3075). Retest: basis `ccfd78a` di atas `1cd13a2` + `3053dc9` (chore dengan PR #69/#71/#79/#81 sudah merge), lalu di-rebase ke `ca54b2d` (PR #80) · Postgres 16 cluster sendiri port **5444** (5432/5433 tidak disentuh), role `app` NOBYPASSRLS · API `dist/main.js` :3444 lewat `infra/ci/run-security-tests.sh`, kunci Ed25519 + `LOGIN_LOG_HMAC_KEY` sementara runtime · jam asli.
 
 ## Skenario & hasil (`tests/security/iam002-pin-security.security.test.mjs` — BP-03.S1, BP-01.S5)
 | Kasus | Awal | Retest `ccfd78a` | Catatan |
@@ -34,7 +34,7 @@
 
 ## Perintah & ringkasan output (retest)
 - `git show ccfd78a --stat`: 7 file, +153/−21 (3 file API, 2 file kontrak, test `pin-block.int.test.ts` +96 & `iam.test.ts` +12).
-- `SEDUHIN_PG_PORT=5444 … local-pg.sh up` → `API_PORT=3444 bash infra/ci/run-security-tests.sh`: **82 test, 82 lulus, 0 gagal, 0 skip/todo/batal**; `iam002`: **12/12 lulus** (awal 9/12).
+- Di-rebase ke chore `ca54b2d` (head `ca20bb9`, termasuk PR #80). `run-security-tests.sh` suite keamanan penuh: **96/96 lulus, 0 gagal, 0 skip/todo** (supervisor, cluster 5445; CI run 48696209449 @`ca20bb9` 4 cek hijau); `iam002`: **12/12 lulus** (awal 9/12).
 - Integrasi Vitest (5444): `pin-block` + `pin-login` + `tenant-isolation` **36/36 lulus** (awal 33 + 3 test regresi baru).
 - Cluster 5444 dimatikan (`local-pg.sh down`, `pg_isready` no response), API 3444 berhenti (curl exit 7).
-- **Risiko belum teruji:** PR #73 belum di-rebase ke chore `ca54b2d` (PR #80, `outlet-settings.security.test.mjs` tidak ikut retest) · hierarki & label audit throttle (PR #63) · tampilan terkunci/diblokir/429 & modal buka kunci di iPad Safari & tablet Android (FE AC6) · login PIN offline (di luar scope).
+- **Risiko belum teruji:** PR #63 (OPEN) konflik di `pin-unlock.controller.ts` dan `pin-login.ts` (`countDeviceFailure`) — saat rebase #63 wajib pertahankan `>=`, `FOR UPDATE`, dan normalisasi lowercase; setelah #63 test `QA-I002-03` perlu memakai `throttleAudits` (`entity_id` = `id` baris `pin_device_throttle`), lalu uji ulang hierarki buka kunci · tampilan terkunci/diblokir/429 & modal buka kunci di iPad Safari & tablet Android fisik (FE AC6) belum teruji · login PIN offline (di luar scope).

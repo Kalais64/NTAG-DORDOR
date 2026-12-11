@@ -1,6 +1,7 @@
 # CORE_IAM-002 — Blokir PIN gagal beruntun, buka kunci oleh Manager, throttle per perangkat
 **Modul:** CORE_IAM · **BP:** BP-03.S1, BP-01.S5; BR-01-6, BR-01-9, BR-03-12 · **Backlog:** F1-IAM-1 · **Estimasi:** ≤1 hari agen
 · **Status:** Ready (supervisor) · diamandemen 8 Des (registry izin, BACKLOG §D2 butir 2; uji ulang supervisor di PR #26)
+· Amandemen 11 Des 2026: QA-I002-01/02/03 (PR #73)
 **Dependensi:** CORE_IAM-001 (login PIN + kunci sementara), PLATFORM-004 (`syncSystemRoles`) · **Dibutuhkan oleh:** pilot (syarat review
 CORE_IAM-001); semua story penambah izin (CORE_IAM-007/009, CORE_POS-005/006, CORE_SHIFT-002, CORE_CATALOG-002, G1-10) memakai registry dari sini
 **Konteks (≤5):** `CLAUDE.md`, `BP-01` (BR-01-9), `ERD.md` §3–5, `CORE_IAM-001.md`, `E1-seed.md`.
@@ -23,8 +24,16 @@ tercatat, dan tablet kasir menunda login bila banyak PIN salah, agar tablet yang
 - **Urutan `POST /auth/pin`:** (1) perangkat `blocked_until > now` → 429 `RATE_LIMITED`, tanpa menghitung apa pun; (2–3) user & penugasan
   (CORE_IAM-001); (4) `pin_blocked_at` terisi → 423 `PIN_BLOCKED` tanpa verifikasi argon2id; (5) kunci sementara → 423 `PIN_LOCKED`;
   (6) argon2id; (7) satu `UPDATE … RETURNING` atomik menaikkan kedua hitungan, mengunci, dan/atau memblokir (blokir menang atas kunci).
-  Setiap hasil `INVALID_CREDENTIALS` (termasuk user tidak ada, nonaktif, atau tenant lain) menaikkan throttle perangkat lewat satu upsert
-  atomik; percobaan yang mencapai batas tetap mendapat hasilnya sendiri, throttle berlaku mulai percobaan berikutnya.
+  Staf aktif tanpa PIN (`pin_hash IS NULL`) diperlakukan sama dengan staf tak dikenal: 401 `INVALID_CREDENTIALS` byte-identik, hitungan
+  user tidak berubah, throttle perangkat tetap naik; berlaku juga untuk staf tanpa PIN di outlet lain (401, bukan 403). Staf ber-PIN di
+  outlet lain tetap 403 `USER_NOT_IN_OUTLET` (CORE_IAM-001 AC4 tidak terdampak). Daftar staf sudah menyaring staf tanpa PIN, sehingga
+  enumerasi tertutup (QA-I002-02, diterima supervisor).
+  Setiap hasil `INVALID_CREDENTIALS` (termasuk user tidak ada, nonaktif, tanpa PIN, atau tenant lain) menaikkan throttle perangkat lewat
+  upsert di bawah kunci baris; audit hanya oleh percobaan yang memasang `blocked_until`. "Mencapai batas" = `failed_count >=
+  auth.pin_device_max_failures`, jadi batas yang diturunkan di tengah jendela tetap menunda (QA-I002-03). Percobaan yang mencapai batas
+  tetap mendapat hasilnya sendiri, throttle berlaku mulai percobaan berikutnya.
+- **Normalisasi ID (QA-I002-01):** `userId` di body `/auth/pin` dan `:userId` pin-unlock dinormalisasi huruf kecil di kontrak; pembanding
+  "diri sendiri" pada buka kunci tidak peka huruf.
 - `attemptsLeft` = min(sisa ke kunci sementara, sisa ke blokir).
 - **Registry izin bawaan per modul pemilik** (menggantikan `sinceVersion` + `role.defaults_version`): setiap modul inti maupun opsional
   mendaftarkan `{role: SystemRoleCode, permission}[]` miliknya lewat provider DI `MODULE_DEFAULT_PERMISSIONS` (arah modul → core-iam, sesuai
@@ -38,7 +47,7 @@ tercatat, dan tablet kasir menunda login bila banyak PIN salah, agar tablet yang
   perangkat outlet target: target wajib ditugaskan di outlet token (atau semua outlet), bukan diri sendiri, alasan wajib. Mengosongkan
   `pin_failed_count`, `pin_locked_until`, `pin_consecutive_failures`, `pin_blocked_at`. Target tidak terkunci → 200 tanpa perubahan & tanpa audit.
 - **Audit** (`platform.audit_log`, transaksi yang sama): `auth.pin_blocked` (aktor = target, perangkat), `auth.pin_unlocked` (aktor = pembuka,
-  `entity` = target, `before` status PIN, `reason`), `auth.pin_device_throttled` (aktor = perangkat). Tanpa outbox (tidak ada pendengar).
+  `entity` = target, `before` status PIN, `reason`), `auth.pin_device_throttled` (aktor = perangkat, `after.failedCount` = hitungan sebenarnya). Tanpa outbox (tidak ada pendengar).
 - **Pemulihan bila Owner satu-satunya terblokir** (tidak ada pemegang `iam.pin.unlock` lain): Owner login kata sandi di backoffice lalu
   reset PIN dirinya (G1-6; reset mengosongkan empat kolom PIN). Bila kata sandi juga hilang: operator CLI G1-9 reset kata sandi
   (resolve `--tenant-code` + audit) → Owner login backoffice → reset PIN (G1-6). G1-9 tidak mereset PIN.
@@ -58,9 +67,9 @@ tercatat, dan tablet kasir menunda login bila banyak PIN salah, agar tablet yang
 | Unit | Bentuk |
 |---|---|
 | `ERROR_STATUS` (tambah) | `PIN_BLOCKED: 423` (tanpa details) · `RATE_LIMITED: 429` details `{ retryAt: Timestamp }` |
-| `POST /auth/pin` (tambah galat) | 423 `PIN_BLOCKED` · 429 `RATE_LIMITED {retryAt}` + header `Retry-After` (detik) |
+| `POST /auth/pin` (tambah galat) | body `userId` = `EntityIdSchema` (UUID, dinormalisasi huruf kecil) · 401 `INVALID_CREDENTIALS` juga untuk staf tanpa PIN · 423 `PIN_BLOCKED` · 429 `RATE_LIMITED {retryAt}` + header `Retry-After` (detik) |
 | `GET /pos/staff` (tambah field, tidak breaking) | `staff: [{ id, displayName, pinStatus: 'normal'\|'locked'\|'blocked', lockedUntil?: Timestamp }]` |
-| `POST /iam/users/{userId}/pin-unlock` · Bearer PIN · izin `iam.pin.unlock` | body strict `{ reason: string 3–200 }` → 200 `{ userId, pinStatus: 'normal' }` · 400 `VALIDATION` · 403 `FORBIDDEN` / `USER_NOT_IN_OUTLET` · 404 `NOT_FOUND` |
+| `POST /iam/users/{userId}/pin-unlock` · Bearer PIN · izin `iam.pin.unlock` | params strict `PinUnlockParamsSchema { userId: EntityIdSchema }` (huruf kecil; diri sendiri dibandingkan tak peka huruf) · body strict `{ reason: string 3–200 }` → 200 `{ userId, pinStatus: 'normal' }` · 400 `VALIDATION` · 403 `FORBIDDEN` / `USER_NOT_IN_OUTLET` · 404 `NOT_FOUND` |
 | `PERMISSION` | `iamPinUnlock: 'iam.pin.unlock'` |
 
 ## Dampak data (atribut: `ERD.md` §4, setelan: §5)
