@@ -1,7 +1,11 @@
 import { Body, Controller, HttpCode, Inject, Param, Post } from '@nestjs/common';
-import { PERMISSION, PinUnlockRequestSchema, PinUnlockResponseSchema } from '@seduhin/contracts';
+import {
+  PERMISSION,
+  PinUnlockParamsSchema,
+  PinUnlockRequestSchema,
+  PinUnlockResponseSchema,
+} from '@seduhin/contracts';
 import type { PinUnlockRequest } from '@seduhin/contracts';
-import { z } from 'zod';
 
 import { CurrentAuth, RequiresPermission } from '../../../platform/auth/index.js';
 import type { AuthPrincipal } from '../../../platform/auth/index.js';
@@ -9,11 +13,10 @@ import { ApiException } from '../../../platform/http/api-exception.js';
 import { ZodBody, encodeResponse } from '../../../platform/http/zod.js';
 import { PinUnlock } from '../application/pin-unlock.js';
 
-const UserIdSchema = z.uuid();
-
 /**
  * CORE_IAM-002: buka kunci/blokir PIN staf oleh pemegang `iam.pin.unlock` yang login PIN (`Bearer`) di perangkat outlet
- * target. Tenant/outlet/pembuka hanya dari token; `userId` path tak sah atau tenant lain → 404.
+ * target. Tenant/outlet/pembuka hanya dari token; `userId` path tak sah atau tenant lain → 404. `userId` dinormalisasi
+ * huruf kecil oleh kontrak sebelum dipakai (QA-I002-01: UUID huruf besar tidak boleh lolos cek diri sendiri).
  */
 @Controller()
 export class PinUnlockController {
@@ -24,12 +27,12 @@ export class PinUnlockController {
   @RequiresPermission(PERMISSION.iamPinUnlock)
   async pinUnlock(
     @CurrentAuth() auth: AuthPrincipal,
-    @Param('userId') userId: string,
+    @Param() params: unknown,
     @Body(new ZodBody(PinUnlockRequestSchema)) body: PinUnlockRequest,
   ) {
-    if (!UserIdSchema.safeParse(userId).success) {
-      throw new ApiException('NOT_FOUND', 'Staf tidak ditemukan');
-    }
+    const parsed = PinUnlockParamsSchema.safeParse(params);
+    if (!parsed.success) throw new ApiException('NOT_FOUND', 'Staf tidak ditemukan');
+    const { userId } = parsed.data;
     const res = await this.unlock.execute(auth.ctx, userId, body.reason);
     switch (res.kind) {
       case 'ok':

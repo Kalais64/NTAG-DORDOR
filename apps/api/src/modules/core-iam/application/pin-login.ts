@@ -66,7 +66,8 @@ export class PinLogin {
         .where(eq(pinDeviceThrottle.deviceId, deviceId));
       if (t?.blockedUntil && t.blockedUntil > now) return { limits, retryAt: t.blockedUntil };
       const [u] = await tx.select().from(user).where(eq(user.id, userId));
-      if (u?.status !== 'active') return { limits };
+      // Tanpa PIN = tak dikenal (QA-I002-02): tidak membocorkan keberadaan/penugasan, hitungan user tidak disentuh.
+      if (u?.status !== 'active' || u.pinHash === null) return { limits };
       const assignment = await effectiveRole(tx, userId, outletId);
       const permissions = assignment
         ? await tx
@@ -82,7 +83,7 @@ export class PinLogin {
     if (found.retryAt) return { kind: 'rate_limited', retryAt: found.retryAt };
     const max = limits['auth.pin_max_attempts'];
     if (!u) {
-      // Tenant lain/nonaktif/tak dikenal: hitungan user tidak disentuh, throttle perangkat naik.
+      // Tenant lain/nonaktif/tanpa PIN/tak dikenal: hitungan user tidak disentuh, throttle perangkat naik.
       await this.db.withTenant(ctx, (tx) =>
         this.countDeviceFailure(tx, outletId, deviceId, limits, now),
       );
@@ -182,8 +183,9 @@ export class PinLogin {
 
   /**
    * Satu upsert atomik per percobaan gagal (jendela tetap `auth.pin_lock_minutes`; jendela lewat atau tunda selesai →
-   * jendela baru). Hitungan tepat mencapai batas → `blocked_until` + satu audit; percobaan ini tetap mendapat hasilnya
-   * sendiri, tunda berlaku mulai percobaan berikutnya.
+   * jendela baru). Hitungan mencapai/melewati batas tanpa tunda aktif (`>=`, QA-I002-03: batas bisa diturunkan di
+   * tengah jendela) → `blocked_until` + satu audit (hanya percobaan yang mengubah `blocked_until`, dibanding baris
+   * terkunci sebelum upsert); percobaan ini tetap mendapat hasilnya sendiri, tunda berlaku mulai percobaan berikutnya.
    */
   private async countDeviceFailure(
     tx: Tx,
@@ -198,26 +200,36 @@ export class PinLogin {
     const fresh = sql`(t.window_started_at + make_interval(mins => ${minutes}) <= ${iso(now)}
       or (t.blocked_until is not null and t.blocked_until <= ${iso(now)}))`;
     const next = sql`case when ${fresh} then 1 else t.failed_count + 1 end`;
-    const { rows } = await tx.execute<{ failed_count: number }>(sql`
+    // Baris dipastikan ada lalu dikunci: `prev` = tunda sebelum percobaan ini, stabil sampai commit, sehingga hanya
+    // percobaan yang memasang tunda yang mengaudit (balapan paralel berurutan pada kunci baris).
+    await tx.execute(sql`
+      insert into iam.pin_device_throttle (id, tenant_id, outlet_id, device_id, window_started_at, failed_count)
+      values (${uuidv7()}, platform.current_tenant_id(), ${outletId}, ${deviceId}, ${iso(now)}, 0)
+      on conflict (tenant_id, device_id) do nothing`);
+    const { rows: prev } = await tx.execute<{ blocked_until: string | null }>(sql`
+      select blocked_until::text from iam.pin_device_throttle where device_id = ${deviceId} for update`);
+    const { rows } = await tx.execute<{ failed_count: number; blocked_until: string | null }>(sql`
       insert into iam.pin_device_throttle as t
         (id, tenant_id, outlet_id, device_id, window_started_at, failed_count)
       values (${uuidv7()}, platform.current_tenant_id(), ${outletId}, ${deviceId}, ${iso(now)}, 1)
       on conflict (tenant_id, device_id) do update set
         window_started_at = case when ${fresh} then ${iso(now)} else t.window_started_at end,
         failed_count = ${next},
-        blocked_until = case when ${next} = ${maxFailures} then ${iso(blockedUntil)}
+        blocked_until = case when ${next} >= ${maxFailures} and (${fresh} or t.blocked_until is null)
+                               then ${iso(blockedUntil)}
                              when ${fresh} then null else t.blocked_until end,
         outlet_id = excluded.outlet_id,
         updated_at = now()
-      returning failed_count`);
-    if (rows[0]?.failed_count !== maxFailures) return;
+      returning failed_count, blocked_until::text`);
+    const row = rows[0];
+    if (!row?.blocked_until || row.blocked_until === (prev[0]?.blocked_until ?? null)) return;
     await audit.record(tx, {
       action: 'auth.pin_device_throttled',
       entityType: 'iam.pin_device_throttle',
       entityId: deviceId,
       after: {
         blockedUntil: blockedUntil.toISOString(),
-        failedCount: maxFailures,
+        failedCount: row.failed_count,
         windowMinutes: minutes,
       },
     });

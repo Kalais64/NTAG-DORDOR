@@ -30,7 +30,10 @@ export class PinUnlock {
   ) {}
 
   execute(ctx: TenantContext, targetUserId: string, reason: string): Promise<PinUnlockResult> {
-    if (targetUserId === ctx.userId) return Promise.resolve({ kind: 'self' });
+    // Pertahanan berlapis (QA-I002-01): controller sudah menormalisasi; UUID dibandingkan tanpa peka huruf.
+    if (targetUserId.toLowerCase() === ctx.userId?.toLowerCase()) {
+      return Promise.resolve({ kind: 'self' });
+    }
     const now = this.clock.now();
     return this.db.withTenant(ctx, async (tx): Promise<PinUnlockResult> => {
       const [u] = await tx
