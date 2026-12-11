@@ -7,6 +7,7 @@ import { AccountAuth } from '../../../platform/account/account-auth.js';
 import type {
   AuthenticatedAccount,
   LoginFailReason,
+  RecordResult,
 } from '../../../platform/account/account-auth.js';
 import { audit } from '../../../platform/audit/index.js';
 import { TokenService, forLogin } from '../../../platform/auth/index.js';
@@ -27,6 +28,10 @@ export type BackofficeLoginResult =
   | { kind: 'password_change_required'; changeTicket: string }
   | { kind: 'no_active_membership' }
   | { kind: 'failed' };
+export type LoginCompletion = Extract<
+  BackofficeLoginResult,
+  { kind: 'session' | 'select_tenant' | 'no_active_membership' }
+>;
 export type SelectTenantResult =
   { kind: 'session'; session: BackofficeSessionOut } | { kind: 'invalid_ticket' | 'not_a_member' };
 export interface RequestMeta {
@@ -54,29 +59,42 @@ export class BackofficeLogin {
   ) {}
 
   async login(email: string, password: string, meta: RequestMeta): Promise<BackofficeLoginResult> {
+    const r = await this.authenticate(email, password, meta);
+    if (!r) return { kind: 'failed' };
+    if (r.mustChangePassword) {
+      return {
+        kind: 'password_change_required',
+        changeTicket: await this.ticket(r.account, r.ticketJti),
+      };
+    }
+    return this.complete(r.account, r.ticketJti);
+  }
+
+  /**
+   * lookup (hitungan pesimis) → argon2id → record; `undefined` = gagal (alasan + HMAC email di log). Dipakai login dan
+   * verifikasi `currentPassword` ganti sandi sukarela (CORE_IAM-006), jadi gagal ikut dihitung ke kunci akun.
+   */
+  async authenticate(
+    email: string,
+    password: string,
+    meta: RequestMeta,
+  ): Promise<Extract<RecordResult, { ok: true }> | undefined> {
     const pw = password.normalize('NFC');
     const l = await this.accounts.lookup(email);
     if (!l.ok) {
       // Jumlah panggilan DB setara jalur sandi salah (lookup + argon2id + record): challenge acak → `bad_challenge`.
       await this.accounts.record(randomUUID(), await verify(await this.dummyHash, pw));
-      return this.fail(email, l.reason, meta);
+      this.fail(email, l.reason, meta);
+      return undefined;
     }
     const r = await this.accounts.record(l.challengeId, await verify(l.passwordHash, pw));
-    if (!r.ok) return this.fail(email, r.reason, meta);
-    const { account, ticketJti } = r;
-    const ticket = (tid?: string) => {
-      // 0025 menerbitkan tiket tepat saat must_change_password atau >1 keanggotaan; tanpa tiket = invarian rusak.
-      if (ticketJti === undefined) throw new Error('AccountAuth.record: ticketJti tidak ada');
-      return this.tokens.signLoginTicket({
-        aid: account.accountId,
-        tokenVersion: account.tokenVersion,
-        jti: ticketJti,
-        ...(tid === undefined ? {} : { tid }),
-      });
-    };
-    if (r.mustChangePassword) {
-      return { kind: 'password_change_required', changeTicket: await ticket() };
-    }
+    if (r.ok) return r;
+    this.fail(email, r.reason, meta);
+    return undefined;
+  }
+
+  /** Akun terbukti tanpa sandi wajib diganti: 0/1/>1 keanggotaan → tanpa keanggotaan / sesi / pilih brand. */
+  async complete(account: AuthenticatedAccount, ticketJti?: string): Promise<LoginCompletion> {
     const [only, ...rest] = account.memberships;
     if (!only) return { kind: 'no_active_membership' };
     if (rest.length === 0) {
@@ -88,10 +106,22 @@ export class BackofficeLogin {
       account.memberships.map(async (m) => ({
         tenantId: m.tenantId,
         name: m.tenantName,
-        loginTicket: await ticket(m.tenantId),
+        loginTicket: await this.ticket(account, ticketJti, m.tenantId),
       })),
     );
     return { kind: 'select_tenant', tenants };
+  }
+
+  /** Tiket login bertanda tangan atas grant `jti` dari DB; tanpa `tid` = tiket ganti sandi (CORE_IAM-006). */
+  ticket(account: AuthenticatedAccount, jti: string | undefined, tid?: string): Promise<string> {
+    // 0025/0029 menerbitkan tiket tepat saat must_change_password atau >1 keanggotaan; tanpa tiket = invarian rusak.
+    if (jti === undefined) throw new Error('AccountAuth: ticketJti tidak ada');
+    return this.tokens.signLoginTicket({
+      aid: account.accountId,
+      tokenVersion: account.tokenVersion,
+      jti,
+      ...(tid === undefined ? {} : { tid }),
+    });
   }
 
   /** Tiket terkonsumsi walau hasilnya 403 (keanggotaan dicabut / staf nonaktif sejak login). */
@@ -133,10 +163,9 @@ export class BackofficeLogin {
     return { ...session, accessToken };
   }
 
-  private fail(email: string, reason: LoginFailReason, meta: RequestMeta): { kind: 'failed' } {
+  private fail(email: string, reason: LoginFailReason, meta: RequestMeta): void {
     const emailHmac = createHmac('sha256', this.config.loginLogHmacKey).update(email).digest('hex');
     this.logger.warn(JSON.stringify({ event: 'auth.login_failed', ...meta, emailHmac, reason }));
-    return { kind: 'failed' };
   }
 }
 

@@ -6,8 +6,10 @@ import type { TenantContext } from '../tenancy/tenant-context.js';
 /**
  * `bearer` = access token PIN POS; `backoffice` = `Bearer` access token backoffice (CORE_IAM-005);
  * `backoffice_refresh` = tanpa header `Authorization`, refresh token backoffice (JWT) di body (`/auth/refresh|logout`).
+ * `anonymous` = tanpa header `Authorization` → lolos TANPA principal/konteks tenant (bukti ada di body bertanda tangan, mis.
+ * `changeTicket` CORE_IAM-006); header ada → diverifikasi skema lain route itu. Tidak boleh bersama `@RequiresPermission`.
  */
-export type AuthScheme = 'device' | 'bearer' | 'backoffice' | 'backoffice_refresh';
+export type AuthScheme = 'device' | 'bearer' | 'backoffice' | 'backoffice_refresh' | 'anonymous';
 
 /** Identitas request yang lolos AuthGuard (dari token, tidak pernah dari input). */
 export interface AuthPrincipal {
