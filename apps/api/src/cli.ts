@@ -5,6 +5,7 @@
 //     [--day-cutoff 04:00] [--npwpd …] [--receipt-header …] [--receipt-footer …] --note "onboarding"
 //   node dist/cli.js module:enable|module:disable --tenant-code KOPC --outlet-code SNP --module MOD_KDS --note "…"
 //   node dist/cli.js module:list --tenant-code KOPC [--outlet-code SNP]
+//   node dist/cli.js account:reset-password --tenant-code KOPC --email owner@contoh.id --note "…" [--multi-tenant-ack]
 // stdout: satu baris JSON (skema hasil di @seduhin/contracts); kata sandi sementara hanya di sini, sekali.
 // Exit: 0 ok · 1 ditolak (teraudit) · 2 argumen salah · 3 galat teknis (rollback).
 // Catatan: Nest belum terpasang di apps/api; komposisi manual di sini (port platform → adapter core-iam).
@@ -18,14 +19,17 @@ import {
   OutletCreatorAdapter,
   OutletLookupAdapter,
   RoleDefaultsSyncAdapter,
+  SessionRevokerAdapter,
   TenantDefaultsAdapter,
 } from './modules/core-iam/index.js';
 import { permissionRegistry } from './permission-registry.js';
+import { AccountAuth } from './platform/account/account-auth.js';
 import {
   CreateOutlet,
   ListOutletModules,
   ProvisionTenant,
   ProvisionUsageError,
+  ResetAccountPassword,
   SyncTenantRoles,
   TenantCodeResolver,
   ToggleOutletModule,
@@ -45,6 +49,7 @@ export interface CliDeps {
 }
 
 const STRING = { type: 'string' } as const;
+const FLAG = { type: 'boolean' } as const;
 const COMMANDS = {
   'provision:tenant': {
     usage: '--code <KODE> --name <nama> --owner-email <email> --owner-name <nama> --note <catatan>',
@@ -84,7 +89,16 @@ const COMMANDS = {
     usage: '--tenant-code <KODE> [--outlet-code <KODE>]',
     options: ['tenant-code', 'outlet-code'],
   },
-} as const;
+  // CORE_IAM-008: reset kata sandi akun anggota tenant; sandi sementara dicetak sekali di stdout.
+  'account:reset-password': {
+    usage: '--tenant-code <KODE> --email <email> --note <catatan> [--multi-tenant-ack]',
+    options: ['tenant-code', 'email', 'note'],
+    flags: ['multi-tenant-ack'],
+  },
+} as const satisfies Record<
+  string,
+  { usage: string; options: readonly string[]; flags?: readonly string[] }
+>;
 type Command = keyof typeof COMMANDS;
 const USAGE = Object.entries(COMMANDS)
   .map(([c, d]) => `pemakaian: cli.js ${c} ${d.usage}`)
@@ -99,7 +113,12 @@ function safeMessage(e: unknown): string {
 const isCommand = (c: string | undefined): c is Command =>
   c !== undefined && Object.hasOwn(COMMANDS, c);
 
-function run(command: Command, v: Record<string, string | undefined>, deps: CliDeps) {
+type Values = Record<string, string | boolean | undefined>;
+/** Nilai string saja (opsi string); flag boolean dibaca terpisah. */
+const str = (v: Values, k: string) => (typeof v[k] === 'string' ? v[k] : undefined);
+
+function run(command: Command, values: Values, deps: CliDeps) {
+  const v = Object.fromEntries(Object.keys(values).map((k) => [k, str(values, k)]));
   if (command === 'provision:tenant') {
     return new ProvisionTenant(
       deps.tenantDb,
@@ -113,7 +132,7 @@ function run(command: Command, v: Record<string, string | undefined>, deps: CliD
     });
   }
   const resolver = new TenantCodeResolver(deps.db);
-  const defined = (o: Record<string, string | undefined>) =>
+  const defined = (o: Values) =>
     Object.fromEntries(Object.entries(o).filter(([, x]) => x !== undefined));
   if (command === 'module:list') {
     return new ListOutletModules(deps.tenantDb, resolver, new OutletLookupAdapter()).execute(
@@ -129,6 +148,21 @@ function run(command: Command, v: Record<string, string | undefined>, deps: CliD
         note: v.note,
       }),
       command === 'module:enable',
+    );
+  }
+  if (command === 'account:reset-password') {
+    return new ResetAccountPassword(
+      deps.tenantDb,
+      resolver,
+      new AccountAuth(deps.db),
+      new SessionRevokerAdapter(),
+    ).execute(
+      defined({
+        tenantCode: v['tenant-code'],
+        email: v.email,
+        note: v.note,
+        multiTenantAck: values['multi-tenant-ack'] === true,
+      }),
     );
   }
   if (command === 'roles:sync') {
@@ -161,14 +195,18 @@ export async function runCli(argv: string[], deps: CliDeps, io: CliIo): Promise<
     io.err(USAGE);
     return 2;
   }
-  let values: Record<string, string | undefined>;
+  let values: Values;
+  const spec: { options: readonly string[]; flags?: readonly string[] } = COMMANDS[command];
   try {
     ({ values } = parseArgs({
       args: rest,
       strict: true,
       allowPositionals: false,
-      options: Object.fromEntries(COMMANDS[command].options.map((o) => [o, STRING])),
-    }) as { values: Record<string, string | undefined> });
+      options: Object.fromEntries<typeof STRING | typeof FLAG>([
+        ...spec.options.map((o) => [o, STRING] as const),
+        ...(spec.flags ?? []).map((f) => [f, FLAG] as const),
+      ]),
+    }) as { values: Values });
   } catch (e) {
     io.err(`${safeMessage(e)}\n${USAGE}`);
     return 2;

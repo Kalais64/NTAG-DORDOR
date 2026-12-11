@@ -113,6 +113,7 @@ describe('katalog action', () => {
   it('isi awal = action yang dipakai di apps/api; lookup tidak tertipu prototipe', () => {
     expect(Object.keys(AUDIT_ACTIONS).sort()).toEqual([
       'account.password_change',
+      'account.password_reset', // CORE_IAM-008
       'auth.backoffice_login',
       'auth.password_locked',
       'auth.pin_blocked', // CORE_IAM-002
@@ -156,6 +157,11 @@ describe('katalog action', () => {
       entityType: 'iam.pin_device_throttle',
     });
     expect(auditActionSpec('auth.password_locked')?.writer).toBe('sys_fn'); // CORE_IAM-005
+    // CORE_IAM-008: reset oleh operator ditulis fungsi sys_fn, catatan operator wajib.
+    expect(auditActionSpec('account.password_reset')).toMatchObject({
+      writer: 'sys_fn',
+      requiresReason: true,
+    });
     expect(auditActionSpec('auth.backoffice_login')?.writer).toBe('app'); // CORE_IAM-005
     // CORE_CATALOG-003: arsip opsi & ganti tautan produk wajib before/after (BR-02-4).
     for (const a of ['catalog.modifier_option.archive', 'catalog.product_modifier_group.update'])

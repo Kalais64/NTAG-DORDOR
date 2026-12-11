@@ -164,3 +164,23 @@ describe('login akun backoffice (CORE_IAM-005)', () => {
     ).toEqual([]);
   });
 });
+
+// CORE_IAM-008 (ADR-002 Adendum 2): reset sandi oleh operator hanya lewat use case CLI di platform/provisioning/.
+describe('reset kata sandi operator (CORE_IAM-008)', () => {
+  it('fungsi SQL account_reset_password hanya dipanggil platform/provisioning/reset-password.ts', () => {
+    const callers = prodFiles
+      .filter((f) => /\baccount_reset_password\b/.test(f.text))
+      .map((f) => f.path);
+    expect(callers).toEqual(['platform/provisioning/reset-password.ts']);
+  });
+
+  it('use case ResetAccountPassword hanya disusun platform/provisioning/** dan akar CLI', () => {
+    const users = prodFiles
+      .filter((f) => /\bResetAccountPassword\b/.test(f.text))
+      .map((f) => f.path);
+    expect(users).toContain('cli.ts'); // cegah lulus kosong
+    expect(users.filter((p) => !p.startsWith('platform/provisioning/') && p !== 'cli.ts')).toEqual(
+      [],
+    );
+  });
+});

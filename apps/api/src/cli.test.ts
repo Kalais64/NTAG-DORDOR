@@ -89,3 +89,41 @@ describe('cli outlet:create (argumen, CORE_IAM-004 AC2)', () => {
     expect(withTenant).not.toHaveBeenCalled();
   });
 });
+
+const reset = ['account:reset-password', '--tenant-code', 'KOPC', '--email', 'baru@contoh.id'];
+
+describe('cli account:reset-password (argumen, CORE_IAM-008 AC2)', () => {
+  it.each([
+    ['--note kosong', [...reset, '--note', '']],
+    ['--note spasi', [...reset, '--note', '   ']],
+    ['--note tidak ada', reset],
+    ['email tidak valid', [...reset.slice(0, 3), '--email', 'bukan-email', '--note', 'n']],
+    ['--multi-tenant-ack bernilai', [...reset, '--note', 'n', '--multi-tenant-ack=ya']],
+    ['--tenant-id (konteks dari argumen)', [...reset, '--note', 'n', '--tenant-id', 'x']],
+    [
+      'kode tenant berbentuk salah',
+      ['account:reset-password', '--tenant-code', 'KO-PC', '--email', 'a@b.id', '--note', 'n'],
+    ],
+  ])('%s → exit 2 tanpa resolver maupun transaksi', async (_n, argv) => {
+    const { db, withTenant, execute } = fakeDb();
+    const err: string[] = [];
+    const exit = await runCli(argv, db, { out: vi.fn(), err: (l) => err.push(l) });
+    expect(exit).toBe(2);
+    expect(err.join('\n')).toContain('account:reset-password');
+    expect(execute).not.toHaveBeenCalled();
+    expect(withTenant).not.toHaveBeenCalled();
+  });
+
+  it('resolver ditolak (NOT_FOUND) → exit 1 tanpa membuka transaksi', async () => {
+    const { db, withTenant, execute } = fakeDb();
+    execute.mockResolvedValue({ rows: [{ r: { ok: false, code: 'NOT_FOUND' } }] });
+    const out: string[] = [];
+    const exit = await runCli([...reset, '--note', 'n'], db, {
+      out: (l) => out.push(l),
+      err: vi.fn(),
+    });
+    expect(exit).toBe(1);
+    expect(JSON.parse(out[0] ?? '')).toEqual({ ok: false, code: 'NOT_FOUND' });
+    expect(withTenant).not.toHaveBeenCalled();
+  });
+});
