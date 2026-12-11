@@ -43,8 +43,9 @@ export const ERROR_STATUS = {
   MODULE_INACTIVE: 403,
   USER_NOT_IN_OUTLET: 403,
   /**
-   * Target memegang peran di atas pelaku (CORE_IAM-002): peran sistem Owner hanya dikelola Owner; selain itu izin
-   * target (semua penugasan) wajib ⊆ izin peran efektif pelaku. Tanpa details. UI: "Peran staf ini di atas peran Anda".
+   * Peran target tidak di bawah pelaku (CORE_IAM-002/007): Owner hanya dikelola Owner; peran sistem wajib berpangkat
+   * < pelaku (Owner 3, Manager 2, lainnya 1); peran kustom → izin target ⊆ izin pelaku. Tanpa details.
+   * UI: "Peran staf ini setara atau di atas peran Anda".
    */
   ROLE_HIERARCHY: 403,
   /** Login backoffice (CORE_IAM-005): sandi sementara wajib diganti; `details.changeTicket` untuk CORE_IAM-006. */

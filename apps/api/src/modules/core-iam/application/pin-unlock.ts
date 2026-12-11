@@ -20,7 +20,8 @@ export type PinUnlockResult =
 /**
  * Buka kunci/blokir PIN staf (CORE_IAM-002). Izin `iam.pin.unlock` sudah dicek AuthGuard; pembuka = user token,
  * outlet = outlet token. Target wajib di tenant (RLS → 404) dan ditugaskan di outlet token (atau semua outlet), bukan
- * diri sendiri, dan perannya tidak di atas pembuka (`canActOn`: Owner hanya dibuka Owner; izin target ⊆ izin pembuka).
+ * diri sendiri, dan perannya di bawah pembuka (`canActOn`: Owner hanya dibuka Owner; peran sistem berpangkat < pembuka; peran kustom →
+ * izin target ⊆ izin pembuka).
  * Pelanggaran hierarki → audit `auth.pin_unlocked` `rejected` (ter-commit, tanpa perubahan PIN), dicek sebelum status
  * PIN agar penolakan tidak membocorkan apakah target terkunci. Baris target dikunci (`FOR UPDATE`) agar status `before`
  * di audit konsisten dengan login paralel. Target tidak terkunci → tanpa perubahan & tanpa audit. Tidak mengubah
@@ -75,6 +76,7 @@ export class PinUnlock {
             pinStatus,
             rejectCode: 'ROLE_HIERARCHY',
             ownerOnly: verdict.ownerOnly,
+            outranked: verdict.outranked,
             targetRoles: verdict.targetRoles,
             missingPermissions: verdict.missingPermissions,
           },

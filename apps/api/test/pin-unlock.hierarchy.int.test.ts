@@ -1,6 +1,7 @@
-// CORE_IAM-002 lanjutan: hierarki peran buka kunci PIN lewat HTTP di Postgres asli (role app, RLS). Owner hanya
-// dibuka Owner; selain itu izin target (semua penugasan) ⊆ izin peran efektif pembuka. Penolakan → 403
-// ROLE_HIERARCHY + audit `auth.pin_unlocked` rejected; tenant lain tetap 404 tanpa audit (tidak bocor hierarki).
+// CORE_IAM-002 lanjutan: hierarki peran buka kunci PIN lewat HTTP di Postgres asli (role app, RLS), aturan anti-eskalasi
+// CORE_IAM-007: Owner hanya dibuka Owner; peran sistem target wajib berpangkat < pembuka (setara ditolak); peran kustom
+// → izin target (semua penugasan) ⊆ izin peran efektif pembuka. Penolakan → 403 ROLE_HIERARCHY + audit
+// `auth.pin_unlocked` rejected; tenant lain tetap 404 tanpa audit (tidak bocor hierarki).
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ApiErrorSchema, PinLoginResponseSchema } from '@seduhin/contracts';
 import { E1_IDS } from '@seduhin/contracts/fixtures/e1';
@@ -28,12 +29,14 @@ const X = {
   Sup: uuidv7(), // peran kustom `supervisor` {iam.pin.unlock, pos.order.create} di SNP
   Keu: uuidv7(), // peran kustom `keuangan` {report.sales.view} di SNP (izin di luar Manager)
   Tari: uuidv7(), // Kasir di SNP, tetapi Owner semua outlet
+  Kiki: uuidv7(), // Kasir SNP (setara Sari)
 };
 
 let h: Harness;
 let app: NestFastifyApplication;
 let admin: pg.Client;
 let k1 = '';
+let kasirRole = '';
 
 const call = (url: string, auth: string, payload: unknown) =>
   app
@@ -120,6 +123,7 @@ beforeAll(async () => {
     [I.tenant.A],
   );
   const sys = (code: string) => rows.find((r) => r.code === code)?.id ?? '';
+  kasirRole = sys('kasir');
   const supervisor = await addRole('supervisor', ['iam.pin.unlock', 'pos.order.create']);
   const keuangan = await addRole('keuangan', ['report.sales.view']);
   await addStaff(X.Maya, 'Maya', [[sys('manager'), I.outlet.A_SNP]]);
@@ -131,6 +135,7 @@ beforeAll(async () => {
     [sys('kasir'), I.outlet.A_SNP],
     [sys('owner'), null],
   ]);
+  await addStaff(X.Kiki, 'Kiki', [[sys('kasir'), I.outlet.A_SNP]]);
 });
 afterAll(async () => {
   await admin.end();
@@ -179,9 +184,9 @@ describe('pin-unlock.hierarchy', () => {
     });
   });
 
-  it('Manager → Kasir, Manager → Manager (setara), Manager → kustom ⊆ → 200 dan dibuka', async () => {
+  it('Manager → Kasir, Manager → kustom ⊆ → 200 dan dibuka', async () => {
     const maya = await access(X.Maya);
-    for (const target of [I.user.Sari, X.Mira, X.Sup]) {
+    for (const target of [I.user.Sari, X.Sup]) {
       await block(target);
       expect(outcome(await unlock(maya, target))).toBe('200');
       expect(await isBlocked(target)).toBe(false);
@@ -189,6 +194,48 @@ describe('pin-unlock.hierarchy', () => {
         result: 'ok',
         actor_user_id: X.Maya,
       });
+    }
+  });
+
+  it('Manager → Manager (setara) → 403 ROLE_HIERARCHY, tetap diblokir, audit `outranked`', async () => {
+    await block(X.Mira);
+    const maya = await access(X.Maya);
+    expect(outcome(await unlock(maya, X.Mira))).toBe('403 ROLE_HIERARCHY');
+    expect(await isBlocked(X.Mira)).toBe(true);
+    expect((await unlockAudits(X.Mira)).at(-1)).toMatchObject({
+      result: 'rejected',
+      actor_user_id: X.Maya,
+      after: {
+        rejectCode: 'ROLE_HIERARCHY',
+        ownerOnly: false,
+        outranked: ['manager'],
+        targetRoles: ['manager'],
+        missingPermissions: [],
+      },
+    });
+  });
+
+  it('Kasir → Kasir/Barista: tanpa izin 403 FORBIDDEN; walau diberi `iam.pin.unlock` tetap 403 ROLE_HIERARCHY', async () => {
+    await block(X.Kiki);
+    await block(I.user.Bima);
+    const sari = await access(I.user.Sari);
+    expect(outcome(await unlock(sari, X.Kiki))).toBe('403 FORBIDDEN');
+    const grant = uuidv7();
+    await admin.query(
+      `insert into iam.role_permission (id, tenant_id, role_id, permission) values ($1, $2, $3, 'iam.pin.unlock')`,
+      [grant, I.tenant.A, kasirRole],
+    );
+    try {
+      for (const target of [X.Kiki, I.user.Bima]) {
+        expect(outcome(await unlock(sari, target))).toBe('403 ROLE_HIERARCHY');
+        expect(await isBlocked(target)).toBe(true);
+      }
+      expect((await unlockAudits(I.user.Bima)).at(-1)?.after).toMatchObject({
+        outranked: ['barista'],
+        targetRoles: ['barista'],
+      });
+    } finally {
+      await admin.query('delete from iam.role_permission where id = $1', [grant]);
     }
   });
 

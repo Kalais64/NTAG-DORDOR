@@ -16,7 +16,7 @@ import { PinUnlock } from '../application/pin-unlock.js';
 /**
  * CORE_IAM-002: buka kunci/blokir PIN staf oleh pemegang `iam.pin.unlock` yang login PIN (`Bearer`) di perangkat outlet
  * target. Tenant/outlet/pembuka hanya dari token; `userId` path tak sah atau tenant lain → 404 (sebelum cek hierarki,
- * jadi tidak membocorkan peran user tenant lain); peran target di atas pembuka → 403 `ROLE_HIERARCHY`.
+ * jadi tidak membocorkan peran user tenant lain); peran target tidak di bawah pembuka → 403 `ROLE_HIERARCHY`.
  * `userId` dinormalisasi huruf kecil oleh kontrak sebelum dipakai (QA-I002-01: UUID huruf besar tidak boleh lolos cek
  * diri sendiri).
  */
@@ -44,7 +44,7 @@ export class PinUnlockController {
       case 'not_found':
         throw new ApiException('NOT_FOUND', 'Staf tidak ditemukan');
       case 'role_hierarchy':
-        throw new ApiException('ROLE_HIERARCHY', 'Peran staf ini di atas peran Anda');
+        throw new ApiException('ROLE_HIERARCHY', 'Peran staf ini setara atau di atas peran Anda');
       case 'not_in_outlet':
         throw new ApiException('USER_NOT_IN_OUTLET', 'Staf tidak ditugaskan di outlet ini');
     }

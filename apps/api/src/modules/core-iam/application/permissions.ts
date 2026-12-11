@@ -147,7 +147,7 @@ export async function permittedOutlets(
 }
 
 /**
- * Hierarki peran (CORE_IAM-002, `canActOn`): peran efektif pelaku di outlet vs semua peran target di tenant (RLS).
+ * Hierarki peran (`canActOn`, CORE_IAM-002/007): peran efektif pelaku di outlet vs semua peran target di tenant (RLS).
  * `targetRoles` = kode peran target (untuk audit penolakan).
  */
 export async function hierarchyVerdict(
@@ -166,7 +166,10 @@ export async function hierarchyVerdict(
     )
     .where(eq(userOutletRole.userId, targetUserId));
   const targetRoles = [...new Set(targets.map((t) => t.roleCode))].sort();
-  if (!actor) return { ok: false, ownerOnly: false, missingPermissions: [], targetRoles };
+  // Pelaku kehilangan peran di outlet setelah AuthGuard (balapan pencabutan) → tolak, bukan galat.
+  if (!actor) {
+    return { ok: false, ownerOnly: false, outranked: [], missingPermissions: [], targetRoles };
+  }
   const roleIds = [...new Set([actor.roleId, ...targets.map((t) => t.roleId)])];
   const roles = await tx
     .select({ id: role.id, code: role.code, isSystem: role.isSystem })
@@ -178,9 +181,11 @@ export async function hierarchyVerdict(
     .where(inArray(rolePermission.roleId, roleIds));
   const grants = (id: string): RoleGrants => {
     const r = roles.find((x) => x.id === id);
+    // FK penugasan → peran (tenant sama, RLS) menjamin barisnya ada; hilang = invarian rusak, jangan diberi default.
+    if (!r) throw new Error(`Invarian: peran ${id} penugasan tidak ditemukan`);
     return {
-      code: r?.code ?? '',
-      isSystem: r?.isSystem ?? false,
+      code: r.code,
+      isSystem: r.isSystem,
       permissions: perms.filter((p) => p.roleId === id).map((p) => p.permission),
     };
   };

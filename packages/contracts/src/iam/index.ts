@@ -45,8 +45,8 @@ export const StaffListResponseSchema = z.object({
 
 /**
  * `POST /iam/users/{userId}/pin-unlock` · `Bearer` (login PIN) · izin `iam.pin.unlock` (CORE_IAM-002). Strict.
- * 403 `FORBIDDEN` (tanpa izin / diri sendiri), 403 `USER_NOT_IN_OUTLET`, 403 `ROLE_HIERARCHY` (peran target di atas
- * pelaku), 404 `NOT_FOUND` (termasuk tenant lain); target tidak terkunci → 200.
+ * 403 `FORBIDDEN` (tanpa izin / diri sendiri), 403 `USER_NOT_IN_OUTLET`, 403 `ROLE_HIERARCHY` (peran target tidak di
+ * bawah pelaku), 404 `NOT_FOUND` (termasuk tenant lain); target tidak terkunci → 200.
  */
 export const PinUnlockParamsSchema = z.strictObject({ userId: EntityIdSchema });
 export const PinUnlockRequestSchema = z.strictObject({
