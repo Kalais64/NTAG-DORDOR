@@ -81,9 +81,10 @@ export const UpdatePaymentMethodRequestSchema = z
     requiresReference: z.boolean().optional(),
     label: PaymentMethodLabelSchema.optional(),
   })
-  .refine((v) => Object.values(v).some((x) => x !== undefined), {
-    message: 'Minimal satu field diubah',
-  });
+  .refine(
+    (v) => v.isActive !== undefined || v.requiresReference !== undefined || v.label !== undefined,
+    { error: 'Minimal satu field diubah' },
+  );
 export const UpdatePaymentMethodResponseSchema = OutletPaymentMethodSchema;
 
 export type OutletPaymentMethod = z.output<typeof OutletPaymentMethodSchema>;
