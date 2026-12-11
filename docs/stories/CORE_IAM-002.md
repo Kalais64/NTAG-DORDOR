@@ -4,6 +4,7 @@
 · Amandemen 11 Des 2026: QA-I002-01/02/03 (PR #73)
 · Amandemen 11 Des 2026 (PR #63): hierarki buka kunci `canActOn` bersama CORE_IAM-007, 403 `ROLE_HIERARCHY` + audit `rejected`,
   `entity_id` audit throttle = `id` baris throttle (menutup "Menunggu PR #63" di `docs/qa/SEC-IAM002-PIN.md`)
+· Amandemen 11 Des 2026 (sinkron kode #58/#59/#63): siklus status PIN & hierarki dirujuk ke ERD; 403/423 tidak menaikkan throttle; `lockedUntil` hanya `locked`
 **Dependensi:** CORE_IAM-001 (login PIN + kunci sementara), PLATFORM-004 (`syncSystemRoles`) · **Dibutuhkan oleh:** pilot (syarat review
 CORE_IAM-001); semua story penambah izin (CORE_IAM-007/009, CORE_POS-005/006, CORE_SHIFT-002, CORE_CATALOG-002, G1-10) memakai registry dari sini
 **Konteks (≤5):** `CLAUDE.md`, `BP-01` (BR-01-9), `ERD.md` §3–5, `CORE_IAM-001.md`, `E1-seed.md`.
@@ -31,7 +32,7 @@ tercatat, dan tablet kasir menunda login bila banyak PIN salah, agar tablet yang
   outlet lain tetap 403 `USER_NOT_IN_OUTLET` (CORE_IAM-001 AC4 tidak terdampak). Daftar staf sudah menyaring staf tanpa PIN, sehingga
   enumerasi tertutup (QA-I002-02, diterima supervisor).
   Setiap hasil `INVALID_CREDENTIALS` (termasuk user tidak ada, nonaktif, tanpa PIN, atau tenant lain) menaikkan throttle perangkat lewat
-  upsert di bawah kunci baris; audit hanya oleh percobaan yang memasang `blocked_until`. "Mencapai batas" = `failed_count >=
+  upsert di bawah kunci baris; 403 `USER_NOT_IN_OUTLET` dan 423 tidak menaikkan; audit hanya oleh percobaan yang memasang `blocked_until`. "Mencapai batas" = `failed_count >=
   auth.pin_device_max_failures`, jadi batas yang diturunkan di tengah jendela tetap menunda (QA-I002-03). Percobaan yang mencapai batas
   tetap mendapat hasilnya sendiri, throttle berlaku mulai percobaan berikutnya.
 - **Normalisasi ID (QA-I002-01):** `userId` di body `/auth/pin` dan `:userId` pin-unlock dinormalisasi huruf kecil di kontrak; pembanding
@@ -56,7 +57,8 @@ tercatat, dan tablet kasir menunda login bila banyak PIN salah, agar tablet yang
   di tenant (semua outlet); setiap peran target harus lolos: (1) pelaku Owner → selalu boleh, termasuk atas Owner lain; (2) target memegang
   Owner → hanya Owner (`ownerOnly`); (3) pelaku dan target peran sistem → pangkat target < pangkat pelaku (Owner 3, Manager 2, Kasir/
   Barista/Pelayan 1; setara ditolak, jadi Manager→Manager dan Kasir ber-`iam.pin.unlock`→Kasir ditolak); (4) pelaku atau target peran
-  kustom → izin target ⊆ izin pelaku. Pelaku kehilangan peran di outlet di tengah permintaan → ditolak. Pangkat = aturan sistem, bukan setelan.
+  kustom → izin target ⊆ izin pelaku. Pelaku kehilangan peran di outlet di tengah permintaan → ditolak. Pangkat = aturan sistem, bukan setelan
+  (ERD §5 Konstanta; aturan data di ERD §3 `role`).
 - **Audit** (`platform.audit_log`, transaksi yang sama): `auth.pin_blocked` (aktor = target, perangkat), `auth.pin_unlocked` (aktor = pembuka,
   `entity` = target, `before` = `{pinStatus, lockedUntil, blockedAt, failedCount, consecutiveFailures}`, `reason`), `auth.pin_device_throttled`
   (aktor = perangkat, `entity_type` `iam.pin_device_throttle`, `entity_id` = `id` baris throttle perangkat itu, tetap per perangkat;
@@ -84,11 +86,11 @@ tercatat, dan tablet kasir menunda login bila banyak PIN salah, agar tablet yang
 |---|---|
 | `ERROR_STATUS` (tambah) | `PIN_BLOCKED: 423` (tanpa details) · `RATE_LIMITED: 429` details `{ retryAt: Timestamp }` · `ROLE_HIERARCHY: 403` (tanpa details; UI "Peran staf ini setara atau di atas peran Anda"; dipakai juga CORE_IAM-007) |
 | `POST /auth/pin` (tambah galat) | body `userId` = `EntityIdSchema` (UUID, dinormalisasi huruf kecil) · 401 `INVALID_CREDENTIALS` juga untuk staf tanpa PIN · 423 `PIN_BLOCKED` · 429 `RATE_LIMITED {retryAt}` + header `Retry-After` (detik) |
-| `GET /pos/staff` (tambah field, tidak breaking) | `staff: [{ id, displayName, pinStatus: 'normal'\|'locked'\|'blocked', lockedUntil?: Timestamp }]` |
+| `GET /pos/staff` (tambah field, tidak breaking) | `staff: [{ id, displayName, pinStatus: 'normal'\|'locked'\|'blocked', lockedUntil?: Timestamp }]`; `pinStatus` wajib (`blocked` mengalahkan `locked`, ERD §3 `user`); `lockedUntil` hanya bila `locked` |
 | `POST /iam/users/{userId}/pin-unlock` · Bearer PIN · izin `iam.pin.unlock` | params strict `PinUnlockParamsSchema { userId: EntityIdSchema }` (huruf kecil; diri sendiri dibandingkan tak peka huruf) · body strict `{ reason: string 3–200 }` → 200 `{ userId, pinStatus: 'normal' }` · 400 `VALIDATION` · 403 `FORBIDDEN` (diri sendiri/tanpa izin) / `USER_NOT_IN_OUTLET` / `ROLE_HIERARCHY` · 404 `NOT_FOUND` (sebelum hierarki) |
 | `PERMISSION` | `iamPinUnlock: 'iam.pin.unlock'` |
 
-## Dampak data (atribut: `ERD.md` §4, setelan: §5)
+## Dampak data (siklus status PIN & hierarki: `ERD.md` §3 `user`/`role`, atribut: §4, setelan & konstanta: §5)
 | Tabel | Baca / tulis | Level |
 |---|---|---|
 | iam.user | tambah `pin_consecutive_failures` int (0), `pin_blocked_at` Waktu?; tulis atomik | tenant |
