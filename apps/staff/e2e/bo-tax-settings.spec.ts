@@ -1,14 +1,23 @@
 import { expect, test, type Page } from '@playwright/test';
+import { E1_IDS as I } from '@seduhin/contracts/fixtures/e1';
 
 import type { MockControl } from '../mocks/browser';
 
 // CORE_POS-005 AC4 (MSW): halaman setelan outlet, bagian "Pajak & service charge". Contoh nota berubah tanpa request,
-// simpan → "Berlaku untuk order baru", 409 → "Setelan diubah orang lain, muat ulang", Manager hanya-baca.
-async function openSettings(page: Page, email: string) {
+// simpan → "Berlaku untuk order baru", 409 → "Setelan diubah orang lain, muat ulang", Manager hanya-baca, navigasi
+// dasbor → setelan, dan 403 Manager di outlet yang tidak ditugaskan.
+const settingsUrl = (outletId: string) => new RegExp(`/backoffice/outlets/${outletId}/settings$`);
+
+async function login(page: Page, email: string) {
   await page.goto('/backoffice/login');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Kata sandi').fill('kopi-pagi');
   await page.getByRole('button', { name: 'Masuk' }).click();
+  await expect(page).toHaveURL(/\/backoffice$/);
+}
+
+async function openSettings(page: Page, email: string) {
+  await login(page, email);
   // Navigasi di dalam aplikasi: muat ulang halaman ikut me-reset server tiruan MSW.
   await page.getByRole('link', { name: 'Setelan outlet' }).click();
   await expect(page).toHaveURL(/\/backoffice\/outlets\/[0-9a-f-]+\/settings$/);
@@ -62,4 +71,39 @@ test('Manager: form hanya-baca tanpa tombol Simpan', async ({ page }) => {
   await expect(region.getByLabel('Tarif PB1', { exact: true })).toBeDisabled();
   await expect(region.getByRole('radio', { name: 'Ke bawah' })).toBeDisabled();
   await expect(region.getByRole('button', { name: 'Simpan' })).toHaveCount(0);
+});
+
+test('dasbor → "Setelan outlet" membuka outlet terpilih dengan bagian pajak', async ({ page }) => {
+  await login(page, 'rina@kota.id');
+  await expect(page.getByRole('combobox', { name: 'Outlet' })).toHaveValue(I.outlet.A_SNP);
+  await page.getByRole('link', { name: 'Setelan outlet' }).click();
+  await expect(page).toHaveURL(settingsUrl(I.outlet.A_SNP));
+  await expect(page.getByRole('heading', { level: 1, name: 'Setelan Senopati' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Pajak & service charge' }),
+  ).toBeVisible();
+});
+
+test('Manager membuka setelan outlet KMG (tidak ditugaskan) → pesan 403, tanpa bagian', async ({
+  page,
+}) => {
+  await openSettings(page, 'mila@kota.id');
+  const taxCalls: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().includes('/tax-settings')) taxCalls.push(r.url());
+  });
+  // Tautan langsung tanpa muat ulang (reload me-reset MSW): `pushState` dipantau history TanStack Router.
+  await page.evaluate((path) => {
+    window.history.pushState(null, '', path);
+  }, `/backoffice/outlets/${I.outlet.A_KMG}/settings`);
+  await expect(page).toHaveURL(settingsUrl(I.outlet.A_KMG));
+  await expect(page.getByRole('alert')).toContainText(
+    'Akun ini tidak punya izin melihat setelan outlet ini.',
+  );
+  await expect(page.getByRole('region')).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: 'Outlet' }).getByRole('option')).toHaveText([
+    'Pilih outlet',
+    'Senopati · SNP',
+  ]);
+  expect(taxCalls).toEqual([]);
 });
