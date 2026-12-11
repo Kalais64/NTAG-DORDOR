@@ -5,7 +5,10 @@ import {
   ERROR_STATUS,
   LogoutRequestSchema,
   OpenShiftRequestSchema,
+  PERMISSION,
   PinLoginRequestSchema,
+  PinUnlockParamsSchema,
+  PinUnlockRequestSchema,
   RefreshRequestSchema,
 } from '@seduhin/contracts';
 import {
@@ -51,13 +54,27 @@ const USERS: Record<string, MockUser> = {
   [I.userB.Andi]: user('Andi', null, 'owner', '900002'),
   [I.userB.Dewi]: user('Dewi', 'B_SNP', 'kasir', '111111'),
 };
-export const PIN_POLICY = { maxAttempts: 5, lockMinutes: 15 };
+/** Setelan PIN tiruan (ERD §5): kunci sementara, blokir beruntun (CORE_IAM-002), throttle perangkat. */
+export const PIN_POLICY = {
+  maxAttempts: 5,
+  lockMinutes: 15,
+  maxConsecutive: 10,
+  deviceMaxFailures: 20,
+};
+const RANK: Record<MockUser['role'], number> = { owner: 3, kasir: 1, barista: 1 };
 
 const state = {
   /** Dinaikkan `expireMockSessions` → semua access token lama 401. */
   tokenGen: 0,
   failed: new Map<string, number>(),
   lockedUntil: new Map<string, number>(),
+  /** CORE_IAM-002: gagal beruntun (tidak direset kunci sementara) + staf diblokir. */
+  consecutive: new Map<string, number>(),
+  blocked: new Set<string>(),
+  /** Throttle per perangkat: jendela `lockMinutes`, ditunda sampai `until`. */
+  deviceFails: new Map<DeviceKey, { start: number; count: number; until: number }>(),
+  /** Izin tambahan (mis. Kasir diberi `iam.pin.unlock`, untuk uji hierarki). */
+  extraPerms: new Map<string, string[]>(),
   /** Staf yang dinonaktifkan/dicabut dari outlet (CORE_IAM-003). */
   disabled: new Set<string>(),
   /** Refresh token (PLATFORM-005): satu family per login PIN. */
@@ -80,6 +97,10 @@ export function resetMockState() {
   state.tokenGen = 0;
   state.failed.clear();
   state.lockedUntil.clear();
+  state.consecutive.clear();
+  state.blocked.clear();
+  state.deviceFails.clear();
+  state.extraPerms.clear();
   state.disabled.clear();
   state.refresh.clear();
   state.refreshSeq = 0;
@@ -148,6 +169,59 @@ export function disableMockUser(name: string) {
   if (id) state.disabled.add(id);
 }
 
+const idOf = (name: string) => Object.keys(USERS).find((k) => USERS[k]?.name === name) ?? '';
+
+/**
+ * Pasang status PIN staf langsung (smoke e2e): `locked` selama `lockMinutes`, `blocked`, atau `normal` (mis. dibuka
+ * dari tablet lain).
+ */
+export function setMockPinStatus(name: string, status: 'locked' | 'blocked' | 'normal') {
+  const id = idOf(name);
+  state.blocked.delete(id);
+  state.lockedUntil.delete(id);
+  if (status === 'blocked') state.blocked.add(id);
+  if (status === 'locked') state.lockedUntil.set(id, Date.now() + PIN_POLICY.lockMinutes * 60_000);
+  if (status === 'normal') {
+    state.failed.set(id, 0);
+    state.consecutive.set(id, 0);
+  }
+}
+
+/** Tunda login PIN di perangkat (throttle CORE_IAM-002) selama `lockMinutes`. */
+export function throttleMockDevice(device: DeviceKey) {
+  const now = Date.now();
+  const count = PIN_POLICY.deviceMaxFailures;
+  state.deviceFails.set(device, {
+    start: now,
+    count,
+    until: now + PIN_POLICY.lockMinutes * 60_000,
+  });
+}
+
+export function grantMockPermission(name: string, permission: string) {
+  const id = idOf(name);
+  state.extraPerms.set(id, [...(state.extraPerms.get(id) ?? []), permission]);
+}
+
+function pinStatusOf(id: string) {
+  if (state.blocked.has(id)) return { pinStatus: 'blocked' as const };
+  const until = state.lockedUntil.get(id) ?? 0;
+  return until > Date.now()
+    ? { pinStatus: 'locked' as const, lockedUntil: new Date(until).toISOString() }
+    : { pinStatus: 'normal' as const };
+}
+
+/** Setiap PIN salah / staf tak dikenal menaikkan hitungan perangkat; mencapai batas → ditunda. */
+function bumpDevice(d: DeviceKey) {
+  const now = Date.now();
+  const win = PIN_POLICY.lockMinutes * 60_000;
+  const cur = state.deviceFails.get(d);
+  const e = cur && now - cur.start < win ? cur : { start: now, count: 0, until: 0 };
+  e.count += 1;
+  if (e.count >= PIN_POLICY.deviceMaxFailures) e.until = now + win;
+  state.deviceFails.set(d, e);
+}
+
 /** Access token tiruan: `mock.<gen>.<perangkat>.<userId>`. */
 export function sessionFrom(req: Request): MockSession | Response {
   const [scheme, token = ''] = (req.headers.get('Authorization') ?? '').split(' ');
@@ -161,10 +235,14 @@ export function sessionFrom(req: Request): MockSession | Response {
     state.disabled.has(userId)
   )
     return fail('UNAUTHENTICATED');
-  return { device: device as DeviceKey, userId, permissions: permissionsOf(u) };
+  return { device: device as DeviceKey, userId, permissions: permissionsOf(userId) };
 }
-const permissionsOf = (u: MockUser) =>
-  u.role === 'barista' ? [] : ['shift.open', 'pos.order.create', 'pos.payment.cash'];
+function permissionsOf(id: string) {
+  const u = USERS[id];
+  const base = u?.role === 'barista' ? [] : ['shift.open', 'pos.order.create', 'pos.payment.cash'];
+  const owner = u?.role === 'owner' ? [PERMISSION.iamPinUnlock] : [];
+  return [...base, ...owner, ...(state.extraPerms.get(id) ?? [])];
+}
 
 const iamHandlers = [
   http.get('/api/pos/staff', ({ request }) => {
@@ -173,7 +251,9 @@ const iamHandlers = [
     const list = E1_STAFF[outletOf(d)];
     return HttpResponse.json({
       ...list,
-      staff: list.staff.filter((s) => !state.disabled.has(s.id)),
+      staff: list.staff
+        .filter((s) => !state.disabled.has(s.id))
+        .map((s) => ({ id: s.id, displayName: s.displayName, ...pinStatusOf(s.id) })),
     });
   }),
 
@@ -183,28 +263,77 @@ const iamHandlers = [
     const body = PinLoginRequestSchema.safeParse(await request.json());
     if (!body.success) return fail('VALIDATION', { issues: [] });
     const { userId, pin } = body.data;
+    // Urutan CORE_IAM-002: throttle perangkat → user/penugasan → blokir → kunci → PIN.
+    const until = state.deviceFails.get(d)?.until ?? 0;
+    if (until > Date.now()) {
+      const retryAt = new Date(until).toISOString();
+      const headers = { 'Retry-After': String(Math.ceil((until - Date.now()) / 1000)) };
+      const res = { code: 'RATE_LIMITED', message: 'RATE_LIMITED', details: { retryAt } };
+      return HttpResponse.json(res, { status: ERROR_STATUS.RATE_LIMITED, headers });
+    }
     const u = USERS[userId];
-    if (u?.tenant !== d.charAt(0) || state.disabled.has(userId))
+    if (u?.tenant !== d.charAt(0) || state.disabled.has(userId)) {
+      bumpDevice(d);
       return fail('INVALID_CREDENTIALS', { attemptsLeft: PIN_POLICY.maxAttempts });
+    }
     if (u.outlet !== null && u.outlet !== outletOf(d)) return fail('USER_NOT_IN_OUTLET');
-
+    if (state.blocked.has(userId)) return fail('PIN_BLOCKED');
     const locked = state.lockedUntil.get(userId) ?? 0;
     if (locked > Date.now())
       return fail('PIN_LOCKED', { lockedUntil: new Date(locked).toISOString() });
     if (pin !== u.pin) {
+      bumpDevice(d);
       const n = (state.failed.get(userId) ?? 0) + 1;
+      const c = (state.consecutive.get(userId) ?? 0) + 1;
+      const blockAt = Math.max(PIN_POLICY.maxConsecutive, PIN_POLICY.maxAttempts);
       state.failed.set(userId, n >= PIN_POLICY.maxAttempts ? 0 : n);
+      state.consecutive.set(userId, c);
+      if (c >= blockAt) {
+        state.blocked.add(userId);
+        return fail('PIN_BLOCKED');
+      }
       if (n < PIN_POLICY.maxAttempts)
-        return fail('INVALID_CREDENTIALS', { attemptsLeft: PIN_POLICY.maxAttempts - n });
-      const until = Date.now() + PIN_POLICY.lockMinutes * 60_000;
-      state.lockedUntil.set(userId, until);
-      return fail('PIN_LOCKED', { lockedUntil: new Date(until).toISOString() });
+        return fail('INVALID_CREDENTIALS', {
+          attemptsLeft: Math.min(PIN_POLICY.maxAttempts - n, blockAt - c),
+        });
+      const lockedUntil = Date.now() + PIN_POLICY.lockMinutes * 60_000;
+      state.lockedUntil.set(userId, lockedUntil);
+      return fail('PIN_LOCKED', { lockedUntil: new Date(lockedUntil).toISOString() });
     }
     state.failed.set(userId, 0);
+    state.consecutive.set(userId, 0);
+    const roleCode = u.role;
     return HttpResponse.json({
       ...issue(d, userId, crypto.randomUUID()),
-      user: { id: userId, displayName: u.name, roleCode: u.role, permissions: permissionsOf(u) },
+      user: { id: userId, displayName: u.name, roleCode, permissions: permissionsOf(userId) },
     });
+  }),
+
+  // CORE_IAM-002: buka kunci PIN, urutan sama dengan backend (guard izin → ZodBody → controller): tanpa izin 403 →
+  // body 400 → `userId` tak sah 404 → diri sendiri 403 → tenant lain 404 → bukan outlet 403 → hierarki 403 → status.
+  http.post('/api/iam/users/:userId/pin-unlock', async ({ request, params }) => {
+    const s = sessionFrom(request);
+    if (s instanceof Response) return s;
+    if (!s.permissions.includes(PERMISSION.iamPinUnlock)) return fail('FORBIDDEN');
+    const body = PinUnlockRequestSchema.safeParse(await request.json());
+    if (!body.success) return fail('VALIDATION', { issues: [] });
+    const p = PinUnlockParamsSchema.safeParse(params);
+    if (!p.success) return fail('NOT_FOUND');
+    const id = p.data.userId;
+    if (id === s.userId) return fail('FORBIDDEN');
+    const actor = USERS[s.userId];
+    const target = USERS[id];
+    if (!actor || target?.tenant !== actor.tenant) return fail('NOT_FOUND');
+    if (target.outlet !== null && target.outlet !== outletOf(s.device))
+      return fail('USER_NOT_IN_OUTLET');
+    const allowed =
+      actor.role === 'owner' || (target.role !== 'owner' && RANK[target.role] < RANK[actor.role]);
+    if (!allowed) return fail('ROLE_HIERARCHY');
+    state.blocked.delete(id);
+    state.lockedUntil.delete(id);
+    state.failed.set(id, 0);
+    state.consecutive.set(id, 0);
+    return HttpResponse.json({ userId: id, pinStatus: 'normal' });
   }),
 
   // PLATFORM-005: rotasi; token `rotated` dipakai lagi sekali dalam masa tenggang → token saudara; selain itu

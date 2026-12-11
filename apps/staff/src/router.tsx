@@ -12,6 +12,7 @@ import {
 import { useEffect, type ReactNode } from 'react';
 
 import { LoginPage } from './features/auth/login-page';
+import { StaffPinPage } from './features/auth/staff-pin-page';
 import { BackofficeHome, RequireBackoffice } from './features/backoffice-auth/backoffice-home';
 import { BackofficeLoginPage } from './features/backoffice-auth/login-page';
 import { CashierPage } from './features/order/cashier-page';
@@ -99,6 +100,16 @@ const routes = [
     getParentRoute: () => root,
     path: OUTLET_SETTINGS_PATH,
     component: OutletSettingsRoute,
+  }),
+  // CORE_IAM-002 AC6: status PIN staf + buka kunci (tanpa syarat shift; Manager bisa membuka dari tablet mana pun di outlet).
+  createRoute({
+    getParentRoute: () => root,
+    path: '/pos/staff',
+    component: () => (
+      <RequireSession>
+        <StaffPinPage />
+      </RequireSession>
+    ),
   }),
   createRoute({
     getParentRoute: () => root,

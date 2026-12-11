@@ -4,7 +4,7 @@ import {
   type OutletTimezone,
   type PinLoginRequest,
 } from '@seduhin/contracts';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Navigate, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 
@@ -18,6 +18,7 @@ import { DEV_DEVICE_ENABLED } from '../../lib/flags';
 import { session } from '../../lib/session';
 import { useDevice } from './use-device';
 import { startSession } from './pin-session';
+import { effectivePinStatus, PIN_BLOCKED_TEXT, PinBadge, pinStatusText } from './pin-status';
 import { formatOutletTime, staffQuery } from './use-outlet';
 
 /** Pesan galat login dari `code` (bukan `message` server); jam buka kunci dalam zona waktu outlet. */
@@ -28,6 +29,9 @@ export function loginErrorText(e: unknown, tz: OutletTimezone = 'Asia/Jakarta'):
     return `PIN salah. Sisa percobaan: ${String(err.details.attemptsLeft)}.`;
   if (err?.code === 'PIN_LOCKED')
     return `PIN terkunci. Coba lagi pukul ${formatOutletTime(err.details.lockedUntil, tz)}.`;
+  if (err?.code === 'PIN_BLOCKED') return PIN_BLOCKED_TEXT;
+  if (err?.code === 'RATE_LIMITED')
+    return `Terlalu banyak PIN salah di tablet ini, coba lagi pukul ${formatOutletTime(err.details.retryAt, tz)}.`;
   if (err?.code === 'USER_NOT_IN_OUTLET') return 'Staf ini tidak terdaftar di outlet ini.';
   return commonErrorText(e);
 }
@@ -53,6 +57,7 @@ export function LoginPage() {
 
 function LoginForm({ device }: { device: DeviceRow }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [userId, setUserId] = useState<string | null>(null);
   const [pin, setPin] = useState('');
   const [message, setMessage] = useState<string | null>(null);
@@ -74,21 +79,39 @@ function LoginForm({ device }: { device: DeviceRow }) {
       await startSession(res);
       await navigate({ to: '/pos' });
     },
-    onError: (e) => {
+    onError: async (e) => {
       setPin('');
       setMessage(loginErrorText(e, outlet?.timezone));
+      // 423: status PIN staf berubah/berbeda dari daftar → ambil ulang agar ikon gembok tampil (CORE_IAM-002 AC6).
+      const code = e instanceof ApiFailure ? e.code : null;
+      if (code === 'PIN_LOCKED' || code === 'PIN_BLOCKED')
+        await queryClient.invalidateQueries({ queryKey: ['staff'] });
     },
   });
 
+  const selected = staff.data?.staff.find((s) => s.id === userId);
+  // Staf terkunci/diblokir: keypad mati, pesan menjelaskan sampai kapan / siapa yang membuka. Status di cache bisa
+  // basi (dibuka/diblokir dari tablet lain) → saat staf itu diketuk daftar diambil ulang dan keypad menunggu data
+  // segar. Sebaliknya (cache normal, server memblokir) server tetap memutuskan lewat 423.
+  const unavailable = selected && outlet ? pinStatusText(selected, outlet.timezone) : null;
+  const checking = unavailable !== null && staff.isFetching;
+
+  const select = (id: string, cachedStatus: ReturnType<typeof effectivePinStatus>) => {
+    setUserId(id);
+    setPin('');
+    setMessage(null);
+    if (cachedStatus !== 'normal')
+      void queryClient.refetchQueries({ queryKey: staffQuery(device).queryKey });
+  };
+
   const onKey = (k: KeypadKey) => {
-    if (userId === null || login.isPending) return;
+    if (userId === null || unavailable || login.isPending) return;
     const next = k === 'C' ? '' : k === '⌫' ? pin.slice(0, -1) : (pin + k).slice(0, 6);
     setPin(next);
     setMessage(null);
     // Login otomatis setelah digit ke-6 (CORE_IAM-001 AC5).
     if (next.length === 6) login.mutate({ userId, pin: next });
   };
-  const selected = staff.data?.staff.find((s) => s.id === userId);
 
   return (
     <Shell title="Masuk kasir">
@@ -121,9 +144,7 @@ function LoginForm({ device }: { device: DeviceRow }) {
                   type="button"
                   aria-pressed={s.id === userId}
                   onClick={() => {
-                    setUserId(s.id);
-                    setPin('');
-                    setMessage(null);
+                    select(s.id, effectivePinStatus(s));
                   }}
                   className={cn(
                     'flex min-h-14 w-full items-center gap-3 rounded-2xl border border-field-line bg-card px-3 text-left font-bold',
@@ -134,6 +155,7 @@ function LoginForm({ device }: { device: DeviceRow }) {
                     {s.displayName.charAt(0)}
                   </span>
                   {s.displayName}
+                  <PinBadge staff={s} />
                 </button>
               </li>
             ))}
@@ -162,9 +184,15 @@ function LoginForm({ device }: { device: DeviceRow }) {
             className={cn('min-h-10 text-center text-sm font-semibold', message && 'text-danger')}
           >
             {message ??
+              (checking ? 'Memeriksa status PIN…' : unavailable) ??
               (userId === null ? 'Pilih nama dulu.' : login.isPending ? 'Memeriksa…' : '')}
           </p>
-          <Keypad extraKey="C" onKey={onKey} disabled={userId === null} label="Keypad PIN" />
+          <Keypad
+            extraKey="C"
+            onKey={onKey}
+            disabled={userId === null || unavailable !== null}
+            label="Keypad PIN"
+          />
         </section>
       </div>
     </Shell>
