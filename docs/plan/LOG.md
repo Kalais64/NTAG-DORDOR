@@ -132,6 +132,7 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-11 | chore/ai-team-planning | 933f96b (#82) | backend (akun2) + spv | CORE_IAM-006 1/2: kontrak + fungsi sys_fn ganti kata sandi, setelan panjang sandi | merged |
 | 2026-12-11 | chore/ai-team-planning | 34eec22 (#83) | backend (akun2) + spv | CORE_IAM-006 2/2: endpoint ganti kata sandi wajib & sukarela, cabut family terurut | merged |
 | 2026-12-11 | chore/ai-team-planning | 1586e32 (#86) | BA + spv | Aturan PIN #58/#59 + hierarki buka kunci ke story CORE_IAM-002 & ERD | merged |
+| 2026-12-11 | chore/ai-team-planning | 6f05a6a (#84) | frontend + spv | Kerangka halaman setelan outlet + registry bagian (1/2) [CORE_POS-005] | merged |
 | 2026-12-09 | docs/gantt-sync-1209 | (PR draft) | PM | Gantt disinkronkan dengan LOG: platform done, G1-2a/G1-4/F1-IAM-1 aktif, E2 dipangkas (putusan orchestrator), W1.4 modifier aktif (Sahabat) | draft |
 | 2026-12-08 | docs/pm-followups-1208 | (PR draft) | adr, backlog | ADR-002 Ad.3 7c nama env LOGIN_LOG_HMAC_KEY; gerbang PLATFORM-009 AC4; tindak lanjut; retensi Fase 2 | draft |
 

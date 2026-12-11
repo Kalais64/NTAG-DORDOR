@@ -4,7 +4,7 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-11 14:27',
+  updated: '2026-12-11 15:26',
   // Checkpoint terakhir yang SELESAI (merge ke chore) + yang sedang dikerjakan — dibaca di header Gantt.
   lastStep: '11 Des pagi: backend modifier selesai (#75/#77/#78), setelan pajak BE (#71), uji keamanan setelan outlet + perbaikannya (#80/#81), uji keamanan PIN (#73), cache Playwright CI (#69); 10 Des: setelan shift (#72), profil outlet & struk (#74), izin per outlet (#64)',
   nextSteps: 'Bangun paralel story Ready: ganti sandi → reset sandi → staf; form pajak → metode bayar; setelan shift → profil outlet; story modifier (#62) → katalog CSV; tindak lanjut PIN (#63); uji keamanan login backoffice',
@@ -101,7 +101,7 @@ window.SEDUHIN_GANTT = {
             { name: 'G1-2b Ganti kata sandi wajib + sukarela', owner: 'Backend + Frontend', planW: [3, 3], actual: ['2026-12-10', null], status: 'active', progress: 70, stories: ['CORE_IAM-006'], note: 'BE merged #82 (933f96b) + #83 (34eec22): ganti sandi wajib & sukarela, cabut sesi terurut. Sisa: layar FE' },
             { name: 'G1-6 Staf + 5 peran bawaan BR-01-6 + PIN', owner: 'Backend + Frontend', planW: [3, 4], status: 'todo', progress: 0, note: 'U2: editor peran ditunda; izin lewat CLI operator' },
             { name: 'G1-5a Izin per outlet untuk backoffice (prasyarat G1-5)', owner: 'Backend + Frontend', planW: [4, 4], actual: ['2026-12-10', '2026-12-10'], status: 'done', progress: 100, stories: ['CORE_IAM-010'], note: 'CORE_IAM-010 merged #64 (88dff30): guard @RequiresPermission + @PermissionScope lewat PermissionPort/OutletResolverPort, pemindai rute, unit 183 + integrasi 393. Sisa kecil: tampilan izin FE (AC6), /bo/me tenantPermissions, uji QA manipulasi outletId merged #76 (730860f)' },
-            { name: 'G1-5 Form setelan pajak (satu form semua field)', owner: 'Backend + Frontend', planW: [4, 4], actual: ['2026-12-10', null], status: 'active', progress: 50, note: 'CORE_POS-005 BE merged #71 (93169ab): GET/PUT setelan pajak & SC + riwayat versi. FE menyusul' },
+            { name: 'G1-5 Form setelan pajak (satu form semua field)', owner: 'Backend + Frontend', planW: [4, 4], actual: ['2026-12-10', null], status: 'active', progress: 70, note: 'CORE_POS-005 BE merged #71 (93169ab); FE kerangka halaman setelan outlet #84 (6f05a6a); bagian pajak & contoh nota PR #85' },
             { name: 'G1-7 Katalog CSV ekspor → edit → impor (upsert per sku)', owner: 'Backend', planW: [4, 4], status: 'todo', progress: 0, note: 'U1: tanpa hapus, tanpa UI CRUD' },
             { name: 'G1-9 Reset kata sandi oleh operator (CLI)', owner: 'Backend', planW: [4, 4], status: 'todo', progress: 0, note: 'CLI --tenant-code (ADR-002 Adendum 2)' },
             { name: 'F1-IAM-1 Registry izin + batas gagal PIN + buka kunci manager', owner: 'Backend + Frontend', planW: [3, 4], actual: ['2026-12-08', null], status: 'active', progress: 50, stories: ['CORE_IAM-002'], note: 'Bag.1 registry izin (#45) dan roles:sync + audit (#47) merged; batas gagal PIN + throttle (#58) dan buka kunci iam.pin.unlock + status PIN (#59) merged 9 Des; sisa: tampilan PIN di POS (AC6) + uji keamanan QA. Syarat pilot (NIST 800-63B); hierarki buka kunci #63 (2da1630), aturan di story/ERD #86, uji keamanan PIN #73' },
