@@ -3,6 +3,7 @@
 import {
   BackofficeLoginRequestSchema,
   LogoutRequestSchema,
+  PERMISSION,
   RefreshRequestSchema,
   SelectTenantRequestSchema,
   type BackofficeSession,
@@ -15,11 +16,17 @@ import { fail, onReset } from './handlers';
 type Tenant = 'A' | 'B';
 const TENANT_NAME: Record<Tenant, string> = { A: 'KOTA Coffee', B: 'KOTA Makassar' };
 /** Akun contoh: sandi berentropi rendah (bukan rahasia); `mustChange` → 403 `PASSWORD_CHANGE_REQUIRED`. */
-export const BO_ACCOUNTS: Record<string, { name: string; tenants: Tenant[]; mustChange?: true }> = {
+export const BO_ACCOUNTS: Record<
+  string,
+  { name: string; tenants: Tenant[]; mustChange?: true; manager?: true }
+> = {
   'rina@kota.id': { name: 'Rina', tenants: ['A'] },
   'andi@kota.id': { name: 'Andi', tenants: ['A', 'B'] },
   'baru@kota.id': { name: 'Baru', tenants: ['A'], mustChange: true },
+  /** Manager A·SNP saja (CORE_POS-005 AC3/AC4): setelan outlet hanya-baca. */
+  'mila@kota.id': { name: 'Mila', tenants: ['A'], manager: true },
 };
+const MILA_ID = '0193f000-0000-7000-8000-00000000a103';
 export const BO_PASSWORD = 'kopi-pagi';
 
 const state = {
@@ -65,6 +72,52 @@ export const expireMockBoRefresh = () => {
 };
 
 const OUTLETS = { A: ['A_SNP', 'A_KMG'], B: ['B_SNP'] } as const;
+const OWNER_PERMISSIONS: string[] = [
+  PERMISSION.shiftOpen,
+  PERMISSION.posOrderCreate,
+  PERMISSION.iamOutletSettingsView,
+  PERMISSION.posSettingsManage,
+];
+const MANAGER_PERMISSIONS: string[] = [PERMISSION.iamOutletSettingsView];
+/** Izin `iam.outlet.settings.view` yang dicabut operator (uji 403), per `email:outletId`. */
+const viewRevoked = new Set<string>();
+onReset(() => {
+  viewRevoked.clear();
+});
+export const revokeMockSettingsView = (email: string, outletId: string) =>
+  viewRevoked.add(`${email}:${outletId}`);
+
+/** Penugasan outlet + izin akun backoffice tiruan (sumber `/bo/me` dan guard setelan outlet). */
+function assignments(email: string, t: Tenant) {
+  const manager = BO_ACCOUNTS[email]?.manager === true;
+  return OUTLETS[t]
+    .filter((o) => !manager || o === 'A_SNP')
+    .map((o) => ({
+      key: o,
+      id: I.outlet[o],
+      roleCode: manager ? 'manager' : 'owner',
+      permissions: (manager ? MANAGER_PERMISSIONS : OWNER_PERMISSIONS).filter(
+        (p) =>
+          p !== PERMISSION.iamOutletSettingsView || !viewRevoked.has(`${email}:${I.outlet[o]}`),
+      ),
+    }));
+}
+
+/** Pemanggil backoffice dari header `Authorization` (`bo:<gen>:<email>:<tenant>`); selain itu 401. */
+export function boCaller(request: Request) {
+  const [scheme, token = ''] = (request.headers.get('Authorization') ?? '').split(' ');
+  const [kind, gen, email = '', tenant = ''] = token.split(':');
+  const acc = BO_ACCOUNTS[email];
+  const t = tenant as Tenant;
+  if (
+    scheme !== 'Bearer' ||
+    kind !== 'bo' ||
+    gen !== String(state.gen) ||
+    !acc?.tenants.includes(t)
+  )
+    return fail('UNAUTHENTICATED');
+  return { email, tenant: t, account: acc, outlets: assignments(email, t) };
+}
 
 export const backofficeHandlers = [
   http.post('/api/auth/login', async ({ request }) => {
@@ -118,29 +171,20 @@ export const backofficeHandlers = [
   }),
 
   http.get('/api/bo/me', ({ request }) => {
-    const [scheme, token = ''] = (request.headers.get('Authorization') ?? '').split(' ');
-    const [kind, gen, email = '', tenant = ''] = token.split(':');
-    const acc = BO_ACCOUNTS[email];
-    const t = tenant as Tenant;
-    if (
-      scheme !== 'Bearer' ||
-      kind !== 'bo' ||
-      gen !== String(state.gen) ||
-      !acc?.tenants.includes(t)
-    )
-      return fail('UNAUTHENTICATED');
-    const user = t === 'A' ? I.user.Rina : I.userB.Andi;
+    const c = boCaller(request);
+    if (c instanceof Response) return c;
+    const user = c.account.manager ? MILA_ID : c.tenant === 'A' ? I.user.Rina : I.userB.Andi;
     return HttpResponse.json({
-      user: { id: user, displayName: acc.name },
-      account: { email },
-      tenant: { id: I.tenant[t], name: TENANT_NAME[t], status: 'active' },
-      outlets: OUTLETS[t].map((o) => ({
-        id: I.outlet[o],
-        code: E1_STAFF[o].outlet.code,
-        name: E1_STAFF[o].outlet.name,
+      user: { id: user, displayName: c.account.name },
+      account: { email: c.email },
+      tenant: { id: I.tenant[c.tenant], name: TENANT_NAME[c.tenant], status: 'active' },
+      outlets: c.outlets.map((o) => ({
+        id: o.id,
+        code: E1_STAFF[o.key].outlet.code,
+        name: E1_STAFF[o.key].outlet.name,
         status: 'active',
-        roleCode: 'owner',
-        permissions: ['shift.open', 'pos.order.create'],
+        roleCode: o.roleCode,
+        permissions: o.permissions,
       })),
     });
   }),

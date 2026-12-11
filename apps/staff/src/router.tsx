@@ -16,6 +16,7 @@ import { BackofficeHome, RequireBackoffice } from './features/backoffice-auth/ba
 import { BackofficeLoginPage } from './features/backoffice-auth/login-page';
 import { CashierPage } from './features/order/cashier-page';
 import { OpenShiftPage } from './features/shift/open-shift-page';
+import { OUTLET_SETTINGS_PATH, OutletSettingsRoute } from './routes/backoffice/outlet-settings';
 import { CATALOG_KEY } from './features/order/use-catalog';
 import { useRealtimeSync } from './features/realtime/realtime-sync';
 import { SHIFT_KEY, useCurrentShift } from './features/shift/use-current-shift';
@@ -92,6 +93,12 @@ const routes = [
         <BackofficeHome />
       </RequireBackoffice>
     ),
+  }),
+  // CORE_POS-005: kerangka setelan outlet (bagian dari registry `features/outlet-settings/sections/`).
+  createRoute({
+    getParentRoute: () => root,
+    path: OUTLET_SETTINGS_PATH,
+    component: OutletSettingsRoute,
   }),
   createRoute({
     getParentRoute: () => root,

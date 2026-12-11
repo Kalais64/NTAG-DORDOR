@@ -44,7 +44,7 @@ export type Auth = { device: string } | { bearer: string } | { anonymous: true }
 interface Request<S extends z.ZodType> {
   auth: Auth;
   schema: S;
-  method?: 'GET' | 'POST';
+  method?: 'GET' | 'POST' | 'PUT';
   /** Sudah dalam bentuk JSON wire (hasil `Schema.encode`). */
   body?: unknown;
   headers?: Record<string, string>;

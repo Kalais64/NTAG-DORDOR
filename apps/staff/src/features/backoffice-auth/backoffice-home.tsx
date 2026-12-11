@@ -1,6 +1,6 @@
-import { BackofficeMeResponseSchema } from '@seduhin/contracts';
+import { BackofficeMeResponseSchema, PERMISSION } from '@seduhin/contracts';
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Navigate } from '@tanstack/react-router';
+import { Link, Navigate } from '@tanstack/react-router';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { Button } from '../../components/button';
@@ -93,6 +93,15 @@ export function BackofficeHome() {
             </option>
           ))}
         </select>
+      )}
+      {outlet?.permissions.includes(PERMISSION.iamOutletSettingsView) && (
+        <Link
+          to="/backoffice/outlets/$outletId/settings"
+          params={{ outletId: outlet.id }}
+          className="inline-flex min-h-11 items-center rounded-full border border-field-line bg-chip px-4 text-sm font-bold"
+        >
+          Setelan outlet
+        </Link>
       )}
       <Button onClick={logout}>Keluar</Button>
     </>
