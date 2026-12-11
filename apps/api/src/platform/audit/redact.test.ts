@@ -130,6 +130,7 @@ describe('katalog action', () => {
       'module.disable', // PLATFORM-010 module:disable
       'module.enable', // PLATFORM-010 module:enable
       'outlet.create',
+      'pos.payment_method.update', // CORE_POS-006
       'pos.tax_settings.update', // CORE_POS-005
       'shift.settings.update', // CORE_SHIFT-002
       'tenant.provision',
@@ -140,6 +141,12 @@ describe('katalog action', () => {
     expect(auditActionSpec('outlet.create')?.writer).toBe('app');
     // CORE_POS-005: ubah setelan pajak wajib before/after.
     expect(auditActionSpec('pos.tax_settings.update')).toMatchObject({
+      writer: 'app',
+      requiresBefore: true,
+      requiresAfter: true,
+    });
+    // CORE_POS-006: ubah metode bayar wajib before/after.
+    expect(auditActionSpec('pos.payment_method.update')).toMatchObject({
       writer: 'app',
       requiresBefore: true,
       requiresAfter: true,

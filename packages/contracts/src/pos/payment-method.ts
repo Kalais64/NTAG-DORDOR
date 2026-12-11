@@ -44,3 +44,48 @@ export const DEFAULT_PAYMENT_METHODS: readonly DefaultPaymentMethod[] = Object.f
   pm('grabfood', 'aggregator', 'GrabFood', false, true),
   pm('shopeefood', 'aggregator', 'ShopeeFood', false, true),
 ]);
+
+/** Label tampil metode bayar (CORE_POS-006): di-trim, 1–30 karakter. */
+export const PaymentMethodLabelSchema = z.string().trim().min(1).max(30);
+
+/** `requiresReference` tidak berlaku untuk tunai (PATCH berisi field itu pada `cash` → 422 `NOT_APPLICABLE`). */
+export const paymentMethodAcceptsReference = (kind: PaymentMethodKind): boolean => kind !== 'cash';
+
+/** Satu metode bayar outlet di backoffice (CORE_POS-006). */
+export const OutletPaymentMethodSchema = z.object({
+  id: z.uuid(),
+  code: PaymentMethodCodeSchema,
+  kind: PaymentMethodKindSchema,
+  label: z.string(),
+  isActive: z.boolean(),
+  requiresReference: z.boolean(),
+});
+
+/**
+ * `GET /outlets/{outletId}/payment-methods` · izin `iam.outlet.settings.view`. `qris_dynamic` tidak dikirim sampai
+ * integrasi Midtrans. `canEdit` = memegang `pos.settings.manage` di outlet itu.
+ */
+export const PaymentMethodsResponseSchema = z.object({
+  methods: z.array(OutletPaymentMethodSchema),
+  canEdit: z.boolean(),
+});
+
+/**
+ * `PATCH /outlets/{outletId}/payment-methods/{methodId}` · izin `pos.settings.manage`, minimal satu field. `cash` +
+ * `isActive: false` → 422 `CASH_ALWAYS_ACTIVE`; `cash` + `requiresReference` → 422 `NOT_APPLICABLE`; metode outlet/tenant
+ * lain atau `qris_dynamic` → 404. Isi sama → 200 tanpa audit. Respons = metode setelah diubah.
+ */
+export const UpdatePaymentMethodRequestSchema = z
+  .strictObject({
+    isActive: z.boolean().optional(),
+    requiresReference: z.boolean().optional(),
+    label: PaymentMethodLabelSchema.optional(),
+  })
+  .refine((v) => Object.values(v).some((x) => x !== undefined), {
+    message: 'Minimal satu field diubah',
+  });
+export const UpdatePaymentMethodResponseSchema = OutletPaymentMethodSchema;
+
+export type OutletPaymentMethod = z.output<typeof OutletPaymentMethodSchema>;
+export type PaymentMethodsResponse = z.output<typeof PaymentMethodsResponseSchema>;
+export type UpdatePaymentMethodRequest = z.output<typeof UpdatePaymentMethodRequestSchema>;
