@@ -4,6 +4,8 @@ import {
   ProvisionTenantArgsSchema,
   ProvisionTenantInputSchema,
   ProvisionTenantResultSchema,
+  ResetPasswordArgsSchema,
+  ResetPasswordResultSchema,
   TenantProvisionedV1Schema,
 } from './index.js';
 
@@ -55,5 +57,46 @@ describe('kontrak provisioning (PLATFORM-004)', () => {
         provisionedAt: '2026-12-03T01:00:00Z',
       }).success,
     ).toBe(true);
+  });
+});
+
+describe('kontrak reset kata sandi operator (CORE_IAM-008)', () => {
+  const reset = { tenantCode: ' kopc ', email: ' Baru@Contoh.id ', note: 'lupa sandi' };
+
+  it('argumen CLI: kode huruf besar, email kecil, ack bawaan false; kunci asing/isi salah ditolak', () => {
+    expect(ResetPasswordArgsSchema.parse(reset)).toEqual({
+      tenantCode: 'KOPC',
+      email: 'baru@contoh.id',
+      note: 'lupa sandi',
+      multiTenantAck: false,
+    });
+    for (const bad of [
+      { note: '' },
+      { note: '   ' },
+      { note: 'x'.repeat(201) },
+      { email: 'bukan-email' },
+      { email: `${'a'.repeat(250)}@b.id` },
+      { tenantCode: 'KOPI-C' },
+      { tenantId: ID },
+      { multiTenantAck: 'ya' },
+    ])
+      expect(ResetPasswordArgsSchema.safeParse({ ...reset, ...bad }).success).toBe(false);
+  });
+
+  it('hasil: sandi sementara ≥20 hanya saat ok; kode penolakan tertutup', () => {
+    expect(
+      ResetPasswordResultSchema.safeParse({ ok: true, tempPassword: 'a'.repeat(20) }).success,
+    ).toBe(true);
+    expect(
+      ResetPasswordResultSchema.safeParse({ ok: true, tempPassword: 'a'.repeat(19) }).success,
+    ).toBe(false);
+    expect(
+      ResetPasswordResultSchema.safeParse({
+        ok: false,
+        code: 'MULTI_TENANT_ACCOUNT',
+        otherTenantCount: 1,
+      }).success,
+    ).toBe(true);
+    expect(ResetPasswordResultSchema.safeParse({ ok: false, code: 'STALE' }).success).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, eq, gt, ne, sql } from 'drizzle-orm';
+import { and, eq, gt, sql } from 'drizzle-orm';
 
 import { AccountAuth } from '../../../platform/account/account-auth.js';
 import type { AccountAuthState } from '../../../platform/account/account-auth.js';
@@ -21,18 +21,9 @@ import type { IntSettingKey } from '../../../platform/settings/platform-settings
 import { TenantDb } from '../../../platform/tenancy/index.js';
 import type { TenantContext, Tx } from '../../../platform/tenancy/index.js';
 import { authSession } from '../infra/schema.js';
+import { lockBackofficeFamilies, lockFamily, revokeFamily } from '../infra/session-families.js';
 
 const HOUR = 3_600_000;
-/** Batas ulang `lockUserFamilies` (tiap ulang = login paralel baru user yang sama; normalnya 1). */
-const LOCK_ATTEMPTS = 5;
-
-/** Sinyal internal `lockUserFamilies`: daftar berubah → rollback savepoint, ulangi dengan daftar baru. */
-class UnstableFamilies extends Error {
-  constructor(readonly families: string[]) {
-    super('daftar family berubah');
-  }
-}
-
 export interface IssuedSession {
   refreshToken: string;
   /** Batas pakai refresh token ini: min(`expires_at`, `family_expires_at`). */
@@ -65,7 +56,7 @@ type Family = Pick<Session, 'userId' | 'deviceId' | 'kind' | 'familyId' | 'famil
  * state yang stabil dan pencabutan selalu melihat token yang terbit oleh rotasi sebelumnya. Kunci baris saja tidak
  * cukup: UPDATE cabut family memakai snapshot awal statement sehingga baris yang di-INSERT rotasi paralel lolos.
  * Trigger 0020 menjaga invarian yang sama di DB untuk jalur kode lain. Urutan kunci: family → baris sesi; >1 family
- * hanya lewat `lockUserFamilies` (terurut `family_id`).
+ * hanya lewat `lockBackofficeFamilies` (terurut `family_id`).
  */
 @Injectable()
 export class AuthSessions {
@@ -117,7 +108,7 @@ export class AuthSessions {
 
   /**
    * CORE_IAM-006 (ganti sandi sukarela), di transaksi `withTenant` sesi: kunci SEMUA family `backoffice` user ini dalam
-   * urutan global `family_id` (`lockUserFamilies`) → `change()` (`account_change_password`) → cabut semua family itu →
+   * urutan global `family_id` (`lockBackofficeFamilies`) → `change()` (`account_change_password`) → cabut semua family itu →
    * family baru dengan `tokenVersion` baru. `change()` → undefined (`STALE`) = tanpa perubahan sesi.
    */
   async replaceBackoffice(
@@ -126,57 +117,12 @@ export class AuthSessions {
     userId: string,
     change: () => Promise<{ accountId: string; tokenVersion: number } | undefined>,
   ): Promise<IssuedSession | undefined> {
-    const locked = await this.lockUserFamilies(tx, ctx.tenantId, userId);
+    const locked = await lockBackofficeFamilies(tx, ctx.tenantId, userId);
     const account = await change();
     if (!account) return undefined;
     const now = this.clock.now();
-    for (const f of locked) await this.revokeFamily(tx, ctx.tenantId, f, now);
+    for (const f of locked) await revokeFamily(tx, ctx.tenantId, f, now);
     return this.startBackoffice(tx, ctx, userId, account);
-  }
-
-  /**
-   * Kunci semua family `backoffice` hidup milik user, SELALU dalam urutan global `family_id` naik (aturan untuk setiap
-   * jalur yang mengunci >1 family; saat ini hanya ganti sandi sukarela — jalur cabut-banyak berikutnya wajib memakai
-   * fungsi ini). Kunci diambil di savepoint lalu daftar dibaca ulang (statement baru: melihat rotasi/login yang commit
-   * sebelum kunci didapat). Muncul family yang belum dikunci (login paralel) → ROLLBACK TO SAVEPOINT (melepas kunci
-   * advisory transaksi yang diambil di dalamnya) dan ulangi dengan daftar baru, sehingga kunci tidak pernah diambil
-   * keluar urutan (tanpa 40P01 dengan pengunci-banyak lain). Family yang hilang (dicabut paralel) aman: kuncinya superset.
-   */
-  private async lockUserFamilies(tx: Tx, tenantId: string, userId: string): Promise<string[]> {
-    const families = async (q: Tx) =>
-      (
-        await q
-          .selectDistinct({ familyId: authSession.familyId })
-          .from(authSession)
-          .where(
-            and(
-              eq(authSession.tenantId, tenantId), // RLS sudah membatasi; eksplisit = pertahanan berlapis
-              eq(authSession.userId, userId),
-              eq(authSession.kind, 'backoffice'),
-              ne(authSession.status, 'revoked'),
-            ),
-          )
-          .orderBy(authSession.familyId)
-      ).map((r) => r.familyId);
-    let want = await families(tx);
-    for (let attempt = 1; ; attempt++) {
-      const held = new Set(want);
-      const now = await tx
-        .transaction(async (sp) => {
-          for (const f of want) await this.lockFamily(sp, tenantId, f);
-          const again = await families(sp);
-          if (again.every((f) => held.has(f))) return again;
-          if (attempt >= LOCK_ATTEMPTS)
-            throw new Error('family backoffice user terus bertambah saat dikunci');
-          throw new UnstableFamilies(again);
-        })
-        .catch((e: unknown) => {
-          if (e instanceof UnstableFamilies) return e;
-          throw e;
-        });
-      if (!(now instanceof UnstableFamilies)) return now;
-      want = now.families;
-    }
   }
 
   async refresh(ctx: TenantContext, refreshToken: string): Promise<RefreshResult> {
@@ -285,7 +231,7 @@ export class AuthSessions {
       if (graced) return ok();
 
       // Pakai ulang: seluruh family dicabut. 0 baris = sudah dicabut pemanggil paralel (audit cukup sekali).
-      const n = await this.revokeFamily(tx, ctx.tenantId, s.familyId, now);
+      const n = await revokeFamily(tx, ctx.tenantId, s.familyId, now);
       if (n === 0) return reject('family dicabut permintaan paralel');
       await audit.record(tx, {
         action: 'auth.refresh_reuse',
@@ -310,7 +256,7 @@ export class AuthSessions {
     const now = this.clock.now();
     await this.db.withTenant(ctx, async (tx) => {
       const s = await this.findLocked(tx, ctx.tenantId, hash, owns);
-      if (s && s.status !== 'revoked') await this.revokeFamily(tx, ctx.tenantId, s.familyId, now);
+      if (s && s.status !== 'revoked') await revokeFamily(tx, ctx.tenantId, s.familyId, now);
     });
   }
 
@@ -341,15 +287,8 @@ export class AuthSessions {
   ): Promise<Session | undefined> {
     const first = await this.find(tx, hash, owns);
     if (!first) return undefined;
-    await this.lockFamily(tx, tenantId, first.familyId);
+    await lockFamily(tx, tenantId, first.familyId);
     return this.find(tx, hash, owns);
-  }
-
-  /** Advisory lock transaksi per (tenant, family); reentrant, lepas saat commit/rollback. */
-  private async lockFamily(tx: Tx, tenantId: string, familyId: string): Promise<void> {
-    await tx.execute(
-      sql`select iam.auth_session_family_lock(${tenantId}::uuid, ${familyId}::uuid)`,
-    );
   }
 
   private async issue(
@@ -399,7 +338,7 @@ export class AuthSessions {
     reason: 'user_inactive' | 'account_changed',
     now: Date,
   ): Promise<number> {
-    const n = await this.revokeFamily(tx, tenantId, s.familyId, now);
+    const n = await revokeFamily(tx, tenantId, s.familyId, now);
     if (n > 0)
       await audit.record(tx, {
         action: 'auth.session_revoked',
@@ -408,21 +347,5 @@ export class AuthSessions {
         after: { familyId: s.familyId, reason, revokedSessions: n },
       });
     return n;
-  }
-
-  /** Kunci family diambil di sini juga (reentrant) agar pemanggil baru tidak bisa lupa; trigger 0020 = pagar DB. */
-  private async revokeFamily(
-    tx: Tx,
-    tenantId: string,
-    familyId: string,
-    now: Date,
-  ): Promise<number> {
-    await this.lockFamily(tx, tenantId, familyId);
-    const rows = await tx
-      .update(authSession)
-      .set({ status: 'revoked', revokedAt: now, updatedAt: sql`now()` })
-      .where(and(eq(authSession.familyId, familyId), ne(authSession.status, 'revoked')))
-      .returning({ id: authSession.id });
-    return rows.length;
   }
 }

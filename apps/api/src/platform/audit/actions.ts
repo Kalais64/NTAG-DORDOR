@@ -212,6 +212,19 @@ export const AUDIT_ACTIONS = {
     requiresAfter: true,
     writer: 'sys_fn',
   },
+  /**
+   * CORE_IAM-008: reset kata sandi oleh operator (`account:reset-password`, fungsi `account_reset_password`). Tenant
+   * konteks, `actor_label = platform-cli`, `reason` = `--note`. `after` = `{userId, tokenVersion, multiTenant}` (ok) atau
+   * `{rejectCode, otherTenantCount?}` (rejected; entity UUID nol bila NOT_FOUND/RATE_LIMITED); `otherTenantCount` juga
+   * pada ok multi-tenant. Tanpa sandi/hash.
+   */
+  'account.password_reset': {
+    entityType: 'account',
+    requiresReason: true,
+    requiresBefore: false,
+    requiresAfter: true,
+    writer: 'sys_fn',
+  },
 } as const satisfies Record<string, AuditActionSpec>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

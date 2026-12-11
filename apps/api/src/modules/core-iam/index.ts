@@ -27,6 +27,7 @@ export { TenantDefaultsAdapter } from './infra/tenant-defaults.adapter.js';
 export { OutletCreatorAdapter } from './infra/outlet-creator.adapter.js';
 export { OutletLookupAdapter } from './infra/outlet-lookup.adapter.js';
 export { RoleDefaultsSyncAdapter } from './infra/role-defaults-sync.adapter.js';
+export { SessionRevokerAdapter } from './infra/session-revoker.adapter.js';
 export { CoreIamModule } from './core-iam.module.js';
 export { OutletNotFoundError } from './application/outlet-clock.js';
 export type { OutletClock } from './application/outlet-clock.js';

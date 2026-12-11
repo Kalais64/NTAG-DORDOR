@@ -53,8 +53,32 @@ export const TenantProvisionedV1Schema = z.object({
   provisionedAt: TimestampSchema,
 });
 
+// CORE_IAM-008. Reset kata sandi oleh operator: `account:reset-password --tenant-code KOPC --email … --note … [--multi-tenant-ack]`.
+// Fungsi `platform.account_reset_password` (ADR-002) adalah validator berwenang; argumen tidak sah → exit 2 tanpa audit.
+export const ResetPasswordArgsSchema = z.strictObject({
+  tenantCode: z.string().trim().toUpperCase().regex(TENANT_CODE_PATTERN),
+  email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
+  note: z.string().trim().min(1).max(200),
+  multiTenantAck: z.boolean().default(false),
+});
+
+/** Panjang minimum sandi sementara (dinaikkan ke `auth.password_min_length` bila lebih besar). */
+export const RESET_TEMP_PASSWORD_MIN_LENGTH = 20;
+
+/** Keluaran stdout CLI (satu baris JSON). `tempPassword` dicetak sekali, tidak pernah ke log/audit. */
+export const ResetPasswordResultSchema = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true), tempPassword: z.string().min(RESET_TEMP_PASSWORD_MIN_LENGTH) }),
+  z.object({
+    ok: z.literal(false),
+    code: z.enum(['NOT_FOUND', 'MULTI_TENANT_ACCOUNT', 'RATE_LIMITED']),
+    otherTenantCount: z.int().positive().optional(),
+  }),
+]);
+
 export type ProvisionTenantArgs = z.output<typeof ProvisionTenantArgsSchema>;
 export type ProvisionTenantInput = z.output<typeof ProvisionTenantInputSchema>;
 export type ProvisionRejectCode = z.output<typeof ProvisionRejectCodeSchema>;
 export type ProvisionTenantResult = z.output<typeof ProvisionTenantResultSchema>;
 export type TenantProvisionedV1 = z.output<typeof TenantProvisionedV1Schema>;
+export type ResetPasswordArgs = z.output<typeof ResetPasswordArgsSchema>;
+export type ResetPasswordResult = z.output<typeof ResetPasswordResultSchema>;

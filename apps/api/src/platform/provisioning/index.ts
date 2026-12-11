@@ -16,3 +16,5 @@ export type {
   OutletCreateResult,
   OutletCreatorPort,
 } from './outlet-creator.port.js';
+export { ResetAccountPassword } from './reset-password.js';
+export type { SessionRevokerPort } from './session-revoker.port.js';

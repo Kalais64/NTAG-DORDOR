@@ -25,6 +25,7 @@ const SYS_FN_APP_EXECUTABLE = [
   'platform.account_login_lookup(text)', // CORE_IAM-005 (0025)
   'platform.account_login_record(uuid,boolean)', // CORE_IAM-005 (0025)
   'platform.account_password_min_length()', // CORE_IAM-006 (0031)
+  'platform.account_reset_password(text,text,text,boolean)', // CORE_IAM-008 (0032)
   'platform.account_ticket_redeem(uuid,uuid,integer,boolean)', // CORE_IAM-005 (0025)
   'platform.provision_tenant(uuid,text,text,text,text,uuid,text)', // PLATFORM-004 (0005)
   'platform.resolve_tenant_code(text)', // CORE_IAM-004 (0013)
@@ -307,11 +308,14 @@ describe('katalog policy & hak sys_fn (CORE_IAM-004 AC3, ADR-002 Adendum 2)', ()
       'platform.audit_log:password_change_audit_insert:INSERT',
       'platform.audit_log:provision_audit_insert:INSERT',
       'platform.audit_log:provision_audit_read:SELECT',
+      'platform.audit_log:reset_audit_insert:INSERT', // CORE_IAM-008
+      'platform.audit_log:reset_audit_read:SELECT', // CORE_IAM-008
       'platform.audit_log:resolve_audit_insert:INSERT',
       'platform.audit_log:resolve_audit_read:SELECT',
       'platform.audit_log:sentinel_audit_insert:INSERT',
       'platform.platform_setting:login_setting_read:SELECT',
       'platform.platform_setting:provisioning_setting_read:SELECT',
+      'platform.platform_setting:reset_setting_read:SELECT', // CORE_IAM-008
       'platform.platform_setting:resolve_setting_read:SELECT',
       'platform.subscription:subscription_provision:INSERT',
       'platform.tenant:tenant_provision:INSERT',
@@ -325,7 +329,8 @@ describe('katalog policy & hak sys_fn (CORE_IAM-004 AC3, ADR-002 Adendum 2)', ()
     const { rows } = await admin.query<{ name: string; qual: string | null; chk: string | null }>(
       `select policyname as name, qual, with_check as chk from pg_policies
         where policyname in ('resolve_audit_read', 'resolve_setting_read', 'sentinel_audit_insert',
-                             'password_change_audit_insert', 'login_setting_read')
+                             'password_change_audit_insert', 'login_setting_read', 'reset_audit_insert',
+                             'reset_audit_read', 'reset_setting_read')
         order by 1`,
     );
     expect(rows).toEqual([
@@ -343,6 +348,26 @@ describe('katalog policy & hak sys_fn (CORE_IAM-004 AC3, ADR-002 Adendum 2)', ()
         chk:
           "((tenant_id = platform.current_tenant_id()) AND (action = 'account.password_change'::text) " +
           "AND (actor_label IS NULL) AND (entity_type = 'account'::text))",
+      },
+      // CORE_IAM-008: audit reset hanya tenant konteks + label CLI; baca rate-limit tanpa penolakan RATE_LIMITED.
+      {
+        name: 'reset_audit_insert',
+        qual: null,
+        chk:
+          "((tenant_id = platform.current_tenant_id()) AND (action = 'account.password_reset'::text) " +
+          "AND (actor_label = 'platform-cli'::text) AND (entity_type = 'account'::text))",
+      },
+      {
+        name: 'reset_audit_read',
+        qual:
+          "((tenant_id = platform.current_tenant_id()) AND (action = 'account.password_reset'::text) " +
+          "AND ((after ->> 'rejectCode'::text) IS DISTINCT FROM 'RATE_LIMITED'::text))",
+        chk: null,
+      },
+      {
+        name: 'reset_setting_read',
+        qual: "(key = 'cli.password_reset_max_per_hour'::text)",
+        chk: null,
       },
       { name: 'resolve_audit_read', qual: "(action = 'tenant.resolve'::text)", chk: null },
       { name: 'resolve_setting_read', qual: "(key = 'cli.resolve_max_per_hour'::text)", chk: null },
@@ -368,6 +393,8 @@ describe('katalog policy & hak sys_fn (CORE_IAM-004 AC3, ADR-002 Adendum 2)', ()
     // CORE_IAM-006
     'platform.account_change_password(uuid,integer,text)',
     'platform.account_password_min_length()',
+    // CORE_IAM-008
+    'platform.account_reset_password(text,text,text,boolean)',
   ])('%s: SECURITY DEFINER milik sys_fn, search_path terkunci, EXECUTE hanya app', async (fn) => {
     const { rows } = await admin.query(
       `select p.prosecdef as secdef, pg_get_userbyid(p.proowner) as owner, p.proconfig as config
