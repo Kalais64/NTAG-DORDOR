@@ -1,7 +1,7 @@
 // CORE_SHIFT-002 (setelan shift & kas, PR #72) & CORE_IAM-009 (profil outlet & teks struk, PR #74) ·
 // Uji keamanan terhadap API BERJALAN (black-box) + bukti DB role `app` (NOBYPASSRLS).
-// Catatan cakupan: CORE_POS-005 (setelan pajak & riwayat versi, PR #71) belum merge saat suite ini dibuat
-// sehingga tidak diuji lewat HTTP di sini (hanya RLS dasar `pos.outlet_tax_settings` dari CORE_POS-004).
+// Celah cakupan: CORE_POS-005 (setelan pajak & riwayat versi, PR #71 merge 93169ab) belum diuji lewat HTTP di sini
+// (hanya RLS dasar `pos.outlet_tax_settings`); tindak lanjut `version` 409/balapan/riwayat: docs/qa/SEC-OUTLET-SETTINGS.md.
 //
 // Cakupan:
 //   1. IDOR & otorisasi: outletId tenant lain -> 404 byte-identik; outlet sendiri tanpa izin -> 403;
