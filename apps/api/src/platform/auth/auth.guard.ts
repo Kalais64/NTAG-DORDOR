@@ -62,13 +62,17 @@ export class AuthGuard implements CanActivate {
     const required =
       this.reflector.getAllAndOverride<string[] | undefined>(REQUIRED_PERMISSIONS, targets) ?? [];
     const req = context.switchToHttp().getRequest<FastifyRequest>();
-    // Refresh token backoffice tidak membawa user: `@RequiresPermission` di route itu = salah konfigurasi (fail closed).
-    if (allowed.includes('backoffice_refresh') && required.length > 0) {
+    // Refresh token backoffice / anonim tidak membawa user: `@RequiresPermission` di route itu = salah konfigurasi (fail closed).
+    if (
+      (allowed.includes('backoffice_refresh') || allowed.includes('anonymous')) &&
+      required.length > 0
+    ) {
       throw new ApiException('FORBIDDEN', 'Tidak berizin untuk aksi ini');
     }
     if (req.headers.authorization === undefined && allowed.includes('backoffice_refresh')) {
       return this.backofficeRefresh(req);
     }
+    if (req.headers.authorization === undefined && allowed.includes('anonymous')) return true;
     const [rawScheme = '', token = '', ...rest] = (req.headers.authorization ?? '').split(' ');
     const header = SCHEME_OF[rawScheme.toLowerCase()];
     const scheme = header === 'bearer' && allowed.includes('backoffice') ? 'backoffice' : header;
