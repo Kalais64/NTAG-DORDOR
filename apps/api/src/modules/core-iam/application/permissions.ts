@@ -1,6 +1,8 @@
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 
 import type { Tx } from '../../../platform/tenancy/index.js';
+import { canActOn } from '../domain/role-hierarchy.js';
+import type { HierarchyVerdict, RoleGrants } from '../domain/role-hierarchy.js';
 import { outlet, role, rolePermission, user, userOutletRole } from '../infra/schema.js';
 
 export interface EffectiveRole {
@@ -142,4 +144,54 @@ export async function permittedOutlets(
   const [u] = await tx.select({ status: user.status }).from(user).where(eq(user.id, userId));
   if (u?.status !== 'active') return [];
   return outletsWithAll(tx, userId, [permission]);
+}
+
+/**
+ * Hierarki peran (`canActOn`, CORE_IAM-002/007): peran efektif pelaku di outlet vs semua peran target di tenant (RLS).
+ * `targetRoles` = kode peran target (untuk audit penolakan).
+ */
+export async function hierarchyVerdict(
+  tx: Tx,
+  actorUserId: string,
+  outletId: string,
+  targetUserId: string,
+): Promise<HierarchyVerdict & { targetRoles: string[] }> {
+  const actor = await effectiveRole(tx, actorUserId, outletId);
+  const targets = await tx
+    .selectDistinct({ roleId: role.id, roleCode: role.code })
+    .from(userOutletRole)
+    .innerJoin(
+      role,
+      and(eq(role.tenantId, userOutletRole.tenantId), eq(role.id, userOutletRole.roleId)),
+    )
+    .where(eq(userOutletRole.userId, targetUserId));
+  const targetRoles = [...new Set(targets.map((t) => t.roleCode))].sort();
+  // Pelaku kehilangan peran di outlet setelah AuthGuard (balapan pencabutan) → tolak, bukan galat.
+  if (!actor) {
+    return { ok: false, ownerOnly: false, outranked: [], missingPermissions: [], targetRoles };
+  }
+  const roleIds = [...new Set([actor.roleId, ...targets.map((t) => t.roleId)])];
+  const roles = await tx
+    .select({ id: role.id, code: role.code, isSystem: role.isSystem })
+    .from(role)
+    .where(inArray(role.id, roleIds));
+  const perms = await tx
+    .select({ roleId: rolePermission.roleId, permission: rolePermission.permission })
+    .from(rolePermission)
+    .where(inArray(rolePermission.roleId, roleIds));
+  const grants = (id: string): RoleGrants => {
+    const r = roles.find((x) => x.id === id);
+    // FK penugasan → peran (tenant sama, RLS) menjamin barisnya ada; hilang = invarian rusak, jangan diberi default.
+    if (!r) throw new Error(`Invarian: peran ${id} penugasan tidak ditemukan`);
+    return {
+      code: r.code,
+      isSystem: r.isSystem,
+      permissions: perms.filter((p) => p.roleId === id).map((p) => p.permission),
+    };
+  };
+  const verdict = canActOn(
+    grants(actor.roleId),
+    targets.map((t) => grants(t.roleId)),
+  );
+  return { ...verdict, targetRoles };
 }

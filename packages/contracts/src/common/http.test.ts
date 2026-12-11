@@ -17,6 +17,7 @@ describe('common/http', () => {
     for (const code of ERROR_CODES) expect(ERROR_STATUS[code]).toBeGreaterThanOrEqual(400);
     expect(ERROR_STATUS.PIN_LOCKED).toBe(423);
     expect(ERROR_STATUS.PIN_BLOCKED).toBe(423);
+    expect(ERROR_STATUS.ROLE_HIERARCHY).toBe(403);
     expect(ERROR_STATUS.RATE_LIMITED).toBe(429);
     expect(ERROR_STATUS.VARIANT_NOT_FOUND).toBe(422);
   });

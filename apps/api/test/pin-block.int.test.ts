@@ -97,6 +97,27 @@ async function audits(action: string, entityId: string) {
   );
   return rows;
 }
+/** `auth.pin_device_throttled`: pelaku = perangkat (`actor_device_id`), entity = baris `iam.pin_device_throttle`. */
+async function throttleAudits(deviceId: string) {
+  const { rows } = await admin.query<{
+    entity_type: string;
+    entity_id: string;
+    actor_device_id: string | null;
+    after: Record<string, unknown> | null;
+  }>(
+    `select entity_type, entity_id, actor_device_id, after from platform.audit_log
+      where action = 'auth.pin_device_throttled' and actor_device_id = $1 order by occurred_at, id`,
+    [deviceId],
+  );
+  return rows;
+}
+async function throttleRowId(deviceId: string) {
+  const { rows } = await admin.query<{ id: string }>(
+    'select id from iam.pin_device_throttle where device_id = $1',
+    [deviceId],
+  );
+  return rows[0]?.id;
+}
 async function setSetting(key: string, value: number | null) {
   await admin.query('delete from platform.platform_setting where key = $1', [key]);
   if (value !== null) {
@@ -337,17 +358,20 @@ describe('AC3 pin-throttle.device (jam palsu)', () => {
         expect(res.headers['retry-after']).toBe(String(14 * 60));
       }
       expect(await pinRow(I.user.Sari)).toEqual(sariBefore);
-      const throttled = await audits('auth.pin_device_throttled', I.device.A_SNP_K1);
+      const throttled = await throttleAudits(I.device.A_SNP_K1);
       expect(throttled).toHaveLength(1);
       expect(throttled[0]).toMatchObject({
+        entity_type: 'iam.pin_device_throttle',
+        entity_id: await throttleRowId(I.device.A_SNP_K1),
         actor_device_id: I.device.A_SNP_K1,
         after: { failedCount: 10, blockedUntil: retryAt.toISOString() },
       });
+      expect(throttled[0]?.entity_id).toEqual(expect.any(String));
 
       await access('K2', I.user.Rina, PIN.Rina);
       advance(retryAt.getTime() - clock.t.getTime());
       await access('K1', I.user.Rina, PIN.Rina);
-      expect(await audits('auth.pin_device_throttled', I.device.A_SNP_K1)).toHaveLength(1);
+      expect(await throttleAudits(I.device.A_SNP_K1)).toHaveLength(1);
     } finally {
       await setSetting('auth.pin_device_max_failures', null);
     }
@@ -356,12 +380,12 @@ describe('AC3 pin-throttle.device (jam palsu)', () => {
   it('15 gagal paralel (batas 10) → tunda tepat sekali, satu audit; percobaan berikutnya 429', async () => {
     await setSetting('auth.pin_device_max_failures', 10);
     try {
-      const before = (await audits('auth.pin_device_throttled', I.device.A_SNP_K1)).length;
+      const before = (await throttleAudits(I.device.A_SNP_K1)).length;
       const res = await Promise.all(Array.from({ length: 15 }, () => login('K1', uuidv7(), WRONG)));
       const codes = res.map((r) => err(r).code);
       expect(codes.filter((c) => c === 'INVALID_CREDENTIALS').length).toBeGreaterThanOrEqual(10);
       expect(codes.every((c) => c === 'INVALID_CREDENTIALS' || c === 'RATE_LIMITED')).toBe(true);
-      expect(await audits('auth.pin_device_throttled', I.device.A_SNP_K1)).toHaveLength(before + 1);
+      expect(await throttleAudits(I.device.A_SNP_K1)).toHaveLength(before + 1);
       expect((await login('K1', I.user.Rina, PIN.Rina)).statusCode).toBe(429);
     } finally {
       await setSetting('auth.pin_device_max_failures', null);
@@ -505,13 +529,18 @@ describe('regresi QA CORE_IAM-002 (docs/qa/SEC-IAM002-PIN.md)', () => {
           new Date(clock.t.getTime() - MIN),
         ],
       );
-      const before = (await audits('auth.pin_device_throttled', I.device.A_SNP_K1)).length;
+      const before = (await throttleAudits(I.device.A_SNP_K1)).length;
       const res = await Promise.all(Array.from({ length: 4 }, () => login('K1', uuidv7(), WRONG)));
       expect(
         res.every((r) => err(r).code === 'INVALID_CREDENTIALS' || err(r).code === 'RATE_LIMITED'),
       ).toBe(true);
-      const after = await audits('auth.pin_device_throttled', I.device.A_SNP_K1);
+      const after = await throttleAudits(I.device.A_SNP_K1);
       expect(after).toHaveLength(before + 1);
+      expect(after.at(-1)).toMatchObject({
+        entity_type: 'iam.pin_device_throttle',
+        entity_id: await throttleRowId(I.device.A_SNP_K1),
+        actor_device_id: I.device.A_SNP_K1,
+      });
       expect(after.at(-1)?.after).toMatchObject({
         blockedUntil: new Date(clock.t.getTime() + 15 * MIN).toISOString(),
       });
