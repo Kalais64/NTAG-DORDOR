@@ -120,19 +120,32 @@ async function rotate(): Promise<string | null> {
 }
 
 /** GET berbearer backoffice: token hampir habis → refresh dulu; 401 → refresh sekali lalu kirim ulang sekali. */
-export async function boGet<S extends z.ZodType>(path: string, schema: S): Promise<z.output<S>> {
+export const boGet = <S extends z.ZodType>(path: string, schema: S) => boApi(path, schema);
+
+/** Body sudah dalam bentuk JSON wire (hasil `Schema.encode`). */
+export interface BoWrite {
+  method: 'POST' | 'PUT';
+  body: unknown;
+}
+
+/** Request berbearer backoffice (GET atau tulis); aturan refresh sama dengan `boGet`. */
+export async function boApi<S extends z.ZodType>(
+  path: string,
+  schema: S,
+  write?: BoWrite,
+): Promise<z.output<S>> {
   let token = access?.token ?? (await refreshBo());
   if (access && access.expiresAt - Date.now() < REFRESH_EARLY_MS)
     token = (await refreshBo(access.token).catch(() => null)) ?? token;
   if (token === null) throw new ApiFailure(401, null, 'UNAUTHENTICATED');
   try {
-    return await api(path, { auth: { bearer: token }, schema });
+    return await api(path, { ...write, auth: { bearer: token }, schema });
   } catch (e) {
     if (!is401(e)) throw e;
     const next = await refreshBo(token);
     if (next === null) throw e;
     try {
-      return await api(path, { auth: { bearer: next }, schema });
+      return await api(path, { ...write, auth: { bearer: next }, schema });
     } catch (again) {
       if (is401(again) && access?.token === next) await reject();
       throw again;
