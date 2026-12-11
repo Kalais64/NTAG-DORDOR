@@ -12,6 +12,11 @@ export const API_PREFIX = '/api';
 /** UUIDv7 dibuat klien: kunci idempotensi dan ID shift (PLATFORM-003, CORE_SHIFT-001). */
 export const UuidV7Schema = z.uuid({ version: 'v7' });
 export const IdempotencyKeySchema = UuidV7Schema;
+/**
+ * ID entitas dari input (path/body) dinormalisasi huruf kecil (QA-I002-01): `z.uuid()` dan Postgres menerima huruf
+ * besar, sedangkan pembanding identitas (mis. diri sendiri) dan `audit_log.entity_id` (teks) peka huruf.
+ */
+export const EntityIdSchema = z.uuid().toLowerCase();
 export const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key';
 /** Header respons bernilai `true` bila respons adalah replay dari rekaman idempotensi. */
 export const IDEMPOTENT_REPLAYED_HEADER = 'Idempotent-Replayed';

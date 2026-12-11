@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { TimestampSchema } from '../common/http.js';
+import { EntityIdSchema, TimestampSchema } from '../common/http.js';
 import { SignedTokenSchema } from './backoffice.js';
 import { OutletTimezoneSchema } from './outlet.js';
 
@@ -47,6 +47,7 @@ export const StaffListResponseSchema = z.object({
  * `POST /iam/users/{userId}/pin-unlock` · `Bearer` (login PIN) · izin `iam.pin.unlock` (CORE_IAM-002). Strict.
  * 403 `FORBIDDEN` (tanpa izin / diri sendiri), 403 `USER_NOT_IN_OUTLET`, 404 `NOT_FOUND`; target tidak terkunci → 200.
  */
+export const PinUnlockParamsSchema = z.strictObject({ userId: EntityIdSchema });
 export const PinUnlockRequestSchema = z.strictObject({
   reason: z.string().trim().min(3).max(200),
 });
@@ -57,7 +58,7 @@ export const PinUnlockResponseSchema = z.object({
 
 /** `POST /auth/pin`. Strict: `tenantId`/`outletId` di body → 400 (tenant hanya dari token perangkat). */
 export const PinLoginRequestSchema = z.strictObject({
-  userId: z.uuid(),
+  userId: EntityIdSchema,
   pin: z.string().regex(/^\d{6}$/),
 });
 

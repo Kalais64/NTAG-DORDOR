@@ -427,3 +427,99 @@ describe('AC4 pin-block.tenant-isolation', () => {
     expect(privs.rows.map((r) => r.p)).toEqual(['INSERT', 'SELECT', 'UPDATE']);
   });
 });
+
+describe('regresi QA CORE_IAM-002 (docs/qa/SEC-IAM002-PIN.md)', () => {
+  it('[QA-I002-01] UUID path huruf besar: buka PIN sendiri → 403 tanpa perubahan/audit; staf lain → userId & audit lowercase', async () => {
+    const rina = await access('K1', I.user.Rina, PIN.Rina);
+    await admin.query(
+      `update iam."user" set pin_blocked_at = $2, pin_consecutive_failures = 10 where id in ($1, $3)`,
+      [I.user.Rina, clock.t, I.user.Sari],
+    );
+    for (const id of [I.user.Rina.toUpperCase(), I.user.Rina]) {
+      const res = await unlock(rina, id);
+      expect(res.statusCode).toBe(403);
+      expect(err(res).code).toBe('FORBIDDEN');
+    }
+    expect((await pinRow(I.user.Rina))?.blocked).toEqual(clock.t);
+    const { rows: selfAudit } = await admin.query(
+      `select 1 from platform.audit_log where action = 'auth.pin_unlocked' and lower(entity_id) = $1`,
+      [I.user.Rina],
+    );
+    expect(selfAudit).toHaveLength(0);
+
+    const sariBefore = (await audits('auth.pin_unlocked', I.user.Sari)).length;
+    const res = await unlock(rina, I.user.Sari.toUpperCase());
+    expect(res.statusCode).toBe(200);
+    expect(PinUnlockResponseSchema.parse(res.json()).userId).toBe(I.user.Sari);
+    expect(await audits('auth.pin_unlocked', I.user.Sari)).toHaveLength(sariBefore + 1);
+  });
+
+  it('[QA-I002-02] staf aktif tanpa pin_hash = staf tak dikenal: 401 byte-identik, hitungan PIN tetap 0, throttle naik', async () => {
+    const { rows } = await admin.query<{ id: string; h: string }>(
+      'select id, pin_hash as h from iam."user" where id in ($1, $2)',
+      [I.user.Bima, I.user.Joko],
+    );
+    await admin.query(`update iam."user" set pin_hash = null where id in ($1, $2)`, [
+      I.user.Bima,
+      I.user.Joko,
+    ]);
+    try {
+      const unknown = await login('K1', uuidv7(), WRONG);
+      expect([unknown.statusCode, err(unknown).code]).toEqual([401, 'INVALID_CREDENTIALS']);
+      // Bima (ditugaskan di A·SNP) dan Joko (outlet lain, tanpa PIN) tidak boleh dibedakan dari UUID acak.
+      for (let i = 0; i < 6; i++) {
+        for (const id of [I.user.Bima, I.user.Joko]) {
+          const res = await login('K1', id, WRONG);
+          expect([res.statusCode, res.body]).toEqual([401, unknown.body]);
+        }
+      }
+      for (const id of [I.user.Bima, I.user.Joko])
+        expect(await pinRow(id)).toEqual({
+          failed: 0,
+          consecutive: 0,
+          locked: null,
+          blocked: null,
+        });
+      const { rows: t } = await admin.query<{ n: number }>(
+        'select failed_count as n from iam.pin_device_throttle where device_id = $1',
+        [I.device.A_SNP_K1],
+      );
+      expect(t).toEqual([{ n: 13 }]);
+    } finally {
+      for (const r of rows)
+        await admin.query(`update iam."user" set pin_hash = $2 where id = $1`, [r.id, r.h]);
+    }
+  });
+
+  it('[QA-I002-03] batas perangkat diturunkan di tengah jendela (failed_count > batas, blocked_until null) → gagal berikutnya menunda, 1 audit', async () => {
+    await setSetting('auth.pin_device_max_failures', 10);
+    try {
+      await admin.query(
+        `insert into iam.pin_device_throttle (id, tenant_id, outlet_id, device_id, window_started_at, failed_count)
+         values ($1, $2, $3, $4, $5, 12)`,
+        [
+          uuidv7(),
+          I.tenant.A,
+          I.outlet.A_SNP,
+          I.device.A_SNP_K1,
+          new Date(clock.t.getTime() - MIN),
+        ],
+      );
+      const before = (await audits('auth.pin_device_throttled', I.device.A_SNP_K1)).length;
+      const res = await Promise.all(Array.from({ length: 4 }, () => login('K1', uuidv7(), WRONG)));
+      expect(
+        res.every((r) => err(r).code === 'INVALID_CREDENTIALS' || err(r).code === 'RATE_LIMITED'),
+      ).toBe(true);
+      const after = await audits('auth.pin_device_throttled', I.device.A_SNP_K1);
+      expect(after).toHaveLength(before + 1);
+      expect(after.at(-1)?.after).toMatchObject({
+        blockedUntil: new Date(clock.t.getTime() + 15 * MIN).toISOString(),
+      });
+      const next = await login('K1', I.user.Rina, PIN.Rina);
+      expect([next.statusCode, err(next).code]).toEqual([429, 'RATE_LIMITED']);
+      await access('K2', I.user.Rina, PIN.Rina);
+    } finally {
+      await setSetting('auth.pin_device_max_failures', null);
+    }
+  });
+});

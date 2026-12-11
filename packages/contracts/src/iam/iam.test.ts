@@ -16,6 +16,7 @@ import {
   PermissionCodeSchema,
   PinLoginRequestSchema,
   PinLoginResponseSchema,
+  PinUnlockParamsSchema,
   PinUnlockRequestSchema,
   PinUnlockResponseSchema,
   RefreshRequestSchema,
@@ -171,5 +172,16 @@ describe('status & buka kunci PIN (CORE_IAM-002)', () => {
     const ok = { userId: E1_IDS.user.Sari, pinStatus: 'normal' };
     expect(PinUnlockResponseSchema.parse(ok)).toEqual(ok);
     expect(PinUnlockResponseSchema.safeParse({ ...ok, pinStatus: 'blocked' }).success).toBe(false);
+  });
+
+  it('QA-I002-01: userId path/body dinormalisasi huruf kecil; params strict, bukan UUID ditolak', () => {
+    const upper = E1_IDS.user.Sari.toUpperCase();
+    expect(upper).not.toBe(E1_IDS.user.Sari);
+    expect(PinUnlockParamsSchema.parse({ userId: upper })).toEqual({ userId: E1_IDS.user.Sari });
+    expect(PinLoginRequestSchema.parse({ userId: upper, pin: '111111' }).userId).toBe(
+      E1_IDS.user.Sari,
+    );
+    for (const bad of [{ userId: 'bukan-uuid' }, { userId: upper, tenantId: E1_IDS.tenant.A }])
+      expect(PinUnlockParamsSchema.safeParse(bad).success).toBe(false);
   });
 });
