@@ -52,17 +52,58 @@ describe('status PIN di /pos/login [CORE_IAM-002 AC6]', () => {
     expect((await staffButton('Rina')).querySelector('[data-icon="lock"]')).toBeNull();
     expect(within(bima).getByText('Diblokir')).toBeTruthy();
 
+    // Ketuk staf terkunci → daftar diambil ulang dulu (status bisa basi), lalu pesan dari data segar.
     await user.click(sari);
-    expect(screen.getByText(/^Terkunci sampai \d{2}\.\d{2} WIB\.$/)).toBeTruthy();
     const pad = screen.getByRole('group', { name: 'Keypad PIN' });
+    expect(within(pad).getByRole('button', { name: '1' }).hasAttribute('disabled')).toBe(true);
+    expect(await screen.findByText(/^Terkunci sampai \d{2}\.\d{2} WIB\.$/)).toBeTruthy();
     expect(within(pad).getByRole('button', { name: '1' }).hasAttribute('disabled')).toBe(true);
 
     await user.click(bima);
-    expect(screen.getByText(BLOCKED)).toBeTruthy();
+    expect(await screen.findByText(BLOCKED)).toBeTruthy();
     expect(within(pad).getByRole('button', { name: '1' }).hasAttribute('disabled')).toBe(true);
 
     await user.click(await staffButton('Rina'));
     expect(within(pad).getByRole('button', { name: '1' }).hasAttribute('disabled')).toBe(false);
+  });
+
+  it('dibuka di tablet lain (cache masih Diblokir) → ketuk staf → data segar, keypad aktif, login berhasil', async () => {
+    setMockPinStatus('Sari', 'blocked');
+    const user = userEvent.setup();
+    await openLogin();
+    const sari = await staffButton('Sari');
+    expect(within(sari).getByText('Diblokir')).toBeTruthy();
+
+    // Manager membuka PIN Sari dari tablet lain: server berubah, cache tablet ini tidak di-invalidasi.
+    setMockPinStatus('Sari', 'normal');
+    await user.click(sari);
+    const pad = screen.getByRole('group', { name: 'Keypad PIN' });
+    await waitFor(() => {
+      expect(within(pad).getByRole('button', { name: '1' }).hasAttribute('disabled')).toBe(false);
+    });
+    expect(within(sari).queryByText('Diblokir')).toBeNull();
+    expect(screen.queryByText(BLOCKED)).toBeNull();
+
+    await typePin(user, '111111');
+    await waitFor(() => {
+      expect(session.get()?.user.displayName).toBe('Sari');
+    });
+  });
+
+  it('diblokir di tablet lain (cache masih normal) → server memutuskan: 423 lalu gembok tampil', async () => {
+    const user = userEvent.setup();
+    await openLogin();
+    const sari = await staffButton('Sari');
+    expect(sari.querySelector('[data-icon="lock"]')).toBeNull();
+
+    setMockPinStatus('Sari', 'blocked');
+    await user.click(sari);
+    await typePin(user, '111111');
+    expect(await screen.findByText(BLOCKED)).toBeTruthy();
+    await waitFor(() => {
+      expect(within(sari).getByText('Diblokir')).toBeTruthy();
+    });
+    expect(session.get()).toBeNull();
   });
 
   it('gagal beruntun mencapai batas → 423 diblokir, daftar staf diambil ulang (gembok tampil)', async () => {
@@ -134,7 +175,7 @@ describe('menu Staf: buka kunci PIN [CORE_IAM-002 AC6]', () => {
     await user.type(screen.getByLabelText('Alasan buka kunci PIN Bima'), 'lupa PIN');
     await user.click(screen.getByRole('button', { name: 'Buka kunci' }));
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'Tidak bisa membuka PIN staf dengan peran setara atau lebih tinggi dari peran Anda.',
+      'Peran staf ini setara atau di atas peran Anda.',
     );
     expect(screen.getByText(/^Terkunci sampai/)).toBeTruthy();
   });

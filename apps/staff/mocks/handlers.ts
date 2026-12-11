@@ -171,11 +171,20 @@ export function disableMockUser(name: string) {
 
 const idOf = (name: string) => Object.keys(USERS).find((k) => USERS[k]?.name === name) ?? '';
 
-/** Pasang status PIN staf langsung (smoke e2e): `locked` selama `lockMinutes` atau `blocked`. */
-export function setMockPinStatus(name: string, status: 'locked' | 'blocked') {
+/**
+ * Pasang status PIN staf langsung (smoke e2e): `locked` selama `lockMinutes`, `blocked`, atau `normal` (mis. dibuka
+ * dari tablet lain).
+ */
+export function setMockPinStatus(name: string, status: 'locked' | 'blocked' | 'normal') {
   const id = idOf(name);
+  state.blocked.delete(id);
+  state.lockedUntil.delete(id);
   if (status === 'blocked') state.blocked.add(id);
-  else state.lockedUntil.set(id, Date.now() + PIN_POLICY.lockMinutes * 60_000);
+  if (status === 'locked') state.lockedUntil.set(id, Date.now() + PIN_POLICY.lockMinutes * 60_000);
+  if (status === 'normal') {
+    state.failed.set(id, 0);
+    state.consecutive.set(id, 0);
+  }
 }
 
 /** Tunda login PIN di perangkat (throttle CORE_IAM-002) selama `lockMinutes`. */
@@ -300,16 +309,18 @@ const iamHandlers = [
     });
   }),
 
-  // CORE_IAM-002: buka kunci PIN. Urutan: izin/diri sendiri 403 → 404 → bukan outlet 403 → hierarki 403 → status.
+  // CORE_IAM-002: buka kunci PIN, urutan sama dengan backend (guard izin → ZodBody → controller): tanpa izin 403 →
+  // body 400 → `userId` tak sah 404 → diri sendiri 403 → tenant lain 404 → bukan outlet 403 → hierarki 403 → status.
   http.post('/api/iam/users/:userId/pin-unlock', async ({ request, params }) => {
     const s = sessionFrom(request);
     if (s instanceof Response) return s;
-    const p = PinUnlockParamsSchema.safeParse(params);
+    if (!s.permissions.includes(PERMISSION.iamPinUnlock)) return fail('FORBIDDEN');
     const body = PinUnlockRequestSchema.safeParse(await request.json());
-    if (!p.success || !body.success) return fail('VALIDATION', { issues: [] });
+    if (!body.success) return fail('VALIDATION', { issues: [] });
+    const p = PinUnlockParamsSchema.safeParse(params);
+    if (!p.success) return fail('NOT_FOUND');
     const id = p.data.userId;
-    if (!s.permissions.includes(PERMISSION.iamPinUnlock) || id === s.userId)
-      return fail('FORBIDDEN');
+    if (id === s.userId) return fail('FORBIDDEN');
     const actor = USERS[s.userId];
     const target = USERS[id];
     if (!actor || target?.tenant !== actor.tenant) return fail('NOT_FOUND');

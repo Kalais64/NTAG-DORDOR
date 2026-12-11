@@ -18,7 +18,7 @@ import { DEV_DEVICE_ENABLED } from '../../lib/flags';
 import { session } from '../../lib/session';
 import { useDevice } from './use-device';
 import { startSession } from './pin-session';
-import { PIN_BLOCKED_TEXT, PinBadge, pinStatusText } from './pin-status';
+import { effectivePinStatus, PIN_BLOCKED_TEXT, PinBadge, pinStatusText } from './pin-status';
 import { formatOutletTime, staffQuery } from './use-outlet';
 
 /** Pesan galat login dari `code` (bukan `message` server); jam buka kunci dalam zona waktu outlet. */
@@ -90,8 +90,19 @@ function LoginForm({ device }: { device: DeviceRow }) {
   });
 
   const selected = staff.data?.staff.find((s) => s.id === userId);
-  // Staf terkunci/diblokir: keypad mati, pesan menjelaskan sampai kapan / siapa yang membuka.
+  // Staf terkunci/diblokir: keypad mati, pesan menjelaskan sampai kapan / siapa yang membuka. Status di cache bisa
+  // basi (dibuka/diblokir dari tablet lain) → saat staf itu diketuk daftar diambil ulang dan keypad menunggu data
+  // segar. Sebaliknya (cache normal, server memblokir) server tetap memutuskan lewat 423.
   const unavailable = selected && outlet ? pinStatusText(selected, outlet.timezone) : null;
+  const checking = unavailable !== null && staff.isFetching;
+
+  const select = (id: string, cachedStatus: ReturnType<typeof effectivePinStatus>) => {
+    setUserId(id);
+    setPin('');
+    setMessage(null);
+    if (cachedStatus !== 'normal')
+      void queryClient.refetchQueries({ queryKey: staffQuery(device).queryKey });
+  };
 
   const onKey = (k: KeypadKey) => {
     if (userId === null || unavailable || login.isPending) return;
@@ -133,9 +144,7 @@ function LoginForm({ device }: { device: DeviceRow }) {
                   type="button"
                   aria-pressed={s.id === userId}
                   onClick={() => {
-                    setUserId(s.id);
-                    setPin('');
-                    setMessage(null);
+                    select(s.id, effectivePinStatus(s));
                   }}
                   className={cn(
                     'flex min-h-14 w-full items-center gap-3 rounded-2xl border border-field-line bg-card px-3 text-left font-bold',
@@ -175,7 +184,7 @@ function LoginForm({ device }: { device: DeviceRow }) {
             className={cn('min-h-10 text-center text-sm font-semibold', message && 'text-danger')}
           >
             {message ??
-              unavailable ??
+              (checking ? 'Memeriksa status PIN…' : unavailable) ??
               (userId === null ? 'Pilih nama dulu.' : login.isPending ? 'Memeriksa…' : '')}
           </p>
           <Keypad

@@ -21,8 +21,8 @@ type Staff = StaffListResponse['staff'][number];
 
 function unlockErrorText(e: unknown): string {
   const code = e instanceof ApiFailure ? e.code : null;
-  if (code === 'ROLE_HIERARCHY')
-    return 'Tidak bisa membuka PIN staf dengan peran setara atau lebih tinggi dari peran Anda.';
+  // Teks UI dari story CORE_IAM-002 §Sketsa kontrak (sama dengan pesan backend).
+  if (code === 'ROLE_HIERARCHY') return 'Peran staf ini setara atau di atas peran Anda.';
   if (code === 'USER_NOT_IN_OUTLET') return 'Staf ini tidak terdaftar di outlet ini.';
   if (code === 'FORBIDDEN') return 'Akun ini tidak punya izin membuka PIN staf ini.';
   return commonErrorText(e);
