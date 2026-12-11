@@ -58,6 +58,42 @@ async function waitBlocked(n: number): Promise<void> {
     await new Promise((r) => setTimeout(r, 10));
   }
 }
+/** Family backoffice user di A yang belum dicabut (himpunan yang dikunci ganti sandi), terurut seperti Postgres. */
+async function liveFamilies(): Promise<string[]> {
+  const { rows } = await x.admin.query<{ f: string }>(
+    `select s.f::text as f from (select distinct family_id as f from iam.auth_session
+      where tenant_id = $1 and user_id = $2 and kind = 'backoffice' and status <> 'revoked') s
+      order by s.f`,
+    [I.tenant.A, I.user.Rina],
+  );
+  return rows.map((r) => r.f);
+}
+/** Transaksi admin yang memegang kunci baris akun (`FOR UPDATE`) sampai `release()`. */
+async function holdAccount(): Promise<() => Promise<void>> {
+  const c = await x.h.db.connect('admin');
+  await c.query('begin');
+  await c.query('select id from platform.account where id = $1 for update', [accountId]);
+  return async () => {
+    await c.query('commit');
+    await c.end();
+  };
+}
+/** Menunggu `n` koneksi `app` tertahan pada kunci jenis `event` (`advisory` = kunci family, `transactionid` = baris). */
+async function waitEvent(event: string, n: number): Promise<void> {
+  const t0 = Date.now();
+  for (;;) {
+    const { rows } = await x.admin.query<{ n: number }>(
+      `select count(*)::int as n from pg_stat_activity
+        where datname = current_database() and usename = 'app' and wait_event_type = 'Lock'
+          and wait_event = $1`,
+      [event],
+    );
+    if ((rows[0]?.n ?? 0) >= n) return;
+    if (Date.now() - t0 > 10_000)
+      throw new Error(`hanya ${String(rows[0]?.n)} tertahan di ${event}`);
+    await new Promise((r) => setTimeout(r, 10));
+  }
+}
 /** Ganti sandi lewat sesi F1; `pw` ikut diperbarui bila sukses. */
 async function change(bearer: string) {
   const next = phrase();
@@ -124,5 +160,58 @@ describe('password-change.revoke-race (AC2)', () => {
       expect(await refreshAfterWin(r)).toBe(401);
       expect(await activeFamilies()).toEqual([await familyOf(body.refreshToken)]);
     }
+  });
+
+  it(`ganti sandi memegang F1/F2 lalu tertahan di baris akun → refresh F2 menunggu kunci F2 → 401 persis (${String(ROUNDS / 4)}×)`, async () => {
+    for (let i = 0; i < ROUNDS / 4; i++) {
+      const f1 = await session();
+      const f2 = await session();
+      const f2Family = await familyOf(f2.refreshToken);
+      // Kunci family TERAKHIR dalam urutan: ganti sandi (sesudah verifikasi sandi lama) memegang semua family lain lalu
+      // tertahan di sini; baru kemudian baris akun dikunci (verifikasi sandi lama juga menulis baris akun).
+      const last = (await liveFamilies()).at(-1) ?? '';
+      let releaseLast: (() => Promise<void>) | undefined = await holdFamily(last);
+      let releaseAccount: (() => Promise<void>) | undefined;
+      let chg;
+      let rot;
+      try {
+        chg = change(f1.bearer);
+        await waitEvent('advisory', 1);
+        releaseAccount = await holdAccount();
+        await releaseLast();
+        releaseLast = undefined;
+        await waitEvent('transactionid', 1); // ganti sandi: semua family terkunci, UPDATE akun tertahan
+        rot = x.refresh(f2.refreshToken); // tertahan di kunci F2 milik transaksi ganti sandi
+        await waitBlocked(2);
+        await waitEvent('advisory', 1);
+      } finally {
+        await releaseLast?.();
+        await releaseAccount?.();
+      }
+      const [c, r] = await Promise.all([chg, rot]);
+      const body = expectOnlyNewSession(c);
+      expect(r.statusCode).toBe(401);
+      expect(await activeFamilies()).toEqual([await familyOf(body.refreshToken)]);
+      expect(await activeFamilies()).not.toContain(f2Family);
+    }
+  });
+
+  it('login paralel menambah family saat ganti sandi mengunci → kunci diulang terurut, family baru ikut dicabut', async () => {
+    const f1 = await session();
+    const last = (await liveFamilies()).at(-1) ?? '';
+    const release = await holdFamily(last);
+    let chg;
+    let f3;
+    try {
+      chg = change(f1.bearer);
+      await waitEvent('advisory', 1); // memegang family lain, tertahan di family terakhir
+      f3 = await session(); // family baru commit di antara daftar pertama dan baca ulang
+    } finally {
+      await release();
+    }
+    const body = expectOnlyNewSession(await chg);
+    expect(await familyOf(f3.refreshToken)).not.toBe('');
+    expect(await activeFamilies()).toEqual([await familyOf(body.refreshToken)]);
+    expect((await x.refresh(f3.refreshToken)).statusCode).toBe(401);
   });
 });
