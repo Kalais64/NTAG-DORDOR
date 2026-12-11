@@ -73,8 +73,9 @@ export class OutletProfileService {
           'OUTLET_NOT_IN_SETUP',
           'Zona waktu hanya bisa diubah saat outlet setup',
         );
-      const today = businessDay(now, before.timezone, before.schedule).businessDate;
-      const plan = planDayCutoff(before.schedule, today, req.dayCutoff);
+      const tz = req.timezone ?? before.timezone;
+      const today = businessDay(now, tz, before.schedule).businessDate;
+      const plan = planDayCutoff(before.schedule, now, tz, req.dayCutoff);
       if (!plan.ok)
         throw new ApiException('DAY_CUTOFF_RECENTLY_CHANGED', 'Jam tutup hari baru saja berubah', {
           availableFrom: plan.availableFrom,

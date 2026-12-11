@@ -3,7 +3,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
 /** Tanggal + jam lokal `timezone` dari `at`; zona waktu IANA lewat `Intl` (ICU Node), tanpa offset tetap. */
-function localParts(at: Date, timezone: string): { date: string; time: string } {
+export function localParts(at: Date, timezone: string): { date: string; time: string } {
   let f = formatters.get(timezone);
   if (!f) {
     f = new Intl.DateTimeFormat('en-CA', {
