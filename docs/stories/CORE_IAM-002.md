@@ -53,12 +53,10 @@ tercatat, dan tablet kasir menunda login bila banyak PIN salah, agar tablet yang
   (peran user tenant lain tidak bocor) → tidak di outlet 403 `USER_NOT_IN_OUTLET` → hierarki 403 `ROLE_HIERARCHY` → status PIN. Hierarki
   dicek sebelum status PIN, jadi target tidak terkunci pun tetap 403 (penolakan tidak membocorkan status kunci). Baris target `FOR UPDATE`.
 - **Hierarki buka kunci (anti-eskalasi, satu aturan dengan CORE_IAM-007):** fungsi domain `canActOn` (`core-iam/domain/role-hierarchy.ts`)
-  dipakai bersama CORE_IAM-002 dan CORE_IAM-007. Pelaku = peran efektif pembuka di outlet token; target = **semua** peran penugasan target
-  di tenant (semua outlet); setiap peran target harus lolos: (1) pelaku Owner → selalu boleh, termasuk atas Owner lain; (2) target memegang
-  Owner → hanya Owner (`ownerOnly`); (3) pelaku dan target peran sistem → pangkat target < pangkat pelaku (Owner 3, Manager 2, Kasir/
-  Barista/Pelayan 1; setara ditolak, jadi Manager→Manager dan Kasir ber-`iam.pin.unlock`→Kasir ditolak); (4) pelaku atau target peran
-  kustom → izin target ⊆ izin pelaku. Pelaku kehilangan peran di outlet di tengah permintaan → ditolak. Pangkat = aturan sistem, bukan setelan
-  (ERD §5 Konstanta; aturan data di ERD §3 `role`).
+  dipakai bersama CORE_IAM-002 dan CORE_IAM-007; aturannya (Owner, pangkat peran sistem, izin peran kustom) di ERD §3 `role` + §5 Konstanta,
+  tidak disalin di sini. Khusus story ini: pelaku = peran efektif pembuka di outlet token; target = **semua** peran penugasan target di
+  tenant (semua outlet), jadi Manager→Manager dan Kasir ber-`iam.pin.unlock`→Kasir ditolak; pelaku kehilangan peran di outlet di tengah
+  permintaan → ditolak; pelanggaran → 403 `ROLE_HIERARCHY` + audit `rejected` (lihat Audit).
 - **Audit** (`platform.audit_log`, transaksi yang sama): `auth.pin_blocked` (aktor = target, perangkat), `auth.pin_unlocked` (aktor = pembuka,
   `entity` = target, `before` = `{pinStatus, lockedUntil, blockedAt, failedCount, consecutiveFailures}`, `reason`), `auth.pin_device_throttled`
   (aktor = perangkat, `entity_type` `iam.pin_device_throttle`, `entity_id` = `id` baris throttle perangkat itu, tetap per perangkat;
