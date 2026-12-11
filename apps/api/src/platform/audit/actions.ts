@@ -201,6 +201,17 @@ export const AUDIT_ACTIONS = {
     requiresAfter: true,
     writer: 'app',
   },
+  /**
+   * CORE_IAM-006: `platform.account_change_password` (0031), setiap panggilan (ok / rejected `STALE`). Mode wajib →
+   * `tenant_id` UUID nol; mode sukarela → tenant sesi, aktor = user sesi. `after` = `{mode, tokenVersion}`.
+   */
+  'account.password_change': {
+    entityType: 'account',
+    requiresReason: false,
+    requiresBefore: false,
+    requiresAfter: true,
+    writer: 'sys_fn',
+  },
 } as const satisfies Record<string, AuditActionSpec>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

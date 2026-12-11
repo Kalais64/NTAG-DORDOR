@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 
-import type { Db } from '../tenancy/with-tenant.js';
+import type { Db, Tx } from '../tenancy/with-tenant.js';
 
 declare const accountBrand: unique symbol;
 
@@ -74,6 +74,17 @@ const StateSchema = z.discriminatedUnion('ok', [
   Fail,
 ]);
 
+const ChangeSchema = z.discriminatedUnion('ok', [
+  z.object({
+    ok: z.literal(true),
+    accountId: z.uuid(),
+    tokenVersion: z.int().positive(),
+    memberships: Memberships,
+    ticketJti: z.uuid().optional(),
+  }),
+  z.object({ ok: z.literal(false), code: z.literal('STALE') }),
+]);
+
 /** Alasan gagal internal (hanya log aplikasi, tidak pernah ke klien). */
 export type LoginFailReason = 'unknown' | 'disabled' | 'locked' | 'bad_password' | 'bad_challenge';
 
@@ -86,6 +97,11 @@ export interface RedeemedTicket {
   account: AuthenticatedAccount;
   email: string;
   nextJti?: string;
+}
+/** Sandi berganti: bukti akun baru (`tokenVersion` naik); `ticketJti` = tiket pilih brand (mode wajib, >1 keanggotaan). */
+export interface ChangedPassword {
+  account: AuthenticatedAccount;
+  ticketJti?: string;
 }
 export interface AccountAuthState {
   status: 'active' | 'disabled';
@@ -119,8 +135,8 @@ function prove(
 export class AccountAuth {
   constructor(private readonly db: Db) {}
 
-  private async call(query: ReturnType<typeof sql>): Promise<unknown> {
-    const { rows } = await this.db.execute<{ r: unknown }>(query);
+  private async call(query: ReturnType<typeof sql>, tx?: Tx): Promise<unknown> {
+    const { rows } = await (tx ?? this.db).execute<{ r: unknown }>(query);
     return rows[0]?.r;
   }
 
@@ -172,5 +188,38 @@ export class AccountAuth {
       await this.call(sql`select platform.account_auth_state(${accountId}::uuid) as r`),
     );
     return r.ok ? { status: r.status, tokenVersion: r.tokenVersion, email: r.email } : undefined;
+  }
+
+  /** Setelan `auth.password_min_length` (15–64, di luar rentang → 15); boleh di dalam/luar konteks tenant. */
+  async passwordMinLength(): Promise<number> {
+    return z
+      .int()
+      .min(15)
+      .max(64)
+      .parse(await this.call(sql`select platform.account_password_min_length() as r`));
+  }
+
+  /**
+   * CORE_IAM-006: `account_change_password` atas akun terbukti (tiket / verifikasi sandi), bersyarat `tokenVersion`-nya.
+   * Tanpa `tx` = mode wajib (autocommit, tanpa konteks tenant); dengan `tx` = mode sukarela di transaksi `withTenant` sesi.
+   * `undefined` = `STALE` (tiket/sesi usang) → 401. Hash wajib argon2id (dibuat API), sandi mentah tidak pernah ke sini.
+   */
+  async changePassword(
+    account: AuthenticatedAccount,
+    newHash: string,
+    tx?: Tx,
+  ): Promise<ChangedPassword | undefined> {
+    if (!isAuthenticatedAccount(account)) throw new Error('akun tidak terbukti');
+    const r = ChangeSchema.parse(
+      await this.call(
+        sql`select platform.account_change_password(${account.accountId}::uuid, ${account.tokenVersion}::int, ${newHash}) as r`,
+        tx,
+      ),
+    );
+    if (!r.ok) return undefined;
+    return {
+      account: prove(r.accountId, r.tokenVersion, r.memberships),
+      ...(r.ticketJti === undefined ? {} : { ticketJti: r.ticketJti }),
+    };
   }
 }

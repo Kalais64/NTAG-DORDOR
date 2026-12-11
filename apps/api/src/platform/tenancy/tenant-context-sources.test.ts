@@ -136,7 +136,9 @@ describe('login akun backoffice (CORE_IAM-005)', () => {
   it('fungsi SQL account_* hanya dipanggil dari platform/account/', () => {
     const callers = prodFiles
       .filter((f) =>
-        /\baccount_(login_lookup|login_record|ticket_redeem|auth_state)\b/.test(f.text),
+        /\baccount_(login_lookup|login_record|ticket_redeem|auth_state|change_password|password_min_length)\b/.test(
+          f.text,
+        ),
       )
       .map((f) => f.path);
     expect(callers).toContain('platform/account/account-auth.ts'); // cegah lulus kosong
