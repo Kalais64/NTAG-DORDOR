@@ -2,6 +2,7 @@ import { setupWorker } from 'msw/browser';
 
 import { backofficeHandlers } from './backoffice';
 import { disableMockUser, expireMockRefresh, expireMockSessions, handlers } from './handlers';
+import { bumpMockTaxSettings, outletSettingsHandlers } from './outlet-settings';
 import { posHandlers } from './pos';
 import { dropMockStreams, streamHandlers } from './stream';
 
@@ -11,6 +12,7 @@ export interface MockControl {
   expireSessions: typeof expireMockSessions;
   expireRefresh: typeof expireMockRefresh;
   dropStreams: typeof dropMockStreams;
+  bumpTaxSettings: typeof bumpMockTaxSettings;
 }
 
 /** Server tiruan di browser (dev). Worker disajikan plugin `msw/vite` mode worker-only. */
@@ -20,8 +22,15 @@ export async function startMockWorker() {
     expireSessions: expireMockSessions,
     expireRefresh: expireMockRefresh,
     dropStreams: dropMockStreams,
+    bumpTaxSettings: bumpMockTaxSettings,
   };
   Object.assign(window, { __seduhinMock: control });
-  const all = [...backofficeHandlers, ...handlers, ...posHandlers, ...streamHandlers];
+  const all = [
+    ...backofficeHandlers,
+    ...outletSettingsHandlers,
+    ...handlers,
+    ...posHandlers,
+    ...streamHandlers,
+  ];
   await setupWorker(...all).start({ onUnhandledFrame: 'bypass', quiet: true });
 }

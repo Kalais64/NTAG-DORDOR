@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 
 import { Button } from '../../components/button';
 import { ApiFailure } from '../../lib/api';
@@ -8,7 +8,20 @@ import { commonErrorText } from '../../lib/error-text';
 // Komponen isian bersama bagian setelan outlet (CORE_POS-005 kerangka). Semua target sentuh ≥44 px; dinonaktifkan
 // lewat `<fieldset disabled>` milik bagian (hanya-baca).
 
-/** Pilihan tunggal bergaya segmen (prototipe `mode-segmented`), `role=radiogroup`. */
+/** Tombol → langkah pilihan (pola WAI-ARIA radio group: panah berputar, Home/End ke ujung). */
+const STEP: Partial<Record<string, (i: number, n: number) => number>> = {
+  ArrowRight: (i, n) => (i + 1) % n,
+  ArrowDown: (i, n) => (i + 1) % n,
+  ArrowLeft: (i, n) => (i - 1 + n) % n,
+  ArrowUp: (i, n) => (i - 1 + n) % n,
+  Home: () => 0,
+  End: (_, n) => n - 1,
+};
+
+/**
+ * Pilihan tunggal bergaya segmen (prototipe `mode-segmented`), `role=radiogroup` dengan roving tabindex: hanya
+ * pilihan aktif yang masuk urutan Tab; panah memindah fokus sekaligus memilih (WAI-ARIA APG "Radio Group").
+ */
 export function Choice<T extends string | number | boolean>({
   label,
   value,
@@ -20,6 +33,11 @@ export function Choice<T extends string | number | boolean>({
   options: readonly (readonly [T, string])[];
   onChange: (v: T) => void;
 }) {
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const active = Math.max(
+    0,
+    options.findIndex(([v]) => v === value),
+  );
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-sm font-bold">{label}</span>
@@ -28,14 +46,26 @@ export function Choice<T extends string | number | boolean>({
         aria-label={label}
         className="grid auto-cols-fr grid-flow-col gap-1 rounded-full bg-field p-1"
       >
-        {options.map(([v, text]) => (
+        {options.map(([v, text], i) => (
           <button
             key={String(v)}
+            ref={(el) => {
+              refs.current[i] = el;
+            }}
             type="button"
             role="radio"
             aria-checked={value === v}
+            tabIndex={i === active ? 0 : -1}
             onClick={() => {
               onChange(v);
+            }}
+            onKeyDown={(e) => {
+              const to = STEP[e.key]?.(i, options.length);
+              const next = to === undefined ? undefined : options[to];
+              if (to === undefined || !next) return;
+              e.preventDefault();
+              refs.current[to]?.focus();
+              onChange(next[0]);
             }}
             className={cn(
               'min-h-11 rounded-full px-3 text-sm font-bold text-ink-dim disabled:opacity-60',

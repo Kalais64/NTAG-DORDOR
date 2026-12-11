@@ -82,6 +82,10 @@ describe('kerangka halaman setelan outlet [CORE_POS-005]', () => {
     const router = renderApp(settingsPath(I.outlet.A_SNP));
     expect(await screen.findByRole('heading', { name: 'Setelan Senopati' })).toBeTruthy();
     const titles = screen.queryAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    // Registry hasil glob tidak boleh kosong (kosong lawan kosong lolos diam-diam); bagian pajak disebut eksplisit.
+    expect(SETTINGS_SECTIONS.length).toBeGreaterThan(0);
+    expect(SETTINGS_SECTIONS.map((s) => s.id)).toContain('pajak');
+    expect(titles).toContain('Pajak & service charge');
     expect(titles).toEqual(SETTINGS_SECTIONS.map((s) => s.title));
 
     const user = userEvent.setup();

@@ -1,5 +1,10 @@
 // @vitest-environment jsdom
-import { BackofficeMeResponseSchema } from '@seduhin/contracts';
+import {
+  BackofficeMeResponseSchema,
+  DEFAULT_OUTLET_TAX_SETTINGS,
+  UpdateTaxSettingsRequestSchema,
+  UpdateTaxSettingsResponseSchema,
+} from '@seduhin/contracts';
 import { E1_IDS } from '@seduhin/contracts/fixtures/e1';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -11,7 +16,7 @@ import {
 import { mockServer } from '../../../mocks/node';
 import '../../../test/harness';
 import { ApiFailure } from '../../lib/api';
-import { boDb, boGet, endBoSession, startBoSession } from './bo-session';
+import { boApi, boDb, boGet, endBoSession, startBoSession } from './bo-session';
 
 const me = () => boGet('/bo/me', BackofficeMeResponseSchema);
 const stored = async () => (await boDb.refresh.get('self'))?.refreshToken;
@@ -50,6 +55,46 @@ describe('sesi backoffice [CORE_IAM-005]', () => {
     expect([a.tenant.id, b.tenant.id]).toEqual([E1_IDS.tenant.B, E1_IDS.tenant.B]);
     expect(calls).toEqual([{ path: '/api/auth/refresh', auth: null }]);
     expect(await stored()).not.toBe(s.refreshToken);
+  });
+
+  it('tulis (PUT) dengan access habis: 401 → satu refresh → kirim ulang sekali, body sama, token baru', async () => {
+    await startBoSession(issueMockBoSession('rina@kota.id', 'A'));
+    expireMockBoAccess();
+    const path = `/outlets/${E1_IDS.outlet.A_SNP}/tax-settings`;
+    const body = UpdateTaxSettingsRequestSchema.encode({
+      settings: { ...DEFAULT_OUTLET_TAX_SETTINGS, scBp: 500 },
+      version: 1,
+    });
+    const puts: Promise<{ path: string; auth: string | null; body: unknown }>[] = [];
+    const onPut = ({ request }: { request: Request }) => {
+      if (request.method !== 'PUT') return;
+      const auth = request.headers.get('Authorization');
+      puts.push(
+        request
+          .clone()
+          .text()
+          .then((t) => ({
+            path: new URL(request.url).pathname,
+            auth,
+            body: JSON.parse(t) as unknown,
+          })),
+      );
+    };
+    mockServer.events.on('request:start', onPut);
+    try {
+      const res = await boApi(path, UpdateTaxSettingsResponseSchema, { method: 'PUT', body });
+      expect(res).toEqual({ settings: { ...DEFAULT_OUTLET_TAX_SETTINGS, scBp: 500 }, version: 2 });
+      const sent = await Promise.all(puts);
+      expect(sent.map((p) => [p.path, p.body])).toEqual([
+        [`/api${path}`, body],
+        [`/api${path}`, body],
+      ]);
+      expect(sent[0]?.auth).toMatch(/^Bearer bo:0:/);
+      expect(sent[1]?.auth).toMatch(/^Bearer bo:1:/);
+      expect(calls).toEqual([{ path: '/api/auth/refresh', auth: null }]);
+    } finally {
+      mockServer.events.removeListener('request:start', onPut);
+    }
   });
 
   it('refresh ditolak (401) → refresh token dibuang, galat 401', async () => {
