@@ -202,6 +202,17 @@ export const AUDIT_ACTIONS = {
     writer: 'app',
   },
   /**
+   * CORE_POS-006: metode bayar outlet diubah dari backoffice. `before`/`after` = `{code, isActive, requiresReference,
+   * label}`; entity = baris `outlet_payment_method`, `outlet_id` = outlet path. Isi sama → tanpa audit.
+   */
+  'pos.payment_method.update': {
+    entityType: 'pos.outlet_payment_method',
+    requiresReason: false,
+    requiresBefore: true,
+    requiresAfter: true,
+    writer: 'app',
+  },
+  /**
    * CORE_IAM-006: `platform.account_change_password` (0031), setiap panggilan (ok / rejected `STALE`). Mode wajib →
    * `tenant_id` UUID nol; mode sukarela → tenant sesi, aktor = user sesi. `after` = `{mode, tokenVersion}`.
    */

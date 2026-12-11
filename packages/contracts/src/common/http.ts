@@ -87,6 +87,10 @@ export const ERROR_STATUS = {
   VARIANT_NOT_FOUND: 422,
   INSUFFICIENT_TENDER: 422,
   PAYMENT_METHOD_INACTIVE: 422,
+  /** Tunai tidak bisa dinonaktifkan: jalur bayar offline (CORE_POS-006, ADR-003). */
+  CASH_ALWAYS_ACTIVE: 422,
+  /** Field tidak berlaku untuk sumber daya ini (CORE_POS-006: `requiresReference` pada metode `cash`). */
+  NOT_APPLICABLE: 422,
   IDEMPOTENCY_KEY_REUSED: 422,
   /**
    * Kata sandi baru ditolak kebijakan (CORE_IAM-006): `details.reasons`; mode wajib juga `details.changeTicket` (tiket
