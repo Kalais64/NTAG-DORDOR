@@ -40,8 +40,9 @@ describe('cli.reset-password.concurrency (AC4)', () => {
     const [winner, loser] = valid[0] ? [temps[0], temps[1]] : [temps[1], temps[0]];
     expect(code(await x.login(OWNER, loser))).toEqual([401, 'LOGIN_FAILED']);
     await x.ticket(OWNER, winner); // 403 PASSWORD_CHANGE_REQUIRED
-    const versions = (await resetAudits(x, t.tenantId)).map((a) => a.after.tokenVersion);
-    expect(versions).toEqual([before.ver + 1, before.ver + 2]);
+    // occurred_at = awal transaksi (bukan urutan commit), jadi dibandingkan sebagai himpunan.
+    const versions = (await resetAudits(x, t.tenantId)).map((a) => Number(a.after.tokenVersion));
+    expect(versions.sort((a, b) => a - b)).toEqual([before.ver + 1, before.ver + 2]);
   });
 });
 
@@ -63,7 +64,8 @@ describe('cli.reset-password.rate-limit (AC4)', () => {
         after: { rejectCode: 'RATE_LIMITED' },
       });
 
-      // RATE_LIMITED tidak memperpanjang blokir: batas 3 → hitungan = 2 ok (penolakan tidak dihitung) → lolos.
+      // RATE_LIMITED tidak memperpanjang blokir: batas 3 → hitungan = 2 ok (penolakan tidak dihitung) → lolos;
+      // bila penolakan ikut dihitung, hitungan = 3 dan perintah ini ditolak. Sesudahnya 3 ok ≥ 3 → RATE_LIMITED.
       await setResetLimit(x, 3);
       expect((await reset(x, 'KOPC', OWNER)).exit).toBe(0);
       expect((await reset(x, 'KOPC', OWNER)).result).toEqual({ ok: false, code: 'RATE_LIMITED' });

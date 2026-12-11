@@ -1,8 +1,10 @@
 // CORE_IAM-008 AC4 balapan: reset operator (kunci family backoffice tenant terurut `family_id` → baris akun → cabut) bersamaan
 // dengan refresh sesi backoffice akun itu (2 family) dan dengan ganti sandi sukarela (family → baris akun, CORE_IAM-006).
 // Tanpa deadlock/timeout; refresh yang kalah → 401; tidak ada family backoffice akun itu di KOPC yang masih `active`.
+// Login: urutan kunci global baris akun → grant (lookup, record, reset); challenge yang terbit sebelum reset mati.
 import { BackofficeSessionSchema } from '@seduhin/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { phrase, startPwHarness } from './password-change-support.js';
 import type { PwHarness } from './password-change-support.js';
@@ -56,6 +58,17 @@ async function waitEvent(event: string, n: number): Promise<void> {
     if (Date.now() - t0 > 10_000)
       throw new Error(`hanya ${String(rows[0]?.n)} tertahan di ${event}`);
     await new Promise((r) => setTimeout(r, 10));
+  }
+}
+const LookupSchema = z.object({ ok: z.literal(true), challengeId: z.uuid() });
+
+/** Panggilan fungsi `sys_fn` lewat koneksi `app` baru (autocommit, tanpa konteks tenant). */
+async function appCall(text: string, params: unknown[]): Promise<unknown> {
+  const c = await x.h.db.connect('app');
+  try {
+    return (await c.query<{ r: unknown }>(text, params)).rows[0]?.r;
+  } finally {
+    await c.end();
   }
 }
 /** Transaksi admin yang memegang kunci baris akun (`FOR UPDATE`) sampai `release()`. */
@@ -125,5 +138,50 @@ describe('cli.reset-password.revoke-race (AC4)', () => {
       expect([200, 401]).toContain(chg.statusCode);
       expect(await activeFamilies()).toEqual([]);
     }
+  });
+
+  it('challenge yang terbit tepat sebelum reset mengunci akun ikut dikonsumsi → record dengan sandi lama ditolak', async () => {
+    // Celah yang ditutup: konsumsi grant SEBELUM kunci baris akun melewatkan challenge yang commit di antaranya.
+    await knownPassword(x, OWNER);
+    const release = await holdAccount();
+    const look = appCall('select platform.account_login_lookup($1) as r', [OWNER]);
+    let run: ReturnType<typeof reset> | undefined;
+    try {
+      await waitEvent('transactionid', 1); // lookup tertahan di baris akun (antrean pertama)
+      run = reset(x, 'KOPC', OWNER);
+      await waitEvent('tuple', 1); // reset mengantre di belakang lookup
+    } finally {
+      await release();
+    }
+    const challenge = LookupSchema.parse(await look).challengeId; // terbit dengan hash lama, sebelum reset
+    tempOf(await run);
+    expect(
+      await appCall('select platform.account_login_record($1, true) as r', [challenge]),
+    ).toEqual({ ok: false, reason: 'bad_challenge' });
+  });
+
+  it('reset ‖ account_login_record yang sedang berjalan (kunci akun → grant) → tanpa deadlock', async () => {
+    await knownPassword(x, OWNER);
+    const challenge = LookupSchema.parse(
+      await appCall('select platform.account_login_lookup($1) as r', [OWNER]),
+    ).challengeId;
+    // record mengunci baris akun lalu tertahan di grant (dipegang admin); reset menunggu baris akun di belakangnya.
+    const c = await x.h.db.connect('admin');
+    await c.query('begin');
+    await c.query('select id from platform.account_login_grant where id = $1 for update', [
+      challenge,
+    ]);
+    const rec = appCall('select platform.account_login_record($1, true) as r', [challenge]);
+    let run: ReturnType<typeof reset> | undefined;
+    try {
+      await waitEvent('transactionid', 1);
+      run = reset(x, 'KOPC', OWNER);
+      await waitEvent('transactionid', 2);
+    } finally {
+      await c.query('commit');
+      await c.end();
+    }
+    expect(await rec).toMatchObject({ ok: true }); // login selesai lebih dulu (versi lama)
+    tempOf(await run);
   });
 });

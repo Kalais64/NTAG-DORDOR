@@ -69,7 +69,11 @@ BEGIN
     IF v_others > 0 AND NOT coalesce(p_multi_tenant_ack, false) THEN
       v_reject := 'MULTI_TENANT_ACCOUNT'; EXIT checks;
     END IF;
-    -- (d) Tulis.
+    -- (d) Tulis. Urutan kunci global: baris akun → grant (sama dengan `account_login_lookup` dan `account_login_record`
+    -- di bawah). Baris akun dikunci DULU: `lookup` menerbitkan challenge di bawah kunci baris akun, jadi sesudah UPDATE ini
+    -- tidak ada challenge baru ber-hash lama yang bisa commit, dan UPDATE grant berikutnya (statement baru = snapshot baru)
+    -- melihat semua challenge yang terbit sebelumnya. Grant lebih dulu membuka celah: challenge yang commit di antara
+    -- kedua statement lolos konsumsi, lalu `record` sukses dengan sandi lama sesudah reset.
     UPDATE platform.account
        SET password_hash = p_new_hash, must_change_password = true, token_version = token_version + 1,
            failed_login_count = 0, login_locked_until = NULL, password_changed_at = now()
@@ -108,4 +112,58 @@ REVOKE ALL ON FUNCTION platform.account_reset_password(text, text, text, boolean
 GRANT EXECUTE ON FUNCTION platform.account_reset_password(text, text, text, boolean) TO app;
 GRANT CREATE ON SCHEMA platform TO sys_fn;
 ALTER FUNCTION platform.account_reset_password(text, text, text, boolean) OWNER TO sys_fn;
+REVOKE CREATE ON SCHEMA platform FROM sys_fn;
+
+-- ── account_login_record (0025) diganti: kunci baris akun SEBELUM challenge dikonsumsi (urutan global akun → grant, sama
+-- dengan lookup dan reset di atas). Versi 0025 mengunci grant lalu akun, sehingga bisa 40P01 dengan reset yang memegang
+-- akun lalu menunggu grant. Perilaku lain tidak berubah. Pola ubah isi fungsi sys_fn: ADR-002 Adendum 1 butir 3.
+GRANT CREATE ON SCHEMA platform TO sys_fn;
+SET ROLE sys_fn;
+CREATE OR REPLACE FUNCTION platform.account_login_record(p_challenge uuid, p_success boolean) RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, platform
+AS $fn$
+DECLARE
+  v_max integer := platform.account_login_setting_('auth.password_max_attempts', 10, 5, 100);
+  v_min integer := platform.account_login_setting_('auth.password_lock_minutes', 15, 5, 1440);
+  v_acc_id uuid;
+  v_must boolean;
+  v_ver integer;
+  v_members jsonb;
+  v_ticket uuid;
+BEGIN
+  IF platform.current_tenant_id() IS NOT NULL THEN
+    RAISE EXCEPTION 'account_login_record: harus di luar konteks tenant' USING ERRCODE = '42501';
+  END IF;
+  SELECT g.account_id INTO v_acc_id FROM platform.account_login_grant g
+   WHERE g.id = p_challenge AND g.kind = 'challenge';
+  IF v_acc_id IS NULL THEN RETURN jsonb_build_object('ok', false, 'reason', 'bad_challenge'); END IF;
+  PERFORM 1 FROM platform.account a WHERE a.id = v_acc_id FOR NO KEY UPDATE;
+  v_acc_id := NULL;
+  UPDATE platform.account_login_grant SET consumed_at = now()
+   WHERE id = p_challenge AND kind = 'challenge' AND consumed_at IS NULL AND expires_at > now()
+  RETURNING account_id INTO v_acc_id;
+  IF v_acc_id IS NULL THEN RETURN jsonb_build_object('ok', false, 'reason', 'bad_challenge'); END IF;
+
+  IF NOT coalesce(p_success, false) THEN
+    PERFORM platform.account_login_lock_(v_acc_id, v_max, v_min);
+    RETURN jsonb_build_object('ok', false, 'reason', 'bad_password');
+  END IF;
+  -- Dikunci/dinonaktifkan di antara lookup dan record → bukan sukses.
+  UPDATE platform.account SET failed_login_count = 0
+   WHERE id = v_acc_id AND status = 'active' AND (login_locked_until IS NULL OR login_locked_until <= now())
+  RETURNING must_change_password, token_version INTO v_must, v_ver;
+  IF v_ver IS NULL THEN RETURN jsonb_build_object('ok', false, 'reason', 'locked'); END IF;
+
+  v_members := platform.account_memberships_(v_acc_id);
+  IF v_must OR jsonb_array_length(v_members) > 1 THEN
+    v_ticket := gen_random_uuid();
+    INSERT INTO platform.account_login_grant (id, kind, account_id, expires_at)
+      VALUES (v_ticket, 'ticket', v_acc_id, now() + interval '5 minutes');
+  END IF;
+  RETURN jsonb_strip_nulls(jsonb_build_object('ok', true, 'accountId', v_acc_id,
+    'mustChangePassword', v_must, 'tokenVersion', v_ver,
+    'memberships', v_members, 'ticketJti', v_ticket));
+END
+$fn$;
+RESET ROLE;
 REVOKE CREATE ON SCHEMA platform FROM sys_fn;
