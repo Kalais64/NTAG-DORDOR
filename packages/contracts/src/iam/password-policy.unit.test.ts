@@ -122,4 +122,45 @@ describe('password-policy.unit', () => {
         .success,
     ).toBe(false);
   });
+
+  it('panjang dihitung dari NFC sebelum lowercase (QA-I006-01: ekspansi/kontraksi Unicode & astral)', () => {
+    // U+0130 ('İ') mengembang 1→2 code point ('i'+U+0307) saat `.toLowerCase()`.
+    const short8 = `${'\u0130'.repeat(7)}x`;
+    expect(passwordLength(short8)).toBe(8);
+    expect(check(short8)).toEqual(['too_short']);
+    // Bentuk terurai 'I'+U+0307 dinormalisasi NFC jadi U+0130 (tetap 8 code point → too_short).
+    expect(check(`${'I\u0307'.repeat(7)}x`)).toEqual(['too_short']);
+    // 15 code point sah memuat U+0130 → lolos; pengulangan murni tetap `common`.
+    expect(check(`${'\u0130'.repeat(14)}x`)).toEqual([]);
+    expect(check('\u0130'.repeat(15))).toEqual(['common']);
+    // Batas atas 128 code point NFC memuat U+0130 → tidak ditolak `too_long`; 129 → `too_long`.
+    const valid128 = `${'\u0130'.repeat(5)}${'a'.repeat(122)}z`;
+    expect(passwordLength(valid128)).toBe(PASSWORD_MAX_LENGTH);
+    expect(check(valid128)).toEqual([]);
+    expect(
+      PasswordChangeRequestSchema.safeParse({ currentPassword: valid128, newPassword: valid128 })
+        .success,
+    ).toBe(true);
+    expect(check(`${valid128}x`)).toEqual(['too_long']);
+
+    // Kombinasi yang menyusut bila NFC dijalankan sesudah `.toLowerCase()` ('H'+U+0331 → NFC tetap 2 cp,
+    // sedangkan 'h'+U+0331 → NFC menjadi U+1E96 'ẖ' = 1 cp; sama untuk 'J'+U+030C vs 'j'+U+030C → 'ǰ').
+    const upperNoCompose = `${'H\u0331'.repeat(7)}x`;
+    const lowerComposes = `${'h\u0331'.repeat(7)}x`;
+    expect(passwordLength(upperNoCompose)).toBe(15);
+    expect(passwordLength(lowerComposes)).toBe(8);
+    expect(check(upperNoCompose)).toEqual([]);
+    expect(check(lowerComposes)).toEqual(['too_short']);
+    expect(check(`${'J\u030c'.repeat(7)}x`)).toEqual([]);
+    expect(check(`${'j\u030c'.repeat(7)}x`)).toEqual(['too_short']);
+    // 128 code point NFC dari pasangan 'H'+U+0331 (64 pasang) lolos; 129 → too_long.
+    const upper128 = `${'H\u0331'.repeat(63)}xy`;
+    expect(passwordLength(upper128)).toBe(PASSWORD_MAX_LENGTH);
+    expect(check(upper128)).toEqual([]);
+    expect(check(`${upper128}z`)).toEqual(['too_long']);
+
+    // Pasangan surrogate astral (U+10400): 2 unit UTF-16 = 1 code point.
+    expect(check(`${'\u{10400}'.repeat(13)}x`)).toEqual(['too_short']);
+    expect(check(`${'\u{10400}'.repeat(14)}x`)).toEqual([]);
+  });
 });

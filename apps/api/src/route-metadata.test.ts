@@ -10,6 +10,8 @@ import { AUTH_SCHEMES } from './platform/auth/auth.decorators.js';
 import { RequiresPermission } from './platform/auth/index.js';
 import { PermissionScope } from './platform/auth/permission-scope.js';
 import {
+  ANONYMOUS_ROUTE_ALLOWLIST,
+  anonymousRouteViolations,
   collectControllers,
   collectRoutes,
   routePermissionViolations,
@@ -128,5 +130,69 @@ describe('pemindai metadata route (CORE_IAM-010 AC5)', () => {
     expect(of('moduleWithoutOutlet')).toEqual([expect.stringContaining('tanpa cakupan outlet')]);
     expect(of('invalidScope')).toContainEqual(expect.stringContaining('tidak sah'));
     expect(found).toHaveLength(6);
+  });
+
+  it('QA-I006-03: skema anonymous ber-@RequiresPermission/@PermissionScope/@RequiresModule ditolak & allowlist statis ditegakkan', () => {
+    const prodRoutes = collectRoutes(collectControllers(appModule({} as ApiConfig)));
+    expect(anonymousRouteViolations(prodRoutes)).toEqual([]);
+    expect(
+      prodRoutes
+        .filter((r) => r.schemes.includes('anonymous'))
+        .map((r) => `${r.name} (${r.path})`)
+        .sort(),
+    ).toEqual([...ANONYMOUS_ROUTE_ALLOWLIST].sort());
+
+    @Controller('anon-bad')
+    class BadAnonController {
+      @Get('perm')
+      @SetMetadata(AUTH_SCHEMES, ['anonymous'])
+      @RequiresPermission(P)
+      anonPerm() {
+        return true;
+      }
+
+      @Get('bo-perm')
+      @SetMetadata(AUTH_SCHEMES, ['backoffice', 'anonymous'])
+      @RequiresPermission(P)
+      @PermissionScope({ scope: 'tenant' })
+      boAnonPermScoped() {
+        return true;
+      }
+
+      @Get('scope-only')
+      @SetMetadata(AUTH_SCHEMES, ['anonymous'])
+      @PermissionScope({ scope: 'tenant' })
+      anonScope() {
+        return true;
+      }
+
+      @Get('mod')
+      @SetMetadata(AUTH_SCHEMES, ['anonymous'])
+      @RequiresModule('MOD_KDS')
+      anonModule() {
+        return true;
+      }
+
+      @Get('unlisted')
+      @SetMetadata(AUTH_SCHEMES, ['anonymous'])
+      anonUnlisted() {
+        return true;
+      }
+    }
+
+    const routes = collectRoutes([BadAnonController]);
+    const permFound = routePermissionViolations(routes);
+    const of = (m: string) => permFound.filter((f) => f.startsWith(`BadAnonController#${m} `));
+    expect(of('anonPerm')).toContainEqual(expect.stringContaining('skema anonymous'));
+    expect(of('boAnonPermScoped')).toContainEqual(expect.stringContaining('skema anonymous'));
+    expect(of('anonScope')).toContainEqual(expect.stringContaining('skema anonymous'));
+    expect(of('anonModule')).toContainEqual(expect.stringContaining('skema anonymous'));
+    expect(of('anonUnlisted')).toEqual([]);
+
+    const allowFound = anonymousRouteViolations(routes);
+    expect(allowFound).toContain(
+      'BadAnonController#anonUnlisted (/anon-bad/unlisted): skema anonymous di luar allowlist',
+    );
+    expect(allowFound).toHaveLength(5);
   });
 });

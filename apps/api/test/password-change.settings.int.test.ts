@@ -76,4 +76,20 @@ describe('password-change.settings (AC3)', () => {
     expect((await x.login(email, `${base}xé`)).statusCode).toBe(200);
     expect(code(await x.login(email, `ｔ${pw.slice(1)}`))).toEqual([401, 'LOGIN_FAILED']);
   });
+
+  it('QA-I006-01: panjang dihitung dari NFC sebelum lowercase (U+0130 8 cp → 422, 128 cp sah → 200)', async () => {
+    const email = 'rina@kota.id';
+    await x.account(email, [[I.tenant.A, I.user.Rina]], true);
+    let t = await x.ticket(email);
+    const short8 = `${'\u0130'.repeat(7)}x`;
+    const rShort = await x.change({ changeTicket: t, currentPassword: PW, newPassword: short8 });
+    expect(code(rShort)).toEqual([422, 'PASSWORD_POLICY']);
+    expect(details(rShort).reasons).toEqual(['too_short']);
+    t = details(rShort).changeTicket ?? '';
+    const valid128 = `${'\u0130'.repeat(5)}${'kopi tubruk '.repeat(10)}abc`;
+    expect(Array.from(valid128.normalize('NFC')).length).toBe(128);
+    const rMax = await x.change({ changeTicket: t, currentPassword: PW, newPassword: valid128 });
+    expect(rMax.statusCode).toBe(200);
+    expect((await x.login(email, valid128)).statusCode).toBe(200);
+  });
 });
