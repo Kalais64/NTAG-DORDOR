@@ -123,6 +123,10 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-11 | chore/ai-team-planning | d2346d3 (#78) | backend (akun utama headless) | CORE_CATALOG-003 3/3: ModifierWriter + kunci catalog.write + audit | merged |
 | 2026-12-11 | chore/ai-team-planning | bfe1fdb (#79) | backend (akun utama headless) | CORE_IAM-009 test: percepat sapuan outlet-clock.transition | merged |
 | 2026-12-11 | chore/ai-team-planning | 93169ab (#71) | backend (akun2) | CORE_POS-005 setelan pajak & SC backoffice GET/PUT + riwayat versi | merged |
+| 2026-12-11 | chore/ai-team-planning | f4d1235 (#69) | devops (Antigravity) + spv Claude | CI e2e: stabilkan & percepat pasang browser Playwright | merged |
+| 2026-12-11 | chore/ai-team-planning | 3053dc9 (#81) | backend (Antigravity) + spv Claude | Perbaikan QA-SET-01/02/03: tolak karakter kontrol/ESC-POS di teks outlet, NUL → 400, batas baris Unicode, cegah geser hari usaha dini | merged |
+| 2026-12-11 | chore/ai-team-planning | ca54b2d (#80) | qa-security (Antigravity) + spv Claude | Uji keamanan setelan outlet (SHIFT-002, IAM-009) 14 kasus + laporan docs/qa/SEC-OUTLET-SETTINGS.md | merged |
+| 2026-12-11 | chore/ai-team-planning | f6ac83a (#73) | qa-security (Antigravity) + spv Claude | Uji keamanan PIN kasir CORE_IAM-002 + laporan QA | merged |
 | 2026-12-09 | docs/gantt-sync-1209 | (PR draft) | PM | Gantt disinkronkan dengan LOG: platform done, G1-2a/G1-4/F1-IAM-1 aktif, E2 dipangkas (putusan orchestrator), W1.4 modifier aktif (Sahabat) | draft |
 | 2026-12-08 | docs/pm-followups-1208 | (PR draft) | adr, backlog | ADR-002 Ad.3 7c nama env LOGIN_LOG_HMAC_KEY; gerbang PLATFORM-009 AC4; tindak lanjut; retensi Fase 2 | draft |
 

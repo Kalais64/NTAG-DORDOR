@@ -4,9 +4,9 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-11 05:26',
+  updated: '2026-12-11 09:26',
   // Checkpoint terakhir yang SELESAI (merge ke chore) + yang sedang dikerjakan — dibaca di header Gantt.
-  lastStep: '10–11 Des: setelan shift (#72), profil outlet & struk (#74), runbook operator (#67), tests/security di CI (#68); sebelumnya izin per outlet (#64), story modifier (#62), Outlet belum siap di POS (#70), uji keamanan login backoffice (#66)',
+  lastStep: '11 Des pagi: backend modifier selesai (#75/#77/#78), setelan pajak BE (#71), uji keamanan setelan outlet + perbaikannya (#80/#81), uji keamanan PIN (#73), cache Playwright CI (#69); 10 Des: setelan shift (#72), profil outlet & struk (#74), izin per outlet (#64)',
   nextSteps: 'Bangun paralel story Ready: ganti sandi → reset sandi → staf; form pajak → metode bayar; setelan shift → profil outlet; story modifier (#62) → katalog CSV; tindak lanjut PIN (#63); uji keamanan login backoffice',
   start: '2026-12-01',
   weeks: 40,
