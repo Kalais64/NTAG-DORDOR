@@ -69,6 +69,10 @@ cli module:list --tenant-code KOPC
 cli module:list --tenant-code KOPC --outlet-code SNP
 cli module:enable --tenant-code KOPC --outlet-code SNP --module MOD_KDS --note "aktivasi atas permintaan owner"
 cli module:disable --tenant-code KOPC --outlet-code SNP --module MOD_KDS --note "nonaktif atas permintaan owner"
+
+# 4. Reset kata sandi akun (CORE_IAM-008) — hanya setelah verifikasi peminta (lihat "Reset kata sandi" di bawah)
+cli account:reset-password --tenant-code KOPC --email owner@kopic.id --note "permintaan Owner via WA 7/12, telepon balik OK"
+#    akun yang juga anggota brand lain ditolak MULTI_TENANT_ACCOUNT; ulangi dengan --multi-tenant-ack (sandi berlaku di semua brand)
 ```
 
 | Exit | Arti                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Tindakan                                                                                                                 |
@@ -83,6 +87,20 @@ cli module:disable --tenant-code KOPC --outlet-code SNP --module MOD_KDS --note 
 - **`provision:tenant`:** `tempPassword` muncul **sekali** di stdout — serahkan ke Owner lewat kanal privat; jangan `tee` ke file/log.
 - **`roles:sync` (CORE_IAM-002):** menerapkan izin baru dari registry modul ke peran sistem (`owner`, `manager`, `kasir`, `barista`, `pelayan`) lewat buku append-only `iam.role_default_grant`; izin yang pernah dicabut operator **tidak** dikembalikan. Idempoten: jalan ulang mengembalikan `added:[]` tanpa audit `iam.role_defaults_synced` (resolve kode tenant tetap teraudit `tenant.resolve`); penambahan menulis audit `iam.role_defaults_synced`.
 - **`module:enable|disable|list` (PLATFORM-010):** modul inti selalu aktif (`module:enable|disable` dengan kode modul inti ditolak `MODULE_UNAVAILABLE`, exit 1, tetap diaudit); modul Fase 2–3 (`MOD_INVENTORY`, dst.) ditolak `MODULE_UNAVAILABLE`. Aktivasi mematuhi Module Dependency Matrix (`requires` harus aktif dulu; penonaktifan ditolak bila masih ada modul aktif yang `requires`). Aktivasi pertama mengisi `config` bawaan; nonaktif/aktif ulang menjaga `config` dan data modul (BR-01-4). Sudah dalam keadaan diminta → exit 0 `changed:false` (diaudit, tanpa event). Perubahan status menulis audit `module.enable`/`module.disable` dan event `OutletModuleEnabled@1`/`OutletModuleDisabled@1` → cache `ModuleGuard` segar ≤ `OUTBOX_POLL_MS` + 1 dtk hanya di instance API yang menjalankan relay; instance lain menunggu TTL `MODULE_CACHE_TTL_MS` (60 dtk). Klien staff **belum** memuat ulang modul otomatis (FE PLATFORM-010 AC6 belum dikerjakan): operator minta staff me-reload halaman setelah perubahan. `module:list` baca saja (hanya audit `tenant.resolve`).
+- **Reset kata sandi (`account:reset-password`, CORE_IAM-008):**
+  1. **Verifikasi peminta di luar sistem:** jangan pernah reset atas pesan WA/email saja. Telepon balik ke nomor Owner yang tercatat
+     saat onboarding (bukan nomor pengirim pesan); bila tidak cocok/tidak terjangkau → tolak. Catat hasil verifikasi di `--note`.
+  2. Jalankan perintah #4. Exit 0 → stdout `{"ok":true,"tempPassword":"…"}` **sekali**; jangan `tee`/salin ke log, tiket, atau grup.
+     Exit 1: `NOT_FOUND` (email bukan anggota aktif tenant itu), `MULTI_TENANT_ACCOUNT` (lihat `otherTenantCount`; ack hanya bila
+     Owner paham sandi berlaku di semua brand), `RATE_LIMITED` (`cli.password_reset_max_per_hour`, default 10/tenant/jam).
+  3. Serahkan sandi sementara lewat **kanal terpisah** dari permintaan (mis. suara di telepon balik, bukan balasan WA yang sama).
+     Owner wajib mengganti sandi saat login berikutnya; semua sesi backoffice akun itu di tenant ini langsung dicabut, sesi di brand
+     lain mati saat refresh berikutnya. PIN tidak berubah (reset PIN lewat backoffice).
+  4. **"Owner tidak bisa login berulang"** padahal sandi benar → kemungkinan email dikunci berulang oleh penyerang. Reset juga
+     membuka kunci login. Sebelum/sesudah reset cek log `auth.login_failed` untuk email itu (email tidak dicatat polos, cari HMAC-nya):
+     `h=$(printf %s owner@kopic.id | openssl dgst -sha256 -mac HMAC -macopt hexkey:"$(printf %s "$LOGIN_LOG_HMAC_KEY" | base64 -d | xxd -p -c 256)" | awk '{print $NF}')`
+     lalu `docker compose logs api | grep auth.login_failed | grep "$h"` → lihat IP & frekuensi; IP asing berulang → blokir di
+     Cloudflare (WAF rule) dan laporkan ke qa-security.
 - **Keamanan & konkurensi:** `--tenant-code` di-resolve server (`platform.resolve_tenant_code`, teraudit `tenant.resolve`); `tenant_id` tidak pernah diketik operator. Kode tenant tak dikenal → audit sentinel UUID nol, dibaca hanya sebagai `migrator` (ADR-002 Adendum 3 A.2c). Operasi tulis memakai advisory lock per tenant (`platform-cli`), sehingga perintah paralel pada tenant sama berjalan berurutan.
 
 ## SSE lewat tunnel + HSTS di edge (PLATFORM-008)
