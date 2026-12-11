@@ -1,3 +1,5 @@
+import { PERMISSION } from '@seduhin/contracts';
+import { Link } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
 
 import { lockSession } from '../features/auth/pin-session';
@@ -105,6 +107,14 @@ export function Shell({
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {actions}
+          {user?.permissions.includes(PERMISSION.iamPinUnlock) && (
+            <Link
+              to="/pos/staff"
+              className="inline-flex min-h-11 items-center rounded-full border border-field-line bg-chip px-4 text-sm font-bold"
+            >
+              Staf
+            </Link>
+          )}
           <ThemeToggle />
           {user && (
             <Button

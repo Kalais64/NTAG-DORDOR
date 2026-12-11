@@ -1,7 +1,14 @@
 import { setupWorker } from 'msw/browser';
 
 import { backofficeHandlers } from './backoffice';
-import { disableMockUser, expireMockRefresh, expireMockSessions, handlers } from './handlers';
+import {
+  disableMockUser,
+  expireMockRefresh,
+  expireMockSessions,
+  handlers,
+  setMockPinStatus,
+  throttleMockDevice,
+} from './handlers';
 import { bumpMockTaxSettings, outletSettingsHandlers } from './outlet-settings';
 import { posHandlers } from './pos';
 import { dropMockStreams, streamHandlers } from './stream';
@@ -13,6 +20,8 @@ export interface MockControl {
   expireRefresh: typeof expireMockRefresh;
   dropStreams: typeof dropMockStreams;
   bumpTaxSettings: typeof bumpMockTaxSettings;
+  setPinStatus: typeof setMockPinStatus;
+  throttleDevice: typeof throttleMockDevice;
 }
 
 /** Server tiruan di browser (dev). Worker disajikan plugin `msw/vite` mode worker-only. */
@@ -23,6 +32,8 @@ export async function startMockWorker() {
     expireRefresh: expireMockRefresh,
     dropStreams: dropMockStreams,
     bumpTaxSettings: bumpMockTaxSettings,
+    setPinStatus: setMockPinStatus,
+    throttleDevice: throttleMockDevice,
   };
   Object.assign(window, { __seduhinMock: control });
   const all = [
