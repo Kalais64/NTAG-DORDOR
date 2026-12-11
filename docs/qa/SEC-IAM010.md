@@ -1,7 +1,8 @@
 # Uji keamanan CORE_IAM-010 (izin per outlet backoffice)
 
 **Keputusan: LULUS** (0 Blocker / 0 Major / 0 kebocoran lintas tenant; 2 **Minor** pengerasan pemindai rute statis ke `backend-engineer`, tidak diperbaiki di PR ini).
-Basis uji `a6189a1` (`chore/ai-team-planning`, mencakup PR #64 CORE_IAM-010, #68 CI security, #72 CORE_SHIFT-002, #74 CORE_IAM-009) · Postgres 16 cluster sendiri port **5476** (5432/5433 tidak disentuh), role `app` NOBYPASSRLS · API `dist/main.js` `:3076` + probe `appModule` nyata dengan kunci Ed25519 & `LOGIN_LOG_HMAC_KEY` runtime.
+Basis uji ulang PR #76 head `42d6fbb` di atas `chore/ai-team-planning` `f6ac83a` (memuat #71 CORE_POS-005, #73 CORE_IAM-002, #80, #81) · uji ulang supervisor: Postgres 16 cluster sendiri port **5446** (5432/5433 tidak disentuh), role `app` NOBYPASSRLS · API `dist/main.js` `:3446` + probe `appModule` nyata dengan kunci Ed25519 & `LOGIN_LOG_HMAC_KEY` runtime. CI run `48698123683`: 4 cek hijau.
+Basis awal `a6189a1` (riwayat; port 5476/3076, 7 file → 83/83). Kasus UUID kapital tetap lulus sesudah #73: normalisasi lowercase #73 hanya untuk `EntityIdSchema` (`userId`/pin-unlock), bukan path outlet; `resolveOutlet` memakai regex `/i` + cast `uuid`.
 
 ## Skenario & hasil (`tests/security/iam010-backoffice-permissions.security.test.mjs` — BP-01.S5, BR-01-3/6)
 | Kasus | Hasil | Temuan | Tingkat |
@@ -20,18 +21,24 @@ Basis uji `a6189a1` (`chore/ai-team-planning`, mencakup PR #64 CORE_IAM-010, #68
 | Jejak log API (`authz.denied`) & audit kebocoran rahasia | **LULUS** (1/1) | Penolakan 403 mencatat `authz.denied` (user/perm/outlet/route); 404 lintas tenant tidak mencatat `authz.denied`; 0 kebocoran token di log & `audit_log` | — |
 
 ## Temuan / Bug (pemilik: `backend-engineer`, tidak diperbaiki di PR ini)
-| ID | Tingkat | Kelas masalah & repro singkat | Hasil vs harapan | Pemilik |
-|---|---|---|---|---|
-| **QA-I010-01** | **Minor** | **Static Route Scanner Blind Spot (controller inheritance).** Buat `class BaseCtrl` dengan `@Get('leak') @AuthSchemes('backoffice') @RequiresPermission(P)` tanpa `@PermissionScope`, lalu `@Controller('sub') class SubCtrl extends BaseCtrl {}`; jalankan `collectRoutes([SubCtrl])`. | `collectRoutes` (`apps/api/src/platform/auth/route-metadata.ts:57`) hanya membaca `Object.getOwnPropertyNames(proto)` sehingga mengembalikan `[]` (0 pelanggaran), walau NestJS mendaftarkan route-nya. Runtime tetap **403 `FORBIDDEN`** (fail-closed) dan 0 controller produksi memakai pewarisan saat ini. Harapan: telusuri rantai prototipe seperti `MetadataScanner` NestJS. | backend-engineer |
-| **QA-I010-02** | **Minor** | **Static Route Scanner Gap (`@Public()` + izin & `backoffice_refresh`).** Pasang `@Public()` bersama `@AuthSchemes('backoffice') @RequiresPermission(P) @PermissionScope({scope:'tenant'})`, atau `@AuthSchemes('backoffice_refresh')` bersama `@RequiresPermission(P) @PermissionScope({scope:'tenant'})`; jalankan `routePermissionViolations`. | Keduanya lolos (`[]`): `route-metadata.ts:84-108` tidak memeriksa `PUBLIC_ROUTE` (padahal `AuthGuard:57` meloloskan `@Public()` tanpa cek izin) dan mencocokkan `s.startsWith('backoffice')` sehingga `backoffice_refresh` lolos pemindai (runtime `AuthGuard:66` tetap 403). 0 route produksi terdampak. Harapan: tolak `@Public()` yang membawa `@RequiresPermission`/`@PermissionScope`, dan tolak `backoffice_refresh` berizin di pemindai. | backend-engineer |
+| ID | Tingkat | Kelas masalah & repro singkat | Hasil vs harapan | Pemilik | Tindak lanjut |
+|---|---|---|---|---|---|
+| **QA-I010-01** | **Minor** | **Static Route Scanner Blind Spot (controller inheritance).** Buat `class BaseCtrl` dengan `@Get('leak') @AuthSchemes('backoffice') @RequiresPermission(P)` tanpa `@PermissionScope`, lalu `@Controller('sub') class SubCtrl extends BaseCtrl {}`; jalankan `collectRoutes([SubCtrl])`. | `collectRoutes` (`apps/api/src/platform/auth/route-metadata.ts:57`) hanya membaca `Object.getOwnPropertyNames(proto)` sehingga mengembalikan `[]` (0 pelanggaran), walau NestJS mendaftarkan route-nya. Runtime tetap **403 `FORBIDDEN`** (fail-closed) dan 0 controller produksi memakai pewarisan saat ini. Harapan: telusuri rantai prototipe seperti `MetadataScanner` NestJS. | backend-engineer | Sprint berjalan; test regresi pemindai ditambah saat perbaikan |
+| **QA-I010-02** | **Minor** | **Static Route Scanner Gap (`@Public()` + izin & `backoffice_refresh`).** Pasang `@Public()` bersama `@AuthSchemes('backoffice') @RequiresPermission(P) @PermissionScope({scope:'tenant'})`, atau `@AuthSchemes('backoffice_refresh')` bersama `@RequiresPermission(P) @PermissionScope({scope:'tenant'})`; jalankan `routePermissionViolations`. | Keduanya lolos (`[]`): `route-metadata.ts:84-108` tidak memeriksa `PUBLIC_ROUTE` (padahal `AuthGuard:57` meloloskan `@Public()` tanpa cek izin) dan mencocokkan `s.startsWith('backoffice')` sehingga `backoffice_refresh` lolos pemindai (runtime `AuthGuard:66` tetap 403). 0 route produksi terdampak. Harapan: tolak `@Public()` yang membawa `@RequiresPermission`/`@PermissionScope`, dan tolak `backoffice_refresh` berizin di pemindai. | backend-engineer | Sprint berjalan; test regresi pemindai ditambah saat perbaikan |
+
+**Permintaan ke PM:** buat tiket `QA-I010-01` dan `QA-I010-02` (pemilik `backend-engineer`, sprint berjalan).
 
 ## Perintah & ringkasan output
-- Cluster uji: `SEDUHIN_PG_PORT=5476 SEDUHIN_PG_DATA=$TMPDIR/seduhin-pg-5476 bash infra/local-pg/local-pg.sh up` · `pnpm turbo run build --filter=@seduhin/api` · `migrate-cli.js` · `e1-cli.js` · API `:3076`.
+- Cluster uji: `SEDUHIN_PG_PORT=<port> SEDUHIN_PG_DATA=$TMPDIR/seduhin-pg-<port> bash infra/local-pg/local-pg.sh up` · `pnpm turbo run build --filter=@seduhin/api` · `migrate-cli.js` · `e1-cli.js` · API `:<port>` (uji ulang 5446/3446; awal 5476/3076).
 - Uji keamanan CORE_IAM-010: `node --test --test-concurrency=1 tests/security/iam010-backoffice-permissions.security.test.mjs` → **13 test — 13 lulus, 0 gagal, 0 skip** (env kosong: **1 lulus, 12 skip dinamis**).
-- Suite penuh CI: `API_PORT=3076 bash infra/ci/run-security-tests.sh` (7 file di `tests/security/`) → **83 test — 83 lulus, 0 gagal, 0 skip**.
-- Vitest (unit & integrasi Postgres 5476): `route-metadata.test.ts` + `permission-registry.test.ts` (**8/8 lulus**) · `bo-permission.int.test.ts` + `outlet-profile.int.test.ts` + `shift-settings.int.test.ts` (**25/25 lulus**).
-- Gerbang kualitas: `pnpm format:check`, `pnpm depcruise`, `eslint` file test baru, `pnpm turbo run lint typecheck test --filter='...[HEAD]'` — semua hijau; cluster Postgres 5476 dimatikan dan dihapus setelah selesai.
+- Suite penuh CI (uji ulang `42d6fbb`/`f6ac83a`, supervisor): `API_PORT=3446 bash infra/ci/run-security-tests.sh` (9 file di `tests/security/`) → **109 test — 109 lulus, 0 gagal, 0 skip**; file IAM-010 diulang di DB sama → **13/13 lulus**. Riwayat `a6189a1`: 7 file → 83/83.
+- Vitest (unit & integrasi Postgres 5476, basis awal): `route-metadata.test.ts` + `permission-registry.test.ts` (**8/8 lulus**) · `bo-permission.int.test.ts` + `outlet-profile.int.test.ts` + `shift-settings.int.test.ts` (**25/25 lulus**).
+- Gerbang kualitas: `pnpm format:check`, `pnpm depcruise`, `eslint` file test baru, `pnpm turbo run lint typecheck test --filter='...[HEAD]'` — semua hijau; cluster Postgres dimatikan dan dihapus setelah selesai.
 
 ## Risiko belum teruji
+- Route produksi `{scope:'outlet'}` tax-settings (`CORE_POS-005`, #71 merge; `apps/api/src/modules/core-pos/api/tax-settings.controller.ts:37,48`) ikut dipindai pemindai rute statis (lolos), tetapi **belum ada uji IDOR live** (lintas tenant, izin `posSettingsManage`); sama dengan celah cakupan di `docs/qa/SEC-OUTLET-SETTINGS.md:38` (pemilik `qa-security-engineer`).
 - Route backoffice produksi bercakupan `{scope:'tenant'}` (mis. `CORE_CATALOG-002`) dan `{scope:'any_outlet'}` (mis. `CORE_IAM-007`) belum tersedia di `chore/ai-team-planning`; cakupan tersebut diuji lewat probe `appModule` nyata pada Postgres role `app` + RLS, bukan endpoint domain akhir.
 - Tampilan sembunyi tombol & pesan 403 pada shell backoffice (AC6 FE) di perangkat fisik iPad Safari & tablet Android.
+
+## Tindak lanjut QA (tanpa ubah test sekarang)
+- `totalAudits()` (`iam010-backoffice-permissions.security.test.mjs:140`, dipakai :428/:470) menghitung seluruh `platform.audit_log`; persempit ke outlet/aktor probe agar tahan terhadap handler outbox masa depan yang menulis audit secara asinkron.
