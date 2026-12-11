@@ -112,12 +112,14 @@ function isIdentity(pw: string, identity: readonly string[]): boolean {
 
 /** Kebijakan kata sandi CORE_IAM-006 (fungsi murni, FE & BE). `reasons` terurut tetap; kosong = lolos. */
 export function checkPassword(pw: string, opts: PasswordCheckOptions): PasswordCheckResult {
+  // Panjang dihitung dari bentuk NFC sebelum `.toLowerCase()` (QA-I006-01: `U+0130` mengembang saat lowercase).
+  const len = passwordLength(pw);
   const lower = fold(pw);
-  const cp = Array.from(lower);
   const reasons: PasswordRejectReason[] = [];
-  if (cp.length < opts.minLength) reasons.push('too_short');
-  if (cp.length > PASSWORD_MAX_LENGTH) reasons.push('too_long');
-  if (opts.common.has(lower) || isRepetition(cp) || isWalk(lower)) reasons.push('common');
+  if (len < opts.minLength) reasons.push('too_short');
+  if (len > PASSWORD_MAX_LENGTH) reasons.push('too_long');
+  if (opts.common.has(lower) || isRepetition(Array.from(lower)) || isWalk(lower))
+    reasons.push('common');
   if (isIdentity(pw, opts.identity)) reasons.push('contains_identity');
   if (opts.current !== undefined && fold(opts.current) === lower) reasons.push('same_as_current');
   return { ok: reasons.length === 0, reasons };
