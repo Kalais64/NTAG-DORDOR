@@ -1,6 +1,6 @@
 # Uji keamanan CORE_IAM-006 (ganti kata sandi wajib & sukarela, kebijakan sandi)
 
-**Keputusan: GAGAL** (0 Blocker / 0 kebocoran lintas tenant / 0 kebocoran rahasia; **1 Major** `QA-I006-01` dengan test gagal otomatis, **2 Minor** `QA-I006-02` & `QA-I006-03` ke `backend-engineer` / `business-analyst`, tidak diperbaiki di PR ini).
+**Keputusan awal: GAGAL → akhir: LULUS bersyarat (lihat "Status pasca-perbaikan")** (0 Blocker / 0 kebocoran lintas tenant / 0 kebocoran rahasia; **1 Major** `QA-I006-01` dengan test gagal otomatis, **2 Minor** `QA-I006-02` & `QA-I006-03` ke `backend-engineer` / `business-analyst`, tidak diperbaiki di PR ini).
 Basis `55121cd` (`chore/ai-team-planning`, memuat PR #82 + #83) · Postgres 16 cluster sendiri port **5479** (`$TMPDIR/seduhin-pg-5479`, 5432/5433 tidak disentuh), role `app` NOBYPASSRLS · API `dist/main.js` `:3079` + probe `appModule` nyata dengan kunci Ed25519 & `LOGIN_LOG_HMAC_KEY` runtime.
 
 ## Skenario & hasil (`tests/security/iam006-password-change.security.test.mjs` — BP-01.S1/S5, BR-01-9)
