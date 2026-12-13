@@ -79,14 +79,20 @@ export function collectRoutes(controllers: readonly Ctor[]): RouteInfo[] {
  * Pemindai fail-closed CORE_IAM-010 (ADR-002 Adendum 3 Am. 1 butir 4): daftar pelanggaran (kosong = lolos).
  * Route backoffice ber-`@RequiresPermission` wajib ber-`@PermissionScope` sah; `@PermissionScope` wajib berpasangan
  * dengan `@RequiresPermission` dan hanya di route backoffice; `outletParam` wajib ada di path; `@RequiresModule` di
- * route backoffice wajib cakupan `outlet` (modul dievaluasi atas outlet path).
+ * route backoffice wajib cakupan `outlet` (modul dievaluasi atas outlet path); skema `anonymous` tidak boleh
+ * ber-`@RequiresPermission`/`@PermissionScope`/`@RequiresModule` (QA-I006-03).
  */
 export function routePermissionViolations(routes: readonly RouteInfo[]): string[] {
   const v: string[] = [];
   for (const r of routes) {
     const at = `${r.name} (${r.path})`;
     const backoffice = r.schemes.some((s) => s.startsWith('backoffice'));
+    const anonymous = r.schemes.includes('anonymous');
     const hasScope = r.scope !== undefined;
+    if (anonymous && (r.permissions.length > 0 || hasScope || r.module !== undefined))
+      v.push(
+        `${at}: skema anonymous tidak boleh ber-@RequiresPermission/@PermissionScope/@RequiresModule`,
+      );
     if (hasScope && r.permissions.length === 0)
       v.push(`${at}: @PermissionScope tanpa @RequiresPermission`);
     if (hasScope && !isPermissionScope(r.scope)) v.push(`${at}: @PermissionScope tidak sah`);
@@ -106,4 +112,22 @@ export function routePermissionViolations(routes: readonly RouteInfo[]): string[
     }
   }
   return v;
+}
+
+/** Allowlist statis route berskema `anonymous` (QA-I006-03): hanya route dengan bukti bertanda tangan di body. */
+export const ANONYMOUS_ROUTE_ALLOWLIST: readonly string[] = [
+  'PasswordChangeController#post (/auth/password/change)',
+];
+
+/** Pagar allowlist statis skema `anonymous`: setiap route `anonymous` di luar allowlist → pelanggaran. */
+export function anonymousRouteViolations(
+  routes: readonly RouteInfo[],
+  allowlist: readonly string[] = ANONYMOUS_ROUTE_ALLOWLIST,
+): string[] {
+  const allowed = new Set(allowlist);
+  return routes
+    .filter((r) => r.schemes.includes('anonymous'))
+    .map((r) => `${r.name} (${r.path})`)
+    .filter((at) => !allowed.has(at))
+    .map((at) => `${at}: skema anonymous di luar allowlist`);
 }
