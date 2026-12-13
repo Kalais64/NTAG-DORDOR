@@ -12,6 +12,8 @@ export const PERMISSION = {
   iamOutletSettingsView: 'iam.outlet.settings.view',
   /** Ubah profil outlet & teks struk (CORE_IAM-009), bawaan Owner. */
   iamOutletManage: 'iam.outlet.manage',
+  /** Kelola staf, peran bawaan, outlet, PIN (CORE_IAM-007), bawaan Owner & Manager. */
+  iamStaffManage: 'iam.staff.manage',
   // core-shift
   shiftOpen: 'shift.open',
   shiftSettingsManage: 'shift.settings.manage',

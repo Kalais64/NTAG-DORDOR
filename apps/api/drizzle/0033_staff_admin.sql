@@ -1,0 +1,2 @@
+ALTER TABLE "iam"."user" ADD COLUMN "pin_reset_required" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "user_active_name_uq" ON "iam"."user" USING btree ("tenant_id",lower("display_name")) WHERE "iam"."user"."status" = 'active';

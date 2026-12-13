@@ -10,6 +10,7 @@ import {
   text,
   time,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -77,11 +78,17 @@ export const user = iamSchema.table(
     // CORE_IAM-002: gagal beruntun (tidak direset kunci sementara) → blokir sampai dibuka `iam.pin.unlock`.
     pinConsecutiveFailures: integer('pin_consecutive_failures').notNull().default(0),
     pinBlockedAt: at('pin_blocked_at'),
+    // ADR-003 #11: perangkat "dicuri" → wajib reset PIN; kembali false hanya lewat reset PIN (CORE_IAM-007).
+    pinResetRequired: boolean('pin_reset_required').notNull().default(false),
     status: userStatus('status').notNull().default('active'),
     ...timestamps(),
   },
   (t) => [
     unique('user_tenant_id_uq').on(t.tenantId, t.id),
+    // CORE_IAM-007: nama tampilan unik tanpa beda huruf besar/kecil di antara staf aktif (daftar nama di POS).
+    uniqueIndex('user_active_name_uq')
+      .on(t.tenantId, sql`lower(${t.displayName})`)
+      .where(sql`${t.status} = 'active'`),
     check(
       'user_pin_failures_ck',
       sql`${t.pinFailedCount} >= 0 and ${t.pinConsecutiveFailures} >= 0`,
