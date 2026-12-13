@@ -157,6 +157,30 @@ export const AUDIT_ACTIONS = {
     requiresAfter: true,
     writer: 'app',
   },
+  /** CORE_IAM-007: ubah staf; `before`/`after` = field yang berubah saja (nama, peran, outlet, status). */
+  'iam.staff.update': {
+    entityType: 'iam.user',
+    requiresReason: false,
+    requiresBefore: true,
+    requiresAfter: true,
+    writer: 'app',
+  },
+  /** CORE_IAM-007: atur/reset PIN staf; `before`/`after` = status PIN + jumlah sesi `pos_pin` dicabut (tanpa PIN/hash). */
+  'iam.pin.reset': {
+    entityType: 'iam.user',
+    requiresReason: false,
+    requiresBefore: true,
+    requiresAfter: true,
+    writer: 'app',
+  },
+  /** CORE_IAM-007/G1-8 (BR-01-2): evaluator `activateOutletIfReady` membuat outlet `setup → active`; `after.trigger`. */
+  'outlet.activate': {
+    entityType: 'iam.outlet',
+    requiresReason: false,
+    requiresBefore: true,
+    requiresAfter: true,
+    writer: 'app',
+  },
   /** CORE_SHIFT-002: Owner mengubah setelan shift & kas outlet; `before`/`after` = setelan lengkap (Rupiah angka). */
   'shift.settings.update': {
     entityType: 'shift.outlet_shift_settings',
