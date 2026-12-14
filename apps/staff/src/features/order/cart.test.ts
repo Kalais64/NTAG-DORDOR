@@ -11,6 +11,7 @@ import {
   isLocked,
   previewTotals,
   resolveKey,
+  syncCartLines,
   type Cart,
 } from './cart';
 
@@ -97,5 +98,29 @@ describe('kunci idempotensi [CORE_POS-003 AC3]', () => {
     expect(resolveKey({ ...rejected, lines: rejected.lines.slice(0, 1) }, uuidv7).key).not.toBe(
       key,
     );
+  });
+});
+
+describe('syncCartLines [QA-SIT01-01]', () => {
+  it('menyegarkan harga/nama varian dari katalog terbaru dan mempertahankan baris yang tak ada di katalog', () => {
+    const cart = cartWith('A_KMG', 1, 1);
+    const updated = catalogOf('A_KMG');
+    const firstProduct = updated.products[0];
+    if (!firstProduct) throw new Error('fixture kosong');
+    const [m] = firstProduct.variants;
+    if (!m) throw new Error('varian kosong');
+    const nextCatalog = {
+      ...updated,
+      products: [
+        {
+          ...firstProduct,
+          name: 'Aren Latte Baru',
+          variants: [{ ...m, price: 40000n }],
+        },
+      ],
+    };
+    const synced = syncCartLines(cart.lines, nextCatalog);
+    expect(synced[0]).toMatchObject({ productName: 'Aren Latte Baru', unitPrice: 40000n, qty: 1 });
+    expect(synced[1]).toEqual(cart.lines[1]);
   });
 });

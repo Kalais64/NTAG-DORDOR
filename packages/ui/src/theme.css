@@ -104,15 +104,34 @@
 }
 
 @layer base {
+  html {
+    min-height: 100%;
+    background-color: var(--sd-body);
+  }
+
   body {
     min-height: 100dvh;
-    background:
-      var(--sd-backdrop) fixed,
-      var(--sd-body);
     color: var(--sd-ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  /*
+   * Latar gradien tetap di viewport lewat ::before (mengikuti .pos-bg prototipe):
+   * - Shorthand `var(--sd-backdrop) fixed` hanya memberi `fixed` ke lapisan terakhir dari daftar gradien.
+   * - Aman di iOS/iPadOS Safari (WebKit) di mana `background-attachment: fixed` pada body bisa berhenti di tengah
+   *   saat halaman panjang digulir. `html` memegang `--sd-body` (kanvas + overscroll); `body` transparan.
+   */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-color: var(--sd-body);
+    background-image: var(--sd-backdrop);
+    background-repeat: no-repeat;
   }
 
   :focus-visible {

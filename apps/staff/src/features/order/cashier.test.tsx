@@ -7,6 +7,7 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { mockServer } from '../../../mocks/node';
+import { setMockTaxSettings, setMockVariantPrice } from '../../../mocks/pos';
 import { loginAs, renderApp } from '../../../test/harness';
 import { api, bearerAuth } from '../../lib/api';
 import { uuidv7 } from '../../lib/uuidv7';
@@ -126,5 +127,33 @@ describe('layar kasir [CORE_POS-003 AC1-AC2]', () => {
       'Outlet belum siap dipakai. Hubungi pemilik untuk menyelesaikan pengaturan outlet.',
     );
     expect(screen.queryByText(/Periksa koneksi/)).toBeNull();
+  });
+
+  it('QA-SIT01-01: SSE TaxSettingsChanged dan CatalogChanged menyegarkan katalog & total di layar', async () => {
+    await loginAs('A_KMG_K1', E1_IDS.user.Joko, '333333');
+    await api('/shifts/open', {
+      method: 'POST',
+      auth: bearerAuth(),
+      body: { id: uuidv7() },
+      schema: ShiftSchema,
+    });
+    const user = userEvent.setup();
+    renderApp('/pos');
+
+    await user.click(await screen.findByRole('button', { name: /Tambah Aren Palm Latte Medium/ }));
+    await user.click(screen.getByRole('button', { name: /Tambah Aren Palm Latte Large/ }));
+    expect(screen.getByRole('button', { name: 'Bayar Rp77.000' })).toBeTruthy();
+
+    setMockTaxSettings(E1_IDS.outlet.A_KMG, { scBp: 500 });
+    await screen.findByRole('button', { name: 'Bayar Rp80.850' });
+    const total = screen.getByLabelText('Total');
+    expect(amountOf(total, 'Service charge 5%')).toBe('Rp3.500');
+    expect(amountOf(total, 'PB1 10%')).toBe('Rp7.350');
+
+    setMockVariantPrice(E1_IDS.outlet.A_KMG, E1_IDS.catalogA.medium, 40000);
+    await screen.findByRole('button', { name: 'Bayar Rp90.090' });
+    expect(
+      screen.getByRole('button', { name: /Tambah Aren Palm Latte Medium Rp40\.000/ }),
+    ).toBeTruthy();
   });
 });

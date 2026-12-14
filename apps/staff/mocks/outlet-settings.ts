@@ -16,6 +16,7 @@ import { http, HttpResponse } from 'msw';
 
 import { boCaller } from './backoffice';
 import { fail, onReset } from './handlers';
+import { setMockTaxSettings } from './pos';
 
 /** Brand pemilik outlet (`A_SNP` → `A`). */
 const OUTLET_TENANT = new Map<string, string>(
@@ -88,6 +89,7 @@ export const outletSettingsHandlers = [
       if (sameSettings(body.data.settings, cur.settings)) return HttpResponse.json(cur);
       const next = { settings: body.data.settings, version: cur.version + 1 };
       taxState.set(params.outletId, next);
+      setMockTaxSettings(params.outletId, body.data.settings);
       return HttpResponse.json(next);
     },
   ),

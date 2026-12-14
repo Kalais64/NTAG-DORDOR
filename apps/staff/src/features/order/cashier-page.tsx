@@ -18,6 +18,7 @@ import {
   changeQty,
   isLocked,
   previewTotals,
+  syncCartLines,
   type Cart,
   type CartLine,
 } from './cart';
@@ -212,8 +213,9 @@ function Register({
     },
   });
   const tax = catalog.taxSettings;
-  const totals = previewTotals(cart.lines, tax);
   const locked = isLocked(cart);
+  const lines = locked ? cart.lines : syncCartLines(cart.lines, catalog);
+  const totals = previewTotals(lines, tax);
   const short = useMediaQuery(SHORT_SCREEN);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const detailsId = useId();
@@ -306,7 +308,7 @@ function Register({
             Ketuk menu untuk menambah item.
           </li>
         )}
-        {cart.lines.map((l) => (
+        {lines.map((l) => (
           <li
             key={l.variantId}
             ref={(el) => {

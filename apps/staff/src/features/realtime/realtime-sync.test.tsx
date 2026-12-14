@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { session, type Session } from '../../lib/session';
 import type { OutletStreamOptions } from '../../lib/stream/outlet-stream';
+import { CATALOG_KEY } from '../order/use-catalog';
 import { SHIFT_KEY } from '../shift/use-current-shift';
 import { REALTIME_DOWN_AFTER_MS, useRealtimeDown, useRealtimeSync } from './realtime-sync';
 
@@ -65,6 +66,17 @@ describe('useRealtimeSync [PLATFORM-008]', () => {
     expect(invalidate).toHaveBeenCalledTimes(1);
     o?.onReset();
     expect(invalidate).toHaveBeenLastCalledWith();
+  });
+
+  it('TaxSettingsChanged dan CatalogChanged → invalidasi CATALOG_KEY (QA-SIT01-01)', () => {
+    login();
+    const invalidate = mount();
+    const o = opened[0]?.o;
+    o?.onEvent(msg('TaxSettingsChanged'));
+    expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: CATALOG_KEY });
+    o?.onEvent(msg('CatalogChanged'));
+    expect(invalidate).toHaveBeenCalledTimes(2);
+    expect(invalidate).toHaveBeenLastCalledWith({ queryKey: CATALOG_KEY });
   });
 
   it('tanpa sesi tidak ada stream; sesi berakhir/berganti → stream lama dihentikan, sesi baru stream baru', () => {

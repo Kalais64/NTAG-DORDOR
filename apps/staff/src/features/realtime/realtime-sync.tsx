@@ -1,15 +1,19 @@
+import { CATALOG_CHANGED, SHIFT_OPENED, TAX_SETTINGS_CHANGED } from '@seduhin/contracts';
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useEffect, useSyncExternalStore } from 'react';
 
 import { session, useSession } from '../../lib/session';
 import { openOutletStream } from '../../lib/stream/outlet-stream';
 import { useDevice } from '../auth/use-device';
+import { CATALOG_KEY } from '../order/use-catalog';
 import { SHIFT_KEY } from '../shift/use-current-shift';
 
 // Event tipis → query yang dibatalkan (data diambil ulang lewat REST, izin tetap berlaku); tipe lain diabaikan.
-// KDS/riwayat order menambah kuncinya di sini saat halamannya ada.
+// KDS/riwayat order/modul outlet menambah kuncinya di sini saat query-nya ada.
 export const INVALIDATE_ON: Readonly<Partial<Record<string, readonly QueryKey[]>>> = {
-  ShiftOpened: [SHIFT_KEY],
+  [SHIFT_OPENED.type]: [SHIFT_KEY],
+  [TAX_SETTINGS_CHANGED.type]: [CATALOG_KEY],
+  [CATALOG_CHANGED.type]: [CATALOG_KEY],
 };
 
 /** Indikator "Realtime terputus" baru tampil setelah stream tidak terbuka selama ini (PLATFORM-008). */
