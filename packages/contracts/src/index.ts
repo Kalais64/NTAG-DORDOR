@@ -12,5 +12,6 @@ export * from './modules/index.js';
 export * from './modules/cli.js';
 export * from './platform/index.js';
 export * from './pos/index.js';
+export * from './print/index.js';
 export * from './shift/index.js';
 // Fixture E1 (mock MSW, test): subpath `@seduhin/contracts/fixtures/e1`, tidak ikut ekspor utama.
