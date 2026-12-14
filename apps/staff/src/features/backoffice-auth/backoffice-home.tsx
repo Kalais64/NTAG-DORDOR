@@ -1,7 +1,7 @@
 import { BackofficeMeResponseSchema, PERMISSION } from '@seduhin/contracts';
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate } from '@tanstack/react-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Button } from '../../components/button';
 import { Shell } from '../../components/shell';
@@ -64,7 +64,67 @@ export function RequireBackoffice({ children }: { children: ReactNode }) {
   return check.state === 'none' ? <Navigate to="/backoffice/login" /> : null;
 }
 
-/** Shell backoffice (AC5): nama brand, pemilih outlet, Keluar; halaman awal kosong "Dasbor hari ini". */
+/** Menu akun backoffice (CORE_IAM-006): tampilkan identitas akun + tautan ganti kata sandi. */
+function AccountMenu({ name, email }: { name?: string; email?: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative">
+      <Button
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Menu akun"
+        onClick={() => {
+          setOpen((v) => !v);
+        }}
+      >
+        {name ? `Akun · ${name}` : 'Akun'}
+      </Button>
+      {open && (
+        <div
+          role="menu"
+          aria-label="Menu akun"
+          className="glass-panel absolute right-0 z-20 mt-2 flex min-w-56 flex-col gap-2 rounded-2xl p-3"
+        >
+          {email && (
+            <div className="border-b border-field-line pb-2 text-xs">
+              <p className="font-bold text-ink">{name}</p>
+              <p className="break-all text-ink-dim">{email}</p>
+            </div>
+          )}
+          <Link
+            role="menuitem"
+            to="/backoffice/account/password"
+            onClick={() => {
+              setOpen(false);
+            }}
+            className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-bold text-ink hover:bg-field"
+          >
+            Ganti kata sandi
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Shell backoffice (AC5): nama brand, pemilih outlet, menu akun, Keluar; halaman awal kosong "Dasbor hari ini". */
 export function BackofficeHome() {
   const queryClient = useQueryClient();
   const me = useQuery(boMeQuery);
@@ -103,6 +163,7 @@ export function BackofficeHome() {
           Setelan outlet
         </Link>
       )}
+      <AccountMenu name={me.data?.user.displayName} email={me.data?.account.email} />
       <Button onClick={logout}>Keluar</Button>
     </>
   );

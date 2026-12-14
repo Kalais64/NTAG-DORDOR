@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from 'react';
 
 import { LoginPage } from './features/auth/login-page';
 import { StaffPinPage } from './features/auth/staff-pin-page';
+import { AccountPasswordPage } from './features/backoffice-auth/account-password-page';
 import { BackofficeHome, RequireBackoffice } from './features/backoffice-auth/backoffice-home';
 import { BackofficeLoginPage } from './features/backoffice-auth/login-page';
 import { CashierPage } from './features/order/cashier-page';
@@ -92,6 +93,16 @@ const routes = [
     component: () => (
       <RequireBackoffice>
         <BackofficeHome />
+      </RequireBackoffice>
+    ),
+  }),
+  // CORE_IAM-006: ganti kata sandi sukarela dari menu akun backoffice.
+  createRoute({
+    getParentRoute: () => root,
+    path: '/backoffice/account/password',
+    component: () => (
+      <RequireBackoffice>
+        <AccountPasswordPage />
       </RequireBackoffice>
     ),
   }),
