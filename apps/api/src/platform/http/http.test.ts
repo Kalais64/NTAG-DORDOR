@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { ApiException } from './api-exception.js';
-import { createApp } from './create-app.js';
+import { CORS_ALLOWED_METHODS, createApp } from './create-app.js';
 import { toApiError } from './error.filter.js';
 import { HealthController } from './health.controller.js';
 import { SECURITY_HEADERS } from './security-headers.js';
@@ -155,6 +155,35 @@ describe('bootstrap HTTP', () => {
       headers: { origin: 'https://evil.example' },
     });
     expect(evil.headers['access-control-allow-origin']).toBeUndefined();
+
+    for (const reqMethod of ['PUT', 'PATCH', 'DELETE'] as const) {
+      const okPre = await call({
+        method: 'OPTIONS',
+        url: '/api/t/echo',
+        headers: {
+          origin: 'http://localhost:5173',
+          'access-control-request-method': reqMethod,
+          'access-control-request-headers': 'authorization,content-type',
+        },
+      });
+      expect(okPre.statusCode).toBe(204);
+      expect(okPre.headers['access-control-allow-origin']).toBe('http://localhost:5173');
+      const allowed = String(okPre.headers['access-control-allow-methods'])
+        .split(',')
+        .map((m) => m.trim());
+      expect(allowed).toEqual(expect.arrayContaining([...CORS_ALLOWED_METHODS]));
+      expect(allowed).toContain(reqMethod);
+
+      const evilPre = await call({
+        method: 'OPTIONS',
+        url: '/api/t/echo',
+        headers: {
+          origin: 'https://evil.example',
+          'access-control-request-method': reqMethod,
+        },
+      });
+      expect(evilPre.headers['access-control-allow-origin']).toBeUndefined();
+    }
   });
 });
 
