@@ -1,6 +1,6 @@
 # Uji keamanan CORE_POS-006 (setelan metode bayar outlet GET/PATCH)
 
-**Keputusan: GAGAL** — 0 Blocker / 0 kebocoran lintas tenant / 0 kebocoran kredensial; **1 Major** (`QA-POS006-01`, dengan test otomatis gagal di suite) ke `backend-engineer`, tidak diperbaiki di PR ini.
+**Keputusan awal: GAGAL → kini LULUS** (lihat "Status pasca-perbaikan"). Saat uji awal: 0 Blocker / 0 kebocoran lintas tenant / 0 kebocoran kredensial; **1 Major** (`QA-POS006-01`, dengan test otomatis gagal di suite) ke `backend-engineer`, tidak diperbaiki di PR ini.
 Basis: `386143c` (`chore/ai-team-planning`, memuat PR #91 `2010bec`) · Lingkungan: Postgres 16 cluster sendiri port **5473** (`$TMPDIR/seduhin-pg-5473`, 5432/5433 tidak disentuh), role `app` NOBYPASSRLS · API `dist/main.js` `:3073` dengan kunci Ed25519 & `LOGIN_LOG_HMAC_KEY` runtime.
 
 ## Skenario & hasil (`tests/security/pos006-payment-methods.security.test.mjs` — BP-01.S3/S7, BR-01-8, BR-04-7)
@@ -38,3 +38,17 @@ Basis: `386143c` (`chore/ai-team-planning`, memuat PR #91 `2010bec`) · Lingkung
 - **Usulan (butuh putusan supervisor):** (1) Ekstrak `singleLineText` ke helper bersama di `packages/contracts/src/common/` agar seluruh field teks satu baris (`outlet.ts`, `payment-method.ts`, dsb.) konsisten bebas regresi NUL/ESC-POS; (2) Tambah CHECK constraint DB `kind <> 'cash' or (is_active and not requires_reference)` pada `pos.outlet_payment_method` sebagai pertahanan berlapis.
 - **Permintaan:** ke `backend-engineer` perbaiki `QA-POS006-01` (wajib sebelum Done CORE_POS-006); ke `project-manager` catat tiket `QA-POS006-01`.
 - **Belum teruji / di luar scope:** endpoint `GET /pos/snapshot` (belum ada di codebase); aktivasi `qris_dynamic` dengan kredensial BYO-keys Midtrans (`payment_credential`, pasca-pilot); cetak label berisi `<`/`&` di AirPrint HTML & printer ESC/POS G1-10; UI bagian "Metode bayar" di tablet Android/iPad nyata.
+
+## Status pasca-perbaikan (14 Des 2026, orchestrator)
+| ID | Status | Bukti |
+|---|---|---|
+| QA-POS006-01 | **Tertutup** — PR #96 (`8a5e433`): `PaymentMethodLabelSchema` = `singleLineText(30)` dari helper bersama `packages/contracts/src/common/text.ts` | Rebase di atas `8a5e433`: `[QA-POS006-01]` ✔; seluruh suite keamanan 132/132, 0 skip (Postgres 5475, API `:3075`) |
+| Usulan 1 (helper bersama) | **Diterima** — dikerjakan di PR #96 | `iam/outlet.ts` mengekspor ulang helper yang sama, tanpa duplikat |
+| Usulan 2 (CHECK `cash` aktif & tanpa referensi) | **Ditunda** (supervisor) — satu-satunya jalur ubah sudah dijaga `FOR UPDATE` + 422; default kolom dan fixture lama melanggar CHECK | Pemicu: migrasi berikutnya pada `pos.outlet_payment_method`, atau jalur tulis kedua ke `kind`/`is_active`/`requires_reference` |
+| Usulan PR #96 (CHECK anti-kontrol di DB) | **Ditolak** (supervisor) — semua jalur tulis lewat Zod/konstanta, Postgres menolak NUL, dan tiga kolom itu tidak menutup teks cetak lain | Gantinya: sapuan Zod (baris berikut) + encoder cetak G1-10 membuang C0/DEL/C1 |
+
+**Tindak lanjut di luar story ini (dari pembacaan kode, belum diuji lewat HTTP):** `label` order (`packages/contracts/src/pos/orders.ts`) dan
+`reason` buka PIN (`packages/contracts/src/iam/index.ts`) belum memakai filter karakter kontrol; kemungkinan kelas masalah yang sama.
+Pemilik: backend-engineer (perbaikan), qa-security-engineer (konfirmasi).
+
+Keputusan setelah perbaikan: **LULUS** — 0 temuan terbuka untuk CORE_POS-006.
