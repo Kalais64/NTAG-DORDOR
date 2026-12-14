@@ -141,6 +141,11 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-14 | chore/ai-team-planning | 490f7bf (#89) | backend (akun2) + spv | Fix QA-I006-01 (panjang sandi = code point NFC sebelum lowercase) & QA-I006-03 (pemindai `anonymous`) [CORE_IAM-006] | merged |
 | 2026-12-14 | chore/ai-team-planning | 972bcfa (#87) | qa (Gemini) + spv | Uji keamanan CORE_IAM-006: LULUS bersyarat; Usulan QA-I006-02 diterima spv (mode wajib verifikasi sandi lama di server) → PR BE menyusul | merged |
 | 2026-12-14 | chore/ai-team-planning | cd1e629 (#92) | backend (akun2) + spv | Kelola staf 1/2: kontrak, daftar & tambah staf [CORE_IAM-007] | merged |
+| 2026-12-14 | chore/ai-team-planning | 24171ab (#93) | backend (akun2) + spv | Kelola staf 2/2: ubah, atur PIN, nonaktif, aktivasi outlet [CORE_IAM-007] | merged |
+| 2026-12-14 | chore/ai-team-planning | 8a5e433 (#96) | backend (Gemini) + spv | Fix QA-POS006-01: label metode bayar tolak NUL/karakter kontrol (pakai ulang singleLineText #81); Usulan CHECK DB ditolak spv → sanitasi di encoder cetak G1-10 | merged |
+| 2026-12-14 | chore/ai-team-planning | 264a26c (#94) | backend (akun2) + spv | Fix QA-I006-02: mode wajib verifikasi sandi lama di server; migrasi 0034 (rebase atas #92); amandemen ADR-002 disahkan | merged |
+| 2026-12-14 | chore/ai-team-planning | c12b84f (#95) | qa (Gemini) + spv | Uji keamanan CORE_POS-006: GAGAL → LULUS setelah #96 (132/132); CHECK `cash` selalu aktif ditunda | merged |
+| 2026-12-14 | — | — | orchestrator | Login akun2 kedaluwarsa 13:28 → pemilik login ulang 14:20; run1.sh menunggu /usage terbaca | run |
 | 2026-12-09 | docs/gantt-sync-1209 | (PR draft) | PM | Gantt disinkronkan dengan LOG: platform done, G1-2a/G1-4/F1-IAM-1 aktif, E2 dipangkas (putusan orchestrator), W1.4 modifier aktif (Sahabat) | draft |
 | 2026-12-08 | docs/pm-followups-1208 | (PR draft) | adr, backlog | ADR-002 Ad.3 7c nama env LOGIN_LOG_HMAC_KEY; gerbang PLATFORM-009 AC4; tindak lanjut; retensi Fase 2 | draft |
 
