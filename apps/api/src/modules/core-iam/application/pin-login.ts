@@ -114,11 +114,12 @@ export class PinLogin {
     return this.db.withTenant(ctx, async (tx): Promise<PinLoginResult> => {
       const reachedLock = sql`${user.pinFailedCount} + 1 >= ${max}`;
       const reachedBlock = sql`${user.pinConsecutiveFailures} + 1 >= ${blockMax}`;
+      // Sukses hanya bila staf masih aktif dengan hash yang baru diverifikasi (reset PIN / nonaktif paralel → 0 baris).
       const [row] = ok
         ? await tx
             .update(user)
             .set({ pinFailedCount: 0, pinConsecutiveFailures: 0, updatedAt: sql`now()` })
-            .where(where)
+            .where(and(where, eq(user.status, 'active'), eq(user.pinHash, u.pinHash ?? '')))
             .returning(returning)
         : await tx
             .update(user)
@@ -134,11 +135,18 @@ export class PinLogin {
       if (!ok) await this.countDeviceFailure(tx, outletId, deviceId, limits, now);
 
       if (!row) {
-        // Dikunci/diblokir percobaan paralel di antara baca dan update.
+        // Dikunci/diblokir percobaan paralel, atau (sukses) PIN direset / staf dinonaktifkan, di antara baca dan update.
         const [cur] = await tx
-          .select({ lockedUntil: user.pinLockedUntil, blockedAt: user.pinBlockedAt })
+          .select({
+            lockedUntil: user.pinLockedUntil,
+            blockedAt: user.pinBlockedAt,
+            status: user.status,
+            pinHash: user.pinHash,
+          })
           .from(user)
           .where(eq(user.id, userId));
+        if (ok && (cur?.status !== 'active' || cur.pinHash !== u.pinHash))
+          return { kind: 'invalid', attemptsLeft: max };
         if (cur?.blockedAt) return { kind: 'blocked' };
         return { kind: 'locked', lockedUntil: cur?.lockedUntil ?? lockUntil };
       }

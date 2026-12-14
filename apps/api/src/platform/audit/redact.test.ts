@@ -127,10 +127,13 @@ describe('katalog action', () => {
       'catalog.modifier_option.update', // CORE_CATALOG-003
       'catalog.product_modifier_group.update', // CORE_CATALOG-003
       'iam.outlet.update', // CORE_IAM-009
+      'iam.pin.reset', // CORE_IAM-007
       'iam.role_defaults_synced', // CORE_IAM-002 roles:sync
       'iam.staff.create', // CORE_IAM-007
+      'iam.staff.update', // CORE_IAM-007
       'module.disable', // PLATFORM-010 module:disable
       'module.enable', // PLATFORM-010 module:enable
+      'outlet.activate', // CORE_IAM-007 / G1-8
       'outlet.create',
       'pos.payment_method.update', // CORE_POS-006
       'pos.tax_settings.update', // CORE_POS-005

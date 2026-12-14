@@ -1,7 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PERMISSION, isWeakPin } from '@seduhin/contracts';
-import type { CreateStaffRequest, Staff, StaffOutlets, SystemRoleCode } from '@seduhin/contracts';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import type {
+  CreateStaffRequest,
+  Staff,
+  StaffOutlets,
+  SystemRoleCode,
+  UpdateStaffRequest,
+} from '@seduhin/contracts';
+import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 
 import { audit } from '../../../platform/audit/index.js';
 import type { BackofficePrincipal } from '../../../platform/auth/index.js';
@@ -14,6 +20,8 @@ import { TenantDb } from '../../../platform/tenancy/index.js';
 import type { Tx } from '../../../platform/tenancy/index.js';
 import { canActOn, isOwnerRole } from '../domain/role-hierarchy.js';
 import { outlet, role, user, userOutletRole } from '../infra/schema.js';
+import { lockFamilies, revokeFamily } from '../infra/session-families.js';
+import { activateOutletsIfReady } from './outlet-activation.js';
 import { outletIdsOfTenant } from './outlet-ids.js';
 import { permittedOutlets, roleGrants } from './permissions.js';
 import { pinStatusOf } from './staff-directory.js';
@@ -33,6 +41,10 @@ const outletsOf = (a: readonly Assign[]): StaffOutlets =>
   a.some((x) => x.outletId === null) ? 'all' : a.map((x) => x.outletId ?? '').sort();
 const involved = (o: StaffOutlets | undefined): (string | null)[] =>
   o === undefined ? [] : o === 'all' ? [null] : [...o];
+const sameOutlets = (a: StaffOutlets, b: StaffOutlets) =>
+  JSON.stringify(a === 'all' ? a : [...a].sort()) ===
+  JSON.stringify(b === 'all' ? b : [...b].sort());
+
 /** Pelanggaran indeks unik nama staf aktif (0033) → 409 `NAME_TAKEN`; galat lain diteruskan. */
 async function nameUnique<T>(run: () => Promise<T>): Promise<T> {
   try {
@@ -51,7 +63,9 @@ async function nameUnique<T>(run: () => Promise<T>): Promise<T> {
  * Kelola staf backoffice (CORE_IAM-007). Route `@PermissionScope({scope:'any_outlet'})`; di sini sasaran dipersempit ke
  * `P` = outlet tempat aktor memegang `iam.staff.manage`. Tulis: outlet lama DAN baru ⊆ `P` (`'all'` hanya Owner yang
  * memegang izin di semua outlet), setiap peran aktor pemegang izin `canActOn` peran lama + baru target (Owner boleh
- * Owner).
+ * Owner). Urutan kunci: baris target (`FOR NO KEY UPDATE`: insert sesi refresh paralel butuh KEY SHARE FK ke baris
+ * ini, jadi `FOR UPDATE` = deadlock dengan refresh yang memegang kunci family) → `iam.owner-guard` (BR-01-5) → family
+ * sesi terurut `family_id`.
  */
 @Injectable()
 export class StaffAdmin {
@@ -97,7 +111,120 @@ export class StaffAdmin {
           pinSet: pinHash !== null,
         },
       });
+      await activateOutletsIfReady(tx, body.outlets, 'iam.staff.create');
       return this.view(tx, id);
+    });
+  }
+
+  update(p: BackofficePrincipal, id: string, body: UpdateStaffRequest): Promise<Staff> {
+    const self = id === p.userId;
+    if (self && (body.roleCode ?? body.outlets ?? body.status) !== undefined)
+      throw new ApiException(
+        'SELF_CHANGE_FORBIDDEN',
+        'Peran, outlet, dan status sendiri tidak bisa diubah',
+      );
+    return this.db.withTenant(p.ctx, async (tx) => {
+      const scope = await this.scope(tx, p);
+      const t = await this.lockTarget(tx, id);
+      const old = (await this.assignments(tx, id)).get(id) ?? [];
+      const oldOutlets = outletsOf(old);
+      const newRoleId = body.roleCode ? await this.systemRole(tx, body.roleCode) : undefined;
+      if (body.outlets !== undefined) await this.assertOutlets(tx, body.outlets);
+      const oldRoleIds = old.map((a) => a.roleId);
+      if (!self) {
+        const outlets = [...old.map((a) => a.outletId), ...involved(body.outlets)];
+        await this.authorize(
+          tx,
+          p,
+          scope,
+          outlets,
+          [...oldRoleIds, ...(newRoleId ? [newRoleId] : [])],
+          old.length === 0,
+        );
+      }
+      const roleId = newRoleId ?? oldRoleIds[0];
+      const outlets = body.outlets ?? oldOutlets;
+      const reassign =
+        (newRoleId !== undefined && oldRoleIds.some((r) => r !== newRoleId)) ||
+        (body.outlets !== undefined && !sameOutlets(body.outlets, oldOutlets));
+      const status = body.status ?? t.status;
+      const wasOwner = t.status === 'active' && old.some(isOwnerRole);
+      if (wasOwner && (status === 'disabled' || (body.roleCode ?? 'owner') !== 'owner'))
+        await this.lastOwnerGuard(tx, p.tenantId, id);
+
+      const before: Record<string, unknown> = {};
+      const after: Record<string, unknown> = {};
+      const diff = (k: string, b: unknown, a: unknown) => {
+        if (JSON.stringify(b) !== JSON.stringify(a)) [before[k], after[k]] = [b, a];
+      };
+      diff('displayName', t.displayName, body.displayName ?? t.displayName);
+      diff('roleCode', old[0]?.code, body.roleCode ?? old[0]?.code);
+      if (reassign) diff('outlets', oldOutlets, outlets);
+      diff('status', t.status, status);
+      if (Object.keys(after).length === 0) return this.view(tx, id);
+
+      if (status === 'disabled' && t.status === 'active')
+        after.revokedSessions = await this.revokeSessions(tx, p.tenantId, id);
+      await nameUnique(() =>
+        tx
+          .update(user)
+          .set({ displayName: body.displayName ?? t.displayName, status, updatedAt: sql`now()` })
+          .where(eq(user.id, id)),
+      );
+      if (reassign && roleId !== undefined) {
+        await tx.delete(userOutletRole).where(eq(userOutletRole.userId, id));
+        await this.assign(tx, p.tenantId, id, roleId, outlets);
+      }
+      await audit.record(tx, {
+        action: 'iam.staff.update',
+        entityType: 'iam.user',
+        entityId: id,
+        before,
+        after,
+      });
+      if (status === 'active') await activateOutletsIfReady(tx, outlets, 'iam.staff.update');
+      return this.view(tx, id);
+    });
+  }
+
+  /** Atur/reset PIN: 5 kolom PIN dikosongkan + semua sesi `pos_pin` staf dicabut (transaksi sama). */
+  async setPin(p: BackofficePrincipal, id: string, pin: string): Promise<void> {
+    const pinHash = await this.hashPin(pin);
+    const now = this.clock.now();
+    await this.db.withTenant(p.ctx, async (tx) => {
+      const scope = await this.scope(tx, p);
+      const t = await this.lockTarget(tx, id);
+      const old = (await this.assignments(tx, id)).get(id) ?? [];
+      if (id !== p.userId)
+        await this.authorize(
+          tx,
+          p,
+          scope,
+          old.map((a) => a.outletId),
+          old.map((a) => a.roleId),
+          old.length === 0,
+        );
+      const revokedSessions = await this.revokeSessions(tx, p.tenantId, id, 'pos_pin');
+      await tx
+        .update(user)
+        .set({
+          pinHash,
+          pinFailedCount: 0,
+          pinLockedUntil: null,
+          pinConsecutiveFailures: 0,
+          pinBlockedAt: null,
+          pinResetRequired: false,
+          updatedAt: sql`now()`,
+        })
+        .where(eq(user.id, id));
+      await audit.record(tx, {
+        action: 'iam.pin.reset',
+        entityType: 'iam.user',
+        entityId: id,
+        before: { pinSet: t.pinHash !== null, pinStatus: this.pinStatus(t, now) },
+        after: { pinSet: true, pinStatus: 'normal', revokedSessions },
+      });
+      if (t.status === 'active') await activateOutletsIfReady(tx, outletsOf(old), 'iam.pin.reset');
     });
   }
 
@@ -111,13 +238,17 @@ export class StaffAdmin {
     return scope.length > 0 ? scope : forbid();
   }
 
-  /** Outlet sasaran ⊆ `scope` (`null` = semua outlet: hanya Owner yang memegang izin di semua outlet tenant). */
+  /**
+   * Outlet sasaran ⊆ `scope` (`null` = semua outlet: hanya Owner yang memegang izin di semua outlet tenant).
+   * Staf tanpa penugasan (`unassigned`) tak punya outlet untuk dicocokkan → hanya Owner.
+   */
   private async authorize(
     tx: Tx,
     p: BackofficePrincipal,
     scope: readonly string[],
     outlets: readonly (string | null)[],
     targetRoleIds: readonly string[],
+    unassigned = false,
   ): Promise<void> {
     const mine = await tx
       .selectDistinct({ roleId: userOutletRole.roleId })
@@ -128,12 +259,49 @@ export class StaffAdmin {
       .map((m) => grants(m.roleId))
       .filter((g) => g.permissions.includes(PERMISSION.iamStaffManage));
     if (actor.length === 0) forbid();
+    if (unassigned && !actor.every(isOwnerRole)) forbid();
     if (outlets.includes(null)) {
       const all = await outletIdsOfTenant(tx);
       if (!actor.every(isOwnerRole) || !all.every((o) => scope.includes(o))) forbid();
     } else if (!outlets.every((o) => o !== null && scope.includes(o))) forbid();
     const targets = targetRoleIds.map(grants);
     if (!actor.every((a) => canActOn(a, targets).ok)) forbid();
+  }
+
+  /** BR-01-5: diserialkan per tenant; dibaca ulang setelah kunci (statement baru melihat commit pemegang sebelumnya). */
+  private async lastOwnerGuard(tx: Tx, tenantId: string, targetId: string): Promise<void> {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`iam.owner-guard:${tenantId}`}, 0))`,
+    );
+    const [other] = await tx
+      .select({ id: user.id })
+      .from(user)
+      .innerJoin(userOutletRole, eq(userOutletRole.userId, user.id))
+      .innerJoin(role, eq(role.id, userOutletRole.roleId))
+      .where(
+        and(
+          eq(user.status, 'active'),
+          ne(user.id, targetId),
+          eq(role.code, 'owner'),
+          eq(role.isSystem, true),
+        ),
+      )
+      .limit(1);
+    if (!other) throw new ApiException('LAST_OWNER', 'Tenant harus punya minimal satu Owner aktif');
+  }
+
+  private async revokeSessions(tx: Tx, tenantId: string, userId: string, kind?: 'pos_pin') {
+    const now = this.clock.now();
+    let n = 0;
+    for (const f of await lockFamilies(tx, tenantId, { userId, kind }))
+      n += await revokeFamily(tx, tenantId, f, now);
+    return n;
+  }
+
+  private async lockTarget(tx: Tx, id: string): Promise<UserRow> {
+    const [t] = await tx.select().from(user).where(eq(user.id, id)).for('no key update');
+    if (!t) throw new ApiException('NOT_FOUND', 'Staf tidak ditemukan');
+    return t;
   }
 
   private async systemRole(tx: Tx, code: SystemRoleCode): Promise<string> {
