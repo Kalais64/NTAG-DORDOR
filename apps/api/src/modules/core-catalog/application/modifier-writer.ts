@@ -1,5 +1,3 @@
-import { randomInt } from 'node:crypto';
-
 import { RupiahCodec, checkGroupRules } from '@seduhin/contracts';
 import type { ModifierApplyError, ModifierChanges } from '@seduhin/contracts';
 import { and, asc, eq, inArray, notInArray, sql } from 'drizzle-orm';
@@ -8,6 +6,7 @@ import { z } from 'zod';
 import { audit } from '../../../platform/audit/index.js';
 import { uuidv7 } from '../../../platform/db/uuidv7.js';
 import type { Tx } from '../../../platform/tenancy/index.js';
+import { serverCode } from '../domain/server-code.js';
 import { modifierGroup, modifierOption, product, productModifierGroup } from '../infra/schema.js';
 import { bumpVersionOnce, lockCatalogWrite } from './catalog-version.js';
 
@@ -58,18 +57,6 @@ const view = (row: object, keys: readonly string[]) =>
       return [k, typeof v === 'bigint' ? z.encode(RupiahCodec, v) : v];
     }),
   );
-const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-/**
- * Kode buatan server untuk baris tanpa `code` (format CORE_CATALOG-002: huruf awalan + 6 karakter base32, `G` grup unik
- * per tenant, `O` opsi unik per grup), dibuat ulang bila bentrok dengan kode yang sudah terpakai.
- */
-function serverCode(prefix: 'G' | 'O', taken: Set<string>): string {
-  let code: string;
-  do code = prefix + Array.from({ length: 6 }, () => BASE32.charAt(randomInt(32))).join('');
-  while (taken.has(code));
-  taken.add(code);
-  return code;
-}
 function duplicates(values: readonly string[]): string[] {
   const seen = new Set<string>();
   return values.filter((v) => (seen.has(v) ? true : (seen.add(v), false)));

@@ -1,5 +1,6 @@
 import type { DynamicModule } from '@nestjs/common';
 
+import { CoreCatalogModule } from './modules/core-catalog/index.js';
 import { CoreDeviceModule } from './modules/core-device/index.js';
 import { CoreIamModule } from './modules/core-iam/index.js';
 import { CorePosModule } from './modules/core-pos/index.js';
@@ -15,6 +16,7 @@ export const ERP_MODULES = [
   CoreIamModule.forRoot(MODULE_DEFAULT_PERMISSIONS),
   CoreShiftModule,
   CorePosModule,
+  CoreCatalogModule,
 ];
 
 /**

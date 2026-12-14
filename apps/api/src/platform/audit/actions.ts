@@ -223,6 +223,28 @@ export const AUDIT_ACTIONS = {
     writer: 'app',
   },
   /**
+   * CORE_CATALOG-002 (BR-02-4, BR-02-13): ringkasan satu impor CSV yang menerapkan perubahan; entity = file (`entityId` =
+   * SHA-256 isi file), `after` = `{file, created, updated, archived, unchanged, sha256}`. `dryRun`/tanpa perubahan → tanpa audit.
+   */
+  'catalog.import': {
+    entityType: 'catalog.import',
+    requiresReason: false,
+    requiresBefore: false,
+    requiresAfter: true,
+    writer: 'app',
+  },
+  /**
+   * CORE_CATALOG-002 (BR-02-4): varian baru (tanpa `before`) atau berubah nama/harga lewat impor `menu.csv`; `before`/`after`
+   * = `{sku, name, basePrice (Rupiah angka), status}`.
+   */
+  'catalog.variant.update': {
+    entityType: 'catalog.variant',
+    requiresReason: false,
+    requiresBefore: false,
+    requiresAfter: true,
+    writer: 'app',
+  },
+  /**
    * CORE_POS-005: setelan pajak & SC outlet diubah dari backoffice (versi naik). `before`/`after` = seluruh setelan +
    * `version`; entity = baris `outlet_tax_settings`, `outlet_id` = outlet path. Isi sama → tanpa audit.
    */

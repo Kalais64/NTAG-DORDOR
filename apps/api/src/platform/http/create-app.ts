@@ -6,6 +6,7 @@ import { FastifyAdapter } from '@nestjs/platform-fastify';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 
 import { ApiErrorFilter } from './error.filter.js';
+import { registerCsvBodyParser } from './csv-body.js';
 import { assertExplicitInjection } from './explicit-injection.js';
 import { registerSecurityHeaders } from './security-headers.js';
 
@@ -39,6 +40,7 @@ export async function createApp(
   try {
     assertExplicitInjection(app);
     registerSecurityHeaders(app.getHttpAdapter().getInstance());
+    registerCsvBodyParser(app.getHttpAdapter().getInstance());
     app.setGlobalPrefix(API_PREFIX.replace(/^\//, ''), { exclude: ['health'] });
     app.useGlobalFilters(new ApiErrorFilter());
     app.enableCors({

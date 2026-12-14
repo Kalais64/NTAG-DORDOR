@@ -18,6 +18,9 @@ describe('CatalogChanged@1 (CORE_CATALOG-003)', () => {
       outletId,
       reason: 'modifier_change',
     });
+    expect(CatalogChangedV1Schema.parse({ outletId, reason: 'csv_import' }).reason).toBe(
+      'csv_import',
+    );
     for (const bad of [
       { outletId: 'x', reason: 'modifier_change' },
       { outletId, reason: 'price_change' },

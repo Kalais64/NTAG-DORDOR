@@ -33,8 +33,8 @@ export async function lockCatalogWrite(tx: Tx): Promise<void> {
   );
 }
 
-/** Harga efektif tenant kini (semua varian & opsi, termasuk yang `archived`). */
-async function currentPrices(tx: Tx): Promise<PriceSnapshotPrices> {
+/** Harga efektif tenant kini (semua varian & opsi, termasuk yang `archived`); `pricesAt` memakainya untuk versi berjalan. */
+export async function currentPrices(tx: Tx): Promise<PriceSnapshotPrices> {
   const active = (...s: { status: unknown }[]) =>
     sql<'active' | 'archived'>`case when ${sql.join(
       s.map((x) => sql`${x.status} = 'active'`),

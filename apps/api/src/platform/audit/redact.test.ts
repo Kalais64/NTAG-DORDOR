@@ -123,10 +123,12 @@ describe('katalog action', () => {
       'auth.refresh_reuse',
       'auth.session_revoked',
       'auth_session.purge', // PLATFORM-012
+      'catalog.import', // CORE_CATALOG-002
       'catalog.modifier_group.update', // CORE_CATALOG-003
       'catalog.modifier_option.archive', // CORE_CATALOG-003
       'catalog.modifier_option.update', // CORE_CATALOG-003
       'catalog.product_modifier_group.update', // CORE_CATALOG-003
+      'catalog.variant.update', // CORE_CATALOG-002
       'iam.outlet.update', // CORE_IAM-009
       'iam.pin.reset', // CORE_IAM-007
       'iam.role_defaults_synced', // CORE_IAM-002 roles:sync

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { CsvInvalidDetailsSchema } from '../catalog/csv.js';
 import { PasswordPolicyDetailsSchema } from '../iam/password.js';
 import { PaymentMethodKindSchema } from '../pos/payment-method.js';
 import { RupiahCodec } from './rupiah.js';
@@ -90,6 +91,12 @@ export const ERROR_STATUS = {
   LAST_OWNER: 409,
   /** CORE_IAM-007: nama tampilan sudah dipakai staf aktif lain (tanpa beda huruf besar/kecil). */
   NAME_TAKEN: 409,
+  /** Impor CSV katalog (CORE_CATALOG-002): header kurang/tak dikenal/ganda. */
+  CSV_HEADER_INVALID: 400,
+  /** Impor CSV katalog: > 1 MB atau > 2.000 baris data. */
+  CSV_TOO_LARGE: 413,
+  /** Impor CSV katalog: galat per baris, `details.errors` (≤100) + `total`; tanpa tulisan. */
+  CSV_INVALID: 422,
   VARIANT_NOT_FOUND: 422,
   INSUFFICIENT_TENDER: 422,
   PAYMENT_METHOD_INACTIVE: 422,
@@ -137,6 +144,7 @@ const DETAIL_CODES = [
   'PAYMENT_METHOD_INACTIVE',
   'VERSION_CONFLICT',
   'PASSWORD_POLICY',
+  'CSV_INVALID',
 ] as const satisfies readonly ApiErrorCode[];
 type PlainCode = Exclude<ApiErrorCode, (typeof DETAIL_CODES)[number]>;
 const PLAIN_CODES = ERROR_CODES.filter(
@@ -165,6 +173,7 @@ export const ApiErrorSchema = z.discriminatedUnion('code', [
   err('PAYMENT_METHOD_INACTIVE', z.object({ kind: PaymentMethodKindSchema })),
   err('VERSION_CONFLICT', z.object({ current: z.looseObject({ version: z.int().positive() }) })),
   err('PASSWORD_POLICY', PasswordPolicyDetailsSchema),
+  err('CSV_INVALID', CsvInvalidDetailsSchema),
   z.object({ code: z.enum(PLAIN_CODES), message: z.string() }),
 ]);
 

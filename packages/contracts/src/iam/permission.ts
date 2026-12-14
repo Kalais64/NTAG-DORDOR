@@ -14,6 +14,9 @@ export const PERMISSION = {
   iamOutletManage: 'iam.outlet.manage',
   /** Kelola staf, peran bawaan, outlet, PIN (CORE_IAM-007), bawaan Owner & Manager. */
   iamStaffManage: 'iam.staff.manage',
+  // core-catalog
+  /** Kelola katalog lewat CSV: ekspor + impor menu/modifier (CORE_CATALOG-002; Owner & Manager, cakupan tenant). */
+  catalogManage: 'catalog.manage',
   // core-shift
   shiftOpen: 'shift.open',
   shiftSettingsManage: 'shift.settings.manage',
