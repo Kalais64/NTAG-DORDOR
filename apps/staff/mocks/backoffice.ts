@@ -168,6 +168,14 @@ export const revokeMockPermission = (permission: string, email: string, outletId
 export const revokeMockSettingsView = (email: string, outletId: string) =>
   revokeMockPermission(PERMISSION.iamOutletSettingsView, email, outletId);
 
+/** Peran pengganti per `email:outletId` (uji aktor berpangkat terendah yang memegang `iam.staff.manage`). */
+const roleOverride = new Map<string, string>();
+onReset(() => {
+  roleOverride.clear();
+});
+export const setMockRole = (email: string, outletId: string, roleCode: string) =>
+  roleOverride.set(`${email}:${outletId}`, roleCode);
+
 /** Penugasan outlet + izin akun backoffice tiruan (sumber `/bo/me` dan guard setelan outlet). */
 function assignments(email: string, t: Tenant) {
   const manager = BO_ACCOUNTS[email]?.manager === true;
@@ -176,7 +184,7 @@ function assignments(email: string, t: Tenant) {
     .map((o) => ({
       key: o,
       id: I.outlet[o],
-      roleCode: manager ? 'manager' : 'owner',
+      roleCode: roleOverride.get(`${email}:${I.outlet[o]}`) ?? (manager ? 'manager' : 'owner'),
       permissions: (manager ? MANAGER_PERMISSIONS : OWNER_PERMISSIONS).filter(
         (p) => !permRevoked.has(`${p}:${email}:${I.outlet[o]}`),
       ),

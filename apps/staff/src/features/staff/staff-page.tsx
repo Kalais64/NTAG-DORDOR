@@ -9,8 +9,10 @@ import { Shell } from '../../components/shell';
 import { PinBadge } from '../auth/pin-status';
 import { boMeQuery } from '../backoffice-auth/backoffice-home';
 import { Notice } from '../outlet-settings/settings-page';
+import { PinDialog, StaffForm } from './staff-form';
 import {
   actorOf,
+  assignableRoles,
   canManage,
   ROLE_LABEL,
   staffErrorText,
@@ -19,12 +21,14 @@ import {
   type Actor,
 } from './staff-api';
 
-/** `/backoffice/staff` (CORE_IAM-007 AC5): daftar staf yang boleh dilihat aktor + nonaktifkan/aktifkan. */
+type Open = { kind: 'form'; staff?: Staff } | { kind: 'pin' | 'status'; staff: Staff } | null;
+
+/** `/backoffice/staff` (CORE_IAM-007 AC5): daftar staf yang boleh dilihat aktor + tambah/ubah/PIN/nonaktifkan. */
 export function StaffPage() {
   const me = useQuery(boMeQuery);
   const actor = me.data && actorOf(me.data);
   const list = useQuery({ ...staffQuery, enabled: !!actor?.outlets.length });
-  const [open, setOpen] = useState<Staff | null>(null);
+  const [open, setOpen] = useState<Open>(null);
   const close = () => {
     setOpen(null);
   };
@@ -56,18 +60,34 @@ export function StaffPage() {
     );
 
   const actions = (
-    <Link
-      to="/backoffice"
-      className="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-bold text-ink-dim hover:bg-field"
-    >
-      Dasbor
-    </Link>
+    <>
+      <Link
+        to="/backoffice"
+        className="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-bold text-ink-dim hover:bg-field"
+      >
+        Dasbor
+      </Link>
+      {!!actor?.outlets.length && assignableRoles(actor).length > 0 && (
+        <Button
+          variant="primary"
+          onClick={() => {
+            setOpen({ kind: 'form' });
+          }}
+        >
+          Tambah staf
+        </Button>
+      )}
+    </>
   );
 
   return (
     <Shell app="BACKOFFICE" title="Staf" actions={actions}>
       {body}
-      {open && <StatusDialog staff={open} onClose={close} />}
+      {actor && open?.kind === 'form' && (
+        <StaffForm actor={actor} staff={open.staff} onClose={close} />
+      )}
+      {open?.kind === 'pin' && <PinDialog staff={open.staff} onClose={close} />}
+      {open?.kind === 'status' && <StatusDialog staff={open.staff} onClose={close} />}
     </Shell>
   );
 }
@@ -83,10 +103,12 @@ function outletText(s: Staff, actor: Actor) {
   );
 }
 
-function StaffRow({ s, actor, onOpen }: { s: Staff; actor: Actor; onOpen: (s: Staff) => void }) {
+function StaffRow({ s, actor, onOpen }: { s: Staff; actor: Actor; onOpen: (o: Open) => void }) {
   const self = s.id === actor.id;
+  const manage = canManage(actor, s);
   const disabled = s.status === 'disabled';
   const statusVerb = disabled ? 'Aktifkan' : 'Nonaktifkan';
+  const pinVerb = s.hasPin ? 'Reset PIN' : 'Atur PIN';
   return (
     <li
       aria-label={s.displayName}
@@ -107,16 +129,36 @@ function StaffRow({ s, actor, onOpen }: { s: Staff; actor: Actor; onOpen: (s: St
         </p>
       </div>
       <PinBadge status={s.pinStatus} />
-      {!self && canManage(actor, s) && (
-        <Button
-          variant="ghost"
-          aria-label={`${statusVerb} ${s.displayName}`}
-          onClick={() => {
-            onOpen(s);
-          }}
-        >
-          {statusVerb}
-        </Button>
+      {manage && (
+        <div className="flex flex-wrap gap-1.5 max-sm:w-full">
+          <Button
+            aria-label={`Ubah ${s.displayName}`}
+            onClick={() => {
+              onOpen({ kind: 'form', staff: s });
+            }}
+          >
+            Ubah
+          </Button>
+          <Button
+            aria-label={`${pinVerb} ${s.displayName}`}
+            onClick={() => {
+              onOpen({ kind: 'pin', staff: s });
+            }}
+          >
+            {pinVerb}
+          </Button>
+          {!self && (
+            <Button
+              variant="ghost"
+              aria-label={`${statusVerb} ${s.displayName}`}
+              onClick={() => {
+                onOpen({ kind: 'status', staff: s });
+              }}
+            >
+              {statusVerb}
+            </Button>
+          )}
+        </div>
       )}
     </li>
   );
