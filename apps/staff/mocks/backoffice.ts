@@ -2,7 +2,12 @@
 // kebenaran: penguncian akun, waktu setara, dan isolasi tenant diuji di API nyata.
 import {
   BackofficeLoginRequestSchema,
+  checkPassword,
+  loadCommonPasswords,
   LogoutRequestSchema,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH_DEFAULT,
+  PasswordChangeRequestSchema,
   PERMISSION,
   RefreshRequestSchema,
   SelectTenantRequestSchema,
@@ -18,29 +23,60 @@ const TENANT_NAME: Record<Tenant, string> = { A: 'KOTA Coffee', B: 'KOTA Makassa
 /** Akun contoh: sandi berentropi rendah (bukan rahasia); `mustChange` → 403 `PASSWORD_CHANGE_REQUIRED`. */
 export const BO_ACCOUNTS: Record<
   string,
-  { name: string; tenants: Tenant[]; mustChange?: true; manager?: true }
+  { name: string; tenants: Tenant[]; mustChange?: true; expiredTicket?: true; manager?: true }
 > = {
   'rina@kota.id': { name: 'Rina', tenants: ['A'] },
   'andi@kota.id': { name: 'Andi', tenants: ['A', 'B'] },
   'baru@kota.id': { name: 'Baru', tenants: ['A'], mustChange: true },
+  'baru2@kota.id': { name: 'Baru Multi', tenants: ['A', 'B'], mustChange: true },
+  'kedaluwarsa@kota.id': {
+    name: 'Kedaluwarsa',
+    tenants: ['A'],
+    mustChange: true,
+    expiredTicket: true,
+  },
   /** Manager A·SNP saja (CORE_POS-005 AC3/AC4): setelan outlet hanya-baca. */
   'mila@kota.id': { name: 'Mila', tenants: ['A'], manager: true },
 };
 const MILA_ID = '0193f000-0000-7000-8000-00000000a103';
 export const BO_PASSWORD = 'kopi-pagi';
 
+const defaultMustChange = () =>
+  new Set(
+    Object.entries(BO_ACCOUNTS)
+      .filter(([, a]) => a.mustChange)
+      .map(([e]) => e),
+  );
+
 const state = {
   gen: 0,
   seq: 0,
+  minLength: PASSWORD_MIN_LENGTH_DEFAULT,
   /** Keanggotaan yang dicabut setelah login (→ 403 `NOT_A_MEMBER` saat menukar tiket). */
   revoked: new Set<string>(),
   usedJti: new Set<string>(),
   tickets: new Map<string, { email: string; tenant: Tenant; jti: string }>(),
+  changeTickets: new Map<string, { email: string; expiresAt: number; used: boolean }>(),
+  passwords: new Map<string, string>(),
+  mustChange: defaultMustChange(),
+  failed: new Map<string, number>(),
+  locked: new Set<string>(),
   refresh: new Map<string, { email: string; tenant: Tenant; active: boolean }>(),
 };
 onReset(() => {
-  Object.assign(state, { gen: 0, seq: 0 });
-  for (const m of [state.revoked, state.usedJti, state.tickets, state.refresh]) m.clear();
+  Object.assign(state, { gen: 0, seq: 0, minLength: PASSWORD_MIN_LENGTH_DEFAULT });
+  for (const m of [
+    state.revoked,
+    state.usedJti,
+    state.tickets,
+    state.changeTickets,
+    state.passwords,
+    state.failed,
+    state.locked,
+    state.refresh,
+  ])
+    m.clear();
+  state.mustChange = defaultMustChange();
 });
 
 /** Bentuk JWT (lolos `z.jwt()`) dibangun saat runtime; tanpa tanda tangan sungguhan. */
@@ -70,6 +106,48 @@ export const expireMockBoAccess = () => (state.gen += 1);
 export const expireMockBoRefresh = () => {
   for (const r of state.refresh.values()) r.active = false;
 };
+/** Setelan `auth.password_min_length` tiruan (CORE_IAM-006). */
+export const setMockPasswordMinLength = (n: number) => {
+  state.minLength = n;
+};
+/** Hanguskan semua tiket ganti sandi wajib (uji 401 kedaluwarsa). */
+export const expireMockChangeTickets = () => {
+  for (const t of state.changeTickets.values()) t.expiresAt = Date.now() - 1;
+};
+/** Kunci akun backoffice tiruan (uji 401 `LOGIN_FAILED` saat terkunci). */
+export const lockMockBoAccount = (email: string) => {
+  state.locked.add(email);
+};
+
+const passwordOf = (email: string) => state.passwords.get(email) ?? BO_PASSWORD;
+const checkPolicy = async (email: string, tenants: readonly Tenant[], cur: string, next: string) =>
+  checkPassword(next, {
+    minLength: state.minLength,
+    identity: [email.split('@')[0] ?? '', ...tenants.map((t) => TENANT_NAME[t])],
+    current: cur,
+    common: await loadCommonPasswords(),
+  });
+
+function issueChangeTicket(email: string, expiresAt = Date.now() + 5 * 60_000) {
+  const ticket = jwtShape('login_ticket');
+  state.changeTickets.set(ticket, { email, expiresAt, used: false });
+  return ticket;
+}
+
+function completeLogin(email: string, tenants: readonly Tenant[]) {
+  if (tenants.length === 1)
+    return HttpResponse.json({
+      next: 'session',
+      ...issueMockBoSession(email, tenants[0] ?? 'A'),
+    });
+  const jti = crypto.randomUUID();
+  const list = tenants.map((t) => {
+    const loginTicket = jwtShape('login_ticket');
+    state.tickets.set(loginTicket, { email, tenant: t, jti });
+    return { tenantId: I.tenant[t], name: TENANT_NAME[t], loginTicket };
+  });
+  return HttpResponse.json({ next: 'select_tenant', tenants: list });
+}
 
 const OUTLETS = { A: ['A_SNP', 'A_KMG'], B: ['B_SNP'] } as const;
 const OWNER_PERMISSIONS: string[] = [
@@ -124,20 +202,69 @@ export const backofficeHandlers = [
     const body = BackofficeLoginRequestSchema.safeParse(await request.json());
     if (!body.success) return fail('VALIDATION', { issues: [] });
     const acc = BO_ACCOUNTS[body.data.email];
-    if (!acc || body.data.password !== BO_PASSWORD) return fail('LOGIN_FAILED');
-    if (acc.mustChange) return fail('PASSWORD_CHANGE_REQUIRED', { changeTicket: jwtShape('t') });
-    if (acc.tenants.length === 1)
-      return HttpResponse.json({
-        next: 'session',
-        ...issueMockBoSession(body.data.email, acc.tenants[0] ?? 'A'),
+    if (
+      !acc ||
+      state.locked.has(body.data.email) ||
+      body.data.password.normalize('NFC') !== passwordOf(body.data.email).normalize('NFC')
+    )
+      return fail('LOGIN_FAILED');
+    if (state.mustChange.has(body.data.email))
+      return fail('PASSWORD_CHANGE_REQUIRED', {
+        changeTicket: issueChangeTicket(
+          body.data.email,
+          acc.expiredTicket ? Date.now() - 1 : undefined,
+        ),
       });
-    const jti = crypto.randomUUID();
-    const tenants = acc.tenants.map((t) => {
-      const loginTicket = jwtShape('login_ticket');
-      state.tickets.set(loginTicket, { email: body.data.email, tenant: t, jti });
-      return { tenantId: I.tenant[t], name: TENANT_NAME[t], loginTicket };
-    });
-    return HttpResponse.json({ next: 'select_tenant', tenants });
+    return completeLogin(body.data.email, acc.tenants);
+  }),
+
+  http.get('/api/auth/password-policy', () =>
+    HttpResponse.json({ minLength: state.minLength, maxLength: PASSWORD_MAX_LENGTH }),
+  ),
+
+  http.post('/api/auth/password/change', async ({ request }) => {
+    const body = PasswordChangeRequestSchema.safeParse(await request.json());
+    if (!body.success) return fail('VALIDATION', { issues: [] });
+    const { changeTicket, currentPassword: cur, newPassword: next } = body.data;
+
+    if (changeTicket !== undefined) {
+      const t = state.changeTickets.get(changeTicket);
+      if (!t || t.used || t.expiresAt <= Date.now()) return fail('UNAUTHENTICATED');
+      t.used = true;
+      const acc = BO_ACCOUNTS[t.email];
+      // QA-I006-02 (#94): mode wajib memverifikasi `currentPassword`; gagal → 401 UNAUTHENTICATED seragam.
+      if (!acc || cur.normalize('NFC') !== passwordOf(t.email).normalize('NFC'))
+        return fail('UNAUTHENTICATED');
+      const check = await checkPolicy(t.email, acc.tenants, cur, next);
+      if (!check.ok)
+        return fail('PASSWORD_POLICY', {
+          reasons: check.reasons,
+          changeTicket: issueChangeTicket(t.email, t.expiresAt),
+        });
+      state.passwords.set(t.email, next.normalize('NFC'));
+      state.mustChange.delete(t.email);
+      return completeLogin(t.email, acc.tenants);
+    }
+
+    const c = boCaller(request);
+    if (c instanceof Response) return c;
+    if (
+      state.locked.has(c.email) ||
+      cur.normalize('NFC') !== passwordOf(c.email).normalize('NFC')
+    ) {
+      const n = (state.failed.get(c.email) ?? 0) + 1;
+      state.failed.set(c.email, n);
+      if (n >= 5) state.locked.add(c.email);
+      return fail('LOGIN_FAILED');
+    }
+    const check = await checkPolicy(c.email, c.account.tenants, cur, next);
+    if (!check.ok) return fail('PASSWORD_POLICY', { reasons: check.reasons });
+    state.passwords.set(c.email, next.normalize('NFC'));
+    state.failed.delete(c.email);
+    for (const r of state.refresh.values()) {
+      if (r.email === c.email && r.tenant === c.tenant) r.active = false;
+    }
+    return HttpResponse.json({ next: 'session', ...issueMockBoSession(c.email, c.tenant) });
   }),
 
   http.post('/api/auth/select-tenant', async ({ request }) => {
