@@ -160,6 +160,11 @@ export function applyCashRounding(
   if (tender !== 'cash' || settings.cashRoundingMode === 'none') {
     return { rounding: 0n, payable: total };
   }
-  const rounding = -(total % BigInt(settings.cashRoundingUnit));
+  const unit = BigInt(settings.cashRoundingUnit);
+  // BR-04-16: total positif di bawah kelipatan tidak boleh dibulatkan menjadi 0 (melanggar payment_money_ck).
+  if (total < unit) {
+    return { rounding: 0n, payable: total };
+  }
+  const rounding = -(total % unit);
   return { rounding, payable: total + rounding };
 }

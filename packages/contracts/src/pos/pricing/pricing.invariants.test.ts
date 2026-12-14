@@ -163,7 +163,11 @@ function violations(input: PricingInput): string[] {
     ['G = 0 → SC = 0', r.netTotal !== 0n || r.serviceCharge === 0n],
     ['−kelipatan < pembulatan ≤ 0', cash.rounding <= 0n && cash.rounding > -unit],
     ['ditagih = total + pembulatan', cash.payable === r.total + cash.rounding],
-    ['tunai ke bawah → kelipatan', s.cashRoundingMode === 'none' || cash.payable % unit === 0n],
+    [
+      'tunai ke bawah → kelipatan (atau < kelipatan tetap utuh, BR-04-16)',
+      s.cashRoundingMode === 'none' || r.total < unit || cash.payable % unit === 0n,
+    ],
+    ['total > 0 → payable > 0 (BR-04-16)', r.total === 0n || cash.payable > 0n],
     ['mode none → 0', s.cashRoundingMode === 'down' || cash.rounding === 0n],
     ['non-tunai → 0', nonCash.rounding === 0n && nonCash.payable === r.total],
   ];

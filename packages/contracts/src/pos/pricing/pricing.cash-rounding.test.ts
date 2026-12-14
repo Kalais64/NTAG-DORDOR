@@ -56,4 +56,19 @@ describe('pricing.cash-rounding (AC3)', () => {
     applyCashRounding(t.total, settings('down', 500), 'cash');
     expect([t.serviceCharge, t.taxTotal, t.total]).toEqual([3_500n, 7_350n, 80_850n]);
   });
+
+  it('BR-04-16: total positif < cashRoundingUnit tidak dibulatkan menjadi 0', () => {
+    expect(applyCashRounding(50n, settings('down', 100), 'cash')).toEqual({
+      rounding: 0n,
+      payable: 50n,
+    });
+    expect(applyCashRounding(450n, settings('down', 500), 'cash')).toEqual({
+      rounding: 0n,
+      payable: 450n,
+    });
+    expect(applyCashRounding(0n, settings('down', 500), 'cash')).toEqual({
+      rounding: 0n,
+      payable: 0n,
+    });
+  });
 });
