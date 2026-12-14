@@ -3,6 +3,8 @@ import {
   BackofficeLoginRequestSchema,
   BackofficeLoginResponseSchema,
   BackofficeSessionSchema,
+  PASSWORD_MIN_LENGTH_DEFAULT,
+  PasswordChangeRequestSchema,
   SelectTenantRequestSchema,
   type ApiErrorCode,
   type BackofficeLoginRequest,
@@ -11,15 +13,22 @@ import {
 } from '@seduhin/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useState, type SyntheticEvent } from 'react';
+import { useMemo, useState, type SyntheticEvent } from 'react';
 
 import { Button } from '../../components/button';
 import { Shell } from '../../components/shell';
 import { api, ApiFailure, NetworkFailure } from '../../lib/api';
 import { commonErrorText } from '../../lib/error-text';
 import { startBoSession } from './bo-session';
+import { PasswordChangeForm } from './password-form';
+import { passwordChangeError, type PasswordErrorView } from './password-policy';
 
 type Tenants = Extract<BackofficeLoginResponse, { next: 'select_tenant' }>['tenants'];
+interface ForcedChange {
+  email: string;
+  currentPassword: string;
+  changeTicket: string;
+}
 
 /**
  * Pesan dari `code`. 401 `LOGIN_FAILED` = SATU pesan untuk email tak dikenal, sandi salah, akun terkunci, atau
@@ -49,12 +58,23 @@ export function BackofficeLoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [tenants, setTenants] = useState<Tenants | null>(null);
+  const [forced, setForced] = useState<ForcedChange | null>(null);
+  const [forcedError, setForcedError] = useState<PasswordErrorView | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const forcedIdentity = useMemo(
+    () => (forced ? [forced.email.split('@')[0] ?? ''] : []),
+    [forced],
+  );
 
   const enter = async (s: BackofficeSession) => {
     await startBoSession(s);
     queryClient.removeQueries({ queryKey: ['bo'] });
     await navigate({ to: '/backoffice' });
+  };
+  const complete = async (res: BackofficeLoginResponse) => {
+    // Satu brand → server langsung memberi sesi; >1 → daftar brand, tiap baris membawa tiketnya sendiri.
+    if (res.next === 'session') await enter(res);
+    else setTenants(res.tenants);
   };
   const onError = (e: unknown) => {
     setPassword('');
@@ -70,12 +90,64 @@ export function BackofficeLoginPage() {
         body,
         schema: BackofficeLoginResponseSchema,
       }),
-    onSuccess: async (res) => {
-      // Satu brand → server langsung memberi sesi; >1 → daftar brand, tiap baris membawa tiketnya sendiri.
-      if (res.next === 'session') await enter(res);
-      else setTenants(res.tenants);
+    onSuccess: complete,
+    onError: (e, vars) => {
+      if (e instanceof ApiFailure && e.error?.code === 'PASSWORD_CHANGE_REQUIRED') {
+        setPassword('');
+        setMessage(null);
+        setForcedError(null);
+        setForced({
+          email: vars.email,
+          currentPassword: vars.password,
+          changeTicket: e.error.details.changeTicket,
+        });
+        return;
+      }
+      onError(e);
     },
-    onError,
+  });
+  const changeForced = useMutation({
+    mutationFn: ({
+      changeTicket,
+      currentPassword,
+      newPassword,
+    }: {
+      changeTicket: string;
+      currentPassword: string;
+      newPassword: string;
+      minLength: number;
+    }) =>
+      api('/auth/password/change', {
+        method: 'POST',
+        auth: { anonymous: true },
+        body: PasswordChangeRequestSchema.encode({ changeTicket, currentPassword, newPassword }),
+        schema: BackofficeLoginResponseSchema,
+      }),
+    onSuccess: async (res) => {
+      setForced(null);
+      setForcedError(null);
+      await complete(res);
+    },
+    onError: (e, vars) => {
+      const min = vars.minLength || PASSWORD_MIN_LENGTH_DEFAULT;
+      if (e instanceof ApiFailure && e.error?.code === 'PASSWORD_POLICY') {
+        const nextTicket = e.error.details.changeTicket;
+        if (nextTicket) setForced((prev) => (prev ? { ...prev, changeTicket: nextTicket } : null));
+        setForcedError(passwordChangeError(e, 'forced', min));
+        return;
+      }
+      if (
+        e instanceof ApiFailure &&
+        (e.error?.code === 'UNAUTHENTICATED' || e.error?.code === 'NO_ACTIVE_MEMBERSHIP')
+      ) {
+        setForced(null);
+        setForcedError(null);
+        setPassword('');
+        setMessage(passwordChangeError(e, 'forced', min).message);
+        return;
+      }
+      setForcedError(passwordChangeError(e, 'forced', min));
+    },
   });
   const select = useMutation({
     mutationFn: (loginTicket: string) =>
@@ -99,7 +171,40 @@ export function BackofficeLoginPage() {
     setMessage(null);
     login.mutate(body.data);
   };
-  const busy = login.isPending || select.isPending;
+  const busy = login.isPending || select.isPending || changeForced.isPending;
+
+  if (forced) {
+    return (
+      <Shell app="BACKOFFICE" title="Buat kata sandi baru">
+        <section className="glass-panel mx-auto mt-4 flex w-full max-w-md flex-col gap-3 rounded-[28px] p-5">
+          <PasswordChangeForm
+            mode="forced"
+            identity={forcedIdentity}
+            fixedCurrent={forced.currentPassword}
+            intro="Kata sandi sementara wajib diganti sebelum masuk."
+            busy={changeForced.isPending}
+            serverError={forcedError}
+            submitLabel="Simpan dan lanjut masuk"
+            cancelLabel="Ganti akun"
+            onCancel={() => {
+              setForced(null);
+              setForcedError(null);
+              setMessage(null);
+            }}
+            onSubmit={({ currentPassword, newPassword, minLength }) => {
+              setForcedError(null);
+              changeForced.mutate({
+                changeTicket: forced.changeTicket,
+                currentPassword,
+                newPassword,
+                minLength,
+              });
+            }}
+          />
+        </section>
+      </Shell>
+    );
+  }
 
   return (
     <Shell app="BACKOFFICE" title={tenants ? 'Pilih brand' : 'Masuk backoffice'}>
