@@ -4,6 +4,7 @@ export const PACKAGE_ID = 'contracts' as const;
 export * from './catalog/index.js';
 export * from './common/http.js';
 export * from './common/rupiah.js';
+export * from './common/text.js';
 export * from './events/registry.js';
 export * from './events/stream.js';
 export * from './iam/index.js';

@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
 import { BusinessDateSchema } from '../common/http.js';
+import { singleLineText } from '../common/text.js';
 import { TENANT_CODE_PATTERN } from '../platform/index.js';
+
+export { singleLineText };
 
 // CORE_IAM-004. Buat outlet (BP-01.S2): Fase 1 lewat CLI operator `outlet:create --tenant-code …`; skema isi dipakai
 // ulang form Owner pasca-pilot. Aturan dicerminkan CHECK DB `iam.outlet` (kode, jam tutup hari).
@@ -19,9 +22,6 @@ export const DayCutoffSchema = z
 /** Pemisah baris Unicode: CRLF, CR, LF, NEL (U+0085), LS (U+2028), PS (U+2029). */
 export const UNICODE_LINE_BREAK = /\r\n|\r|\n|\u0085|\u2028|\u2029/;
 
-/** Karakter kontrol C0 (0x00–0x1F), DEL (0x7F), C1 (0x80–0x9F), serta pemisah baris LS/PS (U+2028/U+2029). */
-const SINGLE_LINE_CONTROL = /[\p{Cc}\u2028\u2029]/u;
-
 /** Kontrol terlarang di teks struk multi-baris: seluruh C0/DEL/C1 kecuali LF (0x0A) dan CR (0x0D). */
 function hasForbiddenReceiptControl(v: string): boolean {
   for (let i = 0; i < v.length; i++) {
@@ -35,17 +35,6 @@ function hasForbiddenReceiptControl(v: string): boolean {
 export function countReceiptLines(v: string): number {
   return v.split(UNICODE_LINE_BREAK).length;
 }
-
-/** Teks satu baris (tanpa kontrol/baris baru), di-trim, 1–`max` karakter. */
-export const singleLineText = (max: number) =>
-  z
-    .string()
-    .refine((v) => !SINGLE_LINE_CONTROL.test(v), {
-      error: 'tidak boleh memuat karakter kontrol atau baris baru',
-    })
-    .trim()
-    .min(1)
-    .max(max);
 
 /** Teks kepala/kaki struk: muat di struk 58 mm (aturan sistem, bukan setelan). */
 export const RECEIPT_TEXT_MAX_CHARS = 300;
