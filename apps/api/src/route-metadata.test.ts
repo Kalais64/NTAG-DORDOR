@@ -2,7 +2,7 @@
 // Route backoffice + `@RequiresPermission` tanpa `@PermissionScope` sah, `@PermissionScope` tanpa `@RequiresPermission`,
 // atau `outletParam` yang tidak ada di path → test gagal (fail-closed di CI, bukan hanya 403 saat runtime).
 import 'reflect-metadata';
-import { Controller, Get, Module, Put, SetMetadata } from '@nestjs/common';
+import { All, Controller, Get, Module, Patch, Put, SetMetadata } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 
 import { appModule } from './app.module.js';
@@ -14,9 +14,11 @@ import {
   anonymousRouteViolations,
   collectControllers,
   collectRoutes,
+  routeCorsMethodViolations,
   routePermissionViolations,
 } from './platform/auth/route-metadata.js';
 import type { ApiConfig } from './platform/config/api-config.js';
+import { CORS_ALLOWED_METHODS } from './platform/http/create-app.js';
 import { RequiresModule } from './platform/modules/index.js';
 
 // Skema `backoffice` (CORE_IAM-005) ditulis lewat metadata mentah agar test ini tidak bergantung pada tipe `AuthScheme`.
@@ -194,5 +196,38 @@ describe('pemindai metadata route (CORE_IAM-010 AC5)', () => {
       'BadAnonController#anonUnlisted (/anon-bad/unlisted): skema anonymous di luar allowlist',
     );
     expect(allowFound).toHaveLength(5);
+  });
+
+  it('pagar CORS: semua HTTP method rute terdaftar di app ada di CORS_ALLOWED_METHODS', () => {
+    const prodRoutes = collectRoutes(collectControllers(appModule({} as ApiConfig)));
+    const methods = new Set(prodRoutes.map((r) => r.method));
+    expect(methods.has('GET')).toBe(true);
+    expect(methods.has('POST')).toBe(true);
+    expect(methods.has('PUT')).toBe(true);
+    expect(methods.has('PATCH')).toBe(true);
+    expect(routeCorsMethodViolations(prodRoutes, CORS_ALLOWED_METHODS)).toEqual([]);
+
+    // Regresi default `@fastify/cors` (GET/HEAD/POST saja) wajib tertangkap pada rute produksi.
+    const fastifyDefaultViolations = routeCorsMethodViolations(prodRoutes, ['GET', 'HEAD', 'POST']);
+    expect(fastifyDefaultViolations.some((v) => v.includes('(PUT '))).toBe(true);
+    expect(fastifyDefaultViolations.some((v) => v.includes('(PATCH '))).toBe(true);
+
+    // Method baru di luar CORS_ALLOWED_METHODS juga wajib tertangkap.
+    @Controller('cors-guard')
+    class ExtraMethodController {
+      @Patch('ok')
+      patchOk() {
+        return true;
+      }
+
+      @All('wild')
+      wild() {
+        return true;
+      }
+    }
+    const extraRoutes = collectRoutes([ExtraMethodController]);
+    expect(routeCorsMethodViolations(extraRoutes, CORS_ALLOWED_METHODS)).toEqual([
+      'ExtraMethodController#wild (ALL /cors-guard/wild): method tidak diizinkan oleh CORS',
+    ]);
   });
 });

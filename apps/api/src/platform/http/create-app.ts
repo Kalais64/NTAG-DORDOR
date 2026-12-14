@@ -9,6 +9,9 @@ import { ApiErrorFilter } from './error.filter.js';
 import { assertExplicitInjection } from './explicit-injection.js';
 import { registerSecurityHeaders } from './security-headers.js';
 
+/** Method HTTP yang diizinkan CORS (default `@fastify/cors` hanya GET, HEAD, POST). */
+export const CORS_ALLOWED_METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
+
 export interface CreateAppOptions {
   corsOrigins: string[];
   /** `false` = senyap (test). */
@@ -40,6 +43,7 @@ export async function createApp(
     app.useGlobalFilters(new ApiErrorFilter());
     app.enableCors({
       origin: opts.corsOrigins,
+      methods: [...CORS_ALLOWED_METHODS],
       allowedHeaders: ['Authorization', 'Content-Type', IDEMPOTENCY_KEY_HEADER],
       exposedHeaders: [IDEMPOTENT_REPLAYED_HEADER],
     });
