@@ -3,6 +3,7 @@ import {
   STAFF_MAX_OUTLETS,
   StaffDisplayNameSchema,
   StaffOutletsSchema,
+  StaffPinSchema,
   type Staff,
   type StaffOutlets,
   type SystemRoleCode,
@@ -39,7 +40,7 @@ function Field(props: {
 /** Validasi PIN di klien (6 angka, tidak lemah, konfirmasi sama); server tetap memeriksa ulang (422 `PIN_WEAK`). */
 export function pinError(pin: string, confirm: string, required: boolean): string | null {
   if (!pin && !confirm) return required ? 'Isi PIN 6 angka.' : null;
-  if (!/^\d{6}$/.test(pin)) return 'PIN harus 6 angka.';
+  if (!StaffPinSchema.safeParse(pin).success) return 'PIN harus 6 angka.';
   if (isWeakPin(pin)) return 'PIN terlalu mudah ditebak (angka sama semua atau berurutan).';
   return pin === confirm ? null : 'Konfirmasi PIN tidak sama.';
 }

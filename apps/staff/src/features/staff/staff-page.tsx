@@ -12,6 +12,7 @@ import { Notice } from '../outlet-settings/settings-page';
 import { PinDialog, StaffForm } from './staff-form';
 import {
   actorOf,
+  assignableRoles,
   canManage,
   ROLE_LABEL,
   staffErrorText,
@@ -66,7 +67,7 @@ export function StaffPage() {
       >
         Dasbor
       </Link>
-      {!!actor?.outlets.length && (
+      {!!actor?.outlets.length && assignableRoles(actor).length > 0 && (
         <Button
           variant="primary"
           onClick={() => {

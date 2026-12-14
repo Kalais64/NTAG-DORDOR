@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
-import { issueMockBoSession, revokeMockPermission } from '../../../mocks/backoffice';
+import { issueMockBoSession, revokeMockPermission, setMockRole } from '../../../mocks/backoffice';
 import { fail } from '../../../mocks/handlers';
 import { mockServer } from '../../../mocks/node';
 import { renderApp } from '../../../test/harness';
@@ -89,6 +89,17 @@ describe('daftar staf backoffice [CORE_IAM-007 AC5]', () => {
     });
     await user.click(screen.getByRole('button', { name: 'Batal' }));
     expect(row('Budi')).toBeTruthy();
+  });
+
+  it('aktor tanpa peran yang boleh diberikan (pangkat terendah) → tombol "Tambah staf" tidak tampil', async () => {
+    setMockRole('mila@kota.id', I.outlet.A_SNP, 'kasir');
+    await openStaff('mila@kota.id');
+    expect(btn('Tambah staf')).toBeNull();
+  });
+
+  it('Manager: tombol "Tambah staf" tampil', async () => {
+    await openStaff('mila@kota.id');
+    expect(btn('Tambah staf')).toBeTruthy();
   });
 
   it('akun tanpa `iam.staff.manage` → pesan izin, tanpa daftar, tanpa tautan Staf di dasbor', async () => {

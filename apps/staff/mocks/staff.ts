@@ -44,8 +44,11 @@ onReset(() => {
 });
 
 /** Ubah satu baris staf tiruan (uji keadaan yang tidak bisa dibuat lewat API). */
-export const patchMockStaff = (id: string, patch: Partial<Staff>) =>
-  Object.assign(rows.find((r) => r.id === id) ?? {}, patch);
+export function patchMockStaff(id: string, patch: Partial<Staff>) {
+  const r = rows.find((x) => x.id === id);
+  if (!r) throw new Error(`patchMockStaff: staf ${id} tidak ada di mock`);
+  return Object.assign(r, patch);
+}
 
 function actor(request: Request) {
   const c = boCaller(request);
