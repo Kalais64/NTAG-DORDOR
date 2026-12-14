@@ -2,15 +2,20 @@ import {
   PERMISSION,
   StaffAdminListResponseSchema,
   StaffSchema,
+  SystemRoleCodeSchema,
   UpdateStaffRequestSchema,
+  CreateStaffRequestSchema,
+  SetStaffPinRequestSchema,
   type ApiErrorCode,
   type BackofficeMeResponse,
+  type CreateStaffRequest,
   type Staff,
   type SystemRoleCode,
   type UpdateStaffRequest,
 } from '@seduhin/contracts';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
+import { z } from 'zod';
 
 import { ApiFailure } from '../../lib/api';
 import { commonErrorText } from '../../lib/error-text';
@@ -49,6 +54,10 @@ export function actorOf(me: BackofficeMeResponse): Actor {
 
 export const isOwnerActor = (a: Actor) => a.rank === 3;
 
+/** Peran yang boleh diberikan: pangkat < aktor; Owner boleh memberi Owner. */
+export const assignableRoles = (a: Actor) =>
+  SystemRoleCodeSchema.options.filter((r) => isOwnerActor(a) || rankOf(r) < a.rank);
+
 /**
  * Bisa dikelola aktor: pangkat < aktor (Owner boleh Owner) dan seluruh outletnya ⊆ P. "Semua outlet" dan staf tanpa
  * penugasan hanya Owner.
@@ -67,6 +76,8 @@ const STAFF_ERRORS: Partial<Record<ApiErrorCode, string>> = {
   FORBIDDEN: 'Di luar wewenang Anda: staf, peran, atau outlet ini hanya bisa diatur Owner.',
   NOT_FOUND: 'Staf tidak ditemukan. Muat ulang daftar staf.',
   NAME_TAKEN: 'Nama ini sudah dipakai staf aktif lain. Pakai nama lain.',
+  PIN_WEAK: 'PIN terlalu mudah ditebak (angka sama semua atau berurutan). Pilih PIN lain.',
+  OUTLET_NOT_FOUND: 'Outlet tidak ditemukan. Muat ulang halaman lalu pilih outlet lagi.',
 };
 
 /** Galat kelola staf: kode khusus dulu, lalu pesan umum. */
@@ -75,27 +86,39 @@ export function staffErrorText(e: unknown): string {
   return (code && STAFF_ERRORS[code]) ?? commonErrorText(e);
 }
 
-export interface StaffWrite {
-  kind: 'update';
-  id: string;
-  body: UpdateStaffRequest;
-}
+export type StaffWrite =
+  | { kind: 'create'; body: CreateStaffRequest }
+  | { kind: 'update'; id: string; body: UpdateStaffRequest }
+  | { kind: 'pin'; id: string; pin: string };
 
-const send = (w: StaffWrite) =>
-  boApi(`/iam/staff/${w.id}`, StaffSchema, {
-    method: 'PATCH',
-    body: UpdateStaffRequestSchema.encode(w.body),
+const send = (w: StaffWrite) => {
+  if (w.kind === 'create')
+    return boApi('/iam/staff', StaffSchema, {
+      method: 'POST',
+      body: CreateStaffRequestSchema.encode(w.body),
+    });
+  if (w.kind === 'update')
+    return boApi(`/iam/staff/${w.id}`, StaffSchema, {
+      method: 'PATCH',
+      body: UpdateStaffRequestSchema.encode(w.body),
+    });
+  return boApi(`/iam/staff/${w.id}/pin`, z.null(), {
+    method: 'PUT',
+    body: SetStaffPinRequestSchema.encode({ pin: w.pin }),
   });
+};
 
 /**
  * Semua tulis staf: satu pengiriman per klik, lalu daftar + `/bo/me` (nama/wewenang sendiri) diambil ulang; sukses →
- * `onDone`. `networkMode: 'always'`: offline = galat langsung, bukan ditahan lalu terkirim diam-diam saat online.
+ * `onDone`. `gcTime: 0`: PIN di variabel mutation dibuang begitu dialog ditutup. `networkMode: 'always'`: offline = galat
+ * langsung, bukan ditahan lalu terkirim diam-diam saat online.
  */
 export function useStaffWrite(onDone: () => void) {
   const queryClient = useQueryClient();
   const busy = useRef(false);
   const { mutate, isPending, error } = useMutation({
     mutationFn: send,
+    gcTime: 0,
     networkMode: 'always',
     onSettled: () => {
       busy.current = false;

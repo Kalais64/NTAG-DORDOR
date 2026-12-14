@@ -1,7 +1,7 @@
 import { PERMISSION, type BackofficeMeResponse, type Staff } from '@seduhin/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { actorOf, canManage } from './staff-api';
+import { actorOf, assignableRoles, canManage } from './staff-api';
 
 const me = (...outlets: [id: string, roleCode: string, manage?: boolean][]) =>
   actorOf({
@@ -18,6 +18,7 @@ const staff = (roleCode: Staff['roleCode'], outlets: Staff['outlets'], id = 'lai
 describe('wewenang kelola staf mengikuti server [CORE_IAM-007]', () => {
   it('Manager: pangkat di bawahnya, seluruh outlet di outlet pemegang izin', () => {
     const a = me(['SNP', 'manager'], ['KMG', 'kasir', false]);
+    expect(assignableRoles(a)).toEqual(['kasir', 'barista', 'pelayan']);
     expect(canManage(a, staff('kasir', ['SNP']))).toBe(true);
     expect(canManage(a, staff('kasir', ['SNP', 'KMG']))).toBe(false);
     expect(canManage(a, staff('kasir', 'all'))).toBe(false);
@@ -38,6 +39,7 @@ describe('wewenang kelola staf mengikuti server [CORE_IAM-007]', () => {
 
   it('peran campuran → pangkat terendah (setiap peran pemegang izin harus lolos di server)', () => {
     const a = me(['SNP', 'owner'], ['KMG', 'manager']);
+    expect(assignableRoles(a)).toEqual(['kasir', 'barista', 'pelayan']);
     expect(canManage(a, staff('manager', ['SNP']))).toBe(false);
   });
 });
