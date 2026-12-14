@@ -1,5 +1,5 @@
 # CORE_POS-007 — Modifier di keranjang POS + harga order dihitung server
-**Modul:** CORE_POS (+ baca facade `CoreCatalog.resolveModifiers`, `currentVersion`) · **BP:** BP-02.S7, BP-04.S1, S4–S6; BR-02-3/4/11, BR-04-2/3/10/12 · **Backlog:** F1-POS-1 (P1) · **Estimasi:** 1 hari agen (setelah CORE_CATALOG-004 merge) · **Status:** Ready
+**Modul:** CORE_POS (+ baca facade `CoreCatalog.resolveModifiers`, `currentVersion`) · **BP:** BP-02.S7, BP-04.S1, S4–S6; BR-02-3/4/11, BR-04-2/3/10/12 · **Backlog:** F1-POS-1 (P1) · **Estimasi:** 1 hari agen (setelah CORE_CATALOG-004 merge) · **Status:** Ready (BE dan FE terblokir CORE_CATALOG-004: kontrak `ModifierSelectionSchema`/validate/initial + facade)
 **Dependensi:** **CORE_CATALOG-004 wajib merge lebih dulu**: `CoreCatalog.resolveModifiers`, `validateModifierSelection`, `initialModifierSelection`, `GET /pos/catalog` `modifierGroups`, dan galat `MODIFIER_SELECTION_INVALID` belum ada di kode (dicek 14 Des; dari CORE_CATALOG-003 baru `catalog-version.ts`) · CORE_CATALOG-003 (`catalog_version`), CORE_POS-001/002/003 · **Dibutuhkan oleh:** CORE_POS-008, G1-10, F1-KDS, F1-OFF
 **Konteks (≤5):** `CLAUDE.md`, `BP-04`, `ERD.md` §4, `CORE_CATALOG-004.md`, `CORE_POS-003.md`.
 
@@ -68,6 +68,8 @@ dan rincian pilihan tampil di nota.
 | catalog.variant, modifier_group, modifier_option, product_modifier_group, catalog_version (facade `CoreCatalog`) | baca | tenant / outlet |
 
 ## Pembagian tugas
+Seri dengan CORE_POS-008: BE/FE POS-008 mulai setelah PR POS-007 yang sama merge (base chore). BE CORE_IAM-012 boleh paralel dengan BE POS-007.
+
 | Peran | Tugas | Area file |
 |---|---|---|
 | BE · PR 1 (±230 non-test) | Migrasi `pos.order_line_modifier` + `UNIQUE` `order_line` + RLS/GRANT (±65), kontrak + `PRICE_CHANGED` + `OrderSubmitted@1` (±45), `CoreCatalog.currentVersion` (±20), integrasi `resolveModifiers` + `expectedTotal` + insert modifier di `CreateCashOrder` & `GET /pos/catalog` (±100), test AC1–3 | `apps/api/drizzle/`, `packages/contracts/src/{catalog,pos,common}/`, `apps/api/src/modules/core-catalog/`, `apps/api/src/modules/core-pos/` |
