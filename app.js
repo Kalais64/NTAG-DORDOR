@@ -659,8 +659,8 @@
 
     const online = POS.isBackendOnline();
     el.homeSyncLabel.textContent = online
-      ? 'Sahabat • Live Multi-Device POS Connected'
-      : 'Sahabat • Live Browser POS Sync';
+      ? 'Cafe • Live Multi-Device POS Connected'
+      : 'Cafe • Live Browser POS Sync';
 
     const activeOrder = POS.getActiveOrder();
     const hasRunning = activeOrder && activeOrder.status !== 'complete' && activeOrder.status !== 'cancelled';
@@ -1103,7 +1103,7 @@
     el.menuGridHeading.textContent = q
       ? 'SEARCH RESULTS'
       : state.activeCategory === 'all'
-      ? 'ALL SAHABAT MENU'
+      ? 'ALL CAFE MENU'
       : catObj.label.toUpperCase();
     el.menuGridCount.textContent = `${filtered.length} ${filtered.length === 1 ? 'item' : 'items'}`;
 
@@ -1667,8 +1667,8 @@
       el.payGatewayPanel.innerHTML = `
         <div class="qris-box">
           <span class="qris-header-pill">QRIS • NATIONAL STANDARD</span>
-          <div class="qris-svg-frame">${buildQrisSvg(`SAHABAT-${finalAmount}-${metrics.count}`)}</div>
-          <div style="font-size:12px;color:var(--text-secondary);">Merchant: <strong>SAHABAT</strong></div>
+          <div class="qris-svg-frame">${buildQrisSvg(`CAFE-${finalAmount}-${metrics.count}`)}</div>
+          <div style="font-size:12px;color:var(--text-secondary);">Merchant: <strong>CAFE</strong></div>
           <div class="qris-timer">Expires in <strong id="qrisCountdownVal">${mm}:${ss}</strong></div>
         </div>
       `;
@@ -1782,7 +1782,7 @@
         return;
       }
       methodLabel = 'GG Pay';
-      providerLabel = 'Sahabat Member Balance';
+      providerLabel = 'Cafe Member Balance';
     }
 
     const posItems = state.cart.map((c) => ({
@@ -2635,7 +2635,7 @@
 
     el.dialNowBtn.addEventListener('click', () => {
       closeModal('call');
-      showToast('Calling Sahabat & Botanical Bar...');
+      showToast('Calling Cafe & Botanical Bar...');
     });
     el.pingBaristaBtn.addEventListener('click', () => {
       closeModal('call');

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   SAHABAT — 43-Drink Café Catalog, Outlets, Add-Ons, Rewards & Themes
+   CAFE — 43-Drink Café Catalog, Outlets, Add-Ons, Rewards & Themes
    Shared by Customer App (index.html), Live POS (pos.html) & Backend Sync
    ========================================================================== */
 
@@ -239,18 +239,18 @@
   const EVENTS = [
     {
       id: 'seoul-special',
-      badge: 'SAHABAT',
+      badge: 'CAFE',
       kicker: 'PILIHAN MENU',
       title: 'Seoul Special',
       subtitle: 'A-Shot-Chu, Dalgona Latte, dan Pong Pong Latte.',
-      period: 'Menu Sahabat',
+      period: 'Menu Cafe',
       priceTag: 'Mulai Rp20.000',
       cta: 'Lihat Menu',
       itemIds: ['a-shot-chu', 'dalgona-latte', 'pong-pong-latte'],
       heroImages: ['a-shot-chu', 'dalgona-latte', 'pong-pong-latte'].map((id) => `assets/sahabat/${id}.webp`),
       gradient: 'linear-gradient(135deg, #193c2a 0%, #417d55 100%)',
       accent: '#ccefc5',
-      story: 'Tiga pilihan minuman dari bagian Seoul Special pada menu Sahabat.',
+      story: 'Tiga pilihan minuman dari bagian Seoul Special pada menu Cafe.',
     },
   ];
 
@@ -317,7 +317,7 @@
     {
       id: 'ggpay',
       methodId: 'ggpay',
-      name: 'Sahabat Member Pay',
+      name: 'Cafe Member Pay',
       sub: '2× Points + Tukar 200 pts (-Rp10rb)',
       badge: '2× PTS',
       color: '#1b6e2d',
