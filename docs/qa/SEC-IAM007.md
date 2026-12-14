@@ -1,6 +1,6 @@
 # Uji keamanan CORE_IAM-007 (kelola staf `/iam/staff*`, 5 peran bawaan, PIN)
 
-**Keputusan: GAGAL** (0 Blocker / 0 kebocoran lintas tenant / 0 kebocoran PIN/token; **2 Major** `QA-I007-01`, `QA-I007-02` & **1 Minor** `QA-I007-03`, seluruhnya memiliki test otomatis gagal di suite; pemilik `backend-engineer`, tidak diperbaiki di PR ini).
+**Keputusan awal: GAGAL → kini LULUS** (lihat "Status pasca-perbaikan"). Saat uji awal: 0 Blocker / 0 kebocoran lintas tenant / 0 kebocoran PIN/token; **2 Major** `QA-I007-01`, `QA-I007-02` & **1 Minor** `QA-I007-03`, seluruhnya dengan test otomatis gagal di suite; pemilik `backend-engineer`, tidak diperbaiki di PR ini.
 Basis: `a55121e` (`chore/ai-team-planning`, memuat PR #92 `cd1e629` & PR #93 `24171ab`) · Lingkungan: Postgres 16 cluster sendiri port **5476** (`$TMPDIR/seduhin-pg-5476`, 5432/5433 tidak disentuh), role `app` NOBYPASSRLS · API `dist/main.js` `:3476` dengan kunci Ed25519 & `LOGIN_LOG_HMAC_KEY` runtime.
 
 ## Skenario & hasil (`tests/security/iam007-staff.security.test.mjs` — BP-01.S5, BR-01-2/5/6/9)
@@ -41,3 +41,13 @@ Basis: `a55121e` (`chore/ai-team-planning`, memuat PR #92 `cd1e629` & PR #93 `24
 - **Usulan (butuh putusan supervisor):** (1) Putuskan apakah peran sistem `owner` hanya boleh berpenugasan `'all'` (`outlet_id IS NULL`) di kontrak & service (sekaligus menutup akar `QA-I007-01` & mencegah Owner parsial yang membingungkan), atau tetap boleh per-outlet namun `lastOwnerGuard` wajib mengecek `outlet_id IS NULL` + menjaga penyempitan `outlets` Owner `'all'`; (2) Catatan ke depan untuk G1-11 (editor peran kustom): saat ada staf ber-peran `is_system=false`, `GET /iam/staff` saat ini melempar 500 `ZodError` karena `StaffSchema.roleCode` membatasi ke 5 peran sistem (`SystemRoleCodeSchema`).
 - **Permintaan:** ke `backend-engineer` perbaiki `QA-I007-01`, `QA-I007-02` (Major, wajib sebelum Done `CORE_IAM-007`), dan `QA-I007-03` (Minor); ke `project-manager` catat tiket ketiga temuan.
 - **Belum teruji / di luar scope:** UI `/backoffice/staff` AC5 pada tablet Android & iPad Safari nyata (PR FE #100/#101 terpisah); penolakan login PIN saat `pin_reset_required=true` (cakupan G1-3 `CORE_IAM-001` D3); pencabutan sesi `pos_pin` saat staf dipindah outlet lalu dikembalikan sebelum token dipakai ulang (sesi nonaktif otomatis saat berada di luar outlet via `CORE_IAM-003`).
+
+## Status pasca-perbaikan (14 Des 2026, orchestrator)
+| ID | Status | Bukti |
+|---|---|---|
+| QA-I007-01 | **Tertutup** — PR #104 (`ecb277c`, merge `7bbebd4`): `lastOwnerGuard` hanya menghitung Owner aktif `outlet_id IS NULL` tanpa override, di bawah `pg_advisory_xact_lock`; penyempitan `'all'` → daftar outlet ikut dijaga | CI #103 rebase `6a40ee1`: `[QA-I007-01]` ✔ + int `staff.owner-guard` (balapan 5× nonaktif & 5× penyempitan) ✔ |
+| QA-I007-02 | **Tertutup** — PR #104: penugasan `'all'`/staf tanpa penugasan mensyaratkan `hasAllTenantWide(iam.staff.manage)` | `[QA-I007-02]` ✔ (suite keamanan) |
+| QA-I007-03 | **Tertutup** — PR #104: `canonicalOutlets()` (urut + dedup) sebelum validasi, simpan, diff, & audit | `[QA-I007-03]` ✔ + unit `staff-outlets.test.ts` |
+
+Suite keamanan CI (12 file, termasuk `iam007-staff`): **146 test — 146 lulus, 0 gagal, 0 skip**; 4/4 cek CI hijau.
+Keputusan setelah perbaikan: **LULUS**. Usulan (1) diputus supervisor: **ubah** — Owner tetap boleh per-outlet; guard tenant-wide PR #104 berlaku; pembatasan Owner hanya `'all'` menunggu G1-11. Sisa (non-blocking): teks BR-01-5 di `BP-01` & AC `CORE_IAM-007` perlu "Owner aktif untuk semua outlet" (business-analyst); pesan `LAST_OWNER` diperjelas (backend-engineer).
