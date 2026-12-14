@@ -12,9 +12,6 @@
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { drizzle } from 'drizzle-orm/node-postgres';
-import pg from 'pg';
-
 import {
   OutletCreatorAdapter,
   OutletLookupAdapter,
@@ -24,6 +21,7 @@ import {
 } from './modules/core-iam/index.js';
 import { permissionRegistry } from './permission-registry.js';
 import { AccountAuth } from './platform/account/account-auth.js';
+import { openDb } from './platform/db/open-db.js';
 import {
   CreateOutlet,
   ListOutletModules,
@@ -34,8 +32,7 @@ import {
   TenantCodeResolver,
   ToggleOutletModule,
 } from './platform/provisioning/index.js';
-import { TenantDb } from './platform/tenancy/index.js';
-import type { Db } from './platform/tenancy/index.js';
+import type { Db, TenantDb } from './platform/tenancy/index.js';
 
 export interface CliIo {
   out(line: string): void;
@@ -232,18 +229,17 @@ if (entry !== undefined && import.meta.url === pathToFileURL(entry).href) {
     process.stderr.write('DATABASE_URL (role app) wajib diisi\n');
     process.exit(2);
   }
-  const pool = new pg.Pool({ connectionString: url, max: 1 });
+  const conn = openDb(url, 1);
   try {
-    const db = drizzle({ client: pool });
     process.exitCode = await runCli(
       process.argv.slice(2),
-      { tenantDb: new TenantDb(db), db },
+      { tenantDb: conn.tenantDb, db: conn.db },
       {
         out: (l) => process.stdout.write(`${l}\n`),
         err: (l) => process.stderr.write(`${l}\n`),
       },
     );
   } finally {
-    await pool.end();
+    await conn.close();
   }
 }
