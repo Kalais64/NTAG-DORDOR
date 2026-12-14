@@ -22,6 +22,7 @@ const NO_APP_READ = ['platform.account', 'platform.account_login_grant'];
 const SYS_FN_APP_EXECUTABLE = [
   'platform.account_auth_state(uuid)', // CORE_IAM-005 (0025)
   'platform.account_change_password(uuid,integer,text)', // CORE_IAM-006 (0031)
+  'platform.account_forced_password_hash(uuid,uuid,integer)', // CORE_IAM-006 QA-I006-02 (0034)
   'platform.account_login_lookup(text)', // CORE_IAM-005 (0025)
   'platform.account_login_record(uuid,boolean)', // CORE_IAM-005 (0025)
   'platform.account_password_min_length()', // CORE_IAM-006 (0031)
@@ -393,6 +394,7 @@ describe('katalog policy & hak sys_fn (CORE_IAM-004 AC3, ADR-002 Adendum 2)', ()
     // CORE_IAM-006
     'platform.account_change_password(uuid,integer,text)',
     'platform.account_password_min_length()',
+    'platform.account_forced_password_hash(uuid,uuid,integer)',
     // CORE_IAM-008
     'platform.account_reset_password(text,text,text,boolean)',
   ])('%s: SECURITY DEFINER milik sys_fn, search_path terkunci, EXECUTE hanya app', async (fn) => {

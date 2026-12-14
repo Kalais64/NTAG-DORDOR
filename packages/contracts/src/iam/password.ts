@@ -34,7 +34,8 @@ const PasswordInput = z
 
 /**
  * `POST /auth/password/change`. Mode wajib (tanpa Authorization): `changeTicket` dari 403 `PASSWORD_CHANGE_REQUIRED`;
- * `currentPassword` = sandi sementara yang baru diketik di layar login (hanya untuk cek `same_as_current`).
+ * `currentPassword` = sandi sementara yang baru diketik di layar login dan wajib cocok dengan
+ * hash tersimpan; salah → 401 `UNAUTHENTICATED`, tiket hangus tanpa pengganti (login ulang).
  * Mode sukarela: `Authorization: Bearer <access backoffice>` + `{currentPassword, newPassword}`.
  * 200 = `BackofficeLoginResponseSchema` (mode sukarela selalu `next: 'session'`, tenant sama); 401 `UNAUTHENTICATED`
  * (tiket tidak sah/terpakai/kedaluwarsa, sesi usang) atau `LOGIN_FAILED` (mode sukarela: `currentPassword` salah,

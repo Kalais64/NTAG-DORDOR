@@ -201,6 +201,17 @@ aturan wajib dan QA-E3-02; (ii) satu tiket berisi daftar `tid` — butuh pemilih
 dengan `details` opsional — klien tidak bisa memvalidasi satu skema per kode; (iv) izin backoffice = izin di semua outlet tenant — memberi
 Manager satu outlet hak di outlet lain.
 
+## Amandemen 2 atas Adendum 3 — 2026-12-14 · **Diterima** (usulan supervisor, review PR #94 / QA-I006-02; disahkan orchestrator 2026-12-14)
+Menambah `account_forced_password_hash(jti, aid, tokenVersion)` ke daftar pengecualian butir 7 dan melengkapi 7a:
+1. Fungsi ini boleh mengembalikan `password_hash` **hanya** atas `ticket` yang belum dikonsumsi dan belum kedaluwarsa milik akun itu, akun
+   `active` + `must_change_password` + `token_version` sama; selain itu `{ok:false}`. Di konteks tenant → `42501`.
+2. Tanpa audit per panggilan dan tanpa hitungan gagal. Kunci login tidak berlaku: tiket hanya terbit setelah sandi benar (butir 5c).
+   Sandi salah → API menghanguskan tiket tanpa pengganti, 401 seragam, dan mencatat `auth.password_change_failed` di log aplikasi
+   (`accountId` + alasan internal; tanpa email, sandi, atau hash).
+
+*Alternatif ditolak:* (i) memakai `account_login_lookup` di mode wajib — menaikkan hitungan gagal dan menulis challenge yang tak terpakai;
+(ii) klaim `same_as_current` dari klien saja — sandi sementara bisa dipertahankan lewat `currentPassword` palsu (QA-I006-02).
+
 ## Sumber
 1. PostgreSQL 16, Row Security Policies (`FORCE ROW LEVEL SECURITY` untuk owner; `BYPASSRLS`):
    https://www.postgresql.org/docs/16/ddl-rowsecurity.html
