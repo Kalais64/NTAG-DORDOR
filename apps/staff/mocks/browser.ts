@@ -11,6 +11,7 @@ import {
 } from './handlers';
 import { bumpMockTaxSettings, outletSettingsHandlers } from './outlet-settings';
 import { posHandlers } from './pos';
+import { staffHandlers } from './staff';
 import { dropMockStreams, streamHandlers } from './stream';
 
 /** Kendali server tiruan untuk smoke Playwright (`page.evaluate`); hanya ada di mode MSW. */
@@ -39,6 +40,7 @@ export async function startMockWorker() {
   const all = [
     ...backofficeHandlers,
     ...outletSettingsHandlers,
+    ...staffHandlers,
     ...handlers,
     ...posHandlers,
     ...streamHandlers,

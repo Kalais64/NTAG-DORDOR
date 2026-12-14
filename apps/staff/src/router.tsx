@@ -19,6 +19,7 @@ import { BackofficeLoginPage } from './features/backoffice-auth/login-page';
 import { CashierPage } from './features/order/cashier-page';
 import { OpenShiftPage } from './features/shift/open-shift-page';
 import { OUTLET_SETTINGS_PATH, OutletSettingsRoute } from './routes/backoffice/outlet-settings';
+import { STAFF_PATH, StaffRoute } from './routes/backoffice/staff';
 import { CATALOG_KEY } from './features/order/use-catalog';
 import { useRealtimeSync } from './features/realtime/realtime-sync';
 import { SHIFT_KEY, useCurrentShift } from './features/shift/use-current-shift';
@@ -112,6 +113,8 @@ const routes = [
     path: OUTLET_SETTINGS_PATH,
     component: OutletSettingsRoute,
   }),
+  // CORE_IAM-007: kelola staf backoffice.
+  createRoute({ getParentRoute: () => root, path: STAFF_PATH, component: StaffRoute }),
   // CORE_IAM-002 AC6: status PIN staf + buka kunci (tanpa syarat shift; Manager bisa membuka dari tablet mana pun di outlet).
   createRoute({
     getParentRoute: () => root,

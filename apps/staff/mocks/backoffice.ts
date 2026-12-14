@@ -38,7 +38,7 @@ export const BO_ACCOUNTS: Record<
   /** Manager A·SNP saja (CORE_POS-005 AC3/AC4): setelan outlet hanya-baca. */
   'mila@kota.id': { name: 'Mila', tenants: ['A'], manager: true },
 };
-const MILA_ID = '0193f000-0000-7000-8000-00000000a103';
+export const MILA_ID = '0193f000-0000-7000-8000-00000000a103';
 export const BO_PASSWORD = 'kopi-pagi';
 
 const defaultMustChange = () =>
@@ -155,15 +155,18 @@ const OWNER_PERMISSIONS: string[] = [
   PERMISSION.posOrderCreate,
   PERMISSION.iamOutletSettingsView,
   PERMISSION.posSettingsManage,
+  PERMISSION.iamStaffManage,
 ];
-const MANAGER_PERMISSIONS: string[] = [PERMISSION.iamOutletSettingsView];
-/** Izin `iam.outlet.settings.view` yang dicabut operator (uji 403), per `email:outletId`. */
-const viewRevoked = new Set<string>();
+const MANAGER_PERMISSIONS: string[] = [PERMISSION.iamOutletSettingsView, PERMISSION.iamStaffManage];
+/** Izin yang dicabut operator (uji 403), per `izin:email:outletId`. */
+const permRevoked = new Set<string>();
 onReset(() => {
-  viewRevoked.clear();
+  permRevoked.clear();
 });
+export const revokeMockPermission = (permission: string, email: string, outletId: string) =>
+  permRevoked.add(`${permission}:${email}:${outletId}`);
 export const revokeMockSettingsView = (email: string, outletId: string) =>
-  viewRevoked.add(`${email}:${outletId}`);
+  revokeMockPermission(PERMISSION.iamOutletSettingsView, email, outletId);
 
 /** Penugasan outlet + izin akun backoffice tiruan (sumber `/bo/me` dan guard setelan outlet). */
 function assignments(email: string, t: Tenant) {
@@ -175,8 +178,7 @@ function assignments(email: string, t: Tenant) {
       id: I.outlet[o],
       roleCode: manager ? 'manager' : 'owner',
       permissions: (manager ? MANAGER_PERMISSIONS : OWNER_PERMISSIONS).filter(
-        (p) =>
-          p !== PERMISSION.iamOutletSettingsView || !viewRevoked.has(`${email}:${I.outlet[o]}`),
+        (p) => !permRevoked.has(`${p}:${email}:${I.outlet[o]}`),
       ),
     }));
 }
@@ -194,7 +196,8 @@ export function boCaller(request: Request) {
     !acc?.tenants.includes(t)
   )
     return fail('UNAUTHENTICATED');
-  return { email, tenant: t, account: acc, outlets: assignments(email, t) };
+  const userId = acc.manager ? MILA_ID : t === 'A' ? I.user.Rina : I.userB.Andi;
+  return { email, userId, tenant: t, account: acc, outlets: assignments(email, t) };
 }
 
 export const backofficeHandlers = [
@@ -300,9 +303,8 @@ export const backofficeHandlers = [
   http.get('/api/bo/me', ({ request }) => {
     const c = boCaller(request);
     if (c instanceof Response) return c;
-    const user = c.account.manager ? MILA_ID : c.tenant === 'A' ? I.user.Rina : I.userB.Andi;
     return HttpResponse.json({
-      user: { id: user, displayName: c.account.name },
+      user: { id: c.userId, displayName: c.account.name },
       account: { email: c.email },
       tenant: { id: I.tenant[c.tenant], name: TENANT_NAME[c.tenant], status: 'active' },
       outlets: c.outlets.map((o) => ({
