@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { CSV_MAX_ERRORS, CsvRowErrorSchema } from '../catalog/csv.js';
 import { PasswordPolicyDetailsSchema } from '../iam/password.js';
 import { PaymentMethodKindSchema } from '../pos/payment-method.js';
 import { RupiahCodec } from './rupiah.js';
@@ -29,6 +30,8 @@ export const TimestampSchema = z.iso.datetime({ offset: true });
 /** Kode galat bernama + status HTTP-nya. Satu-satunya daftar kode galat API E1. */
 export const ERROR_STATUS = {
   VALIDATION: 400,
+  /** CORE_CATALOG-002: header CSV kurang/asing/ganda atau encoding/sintaks header tidak sah. */
+  CSV_HEADER_INVALID: 400,
   IDEMPOTENCY_KEY_INVALID: 400,
   UNAUTHENTICATED: 401,
   INVALID_CREDENTIALS: 401,
@@ -90,6 +93,8 @@ export const ERROR_STATUS = {
   LAST_OWNER: 409,
   /** CORE_IAM-007: nama tampilan sudah dipakai staf aktif lain (tanpa beda huruf besar/kecil). */
   NAME_TAKEN: 409,
+  /** CORE_CATALOG-002: berkas CSV melebihi batas 1 MB atau >2.000 baris data. */
+  CSV_TOO_LARGE: 413,
   VARIANT_NOT_FOUND: 422,
   INSUFFICIENT_TENDER: 422,
   PAYMENT_METHOD_INACTIVE: 422,
@@ -107,6 +112,8 @@ export const ERROR_STATUS = {
    * pengganti, batas 5 mnt sejak login tidak diperpanjang). UI memetakan tiap alasan ke teks Bahasa Indonesia.
    */
   PASSWORD_POLICY: 422,
+  /** CORE_CATALOG-002: validasi baris impor CSV gagal; `details.errors` (≤100) per baris & kolom. */
+  CSV_INVALID: 422,
   PIN_LOCKED: 423,
   /** PIN staf diblokir setelah gagal beruntun (CORE_IAM-002); hanya dibuka pemegang `iam.pin.unlock` atau reset PIN. */
   PIN_BLOCKED: 423,
@@ -137,6 +144,7 @@ const DETAIL_CODES = [
   'PAYMENT_METHOD_INACTIVE',
   'VERSION_CONFLICT',
   'PASSWORD_POLICY',
+  'CSV_INVALID',
 ] as const satisfies readonly ApiErrorCode[];
 type PlainCode = Exclude<ApiErrorCode, (typeof DETAIL_CODES)[number]>;
 const PLAIN_CODES = ERROR_CODES.filter(
@@ -165,6 +173,7 @@ export const ApiErrorSchema = z.discriminatedUnion('code', [
   err('PAYMENT_METHOD_INACTIVE', z.object({ kind: PaymentMethodKindSchema })),
   err('VERSION_CONFLICT', z.object({ current: z.looseObject({ version: z.int().positive() }) })),
   err('PASSWORD_POLICY', PasswordPolicyDetailsSchema),
+  err('CSV_INVALID', z.object({ errors: z.array(CsvRowErrorSchema).min(1).max(CSV_MAX_ERRORS) })),
   z.object({ code: z.enum(PLAIN_CODES), message: z.string() }),
 ]);
 
