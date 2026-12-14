@@ -146,6 +146,9 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-14 | chore/ai-team-planning | 264a26c (#94) | backend (akun2) + spv | Fix QA-I006-02: mode wajib verifikasi sandi lama di server; migrasi 0034 (rebase atas #92); amandemen ADR-002 disahkan | merged |
 | 2026-12-14 | chore/ai-team-planning | c12b84f (#95) | qa (Gemini) + spv | Uji keamanan CORE_POS-006: GAGAL → LULUS setelah #96 (132/132); CHECK `cash` selalu aktif ditunda | merged |
 | 2026-12-14 | — | — | orchestrator | Login akun2 kedaluwarsa 13:28 → pemilik login ulang 14:20; run1.sh menunggu /usage terbaca | run |
+| 2026-12-14 | chore/ai-team-planning | 62f2cd3 (#99) | frontend (Gemini) + spv (akun utama) | FE bagian metode bayar di setelan outlet [CORE_POS-006] | merged |
+| 2026-12-14 | chore/ai-team-planning | ba27dfa (#102) | backend (Gemini) + spv | Sapu singleLineText: label order, alasan buka PIN, modifier + stabilisasi test outlet-clock | merged |
+| 2026-12-14 | test/CORE_IAM-007-security | (#103 draft) | qa (Gemini) | Uji keamanan kelola staf: 2 Major (QA-I007-01 owner terakhir balapan, QA-I007-02 eskalasi scope 'all') + 1 Minor → fix BE (Gemini) | run |
 | 2026-12-09 | docs/gantt-sync-1209 | (PR draft) | PM | Gantt disinkronkan dengan LOG: platform done, G1-2a/G1-4/F1-IAM-1 aktif, E2 dipangkas (putusan orchestrator), W1.4 modifier aktif (Sahabat) | draft |
 | 2026-12-08 | docs/pm-followups-1208 | (PR draft) | adr, backlog | ADR-002 Ad.3 7c nama env LOGIN_LOG_HMAC_KEY; gerbang PLATFORM-009 AC4; tindak lanjut; retensi Fase 2 | draft |
 
