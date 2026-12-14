@@ -29,6 +29,8 @@ const SYS_FN_APP_EXECUTABLE = [
   'platform.account_reset_password(text,text,text,boolean)', // CORE_IAM-008 (0032)
   'platform.account_ticket_redeem(uuid,uuid,integer,boolean)', // CORE_IAM-005 (0025)
   'platform.provision_tenant(uuid,text,text,text,text,uuid,text)', // PLATFORM-004 (0005)
+  'platform.purge_auth_sessions(integer,uuid)', // PLATFORM-012 (0035)
+  'platform.purge_login_grants(integer)', // PLATFORM-012 (0035)
   'platform.resolve_tenant_code(text)', // CORE_IAM-004 (0013)
 ];
 const RUNTIME_ROLES = ['app', 'sys_relay', 'sys_fn', 'sys_boss'];
@@ -300,12 +302,16 @@ describe('katalog policy & hak sys_fn (CORE_IAM-004 AC3, ADR-002 Adendum 2)', ()
          from pg_policies pp where 'sys_fn' = any(pp.roles) order by 1`,
     );
     expect(rows.map((r) => r.p)).toEqual([
+      'iam.auth_session:auth_session_purge_delete:DELETE', // PLATFORM-012
+      'iam.auth_session:auth_session_purge_read:SELECT', // PLATFORM-012
       'platform.account:account_login_update:UPDATE',
       'platform.account:account_provision_insert:INSERT',
       'platform.account:account_provision_read:SELECT',
       'platform.account_login_grant:login_grant_consume:UPDATE',
       'platform.account_login_grant:login_grant_insert:INSERT',
+      'platform.account_login_grant:login_grant_purge_delete:DELETE', // PLATFORM-012
       'platform.account_login_grant:login_grant_read:SELECT',
+      'platform.audit_log:auth_session_purge_audit_insert:INSERT', // PLATFORM-012
       'platform.audit_log:password_change_audit_insert:INSERT',
       'platform.audit_log:provision_audit_insert:INSERT',
       'platform.audit_log:provision_audit_read:SELECT',
@@ -417,6 +423,33 @@ describe('katalog policy & hak sys_fn (CORE_IAM-004 AC3, ADR-002 Adendum 2)', ()
       { r: 'sys_relay', ok: false },
     ]);
   });
+
+  it.each([
+    // PLATFORM-012 (0035): search_path kosong ('') + EXECUTE hanya app.
+    'platform.purge_auth_sessions(integer,uuid)',
+    'platform.purge_login_grants(integer)',
+  ])(
+    '%s: SECURITY DEFINER milik sys_fn, search_path kosong terkunci, EXECUTE hanya app',
+    async (fn) => {
+      const { rows } = await admin.query(
+        `select p.prosecdef as secdef, pg_get_userbyid(p.proowner) as owner, p.proconfig as config
+           from pg_proc p where p.oid = $1::regprocedure`,
+        [fn],
+      );
+      expect(rows).toEqual([{ secdef: true, owner: 'sys_fn', config: ['search_path=""'] }]);
+      const { rows: exec } = await admin.query<{ r: string; ok: boolean }>(
+        `select r, has_function_privilege(r, $1, 'EXECUTE') as ok
+           from unnest(array['app', 'migrator', 'sys_boss', 'sys_relay']) r order by 1`,
+        [fn],
+      );
+      expect(exec).toEqual([
+        { r: 'app', ok: true },
+        { r: 'migrator', ok: false },
+        { r: 'sys_boss', ok: false },
+        { r: 'sys_relay', ok: false },
+      ]);
+    },
+  );
 });
 
 describe('pagar hak & policy tambahan (review supervisor PLATFORM-001)', () => {

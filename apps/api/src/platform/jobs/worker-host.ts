@@ -6,7 +6,9 @@ import type { ConstructorOptions, Job, JobResult } from 'pg-boss';
 
 import { PGBOSS_SCHEMA } from '../db/migrate.js';
 import type { OutboxHandlerRegistry } from '../outbox/index.js';
-import type { TenantDb } from '../tenancy/with-tenant.js';
+import type { Db, TenantDb } from '../tenancy/with-tenant.js';
+import { MAINTENANCE_JOBS } from './maintenance/index.js';
+import type { MaintenanceJob } from './maintenance/index.js';
 import { OutboxHandlerConfigError, PermanentError } from './outbox-handler.js';
 import { assertHandlers, outboxHandlerMetaOf } from './outbox-handler.js';
 import type { BoundOutboxHandler, EventCatalog, OutboxHandlerFn } from './outbox-handler.js';
@@ -15,6 +17,8 @@ import type { ModuleGate } from './run-job.js';
 
 /** Aturan sistem (bukan setelan kafe): 5 retry dengan backoff, lalu `<handler>.dlq`. */
 export const RETRY_LIMIT = 5;
+/** Aturan sistem job pemeliharaan (PLATFORM-012): 3 retry dengan backoff, lalu `<queue>.dlq`. */
+export const MAINTENANCE_RETRY_LIMIT = 3;
 export const dlqName = (handler: string): string => `${handler}.dlq`;
 
 /**
@@ -86,6 +90,12 @@ export interface WorkerMatrix {
   readonly catalog?: EventCatalog;
 }
 
+/** Job pemeliharaan tanpa tenant (PLATFORM-012): memakai `Db` autocommit pool `app`, tanpa TenantContext. */
+export interface MaintenanceHostOptions {
+  readonly db: Db;
+  readonly jobs?: readonly MaintenanceJob[];
+}
+
 /**
  * Worker event (PLATFORM-007). Saat init: handler didaftarkan ke registry relay, lalu instance pemeliharaan
  * `sys_boss` (supervise + schedule, tanpa work) membuat queue + DLQ. Saat bootstrap: instance worker `app`
@@ -106,7 +116,12 @@ export class OutboxWorkerHost
     private readonly discover: () => BoundOutboxHandler[],
     private readonly tuning: WorkerTuning = {},
     private readonly matrix: WorkerMatrix = {},
+    private readonly maintenanceHost?: MaintenanceHostOptions,
   ) {}
+
+  private get maintenanceJobs(): readonly MaintenanceJob[] {
+    return this.maintenanceHost ? (this.maintenanceHost.jobs ?? MAINTENANCE_JOBS) : [];
+  }
 
   async onModuleInit(): Promise<void> {
     this.handlers = this.discover();
@@ -140,10 +155,24 @@ export class OutboxWorkerHost
       await boss.createQueue(meta.name, policy); // tanpa `partition: true` (GRANT hanya job/job_common)
       await boss.updateQueue(meta.name, policy); // queue lama ikut aturan terbaru
     }
+    for (const job of this.maintenanceJobs) {
+      const dlq = { retentionSeconds: DLQ_RETENTION_SECONDS };
+      await boss.createQueue(dlqName(job.queue), dlq);
+      await boss.updateQueue(dlqName(job.queue), dlq);
+      const policy = {
+        retryLimit: MAINTENANCE_RETRY_LIMIT,
+        retryBackoff: true,
+        deadLetter: dlqName(job.queue),
+        expireInSeconds: this.tuning.expireInSeconds ?? 900,
+      };
+      await boss.createQueue(job.queue, policy);
+      await boss.updateQueue(job.queue, policy);
+      await boss.schedule(job.queue, job.cron, {}, { tz: job.tz });
+    }
   }
 
   async onApplicationBootstrap(): Promise<void> {
-    if (!this.urls || this.handlers.length === 0) return;
+    if (!this.urls || (this.handlers.length === 0 && this.maintenanceJobs.length === 0)) return;
     const boss = (this.worker = this.boss({
       connectionString: this.urls.app,
       max: 3,
@@ -151,7 +180,10 @@ export class OutboxWorkerHost
       schedule: false,
     }));
     await boss.start();
-    const names = this.handlers.flatMap(({ meta }) => [meta.name, dlqName(meta.name)]);
+    const names = [
+      ...this.handlers.flatMap(({ meta }) => [meta.name, dlqName(meta.name)]),
+      ...this.maintenanceJobs.flatMap((j) => [j.queue, dlqName(j.queue)]),
+    ];
     const present = new Set((await boss.getQueues(names)).map((q) => q.name));
     const missing = names.filter((n) => !present.has(n));
     if (missing.length)
@@ -166,6 +198,21 @@ export class OutboxWorkerHost
         },
         (jobs) => Promise.all(jobs.map((job) => this.process(h, job))),
       );
+    }
+    if (this.maintenanceHost) {
+      const maintenanceDb = this.maintenanceHost.db;
+      for (const job of this.maintenanceJobs) {
+        await boss.work(
+          job.queue,
+          {
+            batchSize: 1,
+            perJobResults: true,
+            ...defined({ pollingIntervalSeconds: this.tuning.pollingIntervalSeconds }),
+          },
+          (jobs) =>
+            Promise.all(jobs.map((pgJob) => this.processMaintenance(maintenanceDb, job, pgJob))),
+        );
+      }
     }
   }
 
@@ -194,6 +241,27 @@ export class OutboxWorkerHost
         this.log.error(
           `job ke ${dlqName(h.meta.name)} setelah ${String(RETRY_LIMIT)} retry: ${ref} alasan=${output.message}`,
         );
+      return { id: job.id, status: 'failed', output };
+    }
+  }
+
+  /** Satu job pemeliharaan → status pg-boss. `run_id` = id job pg-boss; tanpa TenantContext. */
+  private async processMaintenance(
+    db: Db,
+    spec: MaintenanceJob,
+    job: Job<unknown>,
+  ): Promise<JobResult> {
+    try {
+      const result = await spec.run(db, job.id);
+      return { id: job.id, status: 'completed', output: result.counts };
+    } catch (err) {
+      const output = { message: message(err) };
+      if (job.retryCount >= MAINTENANCE_RETRY_LIMIT) {
+        this.log.error(
+          `job ke ${dlqName(spec.queue)} setelah ${String(MAINTENANCE_RETRY_LIMIT)} retry: ` +
+            `run_id=${job.id} queue=${spec.queue} alasan=${output.message}`,
+        );
+      }
       return { id: job.id, status: 'failed', output };
     }
   }

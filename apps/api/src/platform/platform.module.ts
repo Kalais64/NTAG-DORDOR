@@ -92,6 +92,7 @@ export class PlatformModule implements OnApplicationShutdown {
           provide: OutboxWorkerHost,
           useFactory: (
             db: TenantDb,
+            pool: pg.Pool,
             handlers: OutboxHandlerRegistry,
             discovery: DiscoveryService,
             scanner: MetadataScanner,
@@ -106,9 +107,11 @@ export class PlatformModule implements OnApplicationShutdown {
               () => discoverOutboxHandlers(discovery, scanner),
               {},
               { modules, catalog: options.eventCatalog },
+              { db: drizzle({ client: pool }) },
             ),
           inject: [
             TenantDb,
+            PG_POOL,
             OutboxHandlerRegistry,
             DiscoveryService,
             MetadataScanner,

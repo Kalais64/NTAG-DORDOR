@@ -268,6 +268,17 @@ export const AUDIT_ACTIONS = {
     requiresAfter: true,
     writer: 'sys_fn',
   },
+  /**
+   * PLATFORM-012: `platform.purge_auth_sessions` (0035), satu baris per tenant yang baris sesinya terhapus.
+   * `actor_label = job:purge-auth`, `outlet_id` kosong, `after = {deleted, run_id}`.
+   */
+  'auth_session.purge': {
+    entityType: 'tenant',
+    requiresReason: false,
+    requiresBefore: false,
+    requiresAfter: true,
+    writer: 'sys_fn',
+  },
 } as const satisfies Record<string, AuditActionSpec>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

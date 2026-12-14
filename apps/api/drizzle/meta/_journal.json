@@ -246,6 +246,13 @@
       "when": 1797233136752,
       "tag": "0034_forced_password_verify",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797250946613,
+      "tag": "0035_purge_auth_maintenance",
+      "breakpoints": true
     }
   ]
 }

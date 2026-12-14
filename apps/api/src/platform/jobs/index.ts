@@ -9,9 +9,32 @@ export type {
 } from './outbox-handler.js';
 export {
   DLQ_RETENTION_SECONDS,
+  MAINTENANCE_RETRY_LIMIT,
   OutboxWorkerHost,
   RETRY_LIMIT,
   discoverOutboxHandlers,
   dlqName,
 } from './worker-host.js';
-export type { WorkerMatrix, WorkerTuning, WorkerUrls } from './worker-host.js';
+export type {
+  MaintenanceHostOptions,
+  WorkerMatrix,
+  WorkerTuning,
+  WorkerUrls,
+} from './worker-host.js';
+export {
+  MAINTENANCE_JOBS,
+  PURGE_AUTH_BATCH,
+  PURGE_AUTH_CRON,
+  PURGE_AUTH_QUEUE,
+  PURGE_AUTH_TZ,
+  createPurgeAuthJob,
+  purgeAuthJob,
+  runMaintenanceJob,
+} from './maintenance/index.js';
+export type {
+  BoundMaintenanceRunner,
+  MaintenanceJob,
+  MaintenanceJobFn,
+  MaintenanceJobLogger,
+  MaintenanceRunResult,
+} from './maintenance/index.js';

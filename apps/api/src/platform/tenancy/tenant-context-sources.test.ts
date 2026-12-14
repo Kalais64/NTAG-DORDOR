@@ -184,3 +184,21 @@ describe('reset kata sandi operator (CORE_IAM-008)', () => {
     );
   });
 });
+
+// PLATFORM-012: fungsi pemeliharaan purge_* hanya dari platform/jobs/maintenance/, tanpa TenantContext/withTenant.
+describe('job pemeliharaan tanpa tenant (PLATFORM-012)', () => {
+  it('fungsi SQL purge_* hanya dipanggil dari platform/jobs/maintenance/', () => {
+    const callers = prodFiles.filter((f) => /\bpurge_[a-z0-9_]+\b/.test(f.text)).map((f) => f.path);
+    expect(callers).toContain('platform/jobs/maintenance/purge-auth.ts'); // cegah lulus kosong
+    expect(callers.filter((p) => !p.startsWith('platform/jobs/maintenance/'))).toEqual([]);
+  });
+
+  it('berkas di platform/jobs/maintenance/ tidak memanggil mintTenantContext, forJob, atau withTenant', () => {
+    const maintFiles = prodFiles.filter((f) => f.path.startsWith('platform/jobs/maintenance/'));
+    expect(maintFiles.length).toBeGreaterThan(0); // cegah lulus kosong
+    const offenders = maintFiles
+      .filter((f) => /\b(mintTenantContext|forJob|withTenant)\b/.test(f.text))
+      .map((f) => f.path);
+    expect(offenders).toEqual([]);
+  });
+});

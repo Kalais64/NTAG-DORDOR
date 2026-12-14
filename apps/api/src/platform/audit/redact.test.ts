@@ -122,6 +122,7 @@ describe('katalog action', () => {
       'auth.pin_unlocked', // CORE_IAM-002
       'auth.refresh_reuse',
       'auth.session_revoked',
+      'auth_session.purge', // PLATFORM-012
       'catalog.modifier_group.update', // CORE_CATALOG-003
       'catalog.modifier_option.archive', // CORE_CATALOG-003
       'catalog.modifier_option.update', // CORE_CATALOG-003
@@ -143,6 +144,13 @@ describe('katalog action', () => {
     ]);
     expect(auditActionSpec('tenant.provision')?.writer).toBe('sys_fn');
     expect(auditActionSpec('tenant.resolve')?.writer).toBe('sys_fn'); // CORE_IAM-004
+    expect(auditActionSpec('auth_session.purge')).toEqual({
+      entityType: 'tenant',
+      requiresReason: false,
+      requiresBefore: false,
+      requiresAfter: true,
+      writer: 'sys_fn',
+    }); // PLATFORM-012
     expect(auditActionSpec('outlet.create')?.writer).toBe('app');
     // CORE_POS-005: ubah setelan pajak wajib before/after.
     expect(auditActionSpec('pos.tax_settings.update')).toMatchObject({
