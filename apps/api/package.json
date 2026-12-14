@@ -13,6 +13,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsc -p tsconfig.build.json && node dist/platform/db/migrate-cli.js",
     "db:seed:e1": "tsc -p tsconfig.build.json && node dist/seed/e1-cli.js",
+    "db:seed:demo": "tsc -p tsconfig.build.json && node dist/seed/demo-cli.js",
     "start": "node --env-file-if-exists=../../.env dist/main.js"
   },
   "dependencies": {

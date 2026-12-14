@@ -100,9 +100,9 @@ describe('sumber TenantContext', () => {
 });
 
 // QA-E3-01 (drill E3, keputusan supervisor): akses DB tenant hanya lewat TenantDb.withTenant. Driver/pool dan
-// pengubah konteks sesi (set_config, SET ROLE/search_path, GUC app.*) hanya di platform/** (+ akar komposisi CLI).
-const DRIVER_ALLOWED = (p: string) =>
-  p.startsWith('platform/') || p === 'cli.ts' || p === 'seed/e1-cli.ts';
+// pengubah konteks sesi (set_config, SET ROLE/search_path, GUC app.*) hanya di platform/**.
+// Diperketat (PR #106): akar CLI/seed membuka pool hanya lewat platform/db/open-db.ts, tidak mengimpor driver.
+const DRIVER_ALLOWED = (p: string) => p.startsWith('platform/');
 const DRIVER =
   /from\s+['"](pg|pg-pool|postgres|drizzle-orm\/(node-postgres|postgres-js))['"]|\bnew\s+(pg\.)?(Pool|Client)\s*\(/;
 const SESSION_STATE =
@@ -120,9 +120,18 @@ describe('akses DB hanya lewat TenantDb (QA-E3-01)', () => {
     expect(platform).not.toMatch(/exports\s*:\s*\[[^\]]*\bPG_POOL\b/);
   });
 
-  it('driver/pool Postgres hanya di platform/** dan akar komposisi CLI', () => {
+  it('driver/pool Postgres hanya di platform/**', () => {
     expect(prodFiles.some((f) => DRIVER.test(f.text))).toBe(true); // cegah lulus kosong
     expect(offenders(DRIVER, DRIVER_ALLOWED)).toEqual([]);
+  });
+
+  it('pabrik pool openDb (Db mentah di luar withTenant) hanya diimpor akar CLI cli.ts dan src/seed/**', () => {
+    const OPEN_DB = /(from\s+|import\s*\(\s*)['"][^'"]*\/open-db(\.js)?['"]|\bopenDb\s*\(/;
+    const users = prodFiles.filter((f) => OPEN_DB.test(f.text)).map((f) => f.path);
+    expect(users).toEqual(expect.arrayContaining(['cli.ts', 'seed/demo-cli.ts'])); // cegah lulus kosong
+    const allowed = (p: string) =>
+      p === 'cli.ts' || p.startsWith('seed/') || p === 'platform/db/open-db.ts';
+    expect(users.filter((p) => !allowed(p))).toEqual([]);
   });
 
   it('set_config / SET ROLE / search_path hanya di platform/**; GUC app.* hanya di with-tenant.ts', () => {
