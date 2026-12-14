@@ -1,5 +1,6 @@
 import type { DynamicModule } from '@nestjs/common';
 
+import { CoreCatalogModule } from './modules/core-catalog/index.js';
 import { CoreDeviceModule } from './modules/core-device/index.js';
 import { CoreIamModule } from './modules/core-iam/index.js';
 import { CorePosModule } from './modules/core-pos/index.js';
@@ -11,6 +12,7 @@ import type { PlatformOptions } from './platform/platform.module.js';
 
 /** Modul ERP aktif di proses API (satu Nest module per modul ERP). */
 export const ERP_MODULES = [
+  CoreCatalogModule,
   CoreDeviceModule,
   CoreIamModule.forRoot(MODULE_DEFAULT_PERMISSIONS),
   CoreShiftModule,

@@ -79,6 +79,34 @@ async function currentPrices(tx: Tx): Promise<PriceSnapshotPrices> {
   };
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Harga efektif outlet pada versi `version` (CORE_CATALOG-002, ERD §3–4): `FOR SHARE` + live / `price_snapshot` / `null`. */
+export async function pricesAt(
+  tx: Tx,
+  outletId: string,
+  version: number,
+): Promise<PriceSnapshotPrices | null> {
+  if (!UUID.test(outletId) || !Number.isInteger(version) || version < 1) return null;
+  const [row] = await tx
+    .select({ version: catalogVersion.version })
+    .from(catalogVersion)
+    .where(eq(catalogVersion.outletId, outletId))
+    .for('share');
+  const currentVersion = row
+    ? row.version
+    : (await CoreIam.outletIdsOfTenant(tx)).includes(outletId)
+      ? 1
+      : 0;
+  if (currentVersion === 0 || version > currentVersion) return null;
+  if (version === currentVersion) return currentPrices(tx);
+  const [snap] = await tx
+    .select({ prices: priceSnapshot.prices })
+    .from(priceSnapshot)
+    .where(and(eq(priceSnapshot.outletId, outletId), eq(priceSnapshot.catalogVersion, version)));
+  return snap ? PriceSnapshotPricesSchema.parse(snap.prices) : null;
+}
+
 /**
  * `CoreCatalog.bumpVersionOnce(tx, reason)`: satu-satunya jalur naik `catalog_version` (BR-02-11, ADR-003 #2),
  * dipanggil penulis katalog sebelum tulisan pertama. Sekali per transaksi (`reason` = panggilan pertama): semua outlet

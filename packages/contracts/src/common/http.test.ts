@@ -20,6 +20,9 @@ describe('common/http', () => {
     expect(ERROR_STATUS.ROLE_HIERARCHY).toBe(403);
     expect(ERROR_STATUS.RATE_LIMITED).toBe(429);
     expect(ERROR_STATUS.VARIANT_NOT_FOUND).toBe(422);
+    expect(ERROR_STATUS.CSV_HEADER_INVALID).toBe(400);
+    expect(ERROR_STATUS.CSV_TOO_LARGE).toBe(413);
+    expect(ERROR_STATUS.CSV_INVALID).toBe(422);
   });
 
   it('semua contoh galat E1 lolos ApiErrorSchema (round-trip wire ↔ domain)', () => {

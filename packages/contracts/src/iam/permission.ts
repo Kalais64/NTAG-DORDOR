@@ -17,6 +17,9 @@ export const PERMISSION = {
   // core-shift
   shiftOpen: 'shift.open',
   shiftSettingsManage: 'shift.settings.manage',
+  // core-catalog
+  /** Kelola katalog lewat ekspor/impor CSV (CORE_CATALOG-002; Owner & Manager, scope tenant). */
+  catalogManage: 'catalog.manage',
   // core-pos
   posOrderCreate: 'pos.order.create',
   posPaymentCash: 'pos.payment.cash',

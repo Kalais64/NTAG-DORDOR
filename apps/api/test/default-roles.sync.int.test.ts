@@ -64,19 +64,19 @@ describe('default-roles.sync (PLATFORM-004 AC6, CORE_IAM-002 AC5)', () => {
     ]);
     expect(await perms(A.tenant, 'manager')).toContain('iam.pin.unlock');
     const before = await bookRows(A.tenant);
-    expect(before).toBe(19); // owner 9, manager 6, kasir 3, pelayan 1 (CORE_POS-005: +pos.settings.manage; CORE_IAM-007: +iam.staff.manage)
+    expect(before).toBe(21); // owner 10, manager 7, kasir 3, pelayan 1 (CORE_CATALOG-002: +catalog.manage)
 
     // Operator mencabut pos.payment.cash dari Kasir dan iam.pin.unlock dari Manager (CLI teraudit, disimulasikan).
     await revoke('kasir', 'pos.payment.cash');
     await revoke('manager', 'iam.pin.unlock');
     const v2 = buildPermissionRegistry([
       ...MODULE_DEFAULT_PERMISSIONS,
-      { module: 'core-catalog', grants: [{ role: 'kasir', permission: 'catalog.x' }] },
+      { module: 'core-device', grants: [{ role: 'kasir', permission: 'device.x' }] },
     ]);
     await asA((tx) => syncSystemRoles(tx, v2));
     await asA((tx) => syncSystemRoles(tx, v2));
 
-    expect(await perms(A.tenant, 'kasir')).toEqual(['catalog.x', 'pos.order.create', 'shift.open']);
+    expect(await perms(A.tenant, 'kasir')).toEqual(['device.x', 'pos.order.create', 'shift.open']);
     expect(await perms(A.tenant, 'manager')).not.toContain('iam.pin.unlock');
     expect(await bookRows(A.tenant)).toBe(before + 1);
     const { rows: dup } = await admin.query(

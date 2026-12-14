@@ -14,10 +14,8 @@ describe('CatalogChanged@1 (CORE_CATALOG-003)', () => {
   });
 
   it('payload: outletId UUID + reason dari daftar; lainnya ditolak', () => {
-    expect(CatalogChangedV1Schema.parse({ outletId, reason: 'modifier_change' })).toEqual({
-      outletId,
-      reason: 'modifier_change',
-    });
+    for (const reason of ['modifier_change', 'csv_import'] as const)
+      expect(CatalogChangedV1Schema.parse({ outletId, reason })).toEqual({ outletId, reason });
     for (const bad of [
       { outletId: 'x', reason: 'modifier_change' },
       { outletId, reason: 'price_change' },
