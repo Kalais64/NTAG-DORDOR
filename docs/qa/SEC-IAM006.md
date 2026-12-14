@@ -43,6 +43,6 @@ Basis `55121cd` (`chore/ai-team-planning`, memuat PR #82 + #83) · Postgres 16 c
 |---|---|---|
 | QA-I006-01 | **Tertutup** — PR #89 (`490f7bf`): panjang = code point NFC sebelum lowercase | CI #87 rebase `b5deaf0`: `[QA-I006-01]` ✔ (suite keamanan) + int `password-change.settings` ✔ |
 | QA-I006-03 | **Tertutup** — PR #89: pemindai menolak `anonymous` + `@RequiresPermission`/`@PermissionScope`/`@RequiresModule` | `route-metadata.test.ts` 4/4 |
-| QA-I006-02 | **Tertutup** — branch `fix/CORE_IAM-006-forced-verify-current` (PR ini): fungsi `sys_fn` `account_forced_password_hash` (0033) + verifikasi argon2id NFC sebelum redeem; salah → 401 `UNAUTHENTICATED` seragam, tiket hangus tanpa pengganti, hitungan gagal tidak naik | `[QA-I006-02]` ✔ (suite keamanan 12/12) + int `password-change.forced.verify-current` 2/2, `password-change.fn` 4/4 |
+| QA-I006-02 | **Tertutup** — branch `fix/CORE_IAM-006-forced-verify-current` (PR ini): fungsi `sys_fn` `account_forced_password_hash` (0034) + verifikasi argon2id NFC sebelum redeem; salah → 401 `UNAUTHENTICATED` seragam, tiket hangus tanpa pengganti, hitungan gagal tidak naik | `[QA-I006-02]` ✔ (suite keamanan 12/12) + int `password-change.forced.verify-current` 2/2, `password-change.fn` 4/4 |
 
-Keputusan setelah perbaikan: **LULUS bersyarat** — Major tertutup; QA-I006-02 (Minor) dilacak sampai PR backend merge.
+Keputusan setelah perbaikan: **LULUS** — ketiga temuan tertutup; QA-I006-02 berlaku sejak PR #94 merge (ADR-002 Amandemen 2 atas Adendum 3).
