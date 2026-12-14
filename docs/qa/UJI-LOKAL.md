@@ -10,12 +10,14 @@ Diverifikasi QA 2026-12-07 dari checkout bersih (cluster uji port 5439): semua l
 2. pnpm 12.25.1: `npm install -g pnpm@12.25.1`. Tanpa instal global: ganti setiap `pnpm` di panduan ini dengan
    `npx pnpm@12.25.1`. (Corepack tidak ada di Node 25 ke atas.)
 3. Ambil kode terbaru: `git fetch origin && git checkout chore/ai-team-planning && git pull`
-4. Buat `.env` dengan kunci login sementara (lewati bila `.env` sudah ada dan baris `AUTH_JWT_KEYS=` sudah terisi):
+4. Buat `.env` dengan kunci login sementara (`AUTH_JWT_KEYS` **dan** `LOGIN_LOG_HMAC_KEY` **wajib** — API menolak start bila salah satunya kosong):
    ```
-   grep -v '^AUTH_JWT_KEYS=' .env.example > .env
-   node -e "console.log('AUTH_JWT_KEYS=k'+new Date().toISOString().slice(0,7).replace('-','')+':'+require('node:crypto').generateKeyPairSync('ed25519').privateKey.export({type:'pkcs8',format:'der'}).toString('base64'))" >> .env
+   grep -Ev '^(AUTH_JWT_KEYS|LOGIN_LOG_HMAC_KEY)=' .env.example > .env
+   node -e "const d=new Date(),k=require('node:crypto').generateKeyPairSync('ed25519').privateKey.export({type:'pkcs8',format:'der'}).toString('base64');console.log('AUTH_JWT_KEYS=k'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+':'+k)" >> .env
+   echo "LOGIN_LOG_HMAC_KEY=$(openssl rand -base64 32)" >> .env
    ```
-   `.env` tidak pernah di-commit (sudah di `.gitignore`). Kunci diganti → ulangi langkah 2.5 (token lama tidak berlaku).
+   Bila `.env` sudah ada dari uji sebelumnya tapi belum punya `LOGIN_LOG_HMAC_KEY`, cukup jalankan baris terakhir saja.
+   `.env` tidak pernah di-commit (sudah di `.gitignore`). Kunci JWT diganti → ulangi langkah 2.5 (token lama tidak berlaku).
 5. Browser untuk test otomatis: `pnpm install` dulu (langkah 2.1), lalu `pnpm --filter @seduhin/staff exec playwright install chromium webkit`.
 
 ## 2. Menyalakan (tiap kali uji) — 3 jendela Terminal
@@ -27,9 +29,9 @@ Diverifikasi QA 2026-12-07 dari checkout bersih (cluster uji port 5439): semua l
 5. `pnpm --filter @seduhin/api db:seed:e1 | tee .local/token.txt` — data contoh 2 kafe + **token perangkat** (disimpan di
    `.local/token.txt`, tidak ikut git). Aman diulang: data sama, kunci PIN terbuka lagi, nomor nota tetap lanjut.
 
-**Terminal 2** (API): `pnpm --filter @seduhin/api start` → tunggu `Nest application successfully started`. Cek: `curl localhost:3000/health` → `{"status":"ok"}`.
+**Terminal 2** (API): `pnpm --filter @seduhin/api start` → tunggu `Nest application successfully started`. Cek: `curl localhost:3000/health` → `{"status":"ok"}`. Semua endpoint lain memakai prefix **`/api`** (mis. `http://localhost:3000/api/auth/login`, `/api/bo/me`, `/api/outlets/<id>/tax-settings`); hanya `/health` yang tanpa `/api`.
 
-**Terminal 3** (aplikasi kasir, API nyata): `pnpm --filter @seduhin/staff dev:api` → tunggu `Local: http://localhost:5173/`.
+**Terminal 3** (aplikasi staf & kasir, API nyata lintas origin `:5173` → `:3000`): `pnpm --filter @seduhin/staff dev:api` → tunggu `Local: http://localhost:5173/`. Mode ini menyetel `VITE_API_MOCK=0` dengan `VITE_API_BASE_URL` bawaan `http://localhost:3000`.
 
 ## 3. Coba di browser (Chrome atau Safari)
 1. Buka `http://localhost:5173/pos/dev-device`. Salin token baris `KOTA·SNP·K1` dari `.local/token.txt` (teks panjang setelah
@@ -51,6 +53,21 @@ Diverifikasi QA 2026-12-07 dari checkout bersih (cluster uji port 5439): semua l
 
 PIN lain (data contoh, bukan rahasia): Rina owner KOTA 900001 · Bima barista 222222 (tidak boleh buka shift/order) · Andi owner SINAR 900002.
 
+### 3b. Backoffice (akun dibuat lewat CLI `provision:tenant` + `outlet:create`)
+Seed E1 hanya membuat data kasir/POS; akun login backoffice dibuat lewat CLI operator (API tetap menyala dengan `OUTBOX_RELAY=on` & `OUTBOX_WORKER=on`, `.env` termuat di Terminal 1):
+1. Buat tenant + akun Owner (sandi sementara `tempPassword` dicetak **sekali** di stdout JSON):
+   ```
+   node apps/api/dist/cli.js provision:tenant --code DEMO --name "Kopi Demo" --owner-email owner@demo.id --owner-name "Pemilik Demo" --note "uji lokal"
+   ```
+2. Buat outlet (handler outbox `OutletCreated` otomatis menyiapkan setelan pajak & metode bayar bawaan dalam ±1–2 detik):
+   ```
+   node apps/api/dist/cli.js outlet:create --tenant-code DEMO --code SNP --name "Senopati" --note "uji lokal"
+   ```
+3. Ganti kata sandi sementara wajib lewat API (prefix `/api`; sandi baru ≥15 karakter, bukan pola/umum/nama brand):
+   - `curl -sS -X POST http://localhost:3000/api/auth/login -H 'Content-Type: application/json' -d '{"email":"owner@demo.id","password":"<tempPassword>"}'` → HTTP `403` `PASSWORD_CHANGE_REQUIRED` memuat `details.changeTicket`.
+   - `curl -sS -X POST http://localhost:3000/api/auth/password/change -H 'Content-Type: application/json' -d '{"changeTicket":"<changeTicket>","currentPassword":"<tempPassword>","newPassword":"<sandi-baru-min-15-kar>"}'` → HTTP `200`.
+4. Buka `http://localhost:5173/backoffice/login`, masuk dengan `owner@demo.id` + sandi baru → **Setelan outlet** → ubah & klik **Simpan** pada *Pajak & service charge* (harus muncul *Tersimpan (versi …)*) dan **Simpan metode bayar** pada *Metode bayar* (harus muncul *Setelan metode bayar tersimpan.*). Muat ulang halaman untuk memastikan perubahan bertahan.
+
 ## 4. Test otomatis (Terminal 1, API & aplikasi kasir tetap menyala)
 1. Muat token: (ulangi `set -a; source .env; set +a` bila Terminal baru)
    ```
@@ -63,8 +80,8 @@ PIN lain (data contoh, bukan rahasia): Rina owner KOTA 900001 · Bima barista 22
    ```
 2. Setelah S3 (PIN terkunci) jalankan dulu langkah 2.5 agar kunci terbuka, lalu `pnpm test:sit` → `tests 47 · pass 47 · fail 0 · skipped 0`
    (alur dua kafe, angka uang, isolasi tenant, idempotensi, serangan login/token). Test `SKIP` = API mati atau token kosong.
-3. UI di tablet tiruan (Chrome Android + iPad WebKit): `E2E_BASE_URL=http://localhost:5173 pnpm --filter @seduhin/staff e2e:api`
-   → `8 passed`. Tanpa `E2E_BASE_URL`, Playwright mencoba menyalakan Vite kedua dan gagal (*Found another Vite dev process*).
+3. UI di tablet tiruan (Chrome Android + iPad WebKit, lintas origin ke API nyata): pastikan `.env` sudah dimuat (`DATABASE_URL` dipakai suite backoffice untuk `provision:tenant` + `outlet:create` saat runtime), lalu jalankan `E2E_BASE_URL=http://localhost:5173 pnpm --filter @seduhin/staff e2e:api`
+   → `16 passed` (8 test POS `e1-cash-order.spec.ts` + 8 test backoffice `bo-settings.spec.ts`: login, `PUT` pajak/SC, `PATCH` metode bayar, muat ulang). Khusus backoffice saja: `E2E_BASE_URL=http://localhost:5173 pnpm --filter @seduhin/staff e2e:api bo-settings` → `8 passed`. Tanpa `E2E_BASE_URL`, Playwright menyalakan Vite sendiri di `:5174` (`VITE_API_MOCK=0`, lintas origin ke `:3000` — pastikan `API_CORS_ORIGINS` mencakup `http://localhost:5174`).
 
 ## 5. Mematikan
 1. Terminal 2 dan 3: tekan **Ctrl+C**.
@@ -89,6 +106,9 @@ PIN lain (data contoh, bukan rahasia): Rina owner KOTA 900001 · Bima barista 22
 | `Unable to find package manager binary` | pnpm tidak terpasang global → langkah 1.2 atau pakai `npx pnpm@12.25.1` |
 | `Cannot find module '@seduhin/contracts'` | Migrasi dijalankan per paket sebelum build → pakai `pnpm db:migrate` dari folder repo (membangun pustaka dulu) |
 | `MIGRATOR_DATABASE_URL wajib diisi` | `.env` belum dimuat di Terminal ini → langkah 2.3 |
+| `Konfigurasi API tidak valid: LOGIN_LOG_HMAC_KEY` | `.env` belum memiliki `LOGIN_LOG_HMAC_KEY` (base64 ≥32 byte) → langkah 1.4, lalu jalankan ulang API |
+| `404` pada `/auth/...` atau `/outlets/...` | Semua endpoint API memakai prefix `/api` (mis. `/api/auth/login`); hanya `/health` tanpa `/api` |
+| `OUTLET_NOT_READY` / 409 pada outlet baru | Outbox `OutletCreated` belum selesai diproses → pastikan `OUTBOX_RELAY=on` & `OUTBOX_WORKER=on` di API, tunggu ±1–2 detik |
 | `port 5433 sudah dipakai server lain` | Cluster Seduhin dari folder lain masih menyala → `pnpm db:local:down` di folder itu |
 | *Token perangkat tidak dikenali* / 401 | Token dari kunci lama → API pakai `.env` yang sama, ulangi langkah 2.5, salin token baru |
 | `pnpm test:sit` gagal di PIN | Joko masih terkunci dari S3 → langkah 2.5, ulangi test |
