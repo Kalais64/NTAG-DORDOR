@@ -1,5 +1,5 @@
 # Traceability Langkah BP → Entitas
-_2026-12-02, rev. 2026-12-08 (amandemen ADR-003/004 + Fase 1 gelombang 2, review PR #26) · business-analyst · validasi `ERD.md` terhadap `docs/processes/`. W = ditulis, R = dibaca._
+_2026-12-02, rev. 2026-12-08 (amandemen ADR-003/004 + Fase 1 gelombang 2, review PR #26), rev. 2026-12-14 (`pin_override_grant`, CORE_IAM-011) · business-analyst · validasi `ERD.md` terhadap `docs/processes/`. W = ditulis, R = dibaca._
 Lintas langkah (tidak diulang per baris): refresh sesi PIN = BP-03.S1 (`auth_session`); login backoffice, ganti kata sandi & refresh sesi
 backoffice = BP-01.S5 (CORE_IAM-005/006); job pembersihan PLATFORM-012 menghapus `auth_session` & `account_login_grant` kedaluwarsa (pemeliharaan,
 bukan langkah BP); SSE membaca `outbox_event` di setiap langkah yang
@@ -37,7 +37,7 @@ Tulisan ke entitas modul lain selalu lewat facade pemiliknya dalam transaksi yan
 | BP-04.S1 | order, order_line, order_line_modifier, receipt_counter, idempotency_record; mod-table-qr: table_session, table_session_table; mod-delivery: aggregator_order | variant, product, modifier_group, modifier_option, product_modifier_group, outlet_price, outlet_tax_settings, receipt_counter, device, outlet_module; mod-table-qr: area, dining_table; mod-delivery: aggregator_connection, aggregator_menu_mapping |
 | BP-04.S2 | order; mod-delivery: aggregator_order | order, outlet_module, aggregator_order |
 | BP-04.S3 | order_line, outbox_event | order, order_line |
-| BP-04.S4 | order, order_discount, audit_log; mod-crm: promotion_redemption, point_ledger (lalu via facade core-pos: order_discount) | order_line, role, role_permission; mod-crm: promotion, voucher, reward, point_ledger, customer, loyalty_program |
+| BP-04.S4 | order, order_discount, audit_log (`pos.discount.apply`, `auth.pin_override_granted`); PIN atasan (`POST /auth/pin-override`, core-iam): pin_override_grant, user (hitungan PIN), pin_device_throttle; via facade core-iam: pin_override_grant (`consumed_at`, transaksi order); mod-crm: promotion_redemption, point_ledger (lalu via facade core-pos: order_discount) | order_line, role, role_permission, user, user_outlet_role, pin_override_grant, platform_setting (`auth.pin_override_ttl_seconds`); mod-crm: promotion, voucher, reward, point_ledger, customer, loyalty_program |
 | BP-04.S5 | payment, payment_webhook_event, idempotency_record | order, outlet_payment_method, payment_credential, shift, payment_webhook_event, idempotency_record |
 | BP-04.S6 | order, outbox_event; via facade core-device: print_job (bila `print_route.auto_print`, atau ketukan "Cetak"); handler mod-table-qr: table_session, processed_event | payment, print_route, printer, outlet |
 | BP-04.S7 | order, order_line, audit_log; mod-table-qr: table_session, table_session_table | order, dining_table, table_session, table_session_table |
@@ -93,7 +93,7 @@ Diturunkan dari §1 (dua langkah pertama per kolom); setiap entitas di §2 muncu
 | Schema | Entitas (W · R) |
 |---|---|
 | `platform` | tenant (01.S1, 01.S8 · 01.S2, 01.S8) · subscription (01.S1, 01.S8 · 01.S2, 01.S8) · platform_setting (01.S8 · 01.S6, 03.S1) · account (01.S1, 01.S5 · 01.S1, 01.S5) · account_login_grant (01.S5 · 01.S5) · user_tenant_membership (01.S1, 01.S5 · 09.S6) · pairing_code (01.S6 · 01.S6) · outlet_module (01.S4 · 01.S4, 04.S1) · outbox_event (01.S1, 01.S2 · 02.S7, 05.S2) · processed_event (01.S2, 02.S7 · 01.S2, 05.S1) · idempotency_record (04.S1, 04.S5 · 04.S5, 04.S10) · audit_log (01.S1, 01.S3 · 09.S10) |
-| `iam` | outlet (01.S2 · 01.S3, 01.S4) · user (01.S1, 01.S5 · 03.S1) · role (01.S1, 01.S5 · 01.S5, 03.S1) · role_permission (01.S1, 01.S5 · 03.S1, 03.S8) · role_default_grant (01.S1, 01.S5 · 01.S5) · user_outlet_role (01.S1, 01.S5 · 03.S1, 03.S8) · auth_session (03.S1 · 03.S1) · pin_device_throttle (03.S1 · 03.S1) |
+| `iam` | outlet (01.S2 · 01.S3, 01.S4) · user (01.S1, 01.S5 · 03.S1) · role (01.S1, 01.S5 · 01.S5, 03.S1) · role_permission (01.S1, 01.S5 · 03.S1, 03.S8) · role_default_grant (01.S1, 01.S5 · 01.S5) · user_outlet_role (01.S1, 01.S5 · 03.S1, 03.S8) · auth_session (03.S1 · 03.S1) · pin_device_throttle (03.S1 · 03.S1) · pin_override_grant (04.S4 · 04.S4) |
 | `device` | device (01.S6, 04.S10 · 01.S6, 03.S1) · outlet_device_settings (01.S3 · 01.S6, 04.S10) · printer (01.S6 · 03.S7, 04.S6) · print_route (01.S6 · 03.S7, 04.S6) · print_job (03.S7, 04.S6 · 05.S7) |
 | `catalog` | category (02.S1 · 02.S1, 02.S2) · product (02.S2 · 02.S3, 02.S6) · variant (02.S2 · 02.S4, 02.S5) · modifier_group (02.S3 · 02.S7, 04.S1) · modifier_option (02.S3 · 02.S4, 02.S7) · product_modifier_group (02.S3 · 02.S7, 04.S1) · outlet_price (02.S5, 02.S8 · 02.S7, 02.S8) · catalog_version (02.S7, 02.S8 · 02.S7, 04.S10) · price_snapshot (02.S2, 02.S7 · 04.S10) |
 | `pos` | outlet_tax_settings (01.S2, 01.S3 · 01.S3, 02.S7) · tax_settings_history (01.S3 · 04.S10) · outlet_payment_method (01.S2, 01.S7 · 04.S5) · payment_credential (01.S7 · 01.S7, 04.S5) · receipt_counter (04.S1 · 04.S1) · order (04.S1, 04.S2 · 04.S2, 04.S3) · order_line (04.S1, 04.S3 · 04.S3, 04.S4) · order_line_modifier (04.S1, 04.S10 · 09.S3) · order_discount (04.S4, 08.S3 · 09.S3) · payment (03.S3, 04.S5 · 03.S7, 04.S6) · payment_webhook_event (04.S5 · 04.S5) · refund (03.S3, 04.S9 · 03.S7, 04.S9) · refund_line (04.S9 · 09.S3) |
@@ -107,4 +107,4 @@ Diturunkan dari §1 (dua langkah pertama per kolom); setiap entitas di §2 muncu
 | `delivery` | aggregator_connection (01.S4 · 02.S7, 04.S1) · aggregator_menu_mapping (02.S7 · 04.S1) · aggregator_order (04.S1, 04.S2 · 04.S2) |
 | `accounting` | gl_account (01.S4 · 01.S4, 09.S8) · posting_rule (01.S4 · 09.S8) · fiscal_period (01.S4, 09.S9 · 09.S8) · journal_entry (09.S8 · 09.S9) · journal_line (09.S8 · 09.S9) · expense (09.S8 · 09.S8) |
 
-**Hasil cek:** 76 langkah (BP-01..BP-09) semuanya punya ≥1 entitas; 100 entitas semuanya ditulis dan dibaca oleh ≥1 langkah. Tidak ada entitas yatim.
+**Hasil cek:** 76 langkah (BP-01..BP-09) semuanya punya ≥1 entitas; 101 entitas semuanya ditulis dan dibaca oleh ≥1 langkah. Tidak ada entitas yatim.
