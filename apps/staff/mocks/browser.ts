@@ -9,7 +9,12 @@ import {
   setMockPinStatus,
   throttleMockDevice,
 } from './handlers';
-import { bumpMockTaxSettings, outletSettingsHandlers } from './outlet-settings';
+import {
+  bumpMockTaxSettings,
+  outletSettingsHandlers,
+  setMockDayCutoffRecentlyChanged,
+  setMockOutletStatus,
+} from './outlet-settings';
 import { posHandlers } from './pos';
 import { staffHandlers } from './staff';
 import { dropMockStreams, streamHandlers } from './stream';
@@ -21,6 +26,8 @@ export interface MockControl {
   expireRefresh: typeof expireMockRefresh;
   dropStreams: typeof dropMockStreams;
   bumpTaxSettings: typeof bumpMockTaxSettings;
+  setOutletStatus: typeof setMockOutletStatus;
+  setDayCutoffRecentlyChanged: typeof setMockDayCutoffRecentlyChanged;
   setPinStatus: typeof setMockPinStatus;
   throttleDevice: typeof throttleMockDevice;
 }
@@ -33,6 +40,8 @@ export async function startMockWorker() {
     expireRefresh: expireMockRefresh,
     dropStreams: dropMockStreams,
     bumpTaxSettings: bumpMockTaxSettings,
+    setOutletStatus: setMockOutletStatus,
+    setDayCutoffRecentlyChanged: setMockDayCutoffRecentlyChanged,
     setPinStatus: setMockPinStatus,
     throttleDevice: throttleMockDevice,
   };

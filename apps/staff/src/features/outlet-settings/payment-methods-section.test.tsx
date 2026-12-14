@@ -46,6 +46,8 @@ describe('bagian metode bayar di setelan outlet [CORE_POS-006 AC4]', () => {
     expect(SETTINGS_SECTIONS.map((s) => [s.id, s.title])).toEqual([
       ['pajak', 'Pajak & service charge'],
       ['metode-bayar', 'Metode bayar'],
+      ['profil', 'Profil & struk'],
+      ['shift', 'Shift & kas'],
     ]);
   });
 

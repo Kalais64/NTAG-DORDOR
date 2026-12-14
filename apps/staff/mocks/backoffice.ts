@@ -154,8 +154,10 @@ const OWNER_PERMISSIONS: string[] = [
   PERMISSION.shiftOpen,
   PERMISSION.posOrderCreate,
   PERMISSION.iamOutletSettingsView,
+  PERMISSION.iamOutletManage,
   PERMISSION.posSettingsManage,
   PERMISSION.iamStaffManage,
+  PERMISSION.shiftSettingsManage,
 ];
 const MANAGER_PERMISSIONS: string[] = [PERMISSION.iamOutletSettingsView, PERMISSION.iamStaffManage];
 /** Izin yang dicabut operator (uji 403), per `izin:email:outletId`. */
