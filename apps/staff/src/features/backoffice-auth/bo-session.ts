@@ -74,7 +74,9 @@ export async function endBoSession() {
   }).catch(() => undefined);
 }
 
-const is401 = (e: unknown) => e instanceof ApiFailure && e.status === 401;
+const is401 = (e: unknown): e is ApiFailure => e instanceof ApiFailure && e.status === 401;
+/** 401 `LOGIN_FAILED` (ganti sandi sukarela salah) bukan sesi habis — jangan refresh/logout. */
+const isSession401 = (e: unknown) => is401(e) && e.error?.code !== 'LOGIN_FAILED';
 /** Server menolak sesi (401): refresh token dibuang agar guard tidak mencoba lagi → layar login. */
 async function reject() {
   await boDb.refresh.delete('self');
@@ -141,13 +143,13 @@ export async function boApi<S extends z.ZodType>(
   try {
     return await api(path, { ...write, auth: { bearer: token }, schema });
   } catch (e) {
-    if (!is401(e)) throw e;
+    if (!isSession401(e)) throw e;
     const next = await refreshBo(token);
     if (next === null) throw e;
     try {
       return await api(path, { ...write, auth: { bearer: next }, schema });
     } catch (again) {
-      if (is401(again) && access?.token === next) await reject();
+      if (isSession401(again) && access?.token === next) await reject();
       throw again;
     }
   }
