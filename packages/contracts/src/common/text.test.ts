@@ -44,4 +44,12 @@ describe('singleLineText', () => {
       expect([bad, S.safeParse(bad).success]).toEqual([bad, false]);
     }
   });
+
+  it('mendukung batas bawah kustom (min) setelah trim', () => {
+    const M = singleLineText(10, 3);
+    expect(M.parse('  abc  ')).toBe('abc');
+    expect(M.safeParse('ab').success).toBe(false);
+    expect(M.safeParse('   ab  ').success).toBe(false);
+    expect(M.safeParse(`ab${String.fromCharCode(0x00)}c`).success).toBe(false);
+  });
 });

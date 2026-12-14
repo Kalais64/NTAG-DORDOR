@@ -52,54 +52,61 @@ describe('outlet-clock.transition (AC1b)', () => {
         });
   });
 
-  it('sapuan per menit 6–10 Des: tepat satu tanggal usaha per instan, tidak mundur, tidak melompat >1 hari', () => {
-    const schedules: CutoffSchedule[] = [
-      ADVANCE,
-      DELAY,
-      { dayCutoff: '12:00', next: { value: '00:00', from: '2026-12-08' } },
-      { dayCutoff: '00:00', next: { value: '12:00', from: '2026-12-08' } },
-      { dayCutoff: '04:00', next: null },
-    ];
-    const bad: string[] = [];
-    for (const tz of ['Asia/Jakarta', 'Asia/Makassar'] as const)
-      for (const s of schedules) {
-        // Memo: hanya ±5 tanggal × 2 jam tutup per jadwal, jadi `start`/`addDays` cukup dihitung sekali per kunci
-        // (sapuan 7.200 menit × 10 kombinasi lambat di runner CI tanpa memo). Pesan galat dibangun hanya saat gagal.
-        const starts = new Map<string, number>();
-        const start = (d: string, c: string) => {
-          const key = `${d} ${c}`;
-          let v = starts.get(key);
-          if (v === undefined) starts.set(key, (v = local(tz, key).getTime()));
-          return v;
-        };
-        const nextDays = new Map<string, string>();
-        const dayAfter = (d: string) => {
-          let v = nextDays.get(d);
-          if (v === undefined) nextDays.set(d, (v = addDays(d, 1)));
-          return v;
-        };
-        const seen = new Set<string>();
-        let prev: string | undefined;
-        const end = local(tz, '2026-12-11 00:00').getTime();
-        for (let t = local(tz, '2026-12-06 00:00').getTime(); t < end; t += 60_000) {
-          const { businessDate: d, cutoff } = businessDay(new Date(t), tz, s);
-          // Definisi: start(d) ≤ at < start(d+1), start(d) = tanggal d pukul cutoff(d) lokal.
-          const next = dayAfter(d);
-          const nextCutoff = s.next && next >= s.next.from ? s.next.value : s.dayCutoff;
-          const at = () => `${tz} ${JSON.stringify(s)} ${new Date(t).toISOString()} → ${d}`;
-          if (!(start(d, cutoff) <= t && t < start(next, nextCutoff)))
-            bad.push(`di luar [start(d), start(d+1)): ${at()}`);
-          if (prev !== undefined && d !== prev && d !== dayAfter(prev))
-            bad.push(`mundur/melompat dari ${prev}: ${at()}`);
-          prev = d;
-          seen.add(d);
-        }
-        const days = ['2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10'];
-        for (const day of days)
-          if (!seen.has(day)) bad.push(`tanggal terlewat ${day}: ${tz} ${JSON.stringify(s)}`);
+  const SWEEP_CASES: readonly [Tz, string, CutoffSchedule][] = (
+    ['Asia/Jakarta', 'Asia/Makassar'] as const
+  ).flatMap((tz) =>
+    (
+      [
+        ['dimajukan 05→03', ADVANCE],
+        ['dimundurkan 03→05', DELAY],
+        ['12→00', { dayCutoff: '12:00', next: { value: '00:00', from: '2026-12-08' } }],
+        ['00→12', { dayCutoff: '00:00', next: { value: '12:00', from: '2026-12-08' } }],
+        ['tetap 04:00', { dayCutoff: '04:00', next: null }],
+      ] as const
+    ).map(([label, s]): [Tz, string, CutoffSchedule] => [tz, label, s]),
+  );
+
+  it.each(SWEEP_CASES)(
+    'sapuan per menit 6–10 Des (%s, %s): tepat satu tanggal usaha per instan, tidak mundur, tidak melompat >1 hari',
+    (tz, _label, s) => {
+      const bad: string[] = [];
+      // Memo: hanya ±5 tanggal × 2 jam tutup per jadwal, jadi `start`/`addDays` cukup dihitung sekali per kunci.
+      // Dipecah per kombinasi `(tz, jadwal)` agar tiap kasus menguji 7.200 menit (bukan 72.000 dalam 1 batas 5 dtk).
+      const starts = new Map<string, number>();
+      const start = (d: string, c: string) => {
+        const key = `${d} ${c}`;
+        let v = starts.get(key);
+        if (v === undefined) starts.set(key, (v = local(tz, key).getTime()));
+        return v;
+      };
+      const nextDays = new Map<string, string>();
+      const dayAfter = (d: string) => {
+        let v = nextDays.get(d);
+        if (v === undefined) nextDays.set(d, (v = addDays(d, 1)));
+        return v;
+      };
+      const seen = new Set<string>();
+      let prev: string | undefined;
+      const end = local(tz, '2026-12-11 00:00').getTime();
+      for (let t = local(tz, '2026-12-06 00:00').getTime(); t < end; t += 60_000) {
+        const { businessDate: d, cutoff } = businessDay(new Date(t), tz, s);
+        // Definisi: start(d) ≤ at < start(d+1), start(d) = tanggal d pukul cutoff(d) lokal.
+        const next = dayAfter(d);
+        const nextCutoff = s.next && next >= s.next.from ? s.next.value : s.dayCutoff;
+        const at = () => `${tz} ${JSON.stringify(s)} ${new Date(t).toISOString()} → ${d}`;
+        if (!(start(d, cutoff) <= t && t < start(next, nextCutoff)))
+          bad.push(`di luar [start(d), start(d+1)): ${at()}`);
+        if (prev !== undefined && d !== prev && d !== dayAfter(prev))
+          bad.push(`mundur/melompat dari ${prev}: ${at()}`);
+        prev = d;
+        seen.add(d);
       }
-    expect(bad).toEqual([]);
-  });
+      const days = ['2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10'];
+      for (const day of days)
+        if (!seen.has(day)) bad.push(`tanggal terlewat ${day}: ${tz} ${JSON.stringify(s)}`);
+      expect(bad).toEqual([]);
+    },
+  );
 
   it('jam tutup / tanggal berlaku tidak sah → RangeError', () => {
     const at = local('Asia/Jakarta', '2026-12-08 04:00');

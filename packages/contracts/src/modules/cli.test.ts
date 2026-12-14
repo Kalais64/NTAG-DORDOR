@@ -17,6 +17,10 @@ describe('kontrak CLI module:* (PLATFORM-010)', () => {
     for (const bad of [
       { ...base, note: ' ' },
       { ...base, note: 'x'.repeat(201) },
+      { ...base, note: `ok${String.fromCharCode(0x00)}x` },
+      { ...base, note: `${String.fromCharCode(0x1b)}@ok` },
+      { ...base, note: 'baris1\nbaris2' },
+      { ...base, note: 'tab\tok' },
       { ...base, module: 'MOD_X' },
       { ...base, outletCode: "SNP' OR 1=1" },
       { ...base, tenantId: '0190c6b1-0000-7000-8000-000000000000' },

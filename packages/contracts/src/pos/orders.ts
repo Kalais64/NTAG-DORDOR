@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { TaxSettingsSnapshotSchema } from '../catalog/index.js';
 import { BusinessDateSchema, TimestampSchema } from '../common/http.js';
 import { RupiahCodec, SignedRupiahCodec } from '../common/rupiah.js';
+import { singleLineText } from '../common/text.js';
 
 // CORE_POS-002 · `POST /pos/orders` (Bearer PIN, izin `pos.order.create` + `pos.payment.cash`,
 // header `Idempotency-Key` UUIDv7). Server menghitung ulang harga; klien tidak pernah mengirim harga.
@@ -12,7 +13,7 @@ export const ServiceTypeSchema = z.enum(['dine_in', 'take_away']);
 export const CreateCashOrderRequestSchema = z.strictObject({
   serviceType: ServiceTypeSchema,
   /** Nama pelanggan / nomor meja bebas. */
-  label: z.string().trim().min(1).max(40).optional(),
+  label: singleLineText(40).optional(),
   lines: z
     .array(z.strictObject({ variantId: z.uuid(), qty: z.int().min(1).max(999) }))
     .min(1)

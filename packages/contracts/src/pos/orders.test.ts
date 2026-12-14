@@ -36,6 +36,29 @@ describe('pos orders contract (CORE_POS-002)', () => {
     expect(z.safeDecode(Req, { ...req, ...patch } as z.input<typeof Req>).success).toBe(false);
   });
 
+  it('request menolak karakter kontrol (NUL/ESC-POS/C0/DEL/C1) & baris baru di label (QA-POS006-01)', () => {
+    const NUL = String.fromCharCode(0x00);
+    const ESC = String.fromCharCode(0x1b);
+    const GS = String.fromCharCode(0x1d);
+    const DEL = String.fromCharCode(0x7f);
+    for (const label of [
+      NUL,
+      `Meja${NUL}1`,
+      `${ESC}@Meja 1`,
+      `Meja${GS}V\x01`,
+      `A${DEL}B`,
+      'Meja\t1',
+      'Meja\n1',
+      'Meja\r1',
+      'Meja\u00851',
+      'Meja\u009b31m1',
+      'Meja\u20281',
+      'Meja\u20291',
+    ]) {
+      expect([label, z.safeDecode(Req, { ...req, label }).success]).toEqual([label, false]);
+    }
+  });
+
   it('response: decode uang ke bigint (rounding bertanda), round-trip', () => {
     const o = z.decode(Res, res).order;
     expect(o.totals.rounding).toBe(-350n);

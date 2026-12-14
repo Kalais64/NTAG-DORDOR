@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { TimestampSchema } from '../common/http.js';
+import { singleLineText } from '../common/text.js';
 
 // PLATFORM-004. Provisioning tenant lewat CLI operator (tanpa HTTP); fungsi `platform.provision_tenant` (ADR-002)
 // adalah validator berwenang. Aturan di sini dicerminkan di SQL dan diuji paritasnya (provision-tenant.int.test.ts).
@@ -12,7 +13,7 @@ export const ProvisionTenantArgsSchema = z.strictObject({
   code: z.string().trim().toUpperCase(),
   name: z.string().trim(),
   ownerEmail: z.string().trim(),
-  ownerName: z.string().trim().min(1).max(60),
+  ownerName: singleLineText(60),
   note: z.string().trim(),
 });
 
@@ -21,7 +22,7 @@ export const ProvisionTenantInputSchema = z.strictObject({
   code: z.string().regex(TENANT_CODE_PATTERN),
   name: z.string().trim().min(1).max(80),
   ownerEmail: z.email().max(254),
-  ownerName: z.string().trim().min(1).max(60),
+  ownerName: singleLineText(60),
   note: z.string().trim().min(1).max(200),
 });
 
@@ -58,7 +59,7 @@ export const TenantProvisionedV1Schema = z.object({
 export const ResetPasswordArgsSchema = z.strictObject({
   tenantCode: z.string().trim().toUpperCase().regex(TENANT_CODE_PATTERN),
   email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
-  note: z.string().trim().min(1).max(200),
+  note: singleLineText(200),
   multiTenantAck: z.boolean().default(false),
 });
 

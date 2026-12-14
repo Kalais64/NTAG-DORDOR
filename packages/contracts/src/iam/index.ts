@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { EntityIdSchema, TimestampSchema } from '../common/http.js';
+import { singleLineText } from '../common/text.js';
 import { SignedTokenSchema } from './backoffice.js';
 import { OutletTimezoneSchema } from './outlet.js';
 
@@ -56,7 +57,7 @@ export const StaffListResponseSchema = z.object({
  */
 export const PinUnlockParamsSchema = z.strictObject({ userId: EntityIdSchema });
 export const PinUnlockRequestSchema = z.strictObject({
-  reason: z.string().trim().min(3).max(200),
+  reason: singleLineText(200, 3),
 });
 export const PinUnlockResponseSchema = z.object({
   userId: z.uuid(),
