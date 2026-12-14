@@ -133,10 +133,14 @@ export class StaffAdmin {
       const oldRoleIds = old.map((a) => a.roleId);
       if (!self) {
         const outlets = [...old.map((a) => a.outletId), ...involved(body.outlets)];
-        await this.authorize(tx, p, scope, outlets, [
-          ...oldRoleIds,
-          ...(newRoleId ? [newRoleId] : []),
-        ]);
+        await this.authorize(
+          tx,
+          p,
+          scope,
+          outlets,
+          [...oldRoleIds, ...(newRoleId ? [newRoleId] : [])],
+          old.length === 0,
+        );
       }
       const roleId = newRoleId ?? oldRoleIds[0];
       const outlets = body.outlets ?? oldOutlets;
@@ -198,6 +202,7 @@ export class StaffAdmin {
           scope,
           old.map((a) => a.outletId),
           old.map((a) => a.roleId),
+          old.length === 0,
         );
       const revokedSessions = await this.revokeSessions(tx, p.tenantId, id, 'pos_pin');
       await tx
@@ -233,13 +238,17 @@ export class StaffAdmin {
     return scope.length > 0 ? scope : forbid();
   }
 
-  /** Outlet sasaran ⊆ `scope` (`null` = semua outlet: hanya Owner yang memegang izin di semua outlet tenant). */
+  /**
+   * Outlet sasaran ⊆ `scope` (`null` = semua outlet: hanya Owner yang memegang izin di semua outlet tenant).
+   * Staf tanpa penugasan (`unassigned`) tak punya outlet untuk dicocokkan → hanya Owner.
+   */
   private async authorize(
     tx: Tx,
     p: BackofficePrincipal,
     scope: readonly string[],
     outlets: readonly (string | null)[],
     targetRoleIds: readonly string[],
+    unassigned = false,
   ): Promise<void> {
     const mine = await tx
       .selectDistinct({ roleId: userOutletRole.roleId })
@@ -250,6 +259,7 @@ export class StaffAdmin {
       .map((m) => grants(m.roleId))
       .filter((g) => g.permissions.includes(PERMISSION.iamStaffManage));
     if (actor.length === 0) forbid();
+    if (unassigned && !actor.every(isOwnerRole)) forbid();
     if (outlets.includes(null)) {
       const all = await outletIdsOfTenant(tx);
       if (!actor.every(isOwnerRole) || !all.every((o) => scope.includes(o))) forbid();

@@ -78,6 +78,42 @@ describe('staff.escalation (AC2)', () => {
     expect(a?.after).toEqual({ outlets: [I.outlet.A_SNP] });
   });
 
+  it('Manager SNP: ubah atau atur PIN Joko (kasir khusus KMG) → 403, Joko tetap', async () => {
+    const before = await userRow(I.user.Joko);
+    for (const [method, url, body] of [
+      ['PATCH', `/iam/staff/${I.user.Joko}`, { displayName: 'Joko X' }],
+      ['PATCH', `/iam/staff/${I.user.Joko}`, { status: 'disabled' }],
+      ['PATCH', `/iam/staff/${I.user.Joko}`, { outlets: [I.outlet.A_SNP] }],
+      ['PUT', `/iam/staff/${I.user.Joko}/pin`, { pin: '482915' }],
+    ] as const)
+      expect(code(await x.call(mila, method, url, body))).toEqual([403, 'FORBIDDEN']);
+    expect(await userRow(I.user.Joko)).toEqual(before);
+  });
+
+  // Tanpa penugasan = invarian rusak (lihat toStaff); Owner tetap bisa memulihkannya dengan memberi peran + outlet.
+  it('staf tanpa penugasan: Manager ubah/atur PIN/beri outlet → 403; Owner beri peran + outlet → 200', async () => {
+    const id = uuidv7();
+    await x.admin.query(
+      `insert into iam."user" (id, tenant_id, display_name) values ($1, $2, $3)`,
+      [id, I.tenant.A, 'Tanpa Outlet'],
+    );
+    const before = await userRow(id);
+    for (const [method, url, body] of [
+      ['PATCH', `/iam/staff/${id}`, { displayName: 'Tanpa X' }],
+      ['PATCH', `/iam/staff/${id}`, { status: 'disabled' }],
+      ['PATCH', `/iam/staff/${id}`, { roleCode: 'kasir', outlets: [I.outlet.A_SNP] }],
+      ['PUT', `/iam/staff/${id}/pin`, { pin: '482915' }],
+    ] as const)
+      expect(code(await x.call(mila, method, url, body))).toEqual([403, 'FORBIDDEN']);
+    expect(await userRow(id)).toEqual(before);
+    const res = await x.call(rina, 'PATCH', `/iam/staff/${id}`, {
+      roleCode: 'kasir',
+      outlets: [I.outlet.A_SNP],
+    });
+    expect(res.statusCode).toBe(200);
+    expect(staffOf(res)).toMatchObject({ roleCode: 'kasir', outlets: [I.outlet.A_SNP] });
+  });
+
   it('diri sendiri: peran/outlet/status → 403 SELF_CHANGE_FORBIDDEN; nama → 200', async () => {
     for (const body of [
       { roleCode: 'kasir' },
