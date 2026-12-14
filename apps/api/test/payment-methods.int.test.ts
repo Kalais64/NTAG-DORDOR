@@ -1,11 +1,12 @@
 // CORE_POS-006 AC1–AC3: `GET /outlets/{outletId}/payment-methods`, `PATCH …/{methodId}` lewat HTTP (Fastify inject, app
 // lengkap, Postgres asli role app + RLS), access token backoffice asli. Seed E1 bagian 1 + 2 (Tunai saja), lalu metode
 // bawaan G1-4 (handler `OutletCreated`) untuk A·SNP, A·KMG, B·SNP + satu baris `qris_dynamic` di A·SNP.
+import { Logger } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ApiErrorSchema, PERMISSION, PaymentMethodsResponseSchema } from '@seduhin/contracts';
 import { E1_IDS } from '@seduhin/contracts/fixtures/e1';
 import type pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { appModule } from '../src/app.module.js';
 import { insertOutletPosDefaults } from '../src/modules/core-pos/infra/outlet-defaults.repository.js';
@@ -256,6 +257,47 @@ describe('payment-methods.validation (AC2)', () => {
     const off = await patch(rina, SNP, gofood, { requiresReference: false });
     expect(off.statusCode).toBe(200);
     expect(off.json()).toMatchObject({ isActive: true, requiresReference: false });
+  });
+
+  it('karakter kontrol (NUL/ESC-POS/C0/DEL/C1) & pemisah baris di label → 400 VALIDATION tanpa log galat (QA-POS006-01)', async () => {
+    const edc = await idOf(SNP, 'edc');
+    const before = await rowsOf(SNP);
+    const audit0 = await audits();
+    const errSpy = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+    const NUL = String.fromCharCode(0x00);
+    const BEL = String.fromCharCode(0x07);
+    const BS = String.fromCharCode(0x08);
+    const ESC = String.fromCharCode(0x1b);
+    const GS = String.fromCharCode(0x1d);
+    const DEL = String.fromCharCode(0x7f);
+
+    try {
+      for (const label of [
+        `EDC${NUL}Nul`,
+        NUL,
+        `EDC${ESC}p\x01\x19\xfa`,
+        `QR${GS}V\x01`,
+        `${ESC}@Tunai`,
+        `A${BEL}${BS}${DEL}B`,
+        'A\u009b31mB',
+        'Tab\tLabel',
+        'QRIS\nPalsu',
+        'EDC\rFake',
+        'QRIS\u2028X',
+        'QRIS\u2029X',
+        'QRIS\u0085X',
+      ]) {
+        const res = await patch(rina, SNP, edc, { label });
+        expect([label, codeOf(res)]).toEqual([label, [400, 'VALIDATION']]);
+        expect(res.body).not.toContain(NUL);
+      }
+      expect(errSpy).not.toHaveBeenCalled();
+    } finally {
+      errSpy.mockRestore();
+    }
+    expect(await rowsOf(SNP)).toEqual(before);
+    expect(await audits()).toBe(audit0);
   });
 });
 

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { singleLineText } from '../common/text.js';
+
 /** Jenis metode bayar (`pos.payment_method_kind`); satu sumber untuk enum Postgres, event, dan galat. */
 export const PaymentMethodKindSchema = z.enum([
   'cash',
@@ -45,8 +47,8 @@ export const DEFAULT_PAYMENT_METHODS: readonly DefaultPaymentMethod[] = Object.f
   pm('shopeefood', 'aggregator', 'ShopeeFood', false, true),
 ]);
 
-/** Label tampil metode bayar (CORE_POS-006): di-trim, 1–30 karakter. */
-export const PaymentMethodLabelSchema = z.string().trim().min(1).max(30);
+/** Label tampil metode bayar (CORE_POS-006): satu baris tanpa kontrol/baris baru, di-trim, 1–30 karakter. */
+export const PaymentMethodLabelSchema = singleLineText(30);
 
 /** `requiresReference` tidak berlaku untuk tunai (PATCH berisi field itu pada `cash` → 422 `NOT_APPLICABLE`). */
 export const paymentMethodAcceptsReference = (kind: PaymentMethodKind): boolean => kind !== 'cash';

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { ERROR_STATUS } from '../common/http.js';
 import {
   DEFAULT_PAYMENT_METHODS,
+  PaymentMethodLabelSchema,
   PaymentMethodsResponseSchema,
   UpdatePaymentMethodRequestSchema,
   paymentMethodAcceptsReference,
@@ -28,6 +29,35 @@ describe('UpdatePaymentMethodRequestSchema (CORE_POS-006)', () => {
     expect(ok({ label: 'a'.repeat(30) })).toBe(true);
     expect(ok({ label: 'a'.repeat(31) })).toBe(false);
     expect(ok({ label: '   ' })).toBe(false);
+  });
+
+  it('menolak karakter kontrol (NUL, ESC/POS, C0/DEL/C1) & pemisah baris di label (QA-POS006-01)', () => {
+    const NUL = String.fromCharCode(0x00);
+    const BEL = String.fromCharCode(0x07);
+    const BS = String.fromCharCode(0x08);
+    const ESC = String.fromCharCode(0x1b);
+    const GS = String.fromCharCode(0x1d);
+    const DEL = String.fromCharCode(0x7f);
+
+    for (const label of [
+      NUL,
+      `EDC${NUL}Nul`,
+      `EDC${ESC}p\x01\x19\xfa`,
+      `QR${GS}V\x01`,
+      `${ESC}@Tunai`,
+      `A${BEL}${BS}${DEL}B`,
+      'A\u009b31mB',
+      'Tab\tLabel',
+      'QRIS\nPalsu',
+      'QRIS\n',
+      'EDC\rFake',
+      'QRIS\u2028X',
+      'QRIS\u2029X',
+      'QRIS\u0085X',
+    ]) {
+      expect([label, PaymentMethodLabelSchema.safeParse(label).success]).toEqual([label, false]);
+      expect([label, ok({ label })]).toEqual([label, false]);
+    }
   });
 
   it('requiresReference tidak berlaku untuk tunai saja; galat 422', () => {
