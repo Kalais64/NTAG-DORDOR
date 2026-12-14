@@ -1015,6 +1015,43 @@ describe('2. Mode sukarela (voluntary): sandi lama, brute force, kebijakan, sete
       `[QA-I006-01] sandi sah 128 code point NFC yang memuat U+0130 ditolak: HTTP ${String(rMax.status)} ${String(rMax.json?.code ?? '')}`,
     );
   });
+
+  test('[QA-I006-02] Mode wajib: currentPassword decoy + newPassword = sandi sementara ditolak 401 seragam tanpa tiket & tanpa menaikkan hitungan gagal', async (t) => {
+    if (dbGuard(t)) return;
+    const tA = makeTenant('active');
+    const acc = await makeAccount([[tA.tenantId, tA.userId]], { must: true, tag: 'decoy' });
+    const rLogin = await loginTracked(acc.email, acc.password);
+    assertApiError(rLogin, 403, 'PASSWORD_CHANGE_REQUIRED');
+    const ticket = rLogin.json.details.changeTicket;
+    const before = accountState(acc.id);
+
+    const rDecoy = await changePw({
+      changeTicket: ticket,
+      currentPassword: 'decoy-not-temp-password',
+      newPassword: acc.password,
+    });
+    assert.equal(
+      rDecoy.status,
+      401,
+      `[QA-I006-02] sandi sementara dipertahankan lewat currentPassword palsu: HTTP ${String(rDecoy.status)}`,
+    );
+    assert.deepEqual(rDecoy.json, FORCED_401);
+    assert.deepEqual(
+      accountState(acc.id),
+      before,
+      'akun (hash, must, versi, hitungan gagal) tidak berubah',
+    );
+    // Tiket asal hangus (tanpa pengganti): dipakai lagi dengan sandi benar → 401 byte-identik.
+    const rReuse = await changePw({
+      changeTicket: ticket,
+      currentPassword: acc.password,
+      newPassword: freshPhrase(),
+    });
+    assert.equal(rReuse.status, 401);
+    assert.equal(rReuse.text, rDecoy.text);
+    // Sandi sementara tetap wajib diganti.
+    assertApiError(await loginTracked(acc.email, acc.password), 403, 'PASSWORD_CHANGE_REQUIRED');
+  });
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════

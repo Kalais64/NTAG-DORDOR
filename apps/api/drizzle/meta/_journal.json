@@ -239,6 +239,13 @@
       "when": 1797204856783,
       "tag": "0033_staff_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797233136752,
+      "tag": "0034_forced_password_verify",
+      "breakpoints": true
     }
   ]
 }

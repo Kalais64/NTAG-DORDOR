@@ -74,6 +74,11 @@ const StateSchema = z.discriminatedUnion('ok', [
   Fail,
 ]);
 
+const ForcedHashSchema = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true), passwordHash: z.string().min(1) }),
+  z.object({ ok: z.literal(false) }),
+]);
+
 const ChangeSchema = z.discriminatedUnion('ok', [
   z.object({
     ok: z.literal(true),
@@ -180,6 +185,23 @@ export class AccountAuth {
       email: r.email,
       ...(r.nextJti === undefined ? {} : { nextJti: r.nextJti }),
     };
+  }
+
+  /**
+   * CORE_IAM-006 (QA-I006-02): hash tersimpan untuk memverifikasi `currentPassword` mode wajib, hanya atas tiket ganti sandi
+   * yang belum dikonsumsi (akun active + `must_change_password` + versi sama). Tidak menyentuh hitungan gagal/kunci.
+   */
+  async forcedPasswordHash(
+    jti: string,
+    accountId: string,
+    tokenVersion: number,
+  ): Promise<string | undefined> {
+    const r = ForcedHashSchema.parse(
+      await this.call(
+        sql`select platform.account_forced_password_hash(${jti}::uuid, ${accountId}::uuid, ${tokenVersion}::int) as r`,
+      ),
+    );
+    return r.ok ? r.passwordHash : undefined;
   }
 
   /** Hanya untuk `aid` dari token backoffice yang sudah diverifikasi (refresh, `/bo/me`). */
