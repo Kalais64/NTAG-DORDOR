@@ -1,7 +1,10 @@
 // Server tiruan kelola staf (CORE_IAM-007) mengikuti `@seduhin/contracts` (iam/staff). Bukan sumber kebenaran:
 // anti-eskalasi, `LAST_OWNER` berlock, pencabutan sesi, dan isolasi tenant diuji di API nyata.
 import {
+  CreateStaffRequestSchema,
+  isWeakPin,
   PERMISSION,
+  SetStaffPinRequestSchema,
   StaffAdminListResponseSchema,
   StaffSchema,
   UpdateStaffRequestSchema,
@@ -40,6 +43,10 @@ onReset(() => {
   rows = seed();
 });
 
+/** Ubah satu baris staf tiruan (uji keadaan yang tidak bisa dibuat lewat API). */
+export const patchMockStaff = (id: string, patch: Partial<Staff>) =>
+  Object.assign(rows.find((r) => r.id === id) ?? {}, patch);
+
 function actor(request: Request) {
   const c = boCaller(request);
   if (c instanceof Response) return c;
@@ -56,6 +63,15 @@ function actor(request: Request) {
   return { tenant: c.tenant, selfId: c.userId, may, visible, find };
 }
 
+const nameTaken = (tenant: string, name: string, except?: string) =>
+  rows.some(
+    (r) =>
+      r.tenant === tenant &&
+      r.status === 'active' &&
+      r.id !== except &&
+      r.displayName.toLowerCase() === name.toLowerCase(),
+  );
+
 export const staffHandlers = [
   http.get('/api/iam/staff', ({ request }) => {
     const a = actor(request);
@@ -63,6 +79,22 @@ export const staffHandlers = [
     const staff = rows.filter(a.visible);
     staff.sort((x, y) => x.displayName.localeCompare(y.displayName));
     return HttpResponse.json(StaffAdminListResponseSchema.parse({ staff }));
+  }),
+
+  http.post('/api/iam/staff', async ({ request }) => {
+    const a = actor(request);
+    if (a instanceof Response) return a;
+    const body = CreateStaffRequestSchema.safeParse(await request.json());
+    if (!body.success) return fail('VALIDATION', { issues: [] });
+    const b = body.data;
+    if (!a.may(b)) return fail('FORBIDDEN');
+    if (b.pin && isWeakPin(b.pin)) return fail('PIN_WEAK');
+    if (nameTaken(a.tenant, b.displayName)) return fail('NAME_TAKEN');
+    const { pin, ...rest } = b;
+    const id = crypto.randomUUID();
+    const r: Row = { ...BASE, ...rest, id, tenant: a.tenant, hasPin: !!pin, pinStatus: 'normal' };
+    rows.push(r);
+    return HttpResponse.json(StaffSchema.parse(r), { status: 201 });
   }),
 
   http.patch('/api/iam/staff/:id', async ({ request, params }) => {
@@ -77,7 +109,22 @@ export const staffHandlers = [
       return fail('SELF_CHANGE_FORBIDDEN');
     const next = { ...r, ...b };
     if (r.id !== a.selfId && !(a.may(r) && a.may(next))) return fail('FORBIDDEN');
+    if (next.status === 'active' && nameTaken(a.tenant, next.displayName, r.id))
+      return fail('NAME_TAKEN');
     Object.assign(r, b);
     return HttpResponse.json(StaffSchema.parse(r));
+  }),
+
+  http.put('/api/iam/staff/:id/pin', async ({ request, params }) => {
+    const a = actor(request);
+    if (a instanceof Response) return a;
+    const r = a.find(params.id);
+    if (!r) return fail('NOT_FOUND');
+    const body = SetStaffPinRequestSchema.safeParse(await request.json());
+    if (!body.success) return fail('VALIDATION', { issues: [] });
+    if (r.id !== a.selfId && !a.may(r)) return fail('FORBIDDEN');
+    if (isWeakPin(body.data.pin)) return fail('PIN_WEAK');
+    Object.assign(r, { hasPin: true, pinStatus: 'normal' });
+    return new HttpResponse(null, { status: 204 });
   }),
 ];
