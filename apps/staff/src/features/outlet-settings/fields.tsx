@@ -123,22 +123,66 @@ export function NumberField(props: {
   );
 }
 
+/** Sakelar on/off (`role=switch`, target sentuh ≥44 px). Dinonaktifkan juga oleh `<fieldset disabled>`. */
+export function Switch(props: {
+  label: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (v: boolean) => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={props.checked}
+      disabled={props.disabled}
+      onClick={() => {
+        props.onChange(!props.checked);
+      }}
+      className={cn(
+        'inline-flex min-h-11 min-w-11 items-center gap-3 rounded-full px-1 text-left text-sm font-bold text-ink disabled:cursor-not-allowed disabled:opacity-60',
+        props.className,
+      )}
+    >
+      <span>{props.label}</span>
+      <span
+        aria-hidden="true"
+        className={cn(
+          'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border border-field-line transition-colors duration-200 ease-glass',
+          props.checked ? 'border-accent bg-accent' : 'bg-field',
+        )}
+      >
+        <span
+          className={cn(
+            'size-5 rounded-full shadow-sm transition-transform duration-200 ease-glass',
+            props.checked ? 'translate-x-6 bg-on-primary' : 'translate-x-0.5 bg-card',
+          )}
+        />
+      </span>
+    </button>
+  );
+}
+
 /** Pesan 409 `VERSION_CONFLICT` (kunci optimistik setelan, CORE_POS-005) yang sama di semua bagian. */
 export const VERSION_CONFLICT_TEXT = 'Setelan diubah orang lain, muat ulang.';
 
 /**
- * Tombol Simpan milik satu bagian + hasilnya: `saved` (teks konfirmasi), galat umum, atau 409 dengan tombol
- * "Muat ulang" (bagian membuang isian lalu mengambil ulang dari server).
+ * Tombol Simpan milik satu bagian + hasilnya: `saved` (teks konfirmasi), galat umum (atau pemeta galat khusus
+ * bagian lewat `errorText`), atau 409 dengan tombol "Muat ulang".
  */
 export function SaveBar(props: {
   disabled: boolean;
   pending: boolean;
   saved: string | null;
   error: unknown;
+  saveLabel?: string;
+  errorText?: (e: unknown) => string;
   onSave: () => void;
   onReload: () => void;
 }) {
   const conflict = props.error instanceof ApiFailure && props.error.code === 'VERSION_CONFLICT';
+  const formatError = props.errorText ?? commonErrorText;
   return (
     <div className="flex flex-wrap items-center gap-3">
       <Button
@@ -147,7 +191,7 @@ export function SaveBar(props: {
         disabled={props.disabled || props.pending}
         onClick={props.onSave}
       >
-        {props.pending ? 'Menyimpan…' : 'Simpan'}
+        {props.pending ? 'Menyimpan…' : (props.saveLabel ?? 'Simpan')}
       </Button>
       {props.saved !== null && (
         <p role="status" className="text-sm font-semibold text-accent">
@@ -156,7 +200,7 @@ export function SaveBar(props: {
       )}
       {props.error !== null && (
         <p role="alert" className="text-sm font-semibold text-danger">
-          {conflict ? VERSION_CONFLICT_TEXT : commonErrorText(props.error)}
+          {conflict ? VERSION_CONFLICT_TEXT : formatError(props.error)}
         </p>
       )}
       {conflict && <Button onClick={props.onReload}>Muat ulang</Button>}

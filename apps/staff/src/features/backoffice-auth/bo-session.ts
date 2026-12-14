@@ -124,7 +124,7 @@ export const boGet = <S extends z.ZodType>(path: string, schema: S) => boApi(pat
 
 /** Body sudah dalam bentuk JSON wire (hasil `Schema.encode`). */
 export interface BoWrite {
-  method: 'POST' | 'PUT';
+  method: 'POST' | 'PUT' | 'PATCH';
   body: unknown;
 }
 
