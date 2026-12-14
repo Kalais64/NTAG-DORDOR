@@ -73,16 +73,20 @@ describe('cli roles:sync (CORE_IAM-002)', () => {
         { role: 'owner', permission: 'iam.pin.unlock' },
         { role: 'owner', permission: 'iam.outlet.settings.view' },
         { role: 'owner', permission: 'iam.outlet.manage' },
+        { role: 'owner', permission: 'iam.staff.manage' },
         { role: 'manager', permission: 'iam.pin.unlock' },
         { role: 'manager', permission: 'iam.outlet.settings.view' },
+        { role: 'manager', permission: 'iam.staff.manage' },
       ],
     });
     expect((await granted(kopc)).filter((x) => !before.includes(x))).toEqual([
       'manager:iam.outlet.settings.view',
       'manager:iam.pin.unlock',
+      'manager:iam.staff.manage',
       'owner:iam.outlet.manage',
       'owner:iam.outlet.settings.view',
       'owner:iam.pin.unlock',
+      'owner:iam.staff.manage',
     ]);
     expect(await granted(kopc)).not.toContain('kasir:pos.payment.cash'); // dicabut tetap tercabut
     expect(await audits(kopc)).toEqual([
@@ -124,7 +128,7 @@ describe('cli roles:sync (CORE_IAM-002)', () => {
       {
         async sync(tx, input) {
           const added = await real.sync(tx, input);
-          expect(added).toHaveLength(5);
+          expect(added).toHaveLength(7);
           throw new Error('gagal setelah audit');
         },
       },

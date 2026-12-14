@@ -149,6 +149,14 @@ export const AUDIT_ACTIONS = {
     requiresAfter: true,
     writer: 'app',
   },
+  /** CORE_IAM-007: tambah staf; `after` = nama, peran, outlet, `pinSet` (PIN/hash tidak pernah diaudit). */
+  'iam.staff.create': {
+    entityType: 'iam.user',
+    requiresReason: false,
+    requiresBefore: false,
+    requiresAfter: true,
+    writer: 'app',
+  },
   /** CORE_SHIFT-002: Owner mengubah setelan shift & kas outlet; `before`/`after` = setelan lengkap (Rupiah angka). */
   'shift.settings.update': {
     entityType: 'shift.outlet_shift_settings',

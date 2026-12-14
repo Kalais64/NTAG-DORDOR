@@ -36,7 +36,8 @@ export function countReceiptLines(v: string): number {
   return v.split(UNICODE_LINE_BREAK).length;
 }
 
-const singleLineText = (max: number) =>
+/** Teks satu baris (tanpa kontrol/baris baru), di-trim, 1–`max` karakter. */
+export const singleLineText = (max: number) =>
   z
     .string()
     .refine((v) => !SINGLE_LINE_CONTROL.test(v), {

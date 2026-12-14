@@ -42,6 +42,8 @@ describe('buildPermissionRegistry (CORE_IAM-002 AC5 default-roles.registry)', ()
       { role: 'owner', permission: 'iam.outlet.settings.view' },
       { role: 'manager', permission: 'iam.outlet.settings.view' },
       { role: 'owner', permission: 'iam.outlet.manage' },
+      { role: 'owner', permission: 'iam.staff.manage' },
+      { role: 'manager', permission: 'iam.staff.manage' },
       { role: 'owner', permission: 'shift.open' },
       { role: 'kasir', permission: 'shift.open' },
     ]);

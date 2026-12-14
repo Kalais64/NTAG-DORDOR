@@ -170,7 +170,20 @@ export async function hierarchyVerdict(
   if (!actor) {
     return { ok: false, ownerOnly: false, outranked: [], missingPermissions: [], targetRoles };
   }
-  const roleIds = [...new Set([actor.roleId, ...targets.map((t) => t.roleId)])];
+  const grants = await roleGrants(tx, [actor.roleId, ...targets.map((t) => t.roleId)]);
+  const verdict = canActOn(
+    grants(actor.roleId),
+    targets.map((t) => grants(t.roleId)),
+  );
+  return { ...verdict, targetRoles };
+}
+
+/** Peran (tenant `tx`, RLS; `ids` ≥1) beserta izinnya untuk `canActOn`; id yang tidak ada = invarian rusak (galat, tanpa default). */
+export async function roleGrants(
+  tx: Tx,
+  ids: readonly string[],
+): Promise<(id: string) => RoleGrants> {
+  const roleIds = [...new Set(ids)];
   const roles = await tx
     .select({ id: role.id, code: role.code, isSystem: role.isSystem })
     .from(role)
@@ -179,7 +192,7 @@ export async function hierarchyVerdict(
     .select({ roleId: rolePermission.roleId, permission: rolePermission.permission })
     .from(rolePermission)
     .where(inArray(rolePermission.roleId, roleIds));
-  const grants = (id: string): RoleGrants => {
+  return (id) => {
     const r = roles.find((x) => x.id === id);
     // FK penugasan → peran (tenant sama, RLS) menjamin barisnya ada; hilang = invarian rusak, jangan diberi default.
     if (!r) throw new Error(`Invarian: peran ${id} penugasan tidak ditemukan`);
@@ -189,9 +202,4 @@ export async function hierarchyVerdict(
       permissions: perms.filter((p) => p.roleId === id).map((p) => p.permission),
     };
   };
-  const verdict = canActOn(
-    grants(actor.roleId),
-    targets.map((t) => grants(t.roleId)),
-  );
-  return { ...verdict, targetRoles };
 }

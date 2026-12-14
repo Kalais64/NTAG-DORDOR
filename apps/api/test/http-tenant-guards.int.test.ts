@@ -102,6 +102,11 @@ const POSTS: Record<string, () => Promise<PostCall>> = {
     { reason: 'uji kunci tenant' },
     `/api/iam/users/${I.user.Sari}/pin-unlock`,
   ],
+  // CORE_IAM-007: Rina (Owner, Bearer backoffice) menambah kasir SNP; nama unik per panggilan.
+  '/api/iam/staff': async () => [
+    `Bearer ${await tokens.signBackofficeAccess({ sub: I.user.Rina, tid: I.tenant.A, aid: uuidv7() })}`,
+    { displayName: `Uji ${uuidv7().slice(-8)}`, roleCode: 'kasir', outlets: [I.outlet.A_SNP] },
+  ],
 };
 
 /** Route aplikasi (tanpa HEAD/OPTIONS) dari Fastify: `POST /api/pos/orders`, … */

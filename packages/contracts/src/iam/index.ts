@@ -20,6 +20,9 @@ export const AUTH_SCHEME = { device: 'Device', bearer: 'Bearer' } as const;
 export * from './permission.js';
 export * from './roles.js';
 
+// CORE_IAM-007: kelola staf backoffice.
+export * from './staff.js';
+
 /**
  * Status PIN staf (CORE_IAM-002, ERD §3 iam.user): `locked` = kunci sementara sampai `lockedUntil`; `blocked` = gagal
  * beruntun mencapai batas, hanya dibuka pemegang `iam.pin.unlock` atau reset PIN.

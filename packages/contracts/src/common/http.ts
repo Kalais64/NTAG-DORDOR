@@ -49,6 +49,8 @@ export const ERROR_STATUS = {
    * UI: "Peran staf ini setara atau di atas peran Anda".
    */
   ROLE_HIERARCHY: 403,
+  /** Kelola staf (CORE_IAM-007): peran/outlet/status diri sendiri tidak boleh diubah. */
+  SELF_CHANGE_FORBIDDEN: 403,
   /** Login backoffice (CORE_IAM-005): sandi sementara wajib diganti; `details.changeTicket` untuk CORE_IAM-006. */
   PASSWORD_CHANGE_REQUIRED: 403,
   /** Login backoffice: akun tanpa keanggotaan aktif di tenant mana pun. */
@@ -84,6 +86,10 @@ export const ERROR_STATUS = {
    * (bentuk per sumber daya, mis. `TaxSettingsConflictSchema`). UI: "Setelan diubah orang lain, muat ulang".
    */
   VERSION_CONFLICT: 409,
+  /** CORE_IAM-007 BR-01-5: menurunkan/menonaktifkan Owner aktif terakhir tenant. */
+  LAST_OWNER: 409,
+  /** CORE_IAM-007: nama tampilan sudah dipakai staf aktif lain (tanpa beda huruf besar/kecil). */
+  NAME_TAKEN: 409,
   VARIANT_NOT_FOUND: 422,
   INSUFFICIENT_TENDER: 422,
   PAYMENT_METHOD_INACTIVE: 422,
@@ -92,6 +98,10 @@ export const ERROR_STATUS = {
   /** Field tidak berlaku untuk sumber daya ini (CORE_POS-006: `requiresReference` pada metode `cash`). */
   NOT_APPLICABLE: 422,
   IDEMPOTENCY_KEY_REUSED: 422,
+  /** CORE_IAM-007: PIN digit sama semua atau berurutan naik/turun. */
+  PIN_WEAK: 422,
+  /** CORE_IAM-007: outlet penugasan tidak ada di tenant. */
+  OUTLET_NOT_FOUND: 422,
   /**
    * Kata sandi baru ditolak kebijakan (CORE_IAM-006): `details.reasons`; mode wajib juga `details.changeTicket` (tiket
    * pengganti, batas 5 mnt sejak login tidak diperpanjang). UI memetakan tiap alasan ke teks Bahasa Indonesia.
