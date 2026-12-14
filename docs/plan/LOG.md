@@ -156,6 +156,8 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-14 | chore/ai-team-planning | 7bbebd4 (#104) | backend (Gemini) + spv (akun utama) | Fix QA-I007-01/02/03: owner terakhir dikunci terurut + test balapan, scope 'all' wajib tenant-wide, kanonisasi outlet di audit [CORE_IAM-007] | merged |
 | 2026-12-14 | chore/ai-team-planning | 06dda6b (#103) | qa (Gemini) + spv (akun utama) | Uji keamanan kelola staf: LULUS setelah #104 [CORE_IAM-007] | merged |
 | 2026-12-14 | — | — | orchestrator | Pemilik: habiskan kuota → 3 jalur review/BE di akun utama + 3 jalur Gemini paralel | run |
+| 2026-12-14 | chore/ai-team-planning | 275efa8 (#100) | frontend (akun2) + spv (akun utama) | FE kelola staf 1/2: daftar & nonaktifkan [CORE_IAM-007] | merged |
+| 2026-12-15 | test/sit-01 | (#112 draft) | qa (Gemini) | SIT-01 regresi gelombang 1 API nyata: GAGAL, 1 Major QA-SIT01-01 (POS tak menyegarkan harga saat setelan pajak berubah) → fix FE (Gemini) | run |
 | 2026-12-09 | docs/gantt-sync-1209 | (PR draft) | PM | Gantt disinkronkan dengan LOG: platform done, G1-2a/G1-4/F1-IAM-1 aktif, E2 dipangkas (putusan orchestrator), W1.4 modifier aktif (Sahabat) | draft |
 | 2026-12-08 | docs/pm-followups-1208 | (PR draft) | adr, backlog | ADR-002 Ad.3 7c nama env LOGIN_LOG_HMAC_KEY; gerbang PLATFORM-009 AC4; tindak lanjut; retensi Fase 2 | draft |
 
