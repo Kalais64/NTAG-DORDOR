@@ -299,7 +299,7 @@ describe('CORE_CATALOG-002 PR 2/2 · impor menu.csv (AC1, AC2, AC4)', () => {
     ).toEqual([400, 'CSV_HEADER_INVALID']);
     expect(
       errCode(await x.postCsv(rina, '/catalog/import/menu', '{}', 'application/json')),
-    ).toEqual([400, 'CSV_HEADER_INVALID']);
+    ).toEqual([400, 'VALIDATION']);
 
     // 2.001 baris → 413 CSV_TOO_LARGE; >1 MiB → 413 CSV_TOO_LARGE
     const rowLine = ',Kopi,P,V,10000,ya,ya,ya,,1,active\r\n';

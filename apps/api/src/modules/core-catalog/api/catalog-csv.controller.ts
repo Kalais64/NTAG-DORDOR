@@ -57,7 +57,9 @@ export class CatalogCsvController {
     const parsed = CatalogImportQuerySchema.safeParse(query);
     if (!parsed.success) throw validationError(parsed.error);
     if (!Buffer.isBuffer(req.body))
-      throw new ApiException('CSV_HEADER_INVALID', 'Body permintaan harus berupa berkas text/csv');
+      throw new ApiException('VALIDATION', 'Body permintaan harus berupa berkas text/csv', {
+        issues: [{ path: '', message: 'Content-Type harus text/csv' }],
+      });
     const raw = req.body;
     const result = await this.db.withTenant(p.ctx, (tx) =>
       fn(tx, p.ctx.tenantId, raw, parsed.data.dryRun),

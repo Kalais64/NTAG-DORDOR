@@ -6,6 +6,8 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import {
   ApiErrorSchema,
   BackofficeLoginResponseSchema,
+  MENU_CSV_COLUMNS,
+  MODIFIER_CSV_COLUMNS,
   RefreshTokenSchema,
 } from '@seduhin/contracts';
 import { E1_IDS, E1_ORDER } from '@seduhin/contracts/fixtures/e1';
@@ -39,7 +41,13 @@ const device: Record<string, string> = {};
 
 type Who = typeof SARI;
 const bearer = async (w: Who) => `Bearer ${(await tokens.signAccess({ ...w, ver: 1 })).token}`;
-const call = (method: 'GET' | 'POST', url: string, authorization: string, payload?: object) =>
+const call = (
+  method: 'GET' | 'POST',
+  url: string,
+  authorization: string,
+  payload?: object | string,
+  contentType?: string,
+) =>
   app
     .getHttpAdapter()
     .getInstance()
@@ -47,7 +55,11 @@ const call = (method: 'GET' | 'POST', url: string, authorization: string, payloa
       method,
       url,
       payload,
-      headers: { authorization, 'idempotency-key': uuidv7() },
+      headers: {
+        authorization,
+        'idempotency-key': uuidv7(),
+        ...(contentType ? { 'content-type': contentType } : {}),
+      },
     });
 
 const PIN_LOGIN = { userId: I.user.Sari, pin: '111111' };
@@ -81,8 +93,10 @@ const changeBody = async (): Promise<[auth: string, body: object]> => {
 };
 
 /** Satu panggilan sah per endpoint POST (tenant A); test menambah kunci tenant/outlet ke body-nya. */
-/** Route berparameter memberi path konkret di elemen ketiga (route di kunci = pola Fastify). */
-type PostCall = [auth: string, body: object, path?: string];
+/** Route berparameter memberi path konkret di elemen ketiga (route di kunci = pola Fastify); elemen keempat = content-type non-JSON. */
+type PostCall = [auth: string, body: object | string, path?: string, contentType?: string];
+const boRina = async () =>
+  `Bearer ${await tokens.signBackofficeAccess({ sub: I.user.Rina, tid: I.tenant.A, aid: uuidv7() })}`;
 const POSTS: Record<string, () => Promise<PostCall>> = {
   '/api/auth/pin': () => Promise.resolve([`Device ${device.A ?? ''}`, PIN_LOGIN]),
   '/api/auth/refresh': refreshBody,
@@ -104,8 +118,21 @@ const POSTS: Record<string, () => Promise<PostCall>> = {
   ],
   // CORE_IAM-007: Rina (Owner, Bearer backoffice) menambah kasir SNP; nama unik per panggilan.
   '/api/iam/staff': async () => [
-    `Bearer ${await tokens.signBackofficeAccess({ sub: I.user.Rina, tid: I.tenant.A, aid: uuidv7() })}`,
+    await boRina(),
     { displayName: `Uji ${uuidv7().slice(-8)}`, roleCode: 'kasir', outlets: [I.outlet.A_SNP] },
+  ],
+  // CORE_CATALOG-002: Rina (Owner, Bearer backoffice) dry-run impor CSV kosong (header valid) → 200.
+  '/api/catalog/import/menu': async () => [
+    await boRina(),
+    `${MENU_CSV_COLUMNS.join(',')}\r\n`,
+    '/api/catalog/import/menu?dryRun=true',
+    'text/csv; charset=utf-8',
+  ],
+  '/api/catalog/import/modifier': async () => [
+    await boRina(),
+    `${MODIFIER_CSV_COLUMNS.join(',')}\r\n`,
+    '/api/catalog/import/modifier?dryRun=true',
+    'text/csv; charset=utf-8',
   ],
 };
 
@@ -185,8 +212,8 @@ describe('QA-E3-01 koneksi pool bersih setelah request', () => {
       }
     }
     for (const url of Object.keys(POSTS)) {
-      const [auth, body, path] = (await POSTS[url]?.()) ?? ['', {}];
-      const status = (await call('POST', path ?? url, auth, body)).statusCode;
+      const [auth, body, path, ct] = (await POSTS[url]?.()) ?? ['', {}];
+      const status = (await call('POST', path ?? url, auth, body, ct)).statusCode;
       expect({ url, ok: status >= 200 && status < 300 }).toEqual({ url, ok: true });
     }
 
@@ -230,9 +257,24 @@ describe('QA-E3-02 kunci tenant/outlet di body → 400', () => {
     async (url) => {
       for (const key of ['tenantId', 'tenant_id', 'outletId']) {
         const [auth, body, path] = (await POSTS[url]?.()) ?? ['', {}];
-        const res = await call('POST', path ?? url, auth, { ...body, [key]: I.tenant.B });
+        const payload =
+          typeof body === 'string' ? { [key]: I.tenant.B } : { ...body, [key]: I.tenant.B };
+        const res = await call('POST', path ?? url, auth, payload);
         expect({ url, key, status: res.statusCode }).toEqual({ url, key, status: 400 });
         expect(ApiErrorSchema.parse(res.json()).code).toBe('VALIDATION');
+      }
+    },
+  );
+
+  it.each(['/api/catalog/import/menu', '/api/catalog/import/modifier'])(
+    '%s: kolom header CSV tenantId/tenant_id/outletId → 400 CSV_HEADER_INVALID',
+    async (url) => {
+      for (const key of ['tenantId', 'tenant_id', 'outletId']) {
+        const [auth, body, path, ct] = (await POSTS[url]?.()) ?? ['', ''];
+        const csvText = typeof body === 'string' ? body : '';
+        const csvRes = await call('POST', path ?? url, auth, `${key},${csvText}`, ct);
+        expect({ url, key, status: csvRes.statusCode }).toEqual({ url, key, status: 400 });
+        expect(ApiErrorSchema.parse(csvRes.json()).code).toBe('CSV_HEADER_INVALID');
       }
     },
   );
