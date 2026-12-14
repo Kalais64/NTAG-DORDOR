@@ -7,7 +7,7 @@ import type {
   SystemRoleCode,
   UpdateStaffRequest,
 } from '@seduhin/contracts';
-import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 
 import { audit } from '../../../platform/audit/index.js';
 import type { BackofficePrincipal } from '../../../platform/auth/index.js';
@@ -22,8 +22,7 @@ import { canActOn, isOwnerRole } from '../domain/role-hierarchy.js';
 import { outlet, role, user, userOutletRole } from '../infra/schema.js';
 import { lockFamilies, revokeFamily } from '../infra/session-families.js';
 import { activateOutletsIfReady } from './outlet-activation.js';
-import { outletIdsOfTenant } from './outlet-ids.js';
-import { permittedOutlets, roleGrants } from './permissions.js';
+import { hasAllTenantWide, permittedOutlets, roleGrants } from './permissions.js';
 import { pinStatusOf } from './staff-directory.js';
 
 type UserRow = typeof user.$inferSelect;
@@ -37,13 +36,19 @@ interface Assign {
 const forbid = (): never => {
   throw new ApiException('FORBIDDEN', 'Di luar wewenang Anda');
 };
+/** Kanonisasi penugasan outlet: `'all'` tetap `'all'`, array diurutkan + unik (audit & simpan deterministik). */
+export function canonicalOutlets(o: StaffOutlets): StaffOutlets {
+  return o === 'all' ? 'all' : [...new Set(o)].sort();
+}
 const outletsOf = (a: readonly Assign[]): StaffOutlets =>
-  a.some((x) => x.outletId === null) ? 'all' : a.map((x) => x.outletId ?? '').sort();
-const involved = (o: StaffOutlets | undefined): (string | null)[] =>
-  o === undefined ? [] : o === 'all' ? [null] : [...o];
+  a.some((x) => x.outletId === null) ? 'all' : [...new Set(a.map((x) => x.outletId ?? ''))].sort();
+const involved = (o: StaffOutlets | undefined): (string | null)[] => {
+  if (o === undefined) return [];
+  const c = canonicalOutlets(o);
+  return c === 'all' ? [null] : [...c];
+};
 const sameOutlets = (a: StaffOutlets, b: StaffOutlets) =>
-  JSON.stringify(a === 'all' ? a : [...a].sort()) ===
-  JSON.stringify(b === 'all' ? b : [...b].sort());
+  JSON.stringify(canonicalOutlets(a)) === JSON.stringify(canonicalOutlets(b));
 
 /** Pelanggaran indeks unik nama staf aktif (0033) → 409 `NAME_TAKEN`; galat lain diteruskan. */
 async function nameUnique<T>(run: () => Promise<T>): Promise<T> {
@@ -61,11 +66,11 @@ async function nameUnique<T>(run: () => Promise<T>): Promise<T> {
 
 /**
  * Kelola staf backoffice (CORE_IAM-007). Route `@PermissionScope({scope:'any_outlet'})`; di sini sasaran dipersempit ke
- * `P` = outlet tempat aktor memegang `iam.staff.manage`. Tulis: outlet lama DAN baru ⊆ `P` (`'all'` hanya Owner yang
- * memegang izin di semua outlet), setiap peran aktor pemegang izin `canActOn` peran lama + baru target (Owner boleh
- * Owner). Urutan kunci: baris target (`FOR NO KEY UPDATE`: insert sesi refresh paralel butuh KEY SHARE FK ke baris
- * ini, jadi `FOR UPDATE` = deadlock dengan refresh yang memegang kunci family) → `iam.owner-guard` (BR-01-5) → family
- * sesi terurut `family_id`.
+ * `P` = outlet tempat aktor memegang `iam.staff.manage`. Tulis: outlet lama DAN baru ⊆ `P` (`'all'` hanya Owner
+ * tenant-wide aktif tanpa override via `hasAllTenantWide`, CORE_IAM-010), setiap peran aktor pemegang izin `canActOn`
+ * peran lama + baru target (Owner boleh Owner). Urutan kunci: baris target (`FOR NO KEY UPDATE`: insert sesi refresh
+ * paralel butuh KEY SHARE FK ke baris ini, jadi `FOR UPDATE` = deadlock dengan refresh yang memegang kunci family) →
+ * `iam.owner-guard` (BR-01-5) → family sesi terurut `family_id`.
  */
 @Injectable()
 export class StaffAdmin {
@@ -89,17 +94,18 @@ export class StaffAdmin {
 
   async create(p: BackofficePrincipal, body: CreateStaffRequest): Promise<Staff> {
     const pinHash = body.pin === undefined ? null : await this.hashPin(body.pin);
+    const outlets = canonicalOutlets(body.outlets);
     return this.db.withTenant(p.ctx, async (tx) => {
       const scope = await this.scope(tx, p);
       const roleId = await this.systemRole(tx, body.roleCode);
-      await this.assertOutlets(tx, body.outlets);
-      await this.authorize(tx, p, scope, involved(body.outlets), [roleId]);
+      await this.assertOutlets(tx, outlets);
+      await this.authorize(tx, p, scope, involved(outlets), [roleId]);
       const id = uuidv7();
       const { displayName } = body;
       await nameUnique(() =>
         tx.insert(user).values({ id, tenantId: p.tenantId, displayName, pinHash }),
       );
-      await this.assign(tx, p.tenantId, id, roleId, body.outlets);
+      await this.assign(tx, p.tenantId, id, roleId, outlets);
       await audit.record(tx, {
         action: 'iam.staff.create',
         entityType: 'iam.user',
@@ -107,11 +113,11 @@ export class StaffAdmin {
         after: {
           displayName,
           roleCode: body.roleCode,
-          outlets: body.outlets,
+          outlets,
           pinSet: pinHash !== null,
         },
       });
-      await activateOutletsIfReady(tx, body.outlets, 'iam.staff.create');
+      await activateOutletsIfReady(tx, outlets, 'iam.staff.create');
       return this.view(tx, id);
     });
   }
@@ -128,11 +134,12 @@ export class StaffAdmin {
       const t = await this.lockTarget(tx, id);
       const old = (await this.assignments(tx, id)).get(id) ?? [];
       const oldOutlets = outletsOf(old);
+      const nextOutlets = body.outlets === undefined ? undefined : canonicalOutlets(body.outlets);
       const newRoleId = body.roleCode ? await this.systemRole(tx, body.roleCode) : undefined;
-      if (body.outlets !== undefined) await this.assertOutlets(tx, body.outlets);
+      if (nextOutlets !== undefined) await this.assertOutlets(tx, nextOutlets);
       const oldRoleIds = old.map((a) => a.roleId);
       if (!self) {
-        const outlets = [...old.map((a) => a.outletId), ...involved(body.outlets)];
+        const outlets = [...old.map((a) => a.outletId), ...involved(nextOutlets)];
         await this.authorize(
           tx,
           p,
@@ -143,13 +150,16 @@ export class StaffAdmin {
         );
       }
       const roleId = newRoleId ?? oldRoleIds[0];
-      const outlets = body.outlets ?? oldOutlets;
+      const outlets = nextOutlets ?? oldOutlets;
       const reassign =
         (newRoleId !== undefined && oldRoleIds.some((r) => r !== newRoleId)) ||
-        (body.outlets !== undefined && !sameOutlets(body.outlets, oldOutlets));
+        (nextOutlets !== undefined && !sameOutlets(nextOutlets, oldOutlets));
       const status = body.status ?? t.status;
-      const wasOwner = t.status === 'active' && old.some(isOwnerRole);
-      if (wasOwner && (status === 'disabled' || (body.roleCode ?? 'owner') !== 'owner'))
+      const wasTenantWideOwner =
+        t.status === 'active' && old.some((a) => isOwnerRole(a) && a.outletId === null);
+      const stillTenantWideOwner =
+        status === 'active' && (body.roleCode ?? 'owner') === 'owner' && outlets === 'all';
+      if (wasTenantWideOwner && !stillTenantWideOwner)
         await this.lastOwnerGuard(tx, p.tenantId, id);
 
       const before: Record<string, unknown> = {};
@@ -239,8 +249,8 @@ export class StaffAdmin {
   }
 
   /**
-   * Outlet sasaran ⊆ `scope` (`null` = semua outlet: hanya Owner yang memegang izin di semua outlet tenant).
-   * Staf tanpa penugasan (`unassigned`) tak punya outlet untuk dicocokkan → hanya Owner.
+   * Outlet sasaran ⊆ `scope` (`null` = semua outlet: hanya Owner dengan penugasan semua outlet aktif tanpa override
+   * via `hasAllTenantWide`, CORE_IAM-010). Staf tanpa penugasan (`unassigned`) tak punya outlet untuk dicocokkan → idem.
    */
   private async authorize(
     tx: Tx,
@@ -259,16 +269,22 @@ export class StaffAdmin {
       .map((m) => grants(m.roleId))
       .filter((g) => g.permissions.includes(PERMISSION.iamStaffManage));
     if (actor.length === 0) forbid();
-    if (unassigned && !actor.every(isOwnerRole)) forbid();
-    if (outlets.includes(null)) {
-      const all = await outletIdsOfTenant(tx);
-      if (!actor.every(isOwnerRole) || !all.every((o) => scope.includes(o))) forbid();
+    if (unassigned || outlets.includes(null)) {
+      if (
+        !actor.every(isOwnerRole) ||
+        !(await hasAllTenantWide(tx, p.userId ?? '', [PERMISSION.iamStaffManage]))
+      )
+        forbid();
     } else if (!outlets.every((o) => o !== null && scope.includes(o))) forbid();
     const targets = targetRoleIds.map(grants);
     if (!actor.every((a) => canActOn(a, targets).ok)) forbid();
   }
 
-  /** BR-01-5: diserialkan per tenant; dibaca ulang setelah kunci (statement baru melihat commit pemegang sebelumnya). */
+  /**
+   * BR-01-5: diserialkan per tenant; dibaca ulang setelah kunci (statement baru melihat commit pemegang sebelumnya).
+   * Hanya menghitung Owner aktif tenant-wide (`outlet_id IS NULL`) tanpa override non-Owner agar tenant tidak pernah
+   * kehilangan akses `scope: 'tenant'` atau outlet lain.
+   */
   private async lastOwnerGuard(tx: Tx, tenantId: string, targetId: string): Promise<void> {
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${`iam.owner-guard:${tenantId}`}, 0))`,
@@ -282,8 +298,17 @@ export class StaffAdmin {
         and(
           eq(user.status, 'active'),
           ne(user.id, targetId),
+          isNull(userOutletRole.outletId),
           eq(role.code, 'owner'),
           eq(role.isSystem, true),
+          sql`not exists (
+            select 1 from iam.user_outlet_role ov
+            join iam.role ovr on ovr.tenant_id = ov.tenant_id and ovr.id = ov.role_id
+            where ov.tenant_id = ${user.tenantId}
+              and ov.user_id = ${user.id}
+              and ov.outlet_id is not null
+              and not (ovr.code = 'owner' and ovr.is_system)
+          )`,
         ),
       )
       .limit(1);
