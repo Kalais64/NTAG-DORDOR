@@ -23,8 +23,8 @@ apa pun di backoffice, dan kapan saja saya bisa menggantinya; kata sandi yang mu
   `PASSWORD_POLICY {reasons: ('too_short'|'too_long'|'common'|'contains_identity'|'same_as_current')[]}`.
 - **Mode wajib:** `{changeTicket, currentPassword, newPassword}` — tiket sekali pakai 5 mnt dari CORE_IAM-005 (`{aid, tokenVersion, jti}`),
   dikonsumsi `account_ticket_redeem(jti, aid, tokenVersion, next=true)` → `AuthenticatedAccount` (+ `email`, nama tenant keanggotaan, `nextJti` tiket pengganti; ADR-002 Adendum 3
-  butir 5c, Amandemen 1 butir 2). `currentPassword` = sandi sementara yang baru diketik di layar login (disimpan FE di memori sampai langkah ini), hanya untuk cek
-  `same_as_current`; buktinya adalah tiket. 422 → body membawa `changeTicket` baru dari `nextJti`, jadi pengguna tidak perlu login ulang;
+  butir 5c, Amandemen 1 butir 2). `currentPassword` = sandi sementara yang baru diketik di layar login (disimpan FE di memori sampai langkah ini), diverifikasi
+  server (argon2id NFC) terhadap `password_hash` lewat definer `account_forced_password_hash` sebelum cek `same_as_current` (QA-I006-02); salah → 401 tanpa tiket pengganti, penghitung gagal tidak naik. 422 → body membawa `changeTicket` baru dari `nextJti`, jadi pengguna tidak perlu login ulang;
   tiket pengganti memakai `expires_at` tiket **asal** (rantai tidak memperpanjang batas 5 mnt sejak login; lewat batas → 401, login ulang).
   `email` dari fungsi hanya dipakai sebagai kata konteks kebijakan, tidak pernah dicatat mentah di log.
   **Mode sukarela:** Bearer backoffice + `{currentPassword, newPassword}`; email dari `account_auth_state(aid)` (akun terbukti lewat Bearer), sandi saat ini
