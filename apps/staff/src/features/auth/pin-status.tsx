@@ -1,4 +1,4 @@
-import type { OutletTimezone, StaffListResponse } from '@seduhin/contracts';
+import type { OutletTimezone, StaffListResponse, StaffPinStatus } from '@seduhin/contracts';
 
 import { cn } from '../../lib/cn';
 import { formatOutletTime } from './use-outlet';
@@ -46,19 +46,19 @@ export const LockIcon = ({ className }: { className?: string }) => (
   </svg>
 );
 
-/** Ikon + label pendek status PIN di daftar staf (tidak tampil bila normal). */
-export function PinBadge({ staff }: { staff: Staff }) {
-  const status = effectivePinStatus(staff);
+/** Ikon + label pendek status PIN (daftar staf POS & backoffice CORE_IAM-007); tidak tampil bila normal. */
+export function PinBadge({ status }: { status: StaffPinStatus }) {
   if (status === 'normal') return null;
   return (
     <span
       className={cn(
         'ml-auto flex items-center gap-1 text-xs font-bold',
-        status === 'blocked' ? 'text-danger' : 'text-amber',
+        status === 'locked' ? 'text-amber' : 'text-danger',
       )}
     >
       <LockIcon className="size-5" />
-      {status === 'blocked' ? 'Diblokir' : 'Terkunci'}
+      {PIN_BADGE_LABEL[status]}
     </span>
   );
 }
+const PIN_BADGE_LABEL = { locked: 'Terkunci', blocked: 'Diblokir', reset_required: 'Wajib reset' };

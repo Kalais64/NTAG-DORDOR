@@ -116,7 +116,7 @@ function StaffRow(props: {
             {pinStatusText(s, props.timezone) ?? 'PIN normal'}
           </p>
         </div>
-        <PinBadge staff={s} />
+        <PinBadge status={status} />
         {props.canUnlock && status !== 'normal' && !open && (
           <Button
             variant="primary"

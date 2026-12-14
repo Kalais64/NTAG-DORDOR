@@ -155,7 +155,7 @@ function LoginForm({ device }: { device: DeviceRow }) {
                     {s.displayName.charAt(0)}
                   </span>
                   {s.displayName}
-                  <PinBadge staff={s} />
+                  <PinBadge status={effectivePinStatus(s)} />
                 </button>
               </li>
             ))}
