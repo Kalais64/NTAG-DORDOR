@@ -81,7 +81,7 @@ export function Shell({
         fill && 'min-[681px]:h-dvh min-[681px]:pb-[max(12px,env(safe-area-inset-bottom))]',
       )}
     >
-      <header className="glass-panel flex flex-wrap items-center justify-between gap-2.5 rounded-[26px] px-4 py-3">
+      <header className="glass-panel relative z-20 flex flex-wrap items-center justify-between gap-2.5 rounded-[26px] px-4 py-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <div className="bg-badge flex size-11 shrink-0 items-center justify-center rounded-[15px]">
             <CupIcon />
