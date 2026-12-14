@@ -1,3 +1,4 @@
+import { RequestMethod } from '@nestjs/common';
 import { METHOD_METADATA, MODULE_METADATA, PATH_METADATA } from '@nestjs/common/constants.js';
 
 import { REQUIRES_MODULE } from '../modules/module.guard.js';
@@ -10,12 +11,22 @@ type Fn = (...args: unknown[]) => unknown;
 export interface RouteInfo {
   /** `Controller#method` */
   name: string;
+  /** HTTP method uppercase (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, ...). */
+  method: string;
   path: string;
   schemes: readonly string[];
   permissions: readonly string[];
   scope: unknown;
   module: unknown;
 }
+
+const methodName = (raw: unknown): string => {
+  if (typeof raw === 'number') {
+    const name = RequestMethod[raw];
+    return typeof name === 'string' ? name : `UNKNOWN(${String(raw)})`;
+  }
+  return typeof raw === 'string' ? raw.toUpperCase() : 'UNKNOWN';
+};
 
 const asArray = (v: unknown): unknown[] => (Array.isArray(v) ? v : v === undefined ? [] : [v]);
 const join = (...parts: unknown[]) =>
@@ -57,13 +68,16 @@ export function collectRoutes(controllers: readonly Ctor[]): RouteInfo[] {
     for (const key of Object.getOwnPropertyNames(proto)) {
       const handler = proto[key] as Fn;
       if (key === 'constructor' || typeof handler !== 'function') continue;
-      if (Reflect.getMetadata(METHOD_METADATA, handler) === undefined) continue;
+      const rawMethod: unknown = Reflect.getMetadata(METHOD_METADATA, handler);
+      if (rawMethod === undefined) continue;
+      const method = methodName(rawMethod);
       const meta = (k: string): unknown =>
         Reflect.getMetadata(k, handler) ?? Reflect.getMetadata(k, ctrl);
       for (const base of asArray(Reflect.getMetadata(PATH_METADATA, ctrl) ?? ''))
         for (const sub of asArray(Reflect.getMetadata(PATH_METADATA, handler)))
           routes.push({
             name: `${ctrl.name}#${key}`,
+            method,
             path: join(base, sub),
             schemes: (meta(AUTH_SCHEMES) as string[] | undefined) ?? ['bearer'],
             permissions: (meta(REQUIRED_PERMISSIONS) as string[] | undefined) ?? [],
@@ -130,4 +144,15 @@ export function anonymousRouteViolations(
     .map((r) => `${r.name} (${r.path})`)
     .filter((at) => !allowed.has(at))
     .map((at) => `${at}: skema anonymous di luar allowlist`);
+}
+
+/** Pagar CORS: setiap HTTP method rute terdaftar wajib ada di daftar `allowedMethods` CORS API. */
+export function routeCorsMethodViolations(
+  routes: readonly RouteInfo[],
+  allowedMethods: readonly string[],
+): string[] {
+  const allowed = new Set(allowedMethods.map((m) => m.toUpperCase()));
+  return routes
+    .filter((r) => !allowed.has(r.method.toUpperCase()))
+    .map((r) => `${r.name} (${r.method} ${r.path}): method tidak diizinkan oleh CORS`);
 }
