@@ -1,6 +1,7 @@
 // CORE_POS-002 AC1–AC4 lewat HTTP (Fastify inject) di Postgres asli (role app, RLS), jam server palsu.
 // Seed: CORE_IAM-001 (tenant, outlet, staf, perangkat) + E1 bagian 2 (katalog, pajak, metode bayar `cash`).
 // Angka = fixture kontrak E1_ORDER (A·SNP = C-1 CORE_POS-001: ditagih Rp80.500, sama dengan yang ditampilkan FE).
+import { Logger } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import {
   ApiErrorSchema,
@@ -12,7 +13,7 @@ import type { CreateCashOrderResponseSchema } from '@seduhin/contracts';
 import { E1_IDS, E1_ORDER } from '@seduhin/contracts/fixtures/e1';
 import { sql } from 'drizzle-orm';
 import type pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 
 import { appModule } from '../src/app.module.js';
@@ -406,5 +407,42 @@ describe('AC4 create-cash-order.catalog-guard', () => {
     const res = await order(SARI_K1, { ...reqA, lines: [{ variantId: I.catalogA.medium, qty }] });
     expect(res.statusCode).toBe(400);
     expect(err(res).code).toBe('VALIDATION');
+  });
+
+  it('karakter kontrol (NUL/ESC-POS/C0/DEL/C1) & baris baru di label order → 400 VALIDATION tanpa log galat (QA-POS006-01)', async () => {
+    const before = await counts();
+    const errSpy = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const NUL = String.fromCharCode(0x00);
+    const BEL = String.fromCharCode(0x07);
+    const BS = String.fromCharCode(0x08);
+    const ESC = String.fromCharCode(0x1b);
+    const GS = String.fromCharCode(0x1d);
+    const DEL = String.fromCharCode(0x7f);
+
+    try {
+      for (const label of [
+        `Meja${NUL}1`,
+        NUL,
+        `Meja${ESC}p\x01\x19\xfa`,
+        `Meja${GS}V\x01`,
+        `${ESC}@Meja 1`,
+        `A${BEL}${BS}${DEL}B`,
+        'A\u009b31mB',
+        'Tab\tMeja',
+        'Meja\nPalsu',
+        'Meja\rFake',
+        'Meja\u2028X',
+        'Meja\u2029X',
+        'Meja\u0085X',
+      ]) {
+        const res = await order(SARI_K1, { ...reqA, label });
+        expect([label, res.statusCode, err(res).code]).toEqual([label, 400, 'VALIDATION']);
+        expect(res.body).not.toContain(NUL);
+      }
+      expect(errSpy).not.toHaveBeenCalled();
+    } finally {
+      errSpy.mockRestore();
+    }
+    expect(await counts()).toEqual(before);
   });
 });

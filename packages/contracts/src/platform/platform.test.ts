@@ -23,6 +23,16 @@ describe('kontrak provisioning (PLATFORM-004)', () => {
     expect(ProvisionTenantArgsSchema.parse(args).code).toBe('KOPC');
     expect(ProvisionTenantArgsSchema.safeParse({ ...args, tenantId: ID }).success).toBe(false);
     expect(ProvisionTenantArgsSchema.safeParse({ ...args, ownerName: ' ' }).success).toBe(false);
+    for (const ownerName of [
+      `Citra${String.fromCharCode(0x00)}X`,
+      `${String.fromCharCode(0x1b)}@Citra`,
+      'Citra\nOwner',
+      'Citra\tOwner',
+    ])
+      expect([
+        ownerName,
+        ProvisionTenantArgsSchema.safeParse({ ...args, ownerName }).success,
+      ]).toEqual([ownerName, false]);
   });
 
   it('aturan isi: kode 2–12 A-Z0-9, email valid, catatan wajib', () => {
@@ -32,6 +42,8 @@ describe('kontrak provisioning (PLATFORM-004)', () => {
       { code: 'K' },
       { code: 'KOPI-C' },
       { ownerEmail: 'bukan-email' },
+      { ownerName: `Citra${String.fromCharCode(0x00)}X` },
+      { ownerName: 'Citra\nOwner' },
       { note: '  ' },
       { name: 'x'.repeat(81) },
     ])
@@ -74,6 +86,10 @@ describe('kontrak reset kata sandi operator (CORE_IAM-008)', () => {
       { note: '' },
       { note: '   ' },
       { note: 'x'.repeat(201) },
+      { note: `lupa${String.fromCharCode(0x00)}sandi` },
+      { note: `${String.fromCharCode(0x1b)}@lupa` },
+      { note: 'lupa\nsandi' },
+      { note: 'lupa\tsandi' },
       { email: 'bukan-email' },
       { email: `${'a'.repeat(250)}@b.id` },
       { tenantCode: 'KOPI-C' },

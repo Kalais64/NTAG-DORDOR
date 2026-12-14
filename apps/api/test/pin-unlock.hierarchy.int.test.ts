@@ -2,11 +2,12 @@
 // CORE_IAM-007: Owner hanya dibuka Owner; peran sistem target wajib berpangkat < pembuka (setara ditolak); peran kustom
 // → izin target (semua penugasan) ⊆ izin peran efektif pembuka. Penolakan → 403 ROLE_HIERARCHY + audit
 // `auth.pin_unlocked` rejected; tenant lain tetap 404 tanpa audit (tidak bocor hierarki).
+import { Logger } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ApiErrorSchema, PinLoginResponseSchema } from '@seduhin/contracts';
 import { E1_IDS } from '@seduhin/contracts/fixtures/e1';
 import type pg from 'pg';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { appModule } from '../src/app.module.js';
 import { TokenService } from '../src/platform/auth/index.js';
@@ -282,5 +283,47 @@ describe('pin-unlock.hierarchy', () => {
       );
       expect(rows).toHaveLength(0);
     }
+  });
+
+  it('karakter kontrol (NUL/ESC-POS/C0/DEL/C1) & baris baru di reason buka kunci PIN → 400 VALIDATION tanpa log galat (QA-POS006-01)', async () => {
+    await block(I.user.Sari);
+    const auditsBefore = (await unlockAudits(I.user.Sari)).length;
+    const maya = await access(X.Maya);
+    const errSpy = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const NUL = String.fromCharCode(0x00);
+    const BEL = String.fromCharCode(0x07);
+    const BS = String.fromCharCode(0x08);
+    const ESC = String.fromCharCode(0x1b);
+    const GS = String.fromCharCode(0x1d);
+    const DEL = String.fromCharCode(0x7f);
+
+    try {
+      for (const reason of [
+        `lupa${NUL}PIN`,
+        `${NUL}${NUL}${NUL}`,
+        `lupa${ESC}p\x01\x19\xfa`,
+        `lupa${GS}V\x01`,
+        `${ESC}@lupa PIN`,
+        `lupa${BEL}${BS}${DEL}PIN`,
+        'lupa\u009b31mPIN',
+        'lupa\tPIN',
+        'lupa\nPIN',
+        'lupa\rPIN',
+        'lupa\u2028PIN',
+        'lupa\u2029PIN',
+        'lupa\u0085PIN',
+      ]) {
+        const res = await call(`/api/iam/users/${I.user.Sari}/pin-unlock`, `Bearer ${maya}`, {
+          reason,
+        });
+        expect([reason, outcome(res)]).toEqual([reason, '400 VALIDATION']);
+        expect(res.body).not.toContain(NUL);
+      }
+      expect(errSpy).not.toHaveBeenCalled();
+    } finally {
+      errSpy.mockRestore();
+    }
+    expect(await isBlocked(I.user.Sari)).toBe(true);
+    expect(await unlockAudits(I.user.Sari)).toHaveLength(auditsBefore);
   });
 });

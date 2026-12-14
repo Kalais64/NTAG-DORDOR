@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { RupiahCodec } from '../common/rupiah.js';
+import { singleLineText } from '../common/text.js';
 
 // CORE_CATALOG-003 · masukan modifier (BR-02-3) untuk `ModifierWriter.apply` (impor `modifier.csv` CORE_CATALOG-002,
 // UI katalog nanti). Fase 1 tanpa endpoint CRUD. Kode galat aturan grup sama di skema dan `checkGroupRules`.
@@ -19,8 +20,8 @@ export type ModifierRuleCode = (typeof MODIFIER_RULE_CODES)[number];
 export const MODIFIER_MAX_QTY_LIMIT = 10;
 
 /** Kunci upsert CSV (unik per tenant untuk grup, per grup untuk opsi); kosong = baris baru, kode dibuat server. */
-const CodeSchema = z.string().trim().min(1).max(40);
-const NameSchema = z.string().trim().min(1).max(80);
+const CodeSchema = singleLineText(40);
+const NameSchema = singleLineText(80);
 
 export const ModifierOptionInputSchema = z.object({
   code: CodeSchema.optional(),

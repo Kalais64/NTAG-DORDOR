@@ -127,6 +127,16 @@ describe('PERMISSION (CORE_IAM-002)', () => {
     expect(
       SyncRolesArgsSchema.safeParse({ tenantCode: 'KOPC', note: 'x', tenantId: 'y' }).success,
     ).toBe(false);
+    for (const note of [
+      `rilis${String.fromCharCode(0x00)}1`,
+      `${String.fromCharCode(0x1b)}@rilis`,
+      'rilis\nbaris2',
+      'rilis\t1',
+    ])
+      expect([note, SyncRolesArgsSchema.safeParse({ tenantCode: 'KOPC', note }).success]).toEqual([
+        note,
+        false,
+      ]);
     const ok = { ok: true, added: [{ role: 'owner', permission: PERMISSION.iamPinUnlock }] };
     expect(SyncRolesResultSchema.parse(ok)).toEqual(ok);
     expect(
@@ -167,6 +177,17 @@ describe('status & buka kunci PIN (CORE_IAM-002)', () => {
       { reason: '   ab  ' },
       { reason: 'x'.repeat(201) },
       { reason: 'lupa PIN', userId: E1_IDS.user.Sari },
+      { reason: `lupa${String.fromCharCode(0x00)}PIN` },
+      { reason: `${String.fromCharCode(0x1b)}@lupa PIN` },
+      { reason: `lupa${String.fromCharCode(0x1d)}V\x01` },
+      { reason: `lupa${String.fromCharCode(0x7f)}PIN` },
+      { reason: 'lupa\tPIN' },
+      { reason: 'lupa\nPIN' },
+      { reason: 'lupa\rPIN' },
+      { reason: 'lupa\u0085PIN' },
+      { reason: 'lupa\u009b31mPIN' },
+      { reason: 'lupa\u2028PIN' },
+      { reason: 'lupa\u2029PIN' },
     ])
       expect(PinUnlockRequestSchema.safeParse(bad).success).toBe(false);
     const ok = { userId: E1_IDS.user.Sari, pinStatus: 'normal' };

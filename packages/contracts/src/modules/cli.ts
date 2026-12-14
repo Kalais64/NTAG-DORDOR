@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { singleLineText } from '../common/text.js';
 import { OUTLET_CODE_PATTERN } from '../iam/outlet.js';
 import { TENANT_CODE_PATTERN } from '../platform/index.js';
 import { ModuleCodeSchema } from './index.js';
@@ -15,7 +16,7 @@ export const ModuleToggleArgsSchema = z.strictObject({
   tenantCode,
   outletCode,
   module: ModuleCodeSchema,
-  note: z.string().trim().min(1).max(200),
+  note: singleLineText(200),
 });
 
 /** `module:list --tenant-code [--outlet-code]` (baca saja, tanpa audit selain resolver). */

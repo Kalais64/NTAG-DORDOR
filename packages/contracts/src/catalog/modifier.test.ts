@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { MODIFIER_RULE_CODES, ModifierGroupInputSchema, checkGroupRules } from './modifier.js';
+import {
+  MODIFIER_RULE_CODES,
+  ModifierChangesSchema,
+  ModifierGroupInputSchema,
+  checkGroupRules,
+} from './modifier.js';
 import type { GroupRuleInput } from './modifier.js';
 
 const opt = (code: string, isDefault = false, status: 'active' | 'archived' = 'active') => ({
@@ -75,5 +80,64 @@ describe('checkGroupRules (CORE_CATALOG-003 BR-02-3)', () => {
       status: 'active',
     });
     expect(MODIFIER_RULE_CODES).toHaveLength(7);
+  });
+
+  it('menolak karakter kontrol (NUL/ESC-POS/C0/DEL/C1) & baris baru di kode dan nama modifier', () => {
+    const NUL = String.fromCharCode(0x00);
+    const ESC = String.fromCharCode(0x1b);
+    const GS = String.fromCharCode(0x1d);
+    const DEL = String.fromCharCode(0x7f);
+    const bads = [
+      `a${NUL}b`,
+      `${ESC}@susu`,
+      `a${GS}V\x01`,
+      `a${DEL}b`,
+      'a\tb',
+      'a\nb',
+      'a\rb',
+      'a\u0085b',
+      'a\u009b31mb',
+      'a\u2028b',
+      'a\u2029b',
+    ];
+    const base = {
+      code: 'susu',
+      name: 'Susu',
+      minSelect: 1,
+      maxSelect: 1,
+      options: [{ code: 'fresh', name: 'Fresh', priceDelta: 0 }],
+    };
+    const productId = '0193a000-0000-7000-8000-000000000001';
+    for (const bad of bads) {
+      expect([bad, ModifierGroupInputSchema.safeParse({ ...base, code: bad }).success]).toEqual([
+        bad,
+        false,
+      ]);
+      expect([bad, ModifierGroupInputSchema.safeParse({ ...base, name: bad }).success]).toEqual([
+        bad,
+        false,
+      ]);
+      expect([
+        bad,
+        ModifierGroupInputSchema.safeParse({
+          ...base,
+          options: [{ ...base.options[0], code: bad }],
+        }).success,
+      ]).toEqual([bad, false]);
+      expect([
+        bad,
+        ModifierGroupInputSchema.safeParse({
+          ...base,
+          options: [{ ...base.options[0], name: bad }],
+        }).success,
+      ]).toEqual([bad, false]);
+      expect([
+        bad,
+        ModifierChangesSchema.safeParse({
+          groups: [],
+          links: [{ productId, groupCodes: [bad] }],
+        }).success,
+      ]).toEqual([bad, false]);
+    }
   });
 });

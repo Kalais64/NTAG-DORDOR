@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { singleLineText } from '../common/text.js';
 import { TENANT_CODE_PATTERN } from '../platform/index.js';
 import { PermissionCodeSchema } from './permission.js';
 
@@ -10,7 +11,7 @@ export const SystemRoleCodeSchema = z.enum(['owner', 'manager', 'kasir', 'barist
 
 export const SyncRolesArgsSchema = z.strictObject({
   tenantCode: z.string().trim().toUpperCase().regex(TENANT_CODE_PATTERN),
-  note: z.string().trim().min(1).max(200),
+  note: singleLineText(200),
 });
 
 /** Pasangan (peran, izin) yang baru ditambahkan; kosong = sudah sinkron (tanpa audit). */
