@@ -171,6 +171,14 @@ export function BackofficeHome() {
           Staf
         </Link>
       )}
+      {outlets.some((o) => o.permissions.includes(PERMISSION.catalogManage)) && (
+        <Link
+          to="/backoffice/catalog"
+          className="inline-flex min-h-11 items-center rounded-full border border-field-line bg-chip px-4 text-sm font-bold"
+        >
+          Katalog
+        </Link>
+      )}
       <AccountMenu name={me.data?.user.displayName} email={me.data?.account.email} />
       <Button onClick={logout}>Keluar</Button>
     </>
