@@ -222,6 +222,14 @@ export const AUDIT_ACTIONS = {
     requiresAfter: true,
     writer: 'app',
   },
+  /** CORE_CATALOG-002: ringkasan impor CSV katalog (`kind: menu|modifier`, `summary`, `sha256` berkas). */
+  'catalog.import': {
+    entityType: 'tenant',
+    requiresReason: false,
+    requiresBefore: false,
+    requiresAfter: true,
+    writer: 'app',
+  },
   /**
    * CORE_POS-005: setelan pajak & SC outlet diubah dari backoffice (versi naik). `before`/`after` = seluruh setelan +
    * `version`; entity = baris `outlet_tax_settings`, `outlet_id` = outlet path. Isi sama → tanpa audit.

@@ -1,10 +1,16 @@
-import { API_PREFIX, IDEMPOTENCY_KEY_HEADER, IDEMPOTENT_REPLAYED_HEADER } from '@seduhin/contracts';
+import {
+  API_PREFIX,
+  CSV_MAX_BYTES,
+  IDEMPOTENCY_KEY_HEADER,
+  IDEMPOTENT_REPLAYED_HEADER,
+} from '@seduhin/contracts';
 import { NestFactory } from '@nestjs/core';
 import type { LogLevel } from '@nestjs/common';
 import { NestApplicationContextOptions } from '@nestjs/common/interfaces/nest-application-context-options.interface.js';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 
+import { ApiException } from './api-exception.js';
 import { ApiErrorFilter } from './error.filter.js';
 import { assertExplicitInjection } from './explicit-injection.js';
 import { registerSecurityHeaders } from './security-headers.js';
@@ -38,7 +44,41 @@ export async function createApp(
   );
   try {
     assertExplicitInjection(app);
-    registerSecurityHeaders(app.getHttpAdapter().getInstance());
+    const fastify = app.getHttpAdapter().getInstance();
+    registerSecurityHeaders(fastify);
+    // CORE_CATALOG-002: terima `text/csv` sebagai Buffer ≤1 MiB; selebihnya 413 CSV_TOO_LARGE tanpa menampung di RAM.
+    fastify.addContentTypeParser('text/csv', (req, payload, done) => {
+      const tooLarge = () =>
+        new ApiException(
+          'CSV_TOO_LARGE',
+          `Ukuran berkas melebihi batas ${String(CSV_MAX_BYTES)} byte`,
+        );
+      if (Number(req.headers['content-length']) > CSV_MAX_BYTES) {
+        done(tooLarge());
+        return;
+      }
+      const chunks: Buffer[] = [];
+      let total = 0;
+      const stop = () => {
+        payload.off('data', onData).off('end', onEnd).off('error', onErr);
+      };
+      const onData = (c: Buffer | string) => {
+        const b = typeof c === 'string' ? Buffer.from(c) : c;
+        if ((total += b.length) > CSV_MAX_BYTES) {
+          stop();
+          done(tooLarge());
+        } else chunks.push(b);
+      };
+      const onEnd = () => {
+        stop();
+        done(null, Buffer.concat(chunks));
+      };
+      const onErr = (err: Error) => {
+        stop();
+        done(err);
+      };
+      payload.on('data', onData).on('end', onEnd).on('error', onErr);
+    });
     app.setGlobalPrefix(API_PREFIX.replace(/^\//, ''), { exclude: ['health'] });
     app.useGlobalFilters(new ApiErrorFilter());
     app.enableCors({
