@@ -1,6 +1,6 @@
 # SIT-01 — Regresi Gelombang 1 lintas modul (BP-01 / BP-02 / BP-04)
 
-**Keputusan: GAGAL** — 0 Blocker, **1 Major terbuka (QA-SIT01-01)** pada sinkronisasi SSE `TaxSettingsChanged` → cache katalog POS (`frontend-engineer`). Seluruh isolasi tenant/RLS, auth backoffice & POS, setelan outlet BE+FE, kelola staf BE, `db:seed:demo`, dan suite keamanan lulus 100%. Tanggal 2026-12-14 · branch `test/sit-01` (base `origin/chore/ai-team-planning` `3ed6aed`).
+**Keputusan awal: GAGAL → kini LULUS** (lihat "Status pasca-perbaikan"). Saat uji awal: 0 Blocker, **1 Major (QA-SIT01-01)** pada sinkronisasi SSE `TaxSettingsChanged` → cache katalog POS (`frontend-engineer`). Seluruh isolasi tenant/RLS, auth backoffice & POS, setelan outlet BE+FE, kelola staf BE, `db:seed:demo`, dan suite keamanan lulus 100%. Tanggal 2026-12-14 · branch `test/sit-01` (base `origin/chore/ai-team-planning` `3ed6aed`).
 
 Stack nyata (bukan MSW): Postgres 16 cluster sendiri port **5485** (`$TMPDIR/seduhin-pg-5485`, role `app` NOBYPASSRLS) → `db:migrate` → `db:seed:e1` + `db:seed:demo` (2× idempoten) → API `node apps/api/dist/main.js` port **3485** (`OUTBOX_RELAY=on`, `OUTBOX_WORKER=on`, CORS `:5585`) → Vite `apps/staff` port **5585** (`VITE_API_MOCK=0`, `VITE_API_BASE_URL=http://localhost:3485`). Seluruh proses dimatikan setelah uji; port 5432/5433/3000/5173 tidak disentuh.
 
@@ -37,6 +37,14 @@ Total `pnpm test:sit` penuh (`tests/security/` + `tests/sit/`): **166 test · 56
 - `pnpm test:sit` (`E2E_API_LOG`, `E2E_LOGIN_LOG_HMAC_KEY`, `E2E_DEVICE_TOKEN_DEMO`) → `tests 166 · pass 166 · fail 0 · skipped 0`.
 - `E2E_API=1 E2E_BASE_URL=http://localhost:5585 pnpm --filter @seduhin/staff e2e:api` → `8 passed (12.5s)`.
 - Skrip Playwright SIT nyata Chromium+WebKit (`B1–B7`, `/pos/staff`, Pixel 7) → `17/19` lulus (0 `pageerror`), `2/2` repro **QA-SIT01-01**.
+
+## Status pasca-perbaikan (15 Des 2026, orchestrator)
+| ID | Status | Bukti |
+|---|---|---|
+| QA-SIT01-01 | **Tertutup** — PR #113 (`afe873a`, merge `c74e47b`): `INVALIDATE_ON` kini memetakan `TaxSettingsChanged` dan `CatalogChanged` → `CATALOG_KEY` (konstanta kontrak); keranjang menyelaraskan harga dari Query; Bayar tetap aktif saat terkunci (server memutuskan replay/422) | Supervisor APPROVED; `vitest run src/features/realtime src/features/order` 27/27; E2E `sse-invalidate.spec.ts` + CI 4/4 hijau |
+| Saran supervisor #113 (minor) | **Terbuka** — `onError` juga meng-invalidate katalog pada `INSUFFICIENT_TENDER` (cadangan bila SSE terlewat di luar `?since`); `OutletModuleEnabled/Disabled` ke `INVALIDATE_ON` saat query modul FE ada (PLATFORM-010 AC6) | Pemilik: frontend-engineer |
+
+**Tindak lanjut:** jalankan ulang B6 pada stack nyata (Chromium + WebKit) dan catat di SIT-02. Pemilik: qa-security-engineer.
 
 ## Risiko belum teruji
 Perangkat fisik iPad Safari & tablet Android (WebKit ≠ Safari asli) · mode offline POS (Dexie antrean, putus jaringan, bentrok nomor nota, cetak struk) · UI setelan shift (`CORE_SHIFT-002`), profil outlet (`CORE_IAM-009`), dan kelola staf (`CORE_IAM-007`) belum punya layar FE sehingga baru diuji lewat API lintas modul · modifier order di POS UI (belum dibangun) · deploy Cloudflare Tunnel (TLS/HSTS/CSP).
