@@ -71,8 +71,15 @@ const runDemoCli = (args, env) =>
 /** Pagar harus menolak dengan pesan pagar sebenarnya — bukan gagal karena modul/env/DB salah. */
 function assertGuardRejected(r, expected, msg) {
   assert.equal(r.error, undefined, `${msg}: proses gagal dijalankan: ${r.error?.message}`);
-  assert.ok(r.status !== 0 && r.status !== null, `${msg} (status ${String(r.status)}): ${r.stdout}`);
-  assert.doesNotMatch(r.stderr, /MODULE_NOT_FOUND|Cannot find module|ERR_MODULE_NOT_FOUND/, `${msg}: ${r.stderr}`);
+  assert.ok(
+    r.status !== 0 && r.status !== null,
+    `${msg} (status ${String(r.status)}): ${r.stdout}`,
+  );
+  assert.doesNotMatch(
+    r.stderr,
+    /MODULE_NOT_FOUND|Cannot find module|ERR_MODULE_NOT_FOUND/,
+    `${msg}: ${r.stderr}`,
+  );
   assert.match(r.stderr, expected, `${msg}: stderr tidak memuat pesan pagar: ${r.stderr}`);
   assert.doesNotMatch(r.stdout, /seed DEMO selesai/, `${msg}: seed malah selesai: ${r.stdout}`);
 }
@@ -467,7 +474,9 @@ describe('SIT-01 · BP-01/BP-02/BP-04 Seed demo (db:seed:demo) pagar, katalog, o
 
     // Dist belum di-build → skip beralasan, bukan lulus palsu karena MODULE_NOT_FOUND.
     if (!existsSync(DEMO_CLI))
-      return t.skip(`${DEMO_CLI} tidak ada — jalankan build @seduhin/api dulu; pagar CLI db:seed:demo dilewati`);
+      return t.skip(
+        `${DEMO_CLI} tidak ada — jalankan build @seduhin/api dulu; pagar CLI db:seed:demo dilewati`,
+      );
 
     // Bukti tanpa efek: jumlah baris tenant KOTA + jumlah tenant tidak berubah (hanya bila E2E_DB_URL tersedia).
     const kotaId = DB ? q1(`select id from platform.tenant where code = 'KOTA'`) : undefined;
@@ -498,7 +507,11 @@ describe('SIT-01 · BP-01/BP-02/BP-04 Seed demo (db:seed:demo) pagar, katalog, o
       'seed demo seharusnya menolak tenant KOTA non-demo',
     );
 
-    assert.equal(snapshot(), before, 'pagar db:seed:demo tidak boleh menulis apa pun ke tenant KOTA');
+    assert.equal(
+      snapshot(),
+      before,
+      'pagar db:seed:demo tidak boleh menulis apa pun ke tenant KOTA',
+    );
   });
 
   test('DEMO POS: 5 staf terisolasi, katalog 6 kategori/26 produk/78 varian, order C-1 Rp80.500, barista 403, & isolasi tenant', async (t) => {
