@@ -28,8 +28,9 @@ dan rincian pilihan tampil di nota.
   sumber harga). Bila diisi dan `expectedTotal !== payable` → tolak **409 `PRICE_CHANGED { payable, catalogVersion,
   taxSettingsVersion }`** sebelum `INSUFFICIENT_TENDER`, tanpa menulis order/idempotensi. FE otomatis refetch `GET /pos/catalog`,
   memperbarui harga keranjang/menandai item berubah, dan meminta konfirmasi ulang. **FE wajib membuat `Idempotency-Key` baru
-  setelah 409** (body berubah karena `expectedTotal` baru); sama untuk retry dengan `discountOverrideToken` baru (CORE_POS-008).
-  Kunci lama + body beda → 422 `IDEMPOTENCY_KEY_REUSED`. Tanpa `expectedTotal`, perilaku E1 tetap. Order offline (F1-OFF) tetap ikut ADR-003 (diterima + `price_mismatch`).
+  setelah 409** (aturan FE: body berubah → kunci baru, satu kunci = satu body yang dikonfirmasi kasir); sama untuk retry dengan
+  `discountOverrideToken` baru (CORE_POS-008). 409 me-rollback seluruh transaksi sehingga kunci lama tidak punya rekaman
+  idempotensi (tidak ada 422 di jalur ini; test tidak mengharapkannya). Tanpa `expectedTotal`, perilaku E1 tetap. Order offline (F1-OFF) tetap ikut ADR-003 (diterima + `price_mismatch`).
 - **Snapshot permanen & idempotensi:** `pos.order_line` menyimpan `unit_price` (varian), `modifiers_total` (total modifier per
   unit), `gross_amount = (unit_price + modifiers_total) × qty`; `pos.order_line_modifier` menyimpan salinan
   `group_name_snapshot`, `option_name_snapshot`, `price_delta`, `qty` (append-only, `app` SELECT/INSERT saja, FK komposit 3
@@ -73,7 +74,7 @@ Seri dengan CORE_POS-008: BE/FE POS-008 mulai setelah PR POS-007 yang sama merge
 | Peran | Tugas | Area file |
 |---|---|---|
 | BE · PR 1 (±230 non-test) | Migrasi `pos.order_line_modifier` + `UNIQUE` `order_line` + RLS/GRANT (±65), kontrak + `PRICE_CHANGED` + `OrderSubmitted@1` (±45), `CoreCatalog.currentVersion` (±20), integrasi `resolveModifiers` + `expectedTotal` + insert modifier di `CreateCashOrder` & `GET /pos/catalog` (±100), test AC1–3 | `apps/api/drizzle/`, `packages/contracts/src/{catalog,pos,common}/`, `apps/api/src/modules/core-catalog/`, `apps/api/src/modules/core-pos/` |
-| FE · PR 2 (±280 non-test) | Sheet varian & modifier (radio/checkbox/stepper, default, galat per grup, edit), `lineKey` kanonik + migrasi Dexie, kirim `modifiers` & `expectedTotal`, tangani 409 `PRICE_CHANGED` & 422 `MODIFIER_SELECTION_INVALID`, tampil di keranjang & nota, MSW, test AC4 & E2E AC5 | `apps/staff/src/features/order/`, `apps/staff/src/mocks/`, `apps/staff/e2e/` |
+| FE · PR 2 (±280 non-test) | Sheet varian & modifier (radio/checkbox/stepper, default, galat per grup, edit), `lineKey` kanonik + migrasi Dexie, kirim `modifiers` & `expectedTotal`, tangani 409 `PRICE_CHANGED` & 422 `MODIFIER_SELECTION_INVALID`, tampil di keranjang & nota, MSW, test AC4 & E2E AC5 | `apps/staff/src/features/order/`, `apps/staff/mocks/`, `apps/staff/e2e/` |
 | QA · DevOps | QA: manipulasi `optionId` lintas tenant, `priceDelta` di body, race harga saat bayar (`tests/security/`) · DevOps: — | `tests/security/` |
 
 **Riset pesaing & dasar.** Moka menampilkan jendela pengaturan item (varian, modifier, qty) dan mencetak modifier di bawah item

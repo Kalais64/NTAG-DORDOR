@@ -12,7 +12,7 @@ sekali, singkat, di perangkat ini, untuk saya, dan untuk batas yang disetujui.
   Approver = pelaku → 403 `FORBIDDEN` sebelum cek PIN. PIN diverifikasi lewat jalur, lockout, blokir beruntun, dan throttle perangkat
   yang **sama** dengan CORE_IAM-001/002 (transaksi core-iam sendiri). Lalu approver `active`, ditugaskan di outlet token, memegang
   izin (peran `kasir` → 403 `FORBIDDEN`), dan `maxDiscountBp ≤ manualDiscountLimitBp(approver)` (selain itu 403
-  `OVERRIDE_LIMIT_EXCEEDED { limitBp }`); setiap tolak diaudit `rejected`. Sukses → insert `iam.pin_override_grant` (`max_bp` =
+  `OVERRIDE_LIMIT_EXCEEDED { limitBp }`); setiap tolak diaudit `auth.pin_override_rejected` (`after.rejectCode`). Sukses → insert `iam.pin_override_grant` (`max_bp` =
   `maxDiscountBp`, NULL untuk izin tanpa batas) + audit `auth.pin_override_granted` + JWT `{ typ: 'pin_override', jti, sub:
   approver, actor, tid, oid, did, perm, maxBp? }`, `exp` = `expires_at` = sekarang + `auth.pin_override_ttl_seconds` (ERD §5).
 - **Verifikasi:** `CoreIam.verifyOverride(tx, token, ctx)` cek tanda tangan, `typ`, `exp`, ikatan `(tid, oid, did, actor, perm)`
@@ -41,7 +41,7 @@ sekali, singkat, di perangkat ini, untuk saya, dan untuk batas yang disetujui.
 ## Sketsa kontrak (`packages/contracts/src/{iam,common}/`) & data
 | Bagian | Bentuk |
 |---|---|
-| `POST /auth/pin-override` | req strict `z.discriminatedUnion('permission', [{ approverUserId: EntityIdSchema, pin: /^\d{6}$/, permission: z.literal('pos.discount.override'), maxDiscountBp: z.int().min(1).max(10000) }])` → 200 `{ overrideToken: z.jwt(), expiresIn, approver: { id, displayName } }` · 400/401/403/423/429 |
+| `POST /auth/pin-override` | req strict `z.discriminatedUnion('permission', [{ approverUserId: EntityIdSchema, pin: StaffPinSchema (iam/staff.ts), permission: z.literal('pos.discount.override'), maxDiscountBp: z.int().min(1).max(10000) }])` → 200 `{ overrideToken: z.jwt(), expiresIn, approver: { id, displayName } }` · 400/401/403/423/429 |
 | Galat | `OVERRIDE_LIMIT_EXCEEDED: 403 { limitBp }` · `OVERRIDE_TOKEN_USED: 401` · `OVERRIDE_TOKEN_INVALID: 401` |
 | Facade `CoreIam` | `verifyOverride(tx, token, ctx) → { approverUserId, effectiveMaxBp: number \| null }` · `consumeOverride(tx, token, ctx, ref: 'order:<id>')` |
 | Data | `iam.pin_override_grant` (baru, outlet, RLS + FORCE, `app` SELECT/INSERT + UPDATE kolom `consumed_at`, `consumed_ref`) · baca `iam.user`, `role`, `role_permission`, tulis `user` (hitungan PIN), `pin_device_throttle` · `platform.audit_log` |
@@ -49,7 +49,7 @@ sekali, singkat, di perangkat ini, untuk saya, dan untuk batas yang disetujui.
 ## Pembagian tugas (M4: ≤±400 non-test)
 | Peran | Tugas | Area file |
 |---|---|---|
-| BE · PR 1 (±240, base chore setelah CORE_IAM-011 merge) | Migrasi grant + CHECK + RLS/GRANT kolom, `POST /auth/pin-override`, `typ` di `tokens.ts`, `verifyOverride`/`consumeOverride`, setelan TTL, test AC1–5 | `apps/api/drizzle/`, `packages/contracts/src/{iam,common}/`, `apps/api/src/modules/core-iam/`, `platform/auth/` |
+| BE · PR 1 (±240, base chore setelah CORE_IAM-011 merge) | Migrasi grant + CHECK + RLS/GRANT kolom, `POST /auth/pin-override`, `typ` di `tokens.ts`, `verifyOverride`/`consumeOverride`, setelan TTL, test AC1–5 | `apps/api/drizzle/`, `packages/contracts/src/{iam,common}/`, `apps/api/src/modules/core-iam/`, `apps/api/src/platform/auth/`, `apps/api/src/platform/audit/actions.ts` (`auth.pin_override_granted`/`_rejected`) |
 | FE · DevOps · QA | FE: — (dialog di CORE_POS-008) · DevOps: — · QA: brute-force PIN atasan, replay, token confusion | `tests/security/` |
 
 **Riset:** Majoo otorisasi PIN atasan untuk komplimen/diskon khusus ([Majoo](https://majoo.id/panduan-pengguna/detail/306)); Moka *PIN Access* ([Moka PIN](https://help.mokapos.com/cara-mengatur-pin-untuk-akses-karyawan)). Sekali pakai + TTL pendek mengikuti pola grant tiket login (CORE_IAM-005).

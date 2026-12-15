@@ -15,15 +15,17 @@ kasir hanya memberi potongan sesuai wewenangnya dan POS tahu siapa yang boleh me
   (bukan token), dipakai CORE_IAM-012 dan CORE_POS-008.
 - **CLI operator (pola PLATFORM-010):** `role:list`, `role:set-discount-limit --role <kode> --limit-bp <0..10000>`,
   `role:grant-permission`, `role:revoke-permission`; semua `--tenant-code` + `--note` wajib `singleLineText(200)`, satu transaksi
-  `withTenant(forOperator)` + `pg_advisory_xact_lock('platform-cli' + tenant_id)`. Peran `owner` tidak dapat dicabut izinnya → exit
-  1 `OWNER_ROLE_IMMUTABLE` + audit `rejected`; izin wajib terdaftar; pencabutan tidak menghapus `role_default_grant` (`roles:sync`
+  `withTenant(forOperator)` + `pg_advisory_xact_lock('platform-cli' + tenant_id)`. Peran `owner` tidak dapat dicabut izinnya maupun
+  diubah batas diskonnya (`role:set-discount-limit --role owner`) → exit 1 `OWNER_ROLE_IMMUTABLE` + audit `rejected`; batas owner
+  tetap 10000 dari seed (`default-roles.ts:16`), dan `roles:sync` (`sync-system-roles.ts`, `onConflictDoNothing`) tidak menimpa batas
+  peran yang sudah ada; izin wajib terdaftar; pencabutan tidak menghapus `role_default_grant` (`roles:sync`
   tidak mengembalikannya). Audit `iam.role.discount_limit_update`, `iam.role.permission_grant/revoke` (before/after).
 - **Runbook rilis:** tenant yang sudah ada menjalankan `cli.js roles:sync --tenant-code <X> --note "…"` agar izin baru masuk.
 
 ## Acceptance criteria
 | # | Given / When / Then | Test |
 |---|---|---|
-| AC1 | **CLI C3.** **Given** tenant `KOPA` **When** `role:set-discount-limit --role kasir --limit-bp 1000 --note "…"` **Then** exit 0, batas tersimpan, audit `iam.role.discount_limit_update`; `role:revoke-permission --role manager --permission pos.discount.override` → dicabut + audit, `roles:sync` tidak mengembalikannya; cabut izin `owner` → exit 1 `OWNER_ROLE_IMMUTABLE` + audit `rejected`; `--note` kosong/baris baru, `--limit-bp 10001`, izin tak terdaftar → exit 2 tanpa audit | `cli.role.discount-limit`, `cli.role.permissions` |
+| AC1 | **CLI C3.** **Given** tenant `KOPA` **When** `role:set-discount-limit --role kasir --limit-bp 1000 --note "…"` **Then** exit 0, batas tersimpan, audit `iam.role.discount_limit_update`; `role:revoke-permission --role manager --permission pos.discount.override` → dicabut + audit, `roles:sync` tidak mengembalikannya; cabut izin `owner` atau `role:set-discount-limit --role owner` → exit 1 `OWNER_ROLE_IMMUTABLE` + audit `rejected`, batas owner tetap 10000; `--note` kosong/baris baru, `--limit-bp 10001`, izin tak terdaftar → exit 2 tanpa audit | `cli.role.discount-limit`, `cli.role.permissions` |
 | AC2 | **Given** Sari (`kasir`, 0%) login PIN **Then** `/auth/pin` `manualDiscountLimitBp: 0`; `GET /pos/staff` → Mila (`manager`) `canOverrideDiscount: true`, Sari & Bima false; setelah AC1 revoke → Mila false; facade membaca nilai terbaru tanpa login ulang | `pin-login.discount-limit`, `pos-staff.can-override` |
 | AC3 | **Isolasi tenant (CLI).** **Given** tenant A `KOPA` & B **When** `role:*` dengan `--tenant-code KOPA` **Then** peran & izin B tidak berubah; `--tenant-code` tak dikenal → exit 2 tanpa audit; `GET /pos/staff` perangkat A tidak memuat staf B | `cli.role.tenant-isolation` |
 
