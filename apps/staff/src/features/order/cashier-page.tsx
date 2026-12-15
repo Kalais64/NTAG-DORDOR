@@ -18,6 +18,7 @@ import {
   changeQty,
   isLocked,
   previewTotals,
+  syncCartLines,
   type Cart,
   type CartLine,
 } from './cart';
@@ -212,8 +213,11 @@ function Register({
     },
   });
   const tax = catalog.taxSettings;
-  const totals = previewTotals(cart.lines, tax);
   const locked = isLocked(cart);
+  // Pratinjau selalu dari katalog + setelan terbaru (bukan campuran baris lama dan pajak baru). Body yang
+  // terkirim hanya berisi varian + qty, jadi menyegarkan tampilan tidak mengubah kunci idempotensi.
+  const lines = syncCartLines(cart.lines, catalog);
+  const totals = previewTotals(lines, tax);
   const short = useMediaQuery(SHORT_SCREEN);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const detailsId = useId();
@@ -229,8 +233,12 @@ function Register({
   const edit = (fn: (c: Cart) => Cart) => {
     cartStore.update(fn);
   };
-  const change = totals && cart.tendered !== null ? cart.tendered - totals.payable : null;
-  const canPay = online && totals !== null && change !== null && change >= 0n && !pay.isPending;
+  // Saat terkunci, kirim ulang dengan kunci yang sama selalu boleh: server yang memutuskan (replay bila order
+  // sudah tercipta, atau 4xx → kunci dibuka). Kembalian & nominal Bayar disembunyikan karena angka final dari server.
+  const change =
+    !locked && totals && cart.tendered !== null ? cart.tendered - totals.payable : null;
+  const canPay =
+    online && !pay.isPending && (locked || (totals !== null && change !== null && change >= 0n));
   const message = !online
     ? 'Butuh koneksi untuk pembayaran.'
     : pay.isError
@@ -306,7 +314,7 @@ function Register({
             Ketuk menu untuk menambah item.
           </li>
         )}
-        {cart.lines.map((l) => (
+        {lines.map((l) => (
           <li
             key={l.variantId}
             ref={(el) => {
@@ -457,7 +465,11 @@ function Register({
             pay.mutate();
           }}
         >
-          {pay.isPending ? 'Memproses…' : `Bayar ${totals ? formatRupiah(totals.payable) : ''}`}
+          {pay.isPending
+            ? 'Memproses…'
+            : locked
+              ? 'Bayar'
+              : `Bayar ${totals ? formatRupiah(totals.payable) : ''}`}
         </Button>
       </div>
       {paid && (

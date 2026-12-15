@@ -1,12 +1,18 @@
 // @vitest-environment jsdom
 import { ShiftSchema } from '@seduhin/contracts';
 import { E1_IDS } from '@seduhin/contracts/fixtures/e1';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { getResponse, http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { mockServer } from '../../../mocks/node';
+import {
+  mockOrderCount,
+  posHandlers,
+  setMockTaxSettings,
+  setMockVariantPrice,
+} from '../../../mocks/pos';
 import { loginAs, renderApp } from '../../../test/harness';
 import { api, bearerAuth } from '../../lib/api';
 import { uuidv7 } from '../../lib/uuidv7';
@@ -126,5 +132,112 @@ describe('layar kasir [CORE_POS-003 AC1-AC2]', () => {
       'Outlet belum siap dipakai. Hubungi pemilik untuk menyelesaikan pengaturan outlet.',
     );
     expect(screen.queryByText(/Periksa koneksi/)).toBeNull();
+  });
+
+  it('QA-SIT01-01: SSE TaxSettingsChanged dan CatalogChanged menyegarkan katalog & total di layar', async () => {
+    await loginAs('A_KMG_K1', E1_IDS.user.Joko, '333333');
+    await api('/shifts/open', {
+      method: 'POST',
+      auth: bearerAuth(),
+      body: { id: uuidv7() },
+      schema: ShiftSchema,
+    });
+    const user = userEvent.setup();
+    renderApp('/pos');
+
+    await user.click(await screen.findByRole('button', { name: /Tambah Aren Palm Latte Medium/ }));
+    await user.click(screen.getByRole('button', { name: /Tambah Aren Palm Latte Large/ }));
+    expect(screen.getByRole('button', { name: 'Bayar Rp77.000' })).toBeTruthy();
+
+    setMockTaxSettings(E1_IDS.outlet.A_KMG, { scBp: 500 });
+    await screen.findByRole('button', { name: 'Bayar Rp80.850' });
+    const total = screen.getByLabelText('Total');
+    expect(amountOf(total, 'Service charge 5%')).toBe('Rp3.500');
+    expect(amountOf(total, 'PB1 10%')).toBe('Rp7.350');
+
+    setMockVariantPrice(E1_IDS.outlet.A_KMG, E1_IDS.catalogA.medium, 40000);
+    await screen.findByRole('button', { name: 'Bayar Rp90.090' });
+    expect(
+      screen.getByRole('button', { name: /Tambah Aren Palm Latte Medium Rp40\.000/ }),
+    ).toBeTruthy();
+  });
+
+  describe('pembayaran belum pasti + setelan berubah (review PR #113)', () => {
+    const KMG = E1_IDS.outlet.A_KMG;
+    const failOnce = (createOrder: boolean) => {
+      mockServer.use(
+        http.post(
+          '/api/pos/orders',
+          async ({ request }) => {
+            // createOrder: order tercipta di server tetapi jawabannya hilang (replay saat dikirim ulang).
+            if (createOrder) await getResponse(posHandlers, request);
+            return HttpResponse.json({ code: 'INTERNAL', message: 'x' }, { status: 500 });
+          },
+          { once: true },
+        ),
+      );
+    };
+
+    /** Joko (A·KMG): Medium + Large, Uang pas Rp77.000, Bayar → 500 (hasil belum pasti, keranjang terkunci). */
+    async function uncertainPayment(createOrder: boolean) {
+      await loginAs('A_KMG_K1', E1_IDS.user.Joko, '333333');
+      await api('/shifts/open', {
+        method: 'POST',
+        auth: bearerAuth(),
+        body: { id: uuidv7() },
+        schema: ShiftSchema,
+      });
+      const user = userEvent.setup();
+      renderApp('/pos');
+      await user.click(
+        await screen.findByRole('button', { name: /Tambah Aren Palm Latte Medium/ }),
+      );
+      await user.click(screen.getByRole('button', { name: /Tambah Aren Palm Latte Large/ }));
+      await user.click(screen.getByRole('button', { name: 'Uang pas' }));
+      failOnce(createOrder);
+      await user.click(screen.getByRole('button', { name: 'Bayar Rp77.000' }));
+      await screen.findByText(/Pembayaran belum pasti/);
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Kosongkan' }).disabled).toBe(
+        true,
+      );
+      // SC 5% aktif → total pratinjau Rp80.850, melebihi uang pas yang terkirim.
+      setMockTaxSettings(KMG, { scBp: 500 });
+      await waitFor(() => {
+        expect(amountOf(screen.getByLabelText('Total'), 'Total')).toBe('Rp80.850');
+      });
+      return user;
+    }
+
+    it('order sudah tercipta: Bayar tetap aktif, kirim ulang = replay, satu order, keranjang terbuka', async () => {
+      const user = await uncertainPayment(true);
+      expect(mockOrderCount()).toBe(1);
+      const pay = screen.getByRole<HTMLButtonElement>('button', { name: 'Bayar' });
+      expect(pay.disabled).toBe(false);
+      expect(screen.queryByText('Kembalian')).toBeNull();
+
+      await user.click(pay);
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByText('KMG-K1-0001')).toBeTruthy();
+      expect(within(dialog).getByText('Rp0')).toBeTruthy();
+      expect(mockOrderCount()).toBe(1);
+      await user.click(within(dialog).getByRole('button', { name: 'Order baru' }));
+      expect(screen.getByText('Ketuk menu untuk menambah item.')).toBeTruthy();
+    });
+
+    it('order belum tercipta: kirim ulang → 422 uang kurang, keranjang terbuka, Uang pas baru bisa dibayar', async () => {
+      const user = await uncertainPayment(false);
+      await user.click(screen.getByRole('button', { name: 'Bayar' }));
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Uang tunai kurang. Total dari server Rp80.850.',
+      );
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Kosongkan' }).disabled).toBe(
+        false,
+      );
+      const pay = screen.getByRole<HTMLButtonElement>('button', { name: 'Bayar Rp80.850' });
+      expect(pay.disabled).toBe(true);
+      await user.click(screen.getByRole('button', { name: 'Uang pas' }));
+      expect(pay.disabled).toBe(false);
+      expect(mockOrderCount()).toBe(0);
+    });
   });
 });

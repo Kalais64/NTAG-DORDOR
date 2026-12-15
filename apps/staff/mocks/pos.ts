@@ -1,6 +1,7 @@
 // CORE_CATALOG-001 + CORE_POS-002 tiruan: katalog per outlet dan order tunai idempoten.
 import {
   applyCashRounding,
+  CATALOG_CHANGED,
   computeOrderTotals,
   CreateCashOrderRequestSchema,
   CreateCashOrderResponseSchema,
@@ -8,27 +9,76 @@ import {
   IDEMPOTENT_REPLAYED_HEADER,
   OutletTaxSettingsSchema,
   PosCatalogResponseSchema,
+  TAX_SETTINGS_CHANGED,
   UuidV7Schema,
+  type OutletTaxSettings,
 } from '@seduhin/contracts';
-import { E1_CATALOG } from '@seduhin/contracts/fixtures/e1';
+import { E1_CATALOG, E1_IDS as I } from '@seduhin/contracts/fixtures/e1';
 import { http, HttpResponse } from 'msw';
 
-import { fail, mockShiftOf, onReset, outletOf, sessionFrom, type DeviceKey } from './handlers';
+import {
+  emitMockEvent,
+  fail,
+  mockShiftOf,
+  onReset,
+  outletOf,
+  sessionFrom,
+  type DeviceKey,
+  type OutletKey,
+} from './handlers';
 
 type Wire = ReturnType<typeof CreateCashOrderResponseSchema.encode>;
 const saved = new Map<string, { body: string; response: Wire }>();
 const seq = new Map<DeviceKey, number>();
+const taxOverrides = new Map<string, Partial<OutletTaxSettings>>();
+const priceOverrides = new Map<string, Map<string, number>>();
 onReset(() => {
   saved.clear();
   seq.clear();
+  taxOverrides.clear();
+  priceOverrides.clear();
 });
+
+const catalogWireOf = (outlet: OutletKey) => {
+  const base = E1_CATALOG[outlet];
+  const outletId = I.outlet[outlet];
+  const taxPatch = taxOverrides.get(outletId);
+  const prices = priceOverrides.get(outletId);
+  return {
+    ...base,
+    products: prices
+      ? base.products.map((p) => ({
+          ...p,
+          variants: p.variants.map((v) => ({ ...v, price: prices.get(v.id) ?? v.price })),
+        }))
+      : base.products,
+    taxSettings: taxPatch
+      ? { ...base.taxSettings, ...taxPatch, version: base.taxSettings.version + 1 }
+      : base.taxSettings,
+  };
+};
+
+/** Ubah setelan pajak katalog POS outlet lalu kirim event SSE `TaxSettingsChanged` (QA-SIT01-01). */
+export function setMockTaxSettings(outletId: string, patch: Partial<OutletTaxSettings>) {
+  taxOverrides.set(outletId, { ...taxOverrides.get(outletId), ...patch });
+  emitMockEvent(outletId, TAX_SETTINGS_CHANGED.type, { outletId });
+}
+
+/** Ubah harga varian di katalog POS outlet lalu kirim event SSE `CatalogChanged`. */
+export function setMockVariantPrice(outletId: string, variantId: string, price: number) {
+  const map = priceOverrides.get(outletId) ?? new Map<string, number>();
+  map.set(variantId, price);
+  priceOverrides.set(outletId, map);
+  emitMockEvent(outletId, CATALOG_CHANGED.type, { outletId });
+}
+
 /** Jumlah order yang benar-benar tercipta (untuk uji idempotensi). */
 export const mockOrderCount = () => saved.size;
 
 export const posHandlers = [
   http.get('/api/pos/catalog', ({ request }) => {
     const s = sessionFrom(request);
-    return s instanceof Response ? s : HttpResponse.json(E1_CATALOG[outletOf(s.device)]);
+    return s instanceof Response ? s : HttpResponse.json(catalogWireOf(outletOf(s.device)));
   }),
 
   http.post('/api/pos/orders', async ({ request }) => {
@@ -50,7 +100,7 @@ export const posHandlers = [
     const req = CreateCashOrderRequestSchema.safeParse(JSON.parse(raw));
     if (!req.success) return fail('VALIDATION', { issues: [] });
 
-    const catalog = PosCatalogResponseSchema.parse(E1_CATALOG[outletOf(s.device)]);
+    const catalog = PosCatalogResponseSchema.parse(catalogWireOf(outletOf(s.device)));
     const items = req.data.lines.map((l) => {
       const p = catalog.products.find((x) => x.variants.some((v) => v.id === l.variantId));
       return { ...l, p, v: p?.variants.find((v) => v.id === l.variantId) };

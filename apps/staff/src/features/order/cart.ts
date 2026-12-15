@@ -4,6 +4,7 @@ import {
   computeOrderTotals,
   CreateCashOrderRequestSchema,
   type CreateCashOrderRequest,
+  type PosCatalogResponse,
   type PosProduct,
   type PosVariant,
   type ServiceType,
@@ -82,6 +83,28 @@ export function changedLine(prev: readonly CartLine[], next: readonly CartLine[]
   let found: string | null = null;
   for (const l of next) if (before.get(l.variantId) !== l.qty) found = l.variantId;
   return found;
+}
+
+/** Segarkan nama, harga, dan status pajak baris keranjang dari snapshot katalog terbaru (untuk pratinjau). */
+export function syncCartLines(
+  lines: readonly CartLine[],
+  catalog: PosCatalogResponse,
+): readonly CartLine[] {
+  if (lines.length === 0) return lines;
+  const byVariant = new Map<string, { product: PosProduct; variant: PosVariant }>();
+  for (const product of catalog.products)
+    for (const variant of product.variants) byVariant.set(variant.id, { product, variant });
+  return lines.map((l) => {
+    const found = byVariant.get(l.variantId);
+    if (!found) return l;
+    return {
+      ...l,
+      productName: found.product.name,
+      variantName: found.variant.name,
+      unitPrice: found.variant.price,
+      taxable: found.product.taxable,
+    };
+  });
 }
 
 /** Pratinjau total memakai fungsi domain kontrak yang sama dengan server (CORE_POS-001). */
