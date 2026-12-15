@@ -153,10 +153,11 @@ describe('modifier-selection.quantity (AC4)', () => {
 });
 
 describe('kontrak modifier (CORE_CATALOG-004)', () => {
-  it('ModifierSelectionSchema: UUID, qty 1–10, ≤50 opsi; klien tidak mengirim harga (strip)', () => {
-    const ok = ModifierSelectionSchema.parse([{ optionId: FRESH, qty: 1, priceDelta: 0 }]);
+  it('ModifierSelectionSchema: UUID, qty 1–10, ≤50 opsi; strict — klien tidak mengirim harga', () => {
+    const ok = ModifierSelectionSchema.parse([{ optionId: FRESH, qty: 1 }]);
     expect(ok).toEqual([{ optionId: FRESH, qty: 1 }]);
     const bad = [
+      [{ optionId: FRESH, qty: 1, priceDelta: 0 }],
       [{ optionId: 'oat', qty: 1 }],
       [{ optionId: FRESH, qty: 0 }],
       [{ optionId: FRESH, qty: 11 }],

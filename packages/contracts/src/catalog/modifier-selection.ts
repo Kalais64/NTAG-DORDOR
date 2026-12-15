@@ -27,9 +27,12 @@ export const PosModifierGroupSchema = z.object({
 export const MODIFIER_SELECTION_MAX = 50;
 export const MODIFIER_MAX_ISSUES = 100;
 
-/** Pilihan satu baris item; klien tidak mengirim harga. `optionId` sama dua kali → `DUPLICATE_OPTION` (pakai `qty`). */
+/**
+ * Pilihan satu baris item (bagian body request → strict: klien mengirim `priceDelta`/harga = 400 `VALIDATION`, harga
+ * selalu dari katalog server). `optionId` sama dua kali → `DUPLICATE_OPTION` (kuantitas memakai `qty`).
+ */
 export const ModifierSelectionSchema = z
-  .array(z.object({ optionId: z.uuid(), qty: z.int().min(1).max(MODIFIER_MAX_QTY_LIMIT) }))
+  .array(z.strictObject({ optionId: z.uuid(), qty: z.int().min(1).max(MODIFIER_MAX_QTY_LIMIT) }))
   .max(MODIFIER_SELECTION_MAX);
 
 export const MODIFIER_ISSUE_REASONS = [

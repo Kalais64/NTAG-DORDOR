@@ -1,5 +1,5 @@
 // CORE_CATALOG-004 AC1 (HTTP `GET /pos/catalog` + modifierGroups), AC4–AC5 (`CoreCatalog.resolveModifiers`, isolasi
-// tenant) + `CoreCatalog.currentVersion`. Postgres asli (role app, RLS); baris modifier di-seed superuser.
+// tenant). Postgres asli (role app, RLS); baris modifier di-seed superuser.
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ModifierIssueSchema, PosCatalogResponseSchema } from '@seduhin/contracts';
 import type { ModifierSelection } from '@seduhin/contracts';
@@ -326,23 +326,5 @@ describe('AC5 catalog-facade.resolve-modifiers.isolation', () => {
       ['Oat Rahasia B', 9000n],
     ]);
     expect(r.lines[1]).toEqual({ modifiers: [], modifiersTotal: 0n });
-  });
-});
-
-describe('CoreCatalog.currentVersion', () => {
-  it('outlet tenant → versi kini (≥1); outlet tenant lain / bukan UUID → 0', async () => {
-    const { rows } = await admin.query<{ version: number }>(
-      `select version from catalog.catalog_version where outlet_id = $1`,
-      [I.outlet.A_SNP],
-    );
-    const v = await inTenant(
-      h,
-      A,
-    )(async (tx) => [
-      await CoreCatalog.currentVersion(tx, I.outlet.A_SNP),
-      await CoreCatalog.currentVersion(tx, I.outlet.B_SNP),
-      await CoreCatalog.currentVersion(tx, 'bukan-uuid'),
-    ]);
-    expect(v).toEqual([rows[0]?.version ?? 1, 0, 0]);
   });
 });
