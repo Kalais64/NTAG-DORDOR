@@ -84,9 +84,18 @@ export async function posMenu(tx: Tx): Promise<PosMenu> {
   for (const p of products.values())
     p.modifierGroups = (groups.get(p.id) ?? [])
       .filter((g) => g.options.length > 0)
-      .map(({ code: _code, options, ...g }) => ({
-        ...g,
-        options: options.map(({ code: _c, ...o }) => o),
+      .map((g) => ({
+        id: g.id,
+        name: g.name,
+        minSelect: g.minSelect,
+        maxSelect: g.maxSelect,
+        maxQtyPerOption: g.maxQtyPerOption,
+        options: g.options.map((o) => ({
+          id: o.id,
+          name: o.name,
+          priceDelta: o.priceDelta,
+          isDefault: o.isDefault,
+        })),
       }));
   return { categories, products: [...products.values()] };
 }

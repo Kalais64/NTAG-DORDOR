@@ -48,6 +48,12 @@ async function catalogOf(w: typeof SARI): Promise<Catalog> {
 }
 const sel = (...s: [string, number][]): ModifierSelection =>
   s.map(([optionId, qty]) => ({ optionId, qty }));
+/** ID opsi hasil seed (gagal keras bila kode salah ketik, tanpa non-null assertion). */
+const op = (code: string): string => {
+  const id = o[code];
+  if (!id) throw new Error(`opsi ${code} belum di-seed`);
+  return id;
+};
 const resolve = (tenant: string, lines: ResolveModifiersLine[]) =>
   inTenant(h, tenant)((tx) => CoreCatalog.resolveModifiers(tx, lines));
 
@@ -208,10 +214,10 @@ describe('AC1 pos-catalog.tenant-isolation', () => {
 describe('AC4 catalog-facade.resolve-modifiers', () => {
   it('pilihan sah → salinan nama & harga katalog urut tampil; modifiersTotal = Σ priceDelta × qty', async () => {
     const r = await resolve(A, [
-      { variantId: I.catalogA.medium, modifiers: sel([o.espresso!, 2], [o.fresh!, 1]) },
+      { variantId: I.catalogA.medium, modifiers: sel([op('espresso'), 2], [op('fresh'), 1]) },
       {
         variantId: I.catalogA.large,
-        modifiers: sel([o.jelly!, 1], [o.oat!, 1], [o.espresso!, 1], [o.boba!, 1]),
+        modifiers: sel([op('jelly'), 1], [op('oat'), 1], [op('espresso'), 1], [op('boba'), 1]),
       },
     ]);
     expect(r.issues).toEqual([]);
@@ -253,12 +259,12 @@ describe('AC4 catalog-facade.resolve-modifiers', () => {
   it('Espresso ×3 → OPTION_QTY_ABOVE_MAX; 2+2 → ABOVE_MAX (4 > 3); Boba ×2 (maks 1) → OPTION_QTY_ABOVE_MAX', async () => {
     const line = (...s: [string, number][]) => ({
       variantId: I.catalogA.medium,
-      modifiers: sel([o.fresh!, 1], ...s),
+      modifiers: sel([op('fresh'), 1], ...s),
     });
     const r = await resolve(A, [
-      line([o.espresso!, 3]),
-      line([o.espresso!, 2], [o.caramel!, 2]),
-      line([o.boba!, 2]),
+      line([op('espresso'), 3]),
+      line([op('espresso'), 2], [op('caramel'), 2]),
+      line([op('boba'), 2]),
     ]);
     expect(r.issues).toEqual([
       {
@@ -295,7 +301,7 @@ describe('AC5 catalog-facade.resolve-modifiers.isolation', () => {
     const r = await resolve(A, [
       {
         variantId: I.catalogA.medium,
-        modifiers: sel([o.fresh!, 1], [o.soy!, 1], [o.vanilla!, 1], [o['oat-b']!, 1]),
+        modifiers: sel([op('fresh'), 1], [op('soy'), 1], [op('vanilla'), 1], [op('oat-b'), 1]),
       },
     ]);
     expect(r.issues).toEqual(
@@ -308,15 +314,17 @@ describe('AC5 catalog-facade.resolve-modifiers.isolation', () => {
     for (const issue of r.issues) expect(ModifierIssueSchema.safeParse(issue).success).toBe(true);
     expect(r.lines[0]?.modifiers.map((m) => m.optionId)).toEqual([o.fresh]);
     expect(r.lines[0]?.modifiersTotal).toBe(0n);
-    const text = JSON.stringify(r, (_k, v: unknown) => (typeof v === 'bigint' ? `${v}n` : v));
+    const text = JSON.stringify(r, (_k, v: unknown) =>
+      typeof v === 'bigint' ? `${String(v)}n` : v,
+    );
     for (const leak of ['Oat Rahasia B', '9000n', 'susu-b', 'Soy Milk', 'Vanilla'])
       expect(text).not.toContain(leak);
   });
 
   it('konteks B: varian & opsi A tidak terbaca → OPTION_UNAVAILABLE tanpa groupId A; varian A tanpa grup', async () => {
     const r = await resolve(B, [
-      { variantId: I.catalogB.medium, modifiers: sel([o['oat-b']!, 1], [o.oat!, 1]) },
-      { variantId: I.catalogA.medium, modifiers: sel([o.fresh!, 1]) },
+      { variantId: I.catalogB.medium, modifiers: sel([op('oat-b'), 1], [op('oat'), 1]) },
+      { variantId: I.catalogA.medium, modifiers: sel([op('fresh'), 1]) },
     ]);
     expect(r.issues).toEqual([
       { line: 0, optionId: o.oat, reason: 'OPTION_UNAVAILABLE' },
