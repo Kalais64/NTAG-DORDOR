@@ -1,18 +1,20 @@
 // CORE_CATALOG-002 PR 2/3: AC3 (impor modifier.csv lewat checkGroupRules + ModifierWriter.plan/write, kode galat
-// DEFAULT_EXCEEDS_MAX / MIN_SELECT_UNSATISFIABLE / ARCHIVED_DEFAULT / CODE_NOT_FOUND, isolasi tenant & Mila 403).
-// Tautan grup dari menu.csv & GROUP_CODE_UNKNOWN: PR 3/3.
+// DEFAULT_EXCEEDS_MAX / MIN_SELECT_UNSATISFIABLE / ARCHIVED_DEFAULT / CODE_NOT_FOUND, isolasi tenant & Mila 403);
+// PR 3/3: tautan grup dari menu.csv & GROUP_CODE_UNKNOWN.
 import { Readable } from 'node:stream';
 
 import {
   ApiErrorSchema,
   CSV_MAX_BYTES,
   CatalogImportResponseSchema,
+  MENU_CSV_COLUMNS,
   MODIFIER_CSV_COLUMNS,
   parseCsv,
   toCsv,
 } from '@seduhin/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { CoreCatalog } from '../src/modules/core-catalog/index.js';
 import { I, errCode, mila, rina, startCatalogCsvHarness } from './catalog-csv-support.js';
 import type { CatalogCsvHarness } from './catalog-csv-support.js';
 import { GROUP_CODE, OPTION_CODE, seedGroup } from './catalog-modifier-support.js';
@@ -30,6 +32,7 @@ afterAll(async () => {
 const parseErr = (res: { json(): unknown }) => ApiErrorSchema.parse(res.json());
 const modCsv = (rows: string[][], delimiter: 'comma' | 'semicolon' = 'comma') =>
   toCsv([MODIFIER_CSV_COLUMNS, ...rows], delimiter);
+const menuCsv = (rows: string[][]) => toCsv([MENU_CSV_COLUMNS, ...rows]);
 
 describe('CORE_CATALOG-002 PR 2/3 · impor modifier.csv (AC3, AC4)', () => {
   it('AC3 catalog-csv.modifier: buat grup Gula (3 opsi, 1 default), versi+1 sekali per impor, impor ulang = unchanged', async () => {
@@ -229,5 +232,104 @@ describe('CORE_CATALOG-002 PR 2/3 · impor modifier.csv (AC3, AC4)', () => {
       Readable.from(Array.from({ length: chunks }, () => chunk)),
     );
     expect(errCode(res)).toEqual([413, 'CSV_TOO_LARGE']);
+  });
+  it('AC3 tautan grup via menu.csv (PR 3/3): versi +1 sekali, snapshot memuat priceDelta, ulang = unchanged, lepas → archived, GROUP_CODE_UNKNOWN', async () => {
+    const expMod = parseCsv((await x.get(rina, '/catalog/export/modifier.csv')).body);
+    if (!expMod.ok) throw new Error('ekspor modifier.csv tidak sah');
+    const gulaCode = expMod.rows.find((r) => r.cells[1] === 'Gula')?.cells[0] ?? '';
+    expect(gulaCode).toMatch(GROUP_CODE);
+    const v0 = (await x.versions(I.tenant.A))[I.outlet.A_SNP] ?? 1;
+    const aren = (groups: string) =>
+      menuCsv([
+        [
+          'AREN-M',
+          'Kopi',
+          'Aren Palm Latte',
+          'Medium',
+          '32000',
+          'ya',
+          'ya',
+          'ya',
+          groups,
+          '1',
+          'active',
+        ],
+        [
+          'AREN-L',
+          'Kopi',
+          'Aren Palm Latte',
+          'Large',
+          '38000',
+          'tidak',
+          'ya',
+          'ya',
+          groups,
+          '1',
+          'active',
+        ],
+      ]);
+
+    const linkRes = await x.postCsv(rina, '/catalog/import/menu', aren(gulaCode));
+    expect(CatalogImportResponseSchema.parse(linkRes.json())).toEqual({
+      applied: true,
+      summary: { created: 0, updated: 2, archived: 0, unchanged: 0 },
+    });
+    expect(await x.versions(I.tenant.A)).toEqual({
+      [I.outlet.A_SNP]: v0 + 1,
+      [I.outlet.A_KMG]: v0 + 1,
+    });
+    const snap = await x.asTenant(I.tenant.A, (tx) => CoreCatalog.pricesAt(tx, I.outlet.A_SNP, v0));
+    expect(Object.values(snap?.options ?? {}).some((o) => o.priceDelta === 3500n)).toBe(true);
+    const groupsFor = await x.asTenant(I.tenant.A, (tx) =>
+      CoreCatalog.modifierGroupsFor(tx, [I.catalogA.medium, I.catalogA.large]),
+    );
+    expect(groupsFor.get(I.catalogA.medium)?.map((g) => g.name)).toEqual(['Gula']);
+    expect(groupsFor.get(I.catalogA.large)?.map((g) => g.name)).toEqual(['Gula']);
+    expect(await x.audits(I.tenant.A, 'catalog.product_modifier_group.update')).toHaveLength(1);
+    const kinds = (await x.audits(I.tenant.A, 'catalog.import')).map(
+      (a) => (a.after as { kind: string }).kind,
+    );
+    expect(kinds.at(-1)).toBe('menu');
+
+    // Impor ulang berkas yang sama → unchanged, versi tetap.
+    const again = await x.postCsv(rina, '/catalog/import/menu', aren(gulaCode));
+    expect(CatalogImportResponseSchema.parse(again.json())).toEqual({
+      applied: false,
+      summary: { created: 0, updated: 0, archived: 0, unchanged: 2 },
+    });
+    expect((await x.versions(I.tenant.A))[I.outlet.A_SNP]).toBe(v0 + 1);
+
+    // Lepas tautan (modifier_groups kosong) → tautan archived (bukan DELETE).
+    expect((await x.postCsv(rina, '/catalog/import/menu', aren(''))).statusCode).toBe(200);
+    const { rows: linkRows } = await x.admin.query<{ status: string }>(
+      `select status from catalog.product_modifier_group where tenant_id = $1 and product_id = $2`,
+      [I.tenant.A, I.catalogA.arenLatte],
+    );
+    expect(linkRows).toEqual([{ status: 'archived' }]);
+
+    // Kode grup tenant B (`gula_b`) / tak dikenal → GROUP_CODE_UNKNOWN, tanpa tulisan.
+    const verBefore = await x.versions(I.tenant.A);
+    const badLink = menuCsv([
+      [
+        'AREN-M',
+        'Kopi',
+        'Aren Palm Latte',
+        'Medium',
+        '32000',
+        'ya',
+        'ya',
+        'ya',
+        'gula_b',
+        '1',
+        'active',
+      ],
+    ]);
+    const resBad = await x.postCsv(rina, '/catalog/import/menu', badLink);
+    expect(resBad.statusCode).toBe(422);
+    const errBad = parseErr(resBad);
+    expect(errBad.code === 'CSV_INVALID' && errBad.details.errors).toEqual([
+      { row: 2, column: 'modifier_groups', code: 'GROUP_CODE_UNKNOWN' },
+    ]);
+    expect(await x.versions(I.tenant.A)).toEqual(verBefore);
   });
 });

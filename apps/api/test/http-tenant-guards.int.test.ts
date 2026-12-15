@@ -6,6 +6,7 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import {
   ApiErrorSchema,
   BackofficeLoginResponseSchema,
+  MENU_CSV_COLUMNS,
   MODIFIER_CSV_COLUMNS,
   RefreshTokenSchema,
 } from '@seduhin/contracts';
@@ -121,6 +122,12 @@ const POSTS: Record<string, () => Promise<PostCall>> = {
     { displayName: `Uji ${uuidv7().slice(-8)}`, roleCode: 'kasir', outlets: [I.outlet.A_SNP] },
   ],
   // CORE_CATALOG-002: Rina (Owner, Bearer backoffice) dry-run impor CSV kosong (header valid) → 200.
+  '/api/catalog/import/menu': async () => [
+    await boRina(),
+    `${MENU_CSV_COLUMNS.join(',')}\r\n`,
+    '/api/catalog/import/menu?dryRun=true',
+    'text/csv; charset=utf-8',
+  ],
   '/api/catalog/import/modifier': async () => [
     await boRina(),
     `${MODIFIER_CSV_COLUMNS.join(',')}\r\n`,
@@ -259,7 +266,7 @@ describe('QA-E3-02 kunci tenant/outlet di body → 400', () => {
     },
   );
 
-  it.each(['/api/catalog/import/modifier'])(
+  it.each(['/api/catalog/import/menu', '/api/catalog/import/modifier'])(
     '%s: kolom header CSV tenantId/tenant_id/outletId → 400 CSV_HEADER_INVALID',
     async (url) => {
       for (const key of ['tenantId', 'tenant_id', 'outletId']) {

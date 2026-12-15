@@ -230,6 +230,14 @@ export const AUDIT_ACTIONS = {
     requiresAfter: true,
     writer: 'app',
   },
+  /** CORE_CATALOG-002 (BR-02-4): perubahan nama/harga varian lewat impor CSV; `before`/`after` (Rupiah angka). */
+  'catalog.variant.update': {
+    entityType: 'catalog.variant',
+    requiresReason: false,
+    requiresBefore: true,
+    requiresAfter: true,
+    writer: 'app',
+  },
   /**
    * CORE_POS-005: setelan pajak & SC outlet diubah dari backoffice (versi naik). `before`/`after` = seluruh setelan +
    * `version`; entity = baris `outlet_tax_settings`, `outlet_id` = outlet path. Isi sama → tanpa audit.

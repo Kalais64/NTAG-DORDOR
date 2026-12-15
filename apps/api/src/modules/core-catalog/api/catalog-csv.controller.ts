@@ -18,10 +18,11 @@ import { ApiException } from '../../../platform/http/api-exception.js';
 import { encodeResponse, validationError } from '../../../platform/http/zod.js';
 import { TenantDb } from '../../../platform/tenancy/index.js';
 import { exportMenuCsv, exportModifierCsv } from '../application/catalog-export.js';
+import { importMenuCsv } from '../application/catalog-import-menu.js';
 import { importModifierCsv } from '../application/catalog-import-modifier.js';
 
 /**
- * CORE_CATALOG-002: ekspor CSV katalog (`menu.csv` & `modifier.csv`) dan impor `modifier.csv` (impor menu di PR 3/3).
+ * CORE_CATALOG-002: ekspor & impor CSV katalog (`menu.csv` & `modifier.csv`).
  * Bearer backoffice, izin `catalog.manage`, cakupan `tenant` (penugasan "semua outlet" saja).
  */
 @Controller('catalog')
@@ -82,6 +83,16 @@ export class CatalogCsvController {
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<string> {
     return this.sendCsv(p, query, reply, 'modifier.csv', exportModifierCsv);
+  }
+
+  @Post('import/menu')
+  @HttpCode(200)
+  importMenu(
+    @CurrentBackoffice() p: BackofficePrincipal,
+    @Query() query: unknown,
+    @Req() req: FastifyRequest,
+  ) {
+    return this.runImport(p, query, req, importMenuCsv);
   }
 
   @Post('import/modifier')
