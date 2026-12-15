@@ -153,6 +153,7 @@ const menu = (
         { id: ids.medium, name: 'Medium', price: medium, isDefault: true },
         { id: ids.large, name: 'Large', price: large, isDefault: false },
       ],
+      modifierGroups: [],
     },
   ],
   taxSettings,

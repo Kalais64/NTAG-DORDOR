@@ -2,10 +2,12 @@ import { z } from 'zod';
 
 import { RupiahCodec } from '../common/rupiah.js';
 import { OutletTaxSettingsSchema } from '../pos/tax-settings.js';
+import { PosModifierGroupSchema } from './modifier-selection.js';
 
 export * from './csv.js';
 export * from './events.js';
 export * from './modifier.js';
+export * from './modifier-selection.js';
 
 // CORE_CATALOG-001 · `GET /pos/catalog` (Bearer PIN, outlet dari token). Hanya item `active`, urut server.
 
@@ -39,6 +41,8 @@ export const PosProductSchema = z.object({
   /** Kena PB1. */
   taxable: z.boolean(),
   variants: z.array(PosVariantSchema).min(1),
+  /** CORE_CATALOG-004: grup aktif produk (berlaku untuk semua varian), urut tampil; tanpa grup = `[]`. */
+  modifierGroups: z.array(PosModifierGroupSchema),
 });
 
 export const PosCatalogResponseSchema = z.object({
