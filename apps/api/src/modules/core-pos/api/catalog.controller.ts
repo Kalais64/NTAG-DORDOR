@@ -26,7 +26,8 @@ export class PosCatalogController {
     const body = await this.db.withTenant(auth.ctx, async (tx) => {
       const menu = await CoreCatalog.posMenu(tx);
       const taxSettings = await this.taxSettings.forOutlet(tx, auth.outletId);
-      return { ...menu, taxSettings };
+      const catalogVersion = await CoreCatalog.currentVersion(tx, auth.outletId);
+      return { ...menu, taxSettings, catalogVersion };
     });
     return encodeResponse(PosCatalogResponseSchema, body);
   }

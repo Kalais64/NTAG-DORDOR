@@ -6,6 +6,7 @@ import type { OrderTotals, PricedLine, Rupiah, TaxSettingsSnapshot } from '@sedu
 /** Satu baris jual: harga & `taxable` diambil server dari katalog (klien tidak pernah mengirim harga). */
 export interface SaleLine {
   lineNo: number;
+  /** Harga unit efektif = harga varian + `modifiersTotal` (CORE_POS-007). */
   unitPrice: Rupiah;
   /** Qty utuh 1–999 (kontrak request). */
   qty: number;
@@ -27,6 +28,14 @@ export class InsufficientTenderError extends Error {
   }
 }
 
+/** `expectedTotal` klien ≠ total yang ditagih server (harga katalog/setelan pajak berubah), CORE_POS-007. */
+export class PriceChangedError extends Error {
+  override readonly name = 'PriceChangedError';
+  constructor(readonly payable: Rupiah) {
+    super(`Total berubah menjadi ${String(payable)}`);
+  }
+}
+
 /** Nilai melewati RUPIAH_MAX (mis. 999 × harga sangat besar) atau masukan pajak tidak sah. */
 export class OrderAmountError extends Error {
   override readonly name = 'OrderAmountError';
@@ -34,12 +43,14 @@ export class OrderAmountError extends Error {
 
 /**
  * Total nota tunai: `computeOrderTotals` (tanpa diskon di E1) → `applyCashRounding(total, 'cash')`.
- * `grandTotal` = `paid` = yang ditagih; kembalian = tunai − ditagih.
+ * `grandTotal` = `paid` = yang ditagih; kembalian = tunai − ditagih. `expectedTotal` (opsional) ≠ ditagih →
+ * `PriceChangedError`, diperiksa sebelum kecukupan tunai (CORE_POS-007).
  */
 export function priceCashOrder(
   lines: readonly SaleLine[],
   snapshot: TaxSettingsSnapshot,
   tendered: Rupiah,
+  expectedTotal?: Rupiah,
 ): CashOrderPricing {
   const settings = {
     priceIncludesTax: snapshot.priceIncludesTax,
@@ -72,6 +83,8 @@ export function priceCashOrder(
   const { rounding, payable } = applyCashRounding(result.total, settings, 'cash');
   // Pembayaran Rp0 tidak dicatat (`payment.amount > 0`); order gratis penuh di luar scope E1.
   if (payable === 0n) throw new OrderAmountError('TOTAL_ZERO');
+  if (expectedTotal !== undefined && expectedTotal !== payable)
+    throw new PriceChangedError(payable);
   if (tendered < payable) throw new InsufficientTenderError(payable);
   return {
     lines: result.lines,

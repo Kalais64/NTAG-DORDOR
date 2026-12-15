@@ -1,0 +1,1 @@
+ALTER TABLE "pos"."order_line" ADD CONSTRAINT "order_line_outlet_id_uq" UNIQUE("tenant_id","outlet_id","id");
