@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { MODIFIER_MAX_QTY_LIMIT } from '../catalog/modifier.js';
 import { BusinessDateSchema } from '../common/http.js';
 import { RupiahCodec, SignedRupiahCodec } from '../common/rupiah.js';
 import { PaymentMethodKindSchema } from './payment-method.js';
@@ -21,6 +22,17 @@ export const OrderSubmittedV1Schema = z.object({
         variantId: z.uuid(),
         /** Qty utuh (E1); qty pecahan kelak = `OrderSubmitted` v2. */
         qty: z.int().positive(),
+        /** CORE_POS-007 (aditif v1): salinan pilihan modifier untuk KDS/Inventory; `qty` = per unit baris. */
+        modifiers: z
+          .array(
+            z.object({
+              optionId: z.uuid(),
+              groupName: z.string().min(1),
+              optionName: z.string().min(1),
+              qty: z.int().min(1).max(MODIFIER_MAX_QTY_LIMIT),
+            }),
+          )
+          .optional(),
       }),
     )
     .min(1),

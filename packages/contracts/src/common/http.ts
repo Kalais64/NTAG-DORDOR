@@ -90,6 +90,11 @@ export const ERROR_STATUS = {
    * (bentuk per sumber daya, mis. `TaxSettingsConflictSchema`). UI: "Setelan diubah orang lain, muat ulang".
    */
   VERSION_CONFLICT: 409,
+  /**
+   * CORE_POS-007: `expectedTotal` (pratinjau klien) ≠ total yang ditagih server (harga katalog/setelan pajak berubah).
+   * Tanpa tulisan & tanpa rekaman idempotensi; klien refetch `GET /pos/catalog`, konfirmasi ulang, `Idempotency-Key` baru.
+   */
+  PRICE_CHANGED: 409,
   /** CORE_IAM-007 BR-01-5: menurunkan/menonaktifkan Owner aktif terakhir tenant. */
   LAST_OWNER: 409,
   /** CORE_IAM-007: nama tampilan sudah dipakai staf aktif lain (tanpa beda huruf besar/kecil). */
@@ -149,6 +154,7 @@ const DETAIL_CODES = [
   'INSUFFICIENT_TENDER',
   'PAYMENT_METHOD_INACTIVE',
   'VERSION_CONFLICT',
+  'PRICE_CHANGED',
   'PASSWORD_POLICY',
   'CSV_INVALID',
   'MODIFIER_SELECTION_INVALID',
@@ -179,6 +185,15 @@ export const ApiErrorSchema = z.discriminatedUnion('code', [
   /** Outlet tidak punya metode bayar aktif berjenis `kind` (mis. Tunai dinonaktifkan pemilik). */
   err('PAYMENT_METHOD_INACTIVE', z.object({ kind: PaymentMethodKindSchema })),
   err('VERSION_CONFLICT', z.object({ current: z.looseObject({ version: z.int().positive() }) })),
+  /** `payable` = total server (setelah pembulatan tunai); versi katalog & pajak yang dipakai menghitungnya. */
+  err(
+    'PRICE_CHANGED',
+    z.object({
+      payable: RupiahCodec,
+      catalogVersion: z.int().positive(),
+      taxSettingsVersion: z.int().positive(),
+    }),
+  ),
   err('PASSWORD_POLICY', PasswordPolicyDetailsSchema),
   err('CSV_INVALID', z.object({ errors: z.array(CsvRowErrorSchema).min(1).max(CSV_MAX_ERRORS) })),
   err(
