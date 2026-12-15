@@ -156,8 +156,13 @@ const OWNER_PERMISSIONS: string[] = [
   PERMISSION.iamOutletSettingsView,
   PERMISSION.posSettingsManage,
   PERMISSION.iamStaffManage,
+  PERMISSION.catalogManage,
 ];
-const MANAGER_PERMISSIONS: string[] = [PERMISSION.iamOutletSettingsView, PERMISSION.iamStaffManage];
+const MANAGER_PERMISSIONS: string[] = [
+  PERMISSION.iamOutletSettingsView,
+  PERMISSION.iamStaffManage,
+  PERMISSION.catalogManage,
+];
 /** Izin yang dicabut operator (uji 403), per `izin:email:outletId`. */
 const permRevoked = new Set<string>();
 onReset(() => {
