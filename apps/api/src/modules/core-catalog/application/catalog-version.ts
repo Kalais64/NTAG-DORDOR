@@ -81,6 +81,21 @@ async function currentPrices(tx: Tx): Promise<PriceSnapshotPrices> {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * `CoreCatalog.currentVersion(tx, outletId)`: versi katalog outlet kini, `FOR SHARE` (penulis katalog menunggu sampai
+ * transaksi pemanggil selesai). Outlet tenant tanpa baris = 1 (belum pernah naik); outlet tak dikenal / tenant lain = 0.
+ */
+export async function currentVersion(tx: Tx, outletId: string): Promise<number> {
+  if (!UUID.test(outletId)) return 0;
+  const [row] = await tx
+    .select({ version: catalogVersion.version })
+    .from(catalogVersion)
+    .where(eq(catalogVersion.outletId, outletId))
+    .for('share');
+  if (row) return row.version;
+  return (await CoreIam.outletIdsOfTenant(tx)).includes(outletId) ? 1 : 0;
+}
+
 /** Harga efektif outlet pada versi `version` (CORE_CATALOG-002, ERD §3–4): `FOR SHARE` + live / `price_snapshot` / `null`. */
 export async function pricesAt(
   tx: Tx,
@@ -88,18 +103,9 @@ export async function pricesAt(
   version: number,
 ): Promise<PriceSnapshotPrices | null> {
   if (!UUID.test(outletId) || !Number.isInteger(version) || version < 1) return null;
-  const [row] = await tx
-    .select({ version: catalogVersion.version })
-    .from(catalogVersion)
-    .where(eq(catalogVersion.outletId, outletId))
-    .for('share');
-  const currentVersion = row
-    ? row.version
-    : (await CoreIam.outletIdsOfTenant(tx)).includes(outletId)
-      ? 1
-      : 0;
-  if (currentVersion === 0 || version > currentVersion) return null;
-  if (version === currentVersion) return currentPrices(tx);
+  const current = await currentVersion(tx, outletId);
+  if (current === 0 || version > current) return null;
+  if (version === current) return currentPrices(tx);
   const [snap] = await tx
     .select({ prices: priceSnapshot.prices })
     .from(priceSnapshot)

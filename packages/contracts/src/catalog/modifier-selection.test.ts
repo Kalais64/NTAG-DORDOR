@@ -35,8 +35,14 @@ const group = (
   maxQtyPerOption,
   options: options.map(([oid, isDefault]) => ({ id: oid, isDefault })),
 });
-const susu = (options: [string, boolean][] = [[FRESH, true], [OAT, false]], min = 1, max = 1) =>
-  group(1, min, max, options);
+const susu = (
+  options: [string, boolean][] = [
+    [FRESH, true],
+    [OAT, false],
+  ],
+  min = 1,
+  max = 1,
+) => group(1, min, max, options);
 const topping = group(2, 0, 2, [
   [BOBA, false],
   [JELLY, false],
@@ -69,20 +75,33 @@ describe('modifier-selection.initial (AC2)', () => {
 
   it('Oat diarsipkan → OPTION_UNAVAILABLE (grup Susu kembali BELOW_MIN)', () => {
     const archived = susu([[FRESH, true]]);
-    expect(validateModifierSelection([archived], initialModifierSelection([archived], sel([OAT, 1])))).toEqual([
+    expect(
+      validateModifierSelection([archived], initialModifierSelection([archived], sel([OAT, 1]))),
+    ).toEqual([
       { line: 0, optionId: OAT, reason: 'OPTION_UNAVAILABLE' },
       { line: 0, groupId: archived.id, reason: 'BELOW_MIN', selected: 0, min: 1 },
     ]);
   });
 
   it('Susu tanpa default → [] + BELOW_MIN; min 2/maks 3 dengan 1 default → BELOW_MIN sampai 1 opsi lagi', () => {
-    const noDefault = susu([[FRESH, false], [OAT, false]]);
+    const noDefault = susu([
+      [FRESH, false],
+      [OAT, false],
+    ]);
     const first = initialModifierSelection([noDefault]);
     expect(first).toEqual([]);
     expect(validateModifierSelection([noDefault], first)).toEqual([
       { line: 0, groupId: noDefault.id, reason: 'BELOW_MIN', selected: 0, min: 1 },
     ]);
-    const two = susu([[FRESH, true], [OAT, false], [BOBA, false]], 2, 3);
+    const two = susu(
+      [
+        [FRESH, true],
+        [OAT, false],
+        [BOBA, false],
+      ],
+      2,
+      3,
+    );
     const init = initialModifierSelection([two]);
     expect(init).toEqual(sel([FRESH, 1]));
     expect(reasons([two], init)).toEqual(['BELOW_MIN']);
@@ -94,9 +113,9 @@ describe('modifier-selection.limits (AC3)', () => {
   it('Topping min 0/maks 2: 0 & 2 sah, 3 → ABOVE_MAX {3, 2}', () => {
     expect(reasons([topping], [])).toEqual([]);
     expect(reasons([topping], sel([BOBA, 1], [JELLY, 1]))).toEqual([]);
-    expect(validateModifierSelection([topping], sel([BOBA, 1], [JELLY, 1], [PUDDING, 1]), 4)).toEqual([
-      { line: 4, groupId: topping.id, reason: 'ABOVE_MAX', selected: 3, max: 2 },
-    ]);
+    expect(
+      validateModifierSelection([topping], sel([BOBA, 1], [JELLY, 1], [PUDDING, 1]), 4),
+    ).toEqual([{ line: 4, groupId: topping.id, reason: 'ABOVE_MAX', selected: 3, max: 2 }]);
   });
 
   it('optionId dua kali → DUPLICATE_OPTION, tidak dihitung sebagai pilihan kedua', () => {
@@ -152,7 +171,11 @@ describe('kontrak modifier (CORE_CATALOG-004)', () => {
     const issue = { line: 0, groupId: id(101), reason: 'BELOW_MIN', selected: 0, min: 1 };
     const e = { code: 'MODIFIER_SELECTION_INVALID', message: 'x', details: { issues: [issue] } };
     expect(ApiErrorSchema.parse(e)).toEqual(e);
-    for (const issues of [[], Array.from({ length: 101 }, () => issue), [{ ...issue, reason: 'X' }]])
+    for (const issues of [
+      [],
+      Array.from({ length: 101 }, () => issue),
+      [{ ...issue, reason: 'X' }],
+    ])
       expect(ApiErrorSchema.safeParse({ ...e, details: { issues } }).success).toBe(false);
     expect(ModifierIssueSchema.safeParse({ line: -1, reason: 'BELOW_MIN' }).success).toBe(false);
   });
@@ -173,7 +196,11 @@ describe('kontrak modifier (CORE_CATALOG-004)', () => {
     const decoded = z.decode(PosCatalogResponseSchema, withGroup(g) as never);
     expect(decoded.products[0]?.modifierGroups[0]?.options[0]?.priceDelta).toBe(8000n);
     expect(z.encode(PosCatalogResponseSchema, decoded)).toEqual(withGroup(g));
-    for (const bad of [{ ...g, options: [] }, { ...g, maxQtyPerOption: 11 }, { ...g, maxSelect: 0 }])
+    for (const bad of [
+      { ...g, options: [] },
+      { ...g, maxQtyPerOption: 11 },
+      { ...g, maxSelect: 0 },
+    ])
       expect(PosCatalogResponseSchema.safeParse(withGroup(bad)).success).toBe(false);
   });
 });
