@@ -1,6 +1,6 @@
 # SIT-01 — Regresi Gelombang 1 lintas modul (BP-01 / BP-02 / BP-04)
 
-**Keputusan awal: GAGAL → kini LULUS** (lihat "Status pasca-perbaikan"). Saat uji awal: 0 Blocker, **1 Major (QA-SIT01-01)** pada sinkronisasi SSE `TaxSettingsChanged` → cache katalog POS (`frontend-engineer`). Seluruh isolasi tenant/RLS, auth backoffice & POS, setelan outlet BE+FE, kelola staf BE, `db:seed:demo`, dan suite keamanan lulus 100%. Tanggal 2026-12-14 · branch `test/sit-01` (base `origin/chore/ai-team-planning` `3ed6aed`).
+**Keputusan awal: GAGAL → LULUS bersyarat** — QA-SIT01-01 tertutup di kode (#113), verifikasi ulang B6 pada stack nyata di SIT-02 (lihat "Status pasca-perbaikan"). Saat uji awal: 0 Blocker, **1 Major (QA-SIT01-01)** pada sinkronisasi SSE `TaxSettingsChanged` → cache katalog POS (`frontend-engineer`). Seluruh isolasi tenant/RLS, auth backoffice & POS, setelan outlet BE+FE, kelola staf BE, `db:seed:demo`, dan suite keamanan lulus 100%. Tanggal 2026-12-14 · branch `test/sit-01` (base `origin/chore/ai-team-planning` `3ed6aed`).
 
 Stack nyata (bukan MSW): Postgres 16 cluster sendiri port **5485** (`$TMPDIR/seduhin-pg-5485`, role `app` NOBYPASSRLS) → `db:migrate` → `db:seed:e1` + `db:seed:demo` (2× idempoten) → API `node apps/api/dist/main.js` port **3485** (`OUTBOX_RELAY=on`, `OUTBOX_WORKER=on`, CORS `:5585`) → Vite `apps/staff` port **5585** (`VITE_API_MOCK=0`, `VITE_API_BASE_URL=http://localhost:3485`). Seluruh proses dimatikan setelah uji; port 5432/5433/3000/5173 tidak disentuh.
 
@@ -39,6 +39,8 @@ Total `pnpm test:sit` penuh (`tests/security/` + `tests/sit/`): **166 test · 56
 - Skrip Playwright SIT nyata Chromium+WebKit (`B1–B7`, `/pos/staff`, Pixel 7) → `17/19` lulus (0 `pageerror`), `2/2` repro **QA-SIT01-01**.
 
 ## Status pasca-perbaikan (15 Des 2026, orchestrator)
+Keputusan: **LULUS bersyarat** — QA-SIT01-01 tertutup di kode (#113), verifikasi ulang B6 pada stack nyata di SIT-02.
+
 | ID | Status | Bukti |
 |---|---|---|
 | QA-SIT01-01 | **Tertutup** — PR #113 (`afe873a`, merge `c74e47b`): `INVALIDATE_ON` kini memetakan `TaxSettingsChanged` dan `CatalogChanged` → `CATALOG_KEY` (konstanta kontrak); keranjang menyelaraskan harga dari Query; Bayar tetap aktif saat terkunci (server memutuskan replay/422) | Supervisor APPROVED; `vitest run src/features/realtime src/features/order` 27/27; E2E `sse-invalidate.spec.ts` + CI 4/4 hijau |

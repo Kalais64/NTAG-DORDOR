@@ -11,7 +11,9 @@
 // Env & skip dinamis: `../security/lib/e1-client.mjs`, `bo-fixture.mjs`, `pg-admin.mjs`. Tanpa literal rahasia.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { describe, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import {
   boLogin,
@@ -44,6 +46,36 @@ setupApiProbe(['kota', 'kotaKmg', 'sinar']);
 const DEMO_TOKEN = process.env.E2E_DEVICE_TOKEN_DEMO;
 const needDb = (t) =>
   DB ? false : (t.skip('E2E_DB_URL kosong — fixture backoffice dilewati'), true);
+
+const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const DEMO_CLI = fileURLToPath(new URL('../../apps/api/dist/seed/demo-cli.js', import.meta.url));
+/** Tabel ber-`tenant_id` yang ditulis seed demo — dipakai bukti "pagar tidak menulis apa pun". */
+const SEED_TOUCHED_TABLES = [
+  'iam.outlet',
+  'iam.user',
+  'iam.role',
+  'iam.user_outlet_role',
+  'catalog.category',
+  'catalog.product',
+  'catalog.variant',
+  'catalog.modifier_group',
+  'catalog.modifier_option',
+  'catalog.product_modifier_group',
+  'device.device',
+  'pos.outlet_payment_method',
+  'pos.outlet_tax_settings',
+  'shift.outlet_shift_settings',
+];
+const runDemoCli = (args, env) =>
+  spawnSync(process.execPath, [DEMO_CLI, ...args], { cwd: REPO_ROOT, env, encoding: 'utf8' });
+/** Pagar harus menolak dengan pesan pagar sebenarnya — bukan gagal karena modul/env/DB salah. */
+function assertGuardRejected(r, expected, msg) {
+  assert.equal(r.error, undefined, `${msg}: proses gagal dijalankan: ${r.error?.message}`);
+  assert.ok(r.status !== 0 && r.status !== null, `${msg} (status ${String(r.status)}): ${r.stdout}`);
+  assert.doesNotMatch(r.stderr, /MODULE_NOT_FOUND|Cannot find module|ERR_MODULE_NOT_FOUND/, `${msg}: ${r.stderr}`);
+  assert.match(r.stderr, expected, `${msg}: stderr tidak memuat pesan pagar: ${r.stderr}`);
+  assert.doesNotMatch(r.stdout, /seed DEMO selesai/, `${msg}: seed malah selesai: ${r.stdout}`);
+}
 
 describe('SIT-01 · BP-01 Backoffice auth (ganti sandi wajib multi-tenant → pilih tenant → sukarela)', () => {
   test('must_change_password + 2 brand: 422 identitas + rantai tiket → select_tenant SINAR → sukarela cabut sesi lain', async (t) => {
@@ -433,17 +465,40 @@ describe('SIT-01 · BP-01/BP-02/BP-04 Seed demo (db:seed:demo) pagar, katalog, o
     if (!process.env.MIGRATOR_DATABASE_URL || !process.env.DATABASE_URL)
       return t.skip('MIGRATOR_DATABASE_URL/DATABASE_URL kosong — pagar CLI db:seed:demo dilewati');
 
-    const prod = spawnSync('node', ['apps/api/dist/seed/demo-cli.js'], {
-      env: { ...process.env, NODE_ENV: 'production' },
-      encoding: 'utf8',
-    });
-    assert.notEqual(prod.status, 0, 'seed demo seharusnya ditolak di NODE_ENV=production');
+    // Dist belum di-build → skip beralasan, bukan lulus palsu karena MODULE_NOT_FOUND.
+    if (!existsSync(DEMO_CLI))
+      return t.skip(`${DEMO_CLI} tidak ada — jalankan build @seduhin/api dulu; pagar CLI db:seed:demo dilewati`);
 
-    const nonDemo = spawnSync('node', ['apps/api/dist/seed/demo-cli.js', '--tenant-code', 'KOTA'], {
-      env: process.env,
-      encoding: 'utf8',
-    });
-    assert.notEqual(nonDemo.status, 0, 'seed demo seharusnya menolak tenant KOTA non-demo');
+    // Bukti tanpa efek: jumlah baris tenant KOTA + jumlah tenant tidak berubah (hanya bila E2E_DB_URL tersedia).
+    const kotaId = DB ? q1(`select id from platform.tenant where code = 'KOTA'`) : undefined;
+    if (DB) assert.ok(kotaId, 'prasyarat: tenant KOTA harus ada di DB uji');
+    const snapshot = () =>
+      DB
+        ? q(
+            `select (select count(*) from platform.tenant)` +
+              SEED_TOUCHED_TABLES.map(
+                (tbl) => `, (select count(*) from ${tbl} where tenant_id = ${lit(kotaId)})`,
+              ).join('') +
+              `, (select count(*) from platform.audit_log where tenant_id = ${lit(kotaId)})`,
+          )[0].join('|')
+        : null;
+    const before = snapshot();
+
+    const prod = runDemoCli([], { ...process.env, NODE_ENV: 'production' });
+    assertGuardRejected(
+      prod,
+      /seed demo ditolak saat NODE_ENV=production tanpa --allow-demo/,
+      'seed demo seharusnya ditolak di NODE_ENV=production',
+    );
+
+    const nonDemo = runDemoCli(['--tenant-code', 'KOTA'], { ...process.env, NODE_ENV: 'test' });
+    assertGuardRejected(
+      nonDemo,
+      /tenant KOTA sudah ada dan bukan tenant demo \(tanpa jejak provision:tenant seed demo\); seed dibatalkan/,
+      'seed demo seharusnya menolak tenant KOTA non-demo',
+    );
+
+    assert.equal(snapshot(), before, 'pagar db:seed:demo tidak boleh menulis apa pun ke tenant KOTA');
   });
 
   test('DEMO POS: 5 staf terisolasi, katalog 6 kategori/26 produk/78 varian, order C-1 Rp80.500, barista 403, & isolasi tenant', async (t) => {
