@@ -4,10 +4,10 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-15 08:55',
+  updated: '2026-12-15 18:45',
   // Checkpoint terakhir yang SELESAI (merge ke chore) + yang sedang dikerjakan — dibaca di header Gantt.
-  lastStep: '15 Des: kelola staf lengkap BE+FE+uji keamanan (#92/#93/#100/#101/#103/#104), katalog CSV ekspor (#108), E2E backoffice API nyata (#107); 14 Des: ganti sandi lengkap (#97/#98), fix CORS (#105), data demo (#106)',
-  nextSteps: 'Impor CSV (#110) + halaman katalog FE; fix POS harga basi (#113) + SIT-01 (#112); story modifier/diskon (#109) → BE modifier di kasir; story open bill/QRIS/void/refund (#111)',
+  lastStep: '15 Des: fix harga POS basi (#113), story modifier & diskon (#109), kelola staf lengkap BE+FE+uji keamanan (#92/#93/#100/#101/#103/#104), katalog CSV ekspor (#108), E2E backoffice API nyata (#107); 14 Des: ganti sandi lengkap (#97/#98), fix CORS (#105), data demo (#106)',
+  nextSteps: 'Impor CSV (#110/#118) + halaman katalog (#114/#115) + uji keamanan CSV (#117); modifier di kasir: resolveModifiers (#116) + sheet FE; SIT-01 (#112); story open bill/QRIS/void/refund (#111)',
   start: '2026-12-01',
   weeks: 40,
 
@@ -118,7 +118,7 @@ window.SEDUHIN_GANTT = {
         {
           id: 'W1.4', name: 'Transaksi', tasks: [
             { name: 'CORE_CATALOG modifier (+opsi default), stok habis', owner: 'Sahabat (spec + prototipe) → BA, Backend + Frontend', planW: [5, 6], actual: ['2026-12-08', null], status: 'active', progress: 50, note: 'Story CORE_CATALOG-003/004 Ready #62. BE: migrasi modifier + price_snapshot + CatalogChanged@1 #75 (e6d0fec); kontrak + checkGroupRules + modifierGroupsFor #77 (f2b4a30); ModifierWriter + kunci catalog.write + audit #78 (d2346d3) — BE 3/3 selesai. FE menyusul' },
-            { name: 'CORE_POS modifier, diskon, open bill, QRIS statis/EDC, void/refund + CASL outlet', owner: 'Backend + Frontend', planW: [5, 7], status: 'todo', progress: 0, note: '8 story' },
+            { name: 'CORE_POS modifier, diskon, open bill, QRIS statis/EDC, void/refund + CASL outlet', owner: 'Backend + Frontend', planW: [5, 7], actual: ['2026-12-15', null], status: 'active', progress: 10, note: '8 story. Story CORE_POS-007/008 merged #109 (018fbdf); 009-012 #111 review; BE resolveModifiers #116 + FE sheet modifier berjalan' },
             { name: 'CORE_SHIFT kas masuk/keluar, tutup shift + ShiftTenderPort', owner: 'Backend + Frontend', planW: [6, 7], status: 'todo', progress: 0, note: '3 story' },
           ],
         },
