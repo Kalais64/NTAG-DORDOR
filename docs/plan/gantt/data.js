@@ -6,7 +6,7 @@
 window.SEDUHIN_GANTT = {
   updated: '2026-12-16 00:00',
   // Checkpoint terakhir yang SELESAI (merge ke chore) + yang sedang dikerjakan — dibaca di header Gantt.
-  lastStep: '15 Des: SIT-01 LULUS (#112), impor CSV modifier (#110), fix harga POS basi (#113), story modifier & diskon (#109), kelola staf lengkap BE+FE+uji keamanan (#92/#93/#100/#101/#103/#104), katalog CSV ekspor (#108), E2E backoffice API nyata (#107); 14 Des: ganti sandi lengkap (#97/#98), fix CORS (#105), data demo (#106)',
+  lastStep: '15 Des: SIT-01 LULUS bersyarat (#112), impor CSV modifier (#110), fix harga POS basi (#113), story modifier & diskon (#109), kelola staf lengkap BE+FE+uji keamanan (#92/#93/#100/#101/#103/#104), katalog CSV ekspor (#108), E2E backoffice API nyata (#107); 14 Des: ganti sandi lengkap (#97/#98), fix CORS (#105), data demo (#106)',
   nextSteps: 'Impor CSV (#110/#118) + halaman katalog (#114/#115) + uji keamanan CSV (#117); modifier di kasir: resolveModifiers (#116) + sheet FE; SIT-01 (#112); story open bill/QRIS/void/refund (#111)',
   start: '2026-12-01',
   weeks: 40,
