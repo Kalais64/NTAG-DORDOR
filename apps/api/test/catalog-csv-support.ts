@@ -1,5 +1,7 @@
 // Harness bersama CORE_CATALOG-002: app lengkap (Fastify inject, role app + RLS) di atas seed E1 bagian 1+2,
 // token backoffice asli (Rina Owner A, Mila Manager SNP saja, Andi Owner B) + token POS Sari (A·SNP·K1).
+import type { Readable } from 'node:stream';
+
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ApiErrorSchema } from '@seduhin/contracts';
 import { E1_IDS } from '@seduhin/contracts/fixtures/e1';
@@ -43,7 +45,13 @@ export interface CatalogCsvHarness {
   app: NestFastifyApplication;
   admin: pg.Client;
   get(who: Who, url: string): Promise<Res>;
-  postCsv(who: Who, url: string, payload: string | Buffer, contentType?: string): Promise<Res>;
+  /** `Readable` = body di-stream tanpa header content-length (uji batas ukuran parser `text/csv`). */
+  postCsv(
+    who: Who,
+    url: string,
+    payload: string | Buffer | Readable,
+    contentType?: string,
+  ): Promise<Res>;
   posGet(url: string): Promise<Res>;
   asTenant<T>(tenantId: string, fn: (tx: Tx) => Promise<T>): Promise<T>;
   versions(tenantId: string): Promise<Record<string, number>>;

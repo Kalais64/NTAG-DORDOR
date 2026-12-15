@@ -122,6 +122,7 @@ describe('katalog action', () => {
       'auth.pin_unlocked', // CORE_IAM-002
       'auth.refresh_reuse',
       'auth.session_revoked',
+      'catalog.import', // CORE_CATALOG-002
       'catalog.modifier_group.update', // CORE_CATALOG-003
       'catalog.modifier_option.archive', // CORE_CATALOG-003
       'catalog.modifier_option.update', // CORE_CATALOG-003
@@ -166,6 +167,12 @@ describe('katalog action', () => {
     expect(auditActionSpec('auth.pin_device_throttled')).toMatchObject({
       writer: 'app',
       entityType: 'iam.pin_device_throttle',
+    });
+    // CORE_CATALOG-002: impor CSV mencatat ringkasan (jenis berkas, hitungan, SHA-256).
+    expect(auditActionSpec('catalog.import')).toMatchObject({
+      writer: 'app',
+      entityType: 'tenant',
+      requiresAfter: true,
     });
     expect(auditActionSpec('auth.password_locked')?.writer).toBe('sys_fn'); // CORE_IAM-005
     // CORE_IAM-008: reset oleh operator ditulis fungsi sys_fn, catatan operator wajib.

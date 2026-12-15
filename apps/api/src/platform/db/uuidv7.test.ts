@@ -16,4 +16,12 @@ describe('uuidv7', () => {
     expect(Number.parseInt(uuidv7(ms).replace('-', '').slice(0, 12), 16)).toBe(ms);
     expect(uuidv7(ms) < uuidv7(ms + 1)).toBe(true);
   });
+
+  it('monoton naik dalam milidetik yang sama (urutan id = urutan pembuatan), rand_b tetap acak', () => {
+    const ms = Date.UTC(2026, 11, 15);
+    const ids = Array.from({ length: 1000 }, () => uuidv7(ms));
+    for (let i = 1; i < ids.length; i++) expect((ids[i - 1] ?? '') < (ids[i] ?? '')).toBe(true);
+    for (const id of ids) expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab]/);
+    expect(new Set(ids.map((id) => id.slice(19))).size).toBe(ids.length);
+  });
 });

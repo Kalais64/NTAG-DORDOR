@@ -75,18 +75,28 @@ function duplicates(values: readonly string[]): string[] {
   return values.filter((v) => (seen.has(v) ? true : (seen.add(v), false)));
 }
 
+type Planned<T> = Change<T> & { changed: boolean };
+type GroupPlan = Planned<Group> & { options: Planned<Option>[] };
 /**
- * `ModifierWriter.apply(tx, changes)` (CORE_CATALOG-003, BR-02-3/4/5/11): kunci `catalog.write` → baca ulang → validasi
- * keadaan akhir (data lama + semua perubahan) → bila ada perubahan nyata: `bumpVersionOnce` → tulis → audit.
- * Galat → tanpa tulisan. Opsi lama yang tidak disebut tetap; status grup = `active` bila ada opsi aktif.
- * Baris baru = tanpa `code` (kode dibuat server); `code` terisi = baris yang ada, selain itu `NOT_FOUND` (termasuk
- * kode milik tenant lain, yang tidak terlihat lewat RLS).
+ * Hasil `plan`: `groups` sejajar dengan `changes.groups` (`undefined` = kode grup tak ada) dan `options` sejajar dengan
+ * opsi input; `after.code` = kode akhir (termasuk buatan server) untuk memetakan galat ke sumbernya.
  */
-async function apply(
-  tx: Tx,
-  changes: ModifierChanges,
-): Promise<{ changed: boolean; errors: ModifierApplyError[] }> {
-  await lockCatalogWrite(tx);
+export interface ModifierPlan {
+  errors: ModifierApplyError[];
+  groups: (GroupPlan | undefined)[];
+  links: (Planned<string[]> & { productId: string })[];
+  idOf: Map<string, string>;
+  changed: boolean;
+}
+
+/**
+ * `ModifierWriter.plan(tx, changes)` (CORE_CATALOG-003, BR-02-3/4/5/11): baca → validasi keadaan akhir (data lama + semua
+ * perubahan) tanpa menulis; dipakai pratinjau dan `apply`. Opsi lama yang tidak disebut tetap; status grup = `active`
+ * bila ada opsi aktif. Baris baru = tanpa `code` (kode dibuat server); `code` terisi = baris yang ada, selain itu
+ * `NOT_FOUND` (termasuk kode milik tenant lain, yang tidak terlihat lewat RLS). Untuk `write`: panggil setelah
+ * `lockCatalogWrite` dalam transaksi yang sama.
+ */
+async function plan(tx: Tx, changes: ModifierChanges): Promise<ModifierPlan> {
   const errors: ModifierApplyError[] = [];
   const existing = await tx.select(G_COLS).from(modifierGroup);
   const byCode = new Map<string, Group>(existing.map((g) => [g.code, g]));
@@ -99,12 +109,11 @@ async function apply(
     ? await tx.select(O_COLS).from(modifierOption).where(inArray(modifierOption.groupId, ids))
     : [];
 
-  const plans: (Change<Group> & { options: Change<Option>[] })[] = [];
-  for (const g of changes.groups) {
+  const groups = changes.groups.map((g): GroupPlan | undefined => {
     const before = g.code === undefined ? undefined : byCode.get(g.code);
     if (g.code !== undefined && !before) {
       errors.push({ code: 'NOT_FOUND', group: g.code });
-      continue;
+      return undefined;
     }
     const id = before?.id ?? uuidv7();
     const code = g.code ?? serverCode('G', takenGroup);
@@ -113,15 +122,13 @@ async function apply(
     const takenOpt = new Set([...current.map((o) => o.code), ...optCodes]);
     for (const option of duplicates(optCodes))
       errors.push({ code: 'DUPLICATE_CODE', group: code, option });
-    const options = g.options.map((o): Change<Option> => {
+    const options = g.options.map((o): Planned<Option> => {
       const prev = current.find((c) => c.code === o.code);
       if (o.code !== undefined && !prev)
         errors.push({ code: 'NOT_FOUND', group: code, option: o.code });
       const optCode = o.code ?? serverCode('O', takenOpt);
-      return {
-        before: prev,
-        after: { ...o, id: prev?.id ?? uuidv7(), groupId: id, code: optCode },
-      };
+      const after = { ...o, id: prev?.id ?? uuidv7(), groupId: id, code: optCode };
+      return { before: prev, after, changed: differs({ before: prev, after }, O_FIELDS) };
     });
     const final = [
       ...current.filter((c) => !optCodes.includes(c.code)),
@@ -140,11 +147,11 @@ async function apply(
       sortOrder,
       status,
     } as const;
-    plans.push({ before, after, options });
-  }
+    return { before, after, changed: differs({ before, after }, G_FIELDS), options };
+  });
 
   const idOf = new Map([...byCode].map(([c, g]) => [c, g.id]));
-  for (const p of plans) idOf.set(p.after.code, p.after.id);
+  for (const p of groups) if (p) idOf.set(p.after.code, p.after.id);
   const codeOf = new Map([...idOf].map(([c, id]) => [id, c]));
   const productIds = changes.links.map((l) => l.productId);
   for (const productId of duplicates(productIds))
@@ -171,27 +178,40 @@ async function apply(
         )
         .orderBy(asc(productModifierGroup.sortOrder), asc(productModifierGroup.id))
     : [];
-  const links: (Change<string[]> & { productId: string })[] = [];
-  for (const { productId, groupCodes } of changes.links) {
+  const links = changes.links.map(({ productId, groupCodes }) => {
     if (!found.has(productId)) errors.push({ code: 'NOT_FOUND', productId });
     for (const group of groupCodes.filter((c) => !idOf.has(c)))
       errors.push({ code: 'NOT_FOUND', group, productId });
     for (const group of duplicates(groupCodes))
       errors.push({ code: 'DUPLICATE_CODE', group, productId });
-    const before = oldLinks.filter((l) => l.productId === productId);
-    links.push({
+    const before = oldLinks
+      .filter((l) => l.productId === productId)
+      .map((l) => codeOf.get(l.groupId) ?? l.groupId);
+    return {
       productId,
-      before: before.map((l) => codeOf.get(l.groupId) ?? l.groupId),
+      before,
       after: groupCodes,
-    });
-  }
-  if (errors.length > 0) return { changed: false, errors };
+      changed: before.join('\n') !== groupCodes.join('\n'),
+    };
+  });
+  const changed = [...groups.flatMap((g) => (g ? [g, ...g.options] : [])), ...links].some(
+    (c) => c.changed,
+  );
+  return { errors, groups, links, idOf, changed };
+}
 
-  const groupChanges = plans.filter((p) => differs(p, G_FIELDS));
-  const optionChanges = plans.flatMap((p) => p.options).filter((o) => differs(o, O_FIELDS));
-  const linkChanges = links.filter((l) => l.before?.join('\n') !== l.after.join('\n'));
-  if (!groupChanges.length && !optionChanges.length && !linkChanges.length)
-    return { changed: false, errors: [] };
+/**
+ * `ModifierWriter.write(tx, plan)`: bila ada perubahan nyata `bumpVersionOnce` → tulis → audit. Rencana yang masih
+ * bergalat = galat invarian (tanpa tulisan).
+ */
+async function write(tx: Tx, p: ModifierPlan): Promise<void> {
+  if (p.errors.length > 0) throw new Error('ModifierWriter.write: rencana masih memuat galat');
+  if (!p.changed) return;
+  const { idOf } = p;
+  const plans = p.groups.flatMap((g) => g ?? []);
+  const groupChanges = plans.filter((g) => g.changed);
+  const optionChanges = plans.flatMap((g) => g.options).filter((o) => o.changed);
+  const linkChanges = p.links.filter((l) => l.changed);
 
   await bumpVersionOnce(tx, 'modifier_change');
   const now = sql`now()`;
@@ -272,7 +292,18 @@ async function apply(
       before: { groups: before ?? [] },
       after: { groups: after },
     });
-  return { changed: true, errors: [] };
 }
 
-export const ModifierWriter = { apply } as const;
+/** `ModifierWriter.apply(tx, changes)`: kunci `catalog.write` → `plan` → bila valid: `write`. Galat → tanpa tulisan. */
+async function apply(
+  tx: Tx,
+  changes: ModifierChanges,
+): Promise<{ changed: boolean; errors: ModifierApplyError[] }> {
+  await lockCatalogWrite(tx);
+  const p = await plan(tx, changes);
+  if (p.errors.length > 0) return { changed: false, errors: p.errors };
+  await write(tx, p);
+  return { changed: p.changed, errors: [] };
+}
+
+export const ModifierWriter = { apply, plan, write } as const;
