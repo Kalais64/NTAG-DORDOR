@@ -22,6 +22,7 @@ export interface TenantIds {
   modifierGroup: string;
   paymentMethod: string;
   order: string;
+  orderLine: string;
   businessDay: string;
   account: string;
 }
@@ -35,6 +36,7 @@ const ids = (): TenantIds => ({
   modifierGroup: uuidv7(),
   paymentMethod: uuidv7(),
   order: uuidv7(),
+  orderLine: uuidv7(),
   businessDay: uuidv7(),
   account: uuidv7(),
 });
@@ -224,7 +226,7 @@ export const FIXTURES: Record<string, (t: TenantIds, n: number) => Row> = {
     tax_settings_version: 1,
   }),
   'pos.order_line': (t, n) => ({
-    id: uuidv7(),
+    id: pick(n, t.orderLine),
     tenant_id: t.tenant,
     outlet_id: t.outlet,
     order_id: t.order,
@@ -238,6 +240,19 @@ export const FIXTURES: Record<string, (t: TenantIds, n: number) => Row> = {
     taxable: true,
     gross_amount: 32000,
     net_amount: 32000,
+  }),
+  // CORE_POS-007: salinan opsi; FK komposit (tenant, outlet, order_line) → baris seed.
+  'pos.order_line_modifier': (t) => ({
+    id: uuidv7(),
+    tenant_id: t.tenant,
+    outlet_id: t.outlet,
+    order_line_id: t.orderLine,
+    modifier_option_id: uuidv7(),
+    modifier_group_id: uuidv7(),
+    group_name_snapshot: 'Susu',
+    option_name_snapshot: 'Oat Milk',
+    price_delta: 8000,
+    qty_per_unit: 1,
   }),
   'pos.payment': (t) => ({
     id: uuidv7(),
