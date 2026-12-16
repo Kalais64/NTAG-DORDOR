@@ -2,6 +2,7 @@
 import { bumpVersionOnce, pricesAt } from './application/catalog-version.js';
 import { modifierGroupsFor } from './application/modifier-groups-for.js';
 import { posMenu } from './application/pos-menu.js';
+import { resolveModifiers } from './application/resolve-modifiers.js';
 import { variantsForSale } from './application/variants-for-sale.js';
 
 export { CoreCatalogModule } from './core-catalog.module.js';
@@ -12,6 +13,11 @@ export type {
   ModifierOptionForSale,
 } from './application/modifier-groups-for.js';
 export type { PosMenu } from './application/pos-menu.js';
+export type {
+  ResolvedModifier,
+  ResolvedModifiers,
+  ResolveModifiersLine,
+} from './application/resolve-modifiers.js';
 export type { VariantForSale, VariantsForSale } from './application/variants-for-sale.js';
 
 /** Facade sinkron core-catalog; dipanggil di dalam transaksi `withTenant` pemanggil (`tx`), tenant dari RLS. */
@@ -29,4 +35,9 @@ export const CoreCatalog = {
   pricesAt,
   /** Grup modifier aktif per varian (tautan produk `active`, urut tampil), CORE_CATALOG-003. */
   modifierGroupsFor,
+  /**
+   * Validasi + harga modifier baris order ONLINE dari katalog kini (CORE_CATALOG-004); isu → 422
+   * `MODIFIER_SELECTION_INVALID` di pemanggil. Sinkron offline memakai `pricesAt`.
+   */
+  resolveModifiers,
 } as const;

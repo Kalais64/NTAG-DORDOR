@@ -3,6 +3,7 @@ import { and, asc, eq } from 'drizzle-orm';
 
 import type { Tx } from '../../../platform/tenancy/index.js';
 import { category, product, variant } from '../infra/schema.js';
+import { modifierGroupsByProduct } from './modifier-groups-for.js';
 
 export interface PosMenu {
   categories: PosCategory[];
@@ -13,7 +14,8 @@ export interface PosMenu {
  * `CoreCatalog.posMenu(tx)`: menu tenant konteks `tx` (RLS) untuk POS. Hanya kategori, produk, dan varian `active`
  * (produk di kategori arsip ikut tersembunyi); produk tanpa varian aktif tidak dikirim (kontrak: ≥1 varian).
  * Urutan: kategori `sort_order` → nama; produk nama; varian harga → nama (ERD belum punya urutan varian).
- * Harga = `base_price` (harga per outlet di luar scope E1).
+ * Harga = `base_price` (harga per outlet di luar scope E1). `modifierGroups` (CORE_CATALOG-004) = grup aktif produk
+ * (`modifierGroupsByProduct`), tanpa `code`; grup tanpa opsi aktif tidak dikirim (kontrak: ≥1 opsi).
  */
 export async function posMenu(tx: Tx): Promise<PosMenu> {
   const categories = await tx
@@ -67,6 +69,7 @@ export async function posMenu(tx: Tx): Promise<PosMenu> {
         name: r.productName,
         taxable: r.taxable,
         variants: [],
+        modifierGroups: [],
       };
       products.set(r.productId, p);
     }
@@ -77,5 +80,22 @@ export async function posMenu(tx: Tx): Promise<PosMenu> {
       isDefault: r.isDefault,
     });
   }
+  const groups = await modifierGroupsByProduct(tx, [...products.keys()]);
+  for (const p of products.values())
+    p.modifierGroups = (groups.get(p.id) ?? [])
+      .filter((g) => g.options.length > 0)
+      .map((g) => ({
+        id: g.id,
+        name: g.name,
+        minSelect: g.minSelect,
+        maxSelect: g.maxSelect,
+        maxQtyPerOption: g.maxQtyPerOption,
+        options: g.options.map((o) => ({
+          id: o.id,
+          name: o.name,
+          priceDelta: o.priceDelta,
+          isDefault: o.isDefault,
+        })),
+      }));
   return { categories, products: [...products.values()] };
 }

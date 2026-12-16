@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { CSV_MAX_ERRORS, CsvRowErrorSchema } from '../catalog/csv.js';
+import { MODIFIER_MAX_ISSUES, ModifierIssueSchema } from '../catalog/modifier-selection.js';
 import { PasswordPolicyDetailsSchema } from '../iam/password.js';
 import { PaymentMethodKindSchema } from '../pos/payment-method.js';
 import { RupiahCodec } from './rupiah.js';
@@ -114,6 +115,11 @@ export const ERROR_STATUS = {
   PASSWORD_POLICY: 422,
   /** CORE_CATALOG-002: validasi baris impor CSV gagal; `details.errors` (≤100) per baris & kolom. */
   CSV_INVALID: 422,
+  /**
+   * CORE_CATALOG-004: pilihan modifier baris order tidak sah; `details.issues` (≤100) per baris & grup agar UI
+   * menandai grup yang perlu diperbaiki. Opsi arsip/produk lain/tenant lain = satu alasan `OPTION_UNAVAILABLE`.
+   */
+  MODIFIER_SELECTION_INVALID: 422,
   PIN_LOCKED: 423,
   /** PIN staf diblokir setelah gagal beruntun (CORE_IAM-002); hanya dibuka pemegang `iam.pin.unlock` atau reset PIN. */
   PIN_BLOCKED: 423,
@@ -145,6 +151,7 @@ const DETAIL_CODES = [
   'VERSION_CONFLICT',
   'PASSWORD_POLICY',
   'CSV_INVALID',
+  'MODIFIER_SELECTION_INVALID',
 ] as const satisfies readonly ApiErrorCode[];
 type PlainCode = Exclude<ApiErrorCode, (typeof DETAIL_CODES)[number]>;
 const PLAIN_CODES = ERROR_CODES.filter(
@@ -174,6 +181,10 @@ export const ApiErrorSchema = z.discriminatedUnion('code', [
   err('VERSION_CONFLICT', z.object({ current: z.looseObject({ version: z.int().positive() }) })),
   err('PASSWORD_POLICY', PasswordPolicyDetailsSchema),
   err('CSV_INVALID', z.object({ errors: z.array(CsvRowErrorSchema).min(1).max(CSV_MAX_ERRORS) })),
+  err(
+    'MODIFIER_SELECTION_INVALID',
+    z.object({ issues: z.array(ModifierIssueSchema).min(1).max(MODIFIER_MAX_ISSUES) }),
+  ),
   z.object({ code: z.enum(PLAIN_CODES), message: z.string() }),
 ]);
 

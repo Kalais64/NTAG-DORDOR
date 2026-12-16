@@ -40,7 +40,23 @@ export async function modifierGroupsFor(
     .select({ id: variant.id, productId: variant.productId })
     .from(variant)
     .where(inArray(variant.id, valid));
-  const productIds = [...new Set(variants.map((v) => v.productId))];
+  const byProduct = await modifierGroupsByProduct(
+    tx,
+    variants.map((v) => v.productId),
+  );
+  for (const v of variants) out.set(v.id, byProduct.get(v.productId) ?? []);
+  return out;
+}
+
+/**
+ * Grup modifier aktif per produk (aturan sama dengan `modifierGroupsFor`), dipakai juga `posMenu` (CORE_CATALOG-004).
+ * Produk tanpa tautan aktif tidak muncul di Map (pemanggil memakai `[]`).
+ */
+export async function modifierGroupsByProduct(
+  tx: Tx,
+  productIdsIn: readonly string[],
+): Promise<Map<string, ModifierGroupForSale[]>> {
+  const productIds = [...new Set(productIdsIn)];
   const links = productIds.length
     ? await tx
         .select({
@@ -104,10 +120,13 @@ export async function modifierGroupsFor(
       .orderBy(asc(modifierOption.sortOrder), asc(modifierOption.id));
     for (const { groupId, ...o } of options) groups.get(groupId)?.options.push(o);
   }
-  for (const v of variants)
-    out.set(
-      v.id,
-      links.flatMap((l) => (l.productId === v.productId ? (groups.get(l.id) ?? []) : [])),
-    );
+  const out = new Map<string, ModifierGroupForSale[]>();
+  for (const l of links) {
+    const g = groups.get(l.id);
+    if (!g) continue;
+    const list = out.get(l.productId) ?? [];
+    list.push(g);
+    out.set(l.productId, list);
+  }
   return out;
 }
