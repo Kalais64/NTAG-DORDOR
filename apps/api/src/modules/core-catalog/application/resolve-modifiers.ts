@@ -50,7 +50,9 @@ export async function resolveModifiers(
   const issues: ModifierIssue[] = [];
   const out = lines.map((line, i) => {
     // Grup tanpa opsi aktif tidak dikirim `posMenu` → tidak diperiksa di sini juga (FE & BE melihat grup yang sama).
-    const groups = (groupsOf.get(line.variantId) ?? []).filter((g) => g.options.length > 0);
+    const groups = (groupsOf.get(line.variantId.toLowerCase()) ?? []).filter(
+      (g) => g.options.length > 0,
+    );
     issues.push(...validateModifierSelection(groups, line.modifiers, i));
     const qtyOf = new Map<string, number>();
     for (const s of line.modifiers) if (!qtyOf.has(s.optionId)) qtyOf.set(s.optionId, s.qty);

@@ -2,7 +2,7 @@ import type { OrderTotals, Rupiah, ServiceType, TaxSettingsSnapshot } from '@sed
 import { and, asc, desc, eq } from 'drizzle-orm';
 
 import type { Tx } from '../../../platform/tenancy/index.js';
-import { order, orderLine, outletPaymentMethod, payment } from './schema.js';
+import { order, orderLine, orderLineModifier, outletPaymentMethod, payment } from './schema.js';
 
 /**
  * Metode bayar `cash` outlet (FK `payment_method_fk`): yang aktif lebih dulu, lalu urut dibuat. `undefined` = outlet
@@ -25,6 +25,16 @@ export async function findCashMethod(
   return row;
 }
 
+/** Salinan opsi modifier (dari `CoreCatalog.resolveModifiers`) → `pos.order_line_modifier`. */
+export interface OrderLineModifierRow {
+  optionId: string;
+  groupId: string;
+  groupName: string;
+  optionName: string;
+  priceDelta: Rupiah;
+  qty: number;
+}
+
 export interface PaidOrderLineRow {
   id: string;
   lineNo: number;
@@ -32,7 +42,12 @@ export interface PaidOrderLineRow {
   productId: string;
   productName: string;
   variantName: string;
+  /** Harga varian (tanpa modifier). */
   unitPrice: Rupiah;
+  /** Σ(`priceDelta` × `qty`) per unit; `gross` = (`unitPrice` + `modifiersTotal`) × `qty` (CORE_POS-007). */
+  modifiersTotal: Rupiah;
+  /** Salinan opsi (urut tampil katalog) → `pos.order_line_modifier`. */
+  modifiers: readonly OrderLineModifierRow[];
   qty: number;
   taxable: boolean;
   gross: Rupiah;
@@ -64,7 +79,7 @@ export interface PaidCashOrderRow {
   at: Date;
 }
 
-/** Insert order `paid` + baris + payment `succeeded` (insert saja; koreksi lewat status, bukan UPDATE/DELETE). */
+/** Insert order `paid` + baris + modifier + payment `succeeded` (insert saja; koreksi lewat status, bukan UPDATE/DELETE). */
 export async function insertPaidCashOrder(tx: Tx, o: PaidCashOrderRow): Promise<void> {
   const { tenantId, outletId, tax, totals, at } = o;
   await tx.insert(order).values({
@@ -112,6 +127,7 @@ export async function insertPaidCashOrder(tx: Tx, o: PaidCashOrderRow): Promise<
       nameSnapshot: l.productName,
       variantNameSnapshot: l.variantName,
       unitPrice: l.unitPrice,
+      modifiersTotal: l.modifiersTotal,
       qty: String(l.qty),
       taxable: l.taxable,
       grossAmount: l.gross,
@@ -122,6 +138,21 @@ export async function insertPaidCashOrder(tx: Tx, o: PaidCashOrderRow): Promise<
       updatedAt: at,
     })),
   );
+  const mods = o.lines.flatMap((l) =>
+    l.modifiers.map((m) => ({
+      tenantId,
+      outletId,
+      orderLineId: l.id,
+      modifierOptionId: m.optionId,
+      modifierGroupId: m.groupId,
+      groupNameSnapshot: m.groupName,
+      optionNameSnapshot: m.optionName,
+      priceDelta: m.priceDelta,
+      qtyPerUnit: m.qty,
+      createdAt: at,
+    })),
+  );
+  if (mods.length > 0) await tx.insert(orderLineModifier).values(mods);
   const p = o.payment;
   await tx.insert(payment).values({
     id: p.id,

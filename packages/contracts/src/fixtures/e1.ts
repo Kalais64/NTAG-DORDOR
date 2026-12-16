@@ -157,6 +157,7 @@ const menu = (
     },
   ],
   taxSettings,
+  catalogVersion: 1,
 });
 /** `GET /pos/catalog`: A·SNP exclude + SC 5% + bulat 500; A·KMG default; B·SNP include. */
 export const E1_CATALOG = {
@@ -202,6 +203,8 @@ const line = (lineNo: number, productName: string, variantName: string, price: n
     productName,
     variantName,
     unitPrice: price,
+    modifiersTotal: 0,
+    modifiers: [],
     qty,
     gross,
     discount: 0,

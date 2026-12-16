@@ -18,7 +18,12 @@ import { CoreCatalog } from '../../core-catalog/index.js';
 import { CoreDevice } from '../../core-device/index.js';
 import { CoreIam } from '../../core-iam/index.js';
 import { CoreShift } from '../../core-shift/index.js';
-import { InsufficientTenderError, OrderAmountError, priceCashOrder } from '../domain/cash-order.js';
+import {
+  InsufficientTenderError,
+  OrderAmountError,
+  PriceChangedError,
+  priceCashOrder,
+} from '../domain/cash-order.js';
 import { findCashMethod, insertPaidCashOrder } from '../infra/order.repository.js';
 import type { PaidOrderLineRow } from '../infra/order.repository.js';
 import { TaxSettingsRepository, outletNotReady } from '../infra/tax-settings.repository.js';
@@ -29,9 +34,10 @@ export const receiptNo = (outletCode: string, deviceCode: string, seq: number) =
 
 /**
  * Buat order + bayar tunai (CORE_POS-002, BP-04.S1/S3/S5/S6) di transaksi idempotensi pemanggil (`tx`, PLATFORM-003).
- * Urutan: izin → shift open (dikunci FOR SHARE) → varian (katalog server) → pajak outlet → total & tunai; semua
- * validasi bisnis selesai sebelum tulisan pertama. Lalu nomor nota (atomik) → order/baris/payment → outbox
- * `OrderSubmitted` v1 + `OrderPaid` v1. Galat apa pun membatalkan seluruh transaksi, termasuk rekaman idempotensi.
+ * Urutan: izin → shift open (dikunci FOR SHARE) → varian (katalog server) → modifier (`resolveModifiers`,
+ * CORE_POS-007) → pajak outlet → total, `expectedTotal` (409 `PRICE_CHANGED`) & tunai; semua validasi bisnis selesai
+ * sebelum tulisan pertama. Lalu nomor nota (atomik) → order/baris/modifier/payment → outbox `OrderSubmitted` v1 +
+ * `OrderPaid` v1. Galat apa pun membatalkan seluruh transaksi, termasuk rekaman idempotensi.
  */
 @Injectable()
 export class CreateCashOrder {
@@ -64,16 +70,44 @@ export class CreateCashOrder {
       throw new ApiException('VARIANT_NOT_FOUND', 'Varian tidak tersedia', { variantIds: missing });
     }
     const byId = new Map(found.map((v) => [v.variantId.toLowerCase(), v]));
-    const sale = req.lines.map((l, i) => {
+    const picked = req.lines.map((l) => {
       const v = byId.get(l.variantId.toLowerCase());
       if (!v) throw new Error(`varian ${l.variantId} hilang setelah variantsForSale`);
-      const { price, ...rest } = v;
-      return { ...rest, unitPrice: price, lineNo: i + 1, qty: l.qty };
+      return { l, v };
+    });
+    // Varian sudah sah (prasyarat facade); ID kanonik dari katalog, opsi diseragamkan huruf kecil.
+    const mods = await CoreCatalog.resolveModifiers(
+      tx,
+      picked.map(({ l, v }) => ({
+        variantId: v.variantId,
+        modifiers: (l.modifiers ?? []).map((m) => ({ ...m, optionId: m.optionId.toLowerCase() })),
+      })),
+    );
+    if (mods.issues.length > 0) {
+      throw new ApiException('MODIFIER_SELECTION_INVALID', 'Pilihan modifier tidak sah', {
+        issues: mods.issues,
+      });
+    }
+    const sale = picked.map(({ l, v: { price, ...rest } }, i) => {
+      const m = mods.lines[i];
+      if (!m) throw new Error('urutan baris modifier tidak cocok');
+      return { ...rest, unitPrice: price, ...m, lineNo: i + 1, qty: l.qty };
     });
     const tax = await this.taxSettings.forOutlet(tx, outletId); // tanpa setelan → 409 OUTLET_NOT_READY
     const cash = await findCashMethod(tx, outletId);
     if (!cash) throw outletNotReady();
-    const priced = this.price(sale, tax, req.payment.tendered);
+    const effective = sale.map((s) => ({ ...s, unitPrice: s.unitPrice + s.modifiersTotal }));
+    let priced;
+    try {
+      priced = this.price(effective, tax, req.payment.tendered, req.expectedTotal);
+    } catch (err) {
+      if (!(err instanceof PriceChangedError)) throw err;
+      throw new ApiException('PRICE_CHANGED', 'Harga berubah, muat ulang menu', {
+        payable: err.payable,
+        catalogVersion: await CoreCatalog.currentVersion(tx, outletId),
+        taxSettingsVersion: tax.version,
+      });
+    }
     if (!cash.isActive) {
       throw new ApiException('PAYMENT_METHOD_INACTIVE', 'Metode bayar tunai tidak aktif', {
         kind: 'cash',
@@ -131,6 +165,12 @@ export class CreateCashOrder {
           productId: l.productId,
           variantId: l.variantId,
           qty: l.qty,
+          modifiers: l.modifiers.map(({ optionId, groupName, optionName, qty }) => ({
+            optionId,
+            groupName,
+            optionName,
+            qty,
+          })),
         })),
       } satisfies OrderSubmittedV1,
     });
@@ -159,6 +199,14 @@ export class CreateCashOrder {
           productName: l.productName,
           variantName: l.variantName,
           unitPrice: l.unitPrice,
+          modifiersTotal: l.modifiersTotal,
+          modifiers: l.modifiers.map(({ optionId, groupName, optionName, priceDelta, qty }) => ({
+            optionId,
+            groupName,
+            optionName,
+            priceDelta,
+            qty,
+          })),
           qty: l.qty,
           gross: l.gross,
           discount: l.discount,

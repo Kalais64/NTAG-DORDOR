@@ -278,6 +278,8 @@ export const orderLine = posSchema.table(
     ...timestamps(),
   },
   (t) => [
+    // (tenant, outlet, id): FK order_line_modifier memaksa outlet_id anak = outlet_id baris (CORE_POS-007).
+    unique('order_line_outlet_id_uq').on(t.tenantId, t.outletId, t.id),
     unique('order_line_no_uq').on(t.tenantId, t.orderId, t.lineNo),
     foreignKey({
       name: 'order_line_order_fk',
@@ -289,6 +291,37 @@ export const orderLine = posSchema.table(
       'order_line_money_ck',
       sql`least(${t.unitPrice}, ${t.modifiersTotal}, ${t.grossAmount}, ${t.discountAmount}, ${t.netAmount}) >= 0`,
     ),
+  ],
+);
+
+/**
+ * Salinan opsi modifier per baris order (CORE_POS-007, BR-02-4): nama & `price_delta` saat order, tidak ikut ubahan
+ * katalog. ID katalog tanpa FK. Append-only (`app` SELECT/INSERT), tanpa status sendiri (ikut `order_line`).
+ */
+export const orderLineModifier = posSchema.table(
+  'order_line_modifier',
+  {
+    id: idColumn(),
+    tenantId: tenantIdColumn(),
+    outletId: uuid('outlet_id').notNull(),
+    orderLineId: uuid('order_line_id').notNull(),
+    modifierOptionId: uuid('modifier_option_id').notNull(),
+    modifierGroupId: uuid('modifier_group_id').notNull(),
+    groupNameSnapshot: text('group_name_snapshot').notNull(),
+    optionNameSnapshot: text('option_name_snapshot').notNull(),
+    priceDelta: rupiah('price_delta').notNull(),
+    /** ERD `qty`: hitungan opsi per 1 unit baris (int 1–10), bukan Qty numeric → nama fisik `qty_per_unit`. */
+    qtyPerUnit: integer('qty_per_unit').notNull(),
+    createdAt: at('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique('order_line_modifier_option_uq').on(t.tenantId, t.orderLineId, t.modifierOptionId),
+    foreignKey({
+      name: 'order_line_modifier_line_fk',
+      columns: [t.tenantId, t.outletId, t.orderLineId],
+      foreignColumns: [orderLine.tenantId, orderLine.outletId, orderLine.id],
+    }),
+    check('order_line_modifier_ck', sql`${t.priceDelta} >= 0 and ${t.qtyPerUnit} between 1 and 10`),
   ],
 );
 

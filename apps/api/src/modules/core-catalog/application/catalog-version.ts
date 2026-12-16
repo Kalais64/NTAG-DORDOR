@@ -79,6 +79,18 @@ async function currentPrices(tx: Tx): Promise<PriceSnapshotPrices> {
   };
 }
 
+/**
+ * `CoreCatalog.currentVersion(tx, outletId)` (CORE_POS-007): `catalog_version` outlet kini, default 1 (baris dibuat
+ * lazy oleh `bumpVersionOnce`). Tanpa kunci: hanya label kesegaran untuk `GET /pos/catalog` & 409 `PRICE_CHANGED`.
+ */
+export async function currentVersion(tx: Tx, outletId: string): Promise<number> {
+  const [row] = await tx
+    .select({ version: catalogVersion.version })
+    .from(catalogVersion)
+    .where(eq(catalogVersion.outletId, outletId));
+  return row?.version ?? 1;
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Harga efektif outlet pada versi `version` (CORE_CATALOG-002, ERD §3–4): `FOR SHARE` + live / `price_snapshot` / `null`. */

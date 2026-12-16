@@ -49,6 +49,8 @@ export const PosCatalogResponseSchema = z.object({
   categories: z.array(PosCategorySchema),
   products: z.array(PosProductSchema),
   taxSettings: TaxSettingsSnapshotSchema,
+  /** CORE_POS-007: `catalog_version` outlet (default 1) saat menu dibaca; pembanding 409 `PRICE_CHANGED`. */
+  catalogVersion: z.int().positive(),
 });
 
 export type TaxSettingsSnapshot = z.output<typeof TaxSettingsSnapshotSchema>;
