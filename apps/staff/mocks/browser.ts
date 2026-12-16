@@ -1,6 +1,7 @@
 import { setupWorker } from 'msw/browser';
 
 import { backofficeHandlers } from './backoffice';
+import { catalogCsvHandlers } from './catalog-csv';
 import {
   disableMockUser,
   expireMockRefresh,
@@ -43,6 +44,7 @@ export async function startMockWorker() {
   Object.assign(window, { __seduhinMock: control });
   const all = [
     ...backofficeHandlers,
+    ...catalogCsvHandlers,
     ...outletSettingsHandlers,
     ...staffHandlers,
     ...handlers,

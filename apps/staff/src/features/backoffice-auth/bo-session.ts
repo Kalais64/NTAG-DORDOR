@@ -130,27 +130,31 @@ export interface BoWrite {
   body: unknown;
 }
 
-/** Request berbearer backoffice (GET atau tulis); aturan refresh sama dengan `boGet`. */
-export async function boApi<S extends z.ZodType>(
-  path: string,
-  schema: S,
-  write?: BoWrite,
-): Promise<z.output<S>> {
+/** Jalankan request berbearer backoffice: refresh proaktif sebelum habis, 401 → refresh sekali lalu ulang sekali. */
+export async function withBoToken<T>(run: (token: string) => Promise<T>): Promise<T> {
   let token = access?.token ?? (await refreshBo());
   if (access && access.expiresAt - Date.now() < REFRESH_EARLY_MS)
     token = (await refreshBo(access.token).catch(() => null)) ?? token;
   if (token === null) throw new ApiFailure(401, null, 'UNAUTHENTICATED');
   try {
-    return await api(path, { ...write, auth: { bearer: token }, schema });
+    return await run(token);
   } catch (e) {
     if (!isSession401(e)) throw e;
     const next = await refreshBo(token);
     if (next === null) throw e;
     try {
-      return await api(path, { ...write, auth: { bearer: next }, schema });
+      return await run(next);
     } catch (again) {
       if (isSession401(again) && access?.token === next) await reject();
       throw again;
     }
   }
 }
+
+/** Request berbearer backoffice (GET atau tulis); aturan refresh sama dengan `boGet`. */
+export const boApi = <S extends z.ZodType>(
+  path: string,
+  schema: S,
+  write?: BoWrite,
+): Promise<z.output<S>> =>
+  withBoToken((token) => api(path, { ...write, auth: { bearer: token }, schema }));
