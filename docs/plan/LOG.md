@@ -165,6 +165,8 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-15 | chore/ai-team-planning | 018fbdf (#109) | BA (Gemini) + PM + spv (akun utama) | Story CORE_POS-007 modifier di keranjang & CORE_POS-008 diskon | merged |
 | 2026-12-15 | chore/ai-team-planning | 463efca (#110) | backend (Gemini) + spv (akun utama) | Katalog CSV 2/3: impor modifier, validasi per baris & audit [CORE_CATALOG-002] (+486 non-test, diterima spv) | merged |
 | 2026-12-15 | chore/ai-team-planning | cf91f4e (#112) | qa (Gemini) + spv (akun utama) | SIT-01 regresi gelombang 1 API nyata: LULUS bersyarat (QA-SIT01-01 tertutup di kode #113; verifikasi ulang B6 di SIT-02) | merged |
+| 2026-12-16 | chore/ai-team-planning | 5dfc468 (#116) | backend + spv (orc cadangan) | Facade resolveModifiers + validasi pilihan modifier, modifierGroups di GET /pos/catalog [CORE_CATALOG-004] (+280 non-test) | merged |
+| 2026-12-16 | chore/ai-team-planning | af362fc (#120) | backend + spv (orc cadangan) | POS-007 BE: modifier di order, harga dihitung server, PRICE_CHANGED 409, snapshot pos.order_line_modifier (migrasi 0035–0037) (+230 non-test); minor spv → PR lanjutan BE | merged |
 | 2026-12-09 | docs/gantt-sync-1209 | (PR draft) | PM | Gantt disinkronkan dengan LOG: platform done, G1-2a/G1-4/F1-IAM-1 aktif, E2 dipangkas (putusan orchestrator), W1.4 modifier aktif (Sahabat) | draft |
 | 2026-12-08 | docs/pm-followups-1208 | (PR draft) | adr, backlog | ADR-002 Ad.3 7c nama env LOGIN_LOG_HMAC_KEY; gerbang PLATFORM-009 AC4; tindak lanjut; retensi Fase 2 | draft |
 

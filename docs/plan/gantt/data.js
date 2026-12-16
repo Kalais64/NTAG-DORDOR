@@ -118,7 +118,7 @@ window.SEDUHIN_GANTT = {
         {
           id: 'W1.4', name: 'Transaksi', tasks: [
             { name: 'CORE_CATALOG modifier (+opsi default), stok habis', owner: 'Sahabat (spec + prototipe) → BA, Backend + Frontend', planW: [5, 6], actual: ['2026-12-08', null], status: 'active', progress: 50, note: 'Story CORE_CATALOG-003/004 Ready #62. BE: migrasi modifier + price_snapshot + CatalogChanged@1 #75 (e6d0fec); kontrak + checkGroupRules + modifierGroupsFor #77 (f2b4a30); ModifierWriter + kunci catalog.write + audit #78 (d2346d3) — BE 3/3 selesai. FE menyusul' },
-            { name: 'CORE_POS modifier, diskon, open bill, QRIS statis/EDC, void/refund + CASL outlet', owner: 'Backend + Frontend', planW: [5, 7], actual: ['2026-12-15', null], status: 'active', progress: 10, note: '8 story. Story CORE_POS-007/008 merged #109 (018fbdf); 009-012 #111 review; BE resolveModifiers #116 + FE sheet modifier berjalan' },
+            { name: 'CORE_POS modifier, diskon, open bill, QRIS statis/EDC, void/refund + CASL outlet', owner: 'Backend + Frontend', planW: [5, 7], actual: ['2026-12-15', null], status: 'active', progress: 20, note: '8 story. Story 007/008 merged #109; 009-012 #111 review; BE 007 merged #116 (resolveModifiers) + #120 (order modifier, PRICE_CHANGED); FE sheet #119 + QA 007 berjalan' },
             { name: 'CORE_SHIFT kas masuk/keluar, tutup shift + ShiftTenderPort', owner: 'Backend + Frontend', planW: [6, 7], status: 'todo', progress: 0, note: '3 story' },
           ],
         },
