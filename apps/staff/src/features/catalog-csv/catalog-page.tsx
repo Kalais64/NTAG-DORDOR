@@ -1,28 +1,20 @@
-import {
-  CSV_MAX_BYTES,
-  CSV_MAX_ERRORS,
-  PERMISSION,
-  type CatalogImportSummary,
-  type CsvDelimiter,
-  type CsvRowError,
-} from '@seduhin/contracts';
-import { useQuery } from '@tanstack/react-query';
+import { CSV_MAX_BYTES, CSV_MAX_ERRORS, PERMISSION, type CsvDelimiter } from '@seduhin/contracts';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { useId, useState, type ChangeEvent, type ReactNode } from 'react';
 
 import { Button } from '../../components/button';
+import { Notice } from '../../components/notice';
 import { Shell } from '../../components/shell';
 import { ApiFailure } from '../../lib/api';
 import { cn } from '../../lib/cn';
 import { commonErrorText } from '../../lib/error-text';
 import { boMeQuery } from '../backoffice-auth/backoffice-home';
-import { Notice } from '../outlet-settings/settings-page';
 import {
   csvErrorText,
   exportCatalogCsv,
   extractRowErrors,
   importCatalogCsv,
-  readFileText,
   readSavedDelimiter,
   ROW_ERROR_TEXT,
   saveDelimiter,
@@ -54,14 +46,6 @@ const SUMMARY_LABELS = [
   ['archived', 'Diarsipkan'],
   ['unchanged', 'Dilewati'],
 ] as const;
-
-type Stage =
-  | { kind: 'idle' }
-  | { kind: 'checking'; file: string }
-  | { kind: 'ready' | 'applying'; file: string; csv: string; summary: CatalogImportSummary }
-  | { kind: 'errors'; file: string; errors: CsvRowError[] }
-  | { kind: 'failed'; file: string; message: string }
-  | { kind: 'applied'; file: string; applied: boolean; summary: CatalogImportSummary };
 
 /** `/backoffice/catalog` (CORE_CATALOG-002 AC5): unduh/unggah CSV, pratinjau dryRun + galat baris, terapkan. */
 export function CatalogPage() {
@@ -148,81 +132,50 @@ export function CatalogPage() {
 function CsvSection({ kind, delimiter }: { kind: CatalogCsvKind; delimiter: CsvDelimiter }) {
   const [step, title, fileName, hint] = META[kind];
   const inputId = useId();
-  const reqId = useRef(0);
-  const [busy, setBusy] = useState(false);
-  const [errMsg, setErrMsg] = useState<string | null>(null);
-  const [stage, setStage] = useState<Stage>({ kind: 'idle' });
-
-  const onDownload = async () => {
-    setBusy(true);
-    setErrMsg(null);
-    try {
-      const { filename, bytes } = await exportCatalogCsv(kind, delimiter);
+  // Berkas disimpan sebagai `File` (byte mentah dikirim apa adanya, server memvalidasi UTF-8).
+  const [file, setFile] = useState<File | null>(null);
+  const download = useMutation({
+    mutationFn: (d: CsvDelimiter) => exportCatalogCsv(kind, d),
+    onSuccess: ({ filename, bytes }) => {
       triggerCsvDownload(filename, bytes);
-    } catch (e) {
-      setErrMsg(csvErrorText(e, kind));
-    } finally {
-      setBusy(false);
-    }
-  };
+    },
+  });
+  const preview = useMutation({
+    mutationFn: (f: File) =>
+      f.size > CSV_MAX_BYTES
+        ? Promise.reject(new ApiFailure(413, null, 'CSV_TOO_LARGE')) // dicegah sebelum unggah
+        : importCatalogCsv(kind, f, true),
+  });
+  const apply = useMutation({ mutationFn: (f: File) => importCatalogCsv(kind, f, false) });
 
-  const onPickFile = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.currentTarget.files?.[0];
+  const onPickFile = (e: ChangeEvent<HTMLInputElement>) => {
+    const picked = e.currentTarget.files?.[0];
     e.currentTarget.value = '';
-    if (!file) return;
-    const id = ++reqId.current;
-    setErrMsg(null);
-    if (file.size > CSV_MAX_BYTES) {
-      setStage({
-        kind: 'failed',
-        file: file.name,
-        message: csvErrorText(new ApiFailure(413, null, 'CSV_TOO_LARGE'), kind),
-      });
-      return;
-    }
-    setStage({ kind: 'checking', file: file.name });
-    try {
-      const csv = await readFileText(file);
-      const res = await importCatalogCsv(kind, csv, true);
-      if (reqId.current === id)
-        setStage({ kind: 'ready', file: file.name, csv, summary: res.summary });
-    } catch (err) {
-      if (reqId.current !== id) return;
-      const errors = extractRowErrors(err);
-      setStage(
-        errors
-          ? { kind: 'errors', file: file.name, errors }
-          : { kind: 'failed', file: file.name, message: csvErrorText(err, kind) },
-      );
-    }
+    if (!picked) return;
+    setFile(picked);
+    download.reset();
+    apply.reset();
+    preview.mutate(picked);
   };
 
-  const onApply = async () => {
-    if (stage.kind !== 'ready') return;
-    const prev = stage;
-    setErrMsg(null);
-    setStage({ ...prev, kind: 'applying' });
-    try {
-      const res = await importCatalogCsv(kind, prev.csv, false);
-      setStage({ kind: 'applied', file: prev.file, applied: res.applied, summary: res.summary });
-    } catch (err) {
-      const errors = extractRowErrors(err);
-      if (errors) setStage({ kind: 'errors', file: prev.file, errors });
-      else {
-        setErrMsg(csvErrorText(err, kind));
-        setStage(prev);
-      }
-    }
-  };
-
-  const summaryTitle =
-    stage.kind === 'applied'
-      ? stage.applied
-        ? `Katalog dari ${stage.file} berhasil diterapkan.`
-        : `Selesai (${stage.file}): tidak ada perubahan baru.`
-      : stage.kind === 'ready' || stage.kind === 'applying'
-        ? `Pratinjau ${stage.file} — tanpa galat, siap diterapkan.`
-        : null;
+  // Hanya hasil untuk berkas terpilih saat ini yang ditampilkan (respons berkas lama diabaikan).
+  const current = file !== null && preview.variables === file;
+  const applyRows = extractRowErrors(apply.error);
+  const rowErrors = applyRows ?? (current ? extractRowErrors(preview.error) : null);
+  const failed =
+    current && preview.isError && !rowErrors ? csvErrorText(preview.error, kind) : null;
+  const ready = current && preview.isSuccess && !apply.isSuccess && !applyRows;
+  const errMsg = download.isError
+    ? csvErrorText(download.error, kind)
+    : apply.isError && !applyRows
+      ? csvErrorText(apply.error, kind)
+      : null;
+  const summary = apply.data?.summary ?? (ready ? preview.data.summary : null);
+  const summaryTitle = apply.data
+    ? apply.data.applied
+      ? `Katalog dari ${file?.name ?? ''} berhasil diterapkan.`
+      : `Selesai (${file?.name ?? ''}): tidak ada perubahan baru.`
+    : `Pratinjau ${file?.name ?? ''} — tanpa galat, siap diterapkan.`;
 
   return (
     <section
@@ -239,16 +192,22 @@ function CsvSection({ kind, delimiter }: { kind: CatalogCsvKind; delimiter: CsvD
         <p className="mt-0.5 text-sm text-ink-dim">{hint}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button disabled={busy} onClick={() => void onDownload()}>
-          {busy ? 'Mengunduh…' : `Unduh ${fileName}`}
+        <Button
+          disabled={download.isPending}
+          onClick={() => {
+            apply.reset();
+            download.mutate(delimiter);
+          }}
+        >
+          {download.isPending ? 'Mengunduh…' : `Unduh ${fileName}`}
         </Button>
         <div className="relative inline-flex">
           <input
             id={inputId}
             type="file"
             accept=".csv,text/csv"
-            disabled={stage.kind === 'applying'}
-            onChange={(ev) => void onPickFile(ev)}
+            disabled={apply.isPending}
+            onChange={onPickFile}
             className="peer sr-only"
           />
           <label
@@ -258,8 +217,15 @@ function CsvSection({ kind, delimiter }: { kind: CatalogCsvKind; delimiter: CsvD
             Unggah {fileName}
           </label>
         </div>
-        <Button variant="primary" disabled={stage.kind !== 'ready'} onClick={() => void onApply()}>
-          {stage.kind === 'applying' ? 'Menerapkan…' : 'Terapkan'}
+        <Button
+          variant="primary"
+          disabled={!ready || apply.isPending}
+          onClick={() => {
+            download.reset();
+            if (file) apply.mutate(file);
+          }}
+        >
+          {apply.isPending ? 'Menerapkan…' : 'Terapkan'}
         </Button>
       </div>
       {errMsg && (
@@ -267,43 +233,40 @@ function CsvSection({ kind, delimiter }: { kind: CatalogCsvKind; delimiter: CsvD
           {errMsg}
         </p>
       )}
-      {stage.kind === 'checking' && (
+      {current && preview.isPending && (
         <p role="status" className="text-sm font-semibold text-ink-dim">
-          Memeriksa {stage.file}…
+          Memeriksa {file.name}…
         </p>
       )}
-      {stage.kind === 'failed' && (
+      {failed && (
         <p role="alert" className="text-sm font-semibold text-danger">
-          {stage.file}: {stage.message}
+          {file?.name}: {failed}
         </p>
       )}
-      {summaryTitle && 'summary' in stage && (
+      {summary && (
         <div
           role="status"
           className={cn(
             'flex flex-col gap-2 rounded-2xl border bg-card p-3.5',
-            stage.kind === 'applied' ? 'border-accent' : 'border-field-line',
+            apply.data ? 'border-accent' : 'border-field-line',
           )}
         >
-          <p className={cn('text-sm font-bold', stage.kind === 'applied' && 'text-accent')}>
-            {summaryTitle}
-          </p>
+          <p className={cn('text-sm font-bold', apply.data && 'text-accent')}>{summaryTitle}</p>
           <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {SUMMARY_LABELS.map(([k, label]) => (
               <div key={k} className="rounded-xl border border-field-line bg-field px-3 py-2">
                 <dt className="text-xs font-semibold text-ink-dim">{label}</dt>
-                <dd className="font-display text-lg font-bold tabular-nums">{stage.summary[k]}</dd>
+                <dd className="font-display text-lg font-bold tabular-nums">{summary[k]}</dd>
               </div>
             ))}
           </dl>
         </div>
       )}
-      {stage.kind === 'errors' && (
+      {rowErrors && (
         <div className="flex flex-col gap-2">
           <p role="alert" className="text-sm font-semibold text-danger">
-            Ditemukan {stage.errors.length} galat pada {stage.file}. Perbaiki berkas lalu unggah
-            ulang.
-            {stage.errors.length >= CSV_MAX_ERRORS &&
+            Ditemukan {rowErrors.length} galat pada {file?.name}. Perbaiki berkas lalu unggah ulang.
+            {rowErrors.length >= CSV_MAX_ERRORS &&
               ` Menampilkan ${String(CSV_MAX_ERRORS)} galat pertama.`}
           </p>
           <div className="overflow-x-auto rounded-2xl border border-field-line bg-card">
@@ -317,7 +280,7 @@ function CsvSection({ kind, delimiter }: { kind: CatalogCsvKind; delimiter: CsvD
                 </tr>
               </thead>
               <tbody>
-                {stage.errors.map((e, i) => (
+                {rowErrors.map((e, i) => (
                   <tr
                     key={`${String(e.row)}-${e.column}-${e.code}-${String(i)}`}
                     className="border-t border-field-line"

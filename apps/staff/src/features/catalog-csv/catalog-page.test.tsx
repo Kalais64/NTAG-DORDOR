@@ -155,6 +155,22 @@ describe('halaman katalog CSV backoffice [CORE_CATALOG-002 AC5]', () => {
     ]);
     await user.upload(input, csvFile('menu.csv', validMenu));
     await within(menuBox).findByText(/siap diterapkan/);
+    // Dari pratinjau siap, berkas CP1252 ("Café" = 0xE9) dikirim sebagai byte mentah → ditolak server, bukan diganti U+FFFD.
+    const cp1252 = new TextEncoder()
+      .encode(
+        toCsv([
+          MENU_CSV_COLUMNS,
+          ['', 'Kopi', 'Caf?', 'Regular', '25000', 'ya', 'ya', 'ya', '', '1', 'active'],
+        ]),
+      )
+      .map((b) => (b === 0x3f ? 0xe9 : b));
+    await user.upload(input, new File([cp1252], 'menu.csv', { type: 'text/csv' }));
+    expect((await within(menuBox).findByRole('alert')).textContent).toMatch(/bukan UTF-8/);
+    expect(applyBtn.hasAttribute('disabled')).toBe(true);
+
+    expect(within(menuBox).queryByText(/siap diterapkan/)).toBeNull();
+    await user.upload(input, csvFile('menu.csv', validMenu));
+    await within(menuBox).findByText(/siap diterapkan/);
     mockServer.use(http.post('/api/catalog/import/menu', () => HttpResponse.error()));
     await user.click(applyBtn);
     expect((await within(menuBox).findByRole('alert')).textContent).toMatch(
