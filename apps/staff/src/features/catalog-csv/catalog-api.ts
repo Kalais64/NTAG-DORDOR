@@ -67,7 +67,7 @@ export const extractRowErrors = (e: unknown): CsvRowError[] | null =>
 export function csvErrorText(e: unknown, kind: CatalogCsvKind): string {
   if (e instanceof ApiFailure) {
     if (e.code === 'CSV_HEADER_INVALID')
-      return `Header CSV tidak sesuai. Kolom wajib: ${(kind === 'menu' ? MENU_CSV_COLUMNS : MODIFIER_CSV_COLUMNS).join(', ')}.`;
+      return `Header CSV tidak sesuai atau berkas bukan UTF-8 (di Excel: Simpan Sebagai "CSV UTF-8"). Kolom wajib: ${(kind === 'menu' ? MENU_CSV_COLUMNS : MODIFIER_CSV_COLUMNS).join(', ')}.`;
     if (e.code === 'CSV_TOO_LARGE') return 'Berkas terlalu besar (maks 1 MB dan 2.000 baris data).';
     if (e.code === 'FORBIDDEN')
       return 'Akun ini tidak punya izin mengelola katalog seluruh brand. Hubungi Owner.';
@@ -120,15 +120,20 @@ export async function exportCatalogCsv(kind: CatalogCsvKind, delimiter: CsvDelim
   return { filename, bytes: new Uint8Array(await res.arrayBuffer()) };
 }
 
+/**
+ * Kirim berkas apa adanya (byte mentah): server memvalidasi UTF-8 secara ketat. Jangan membaca ke string dulu —
+ * `File.text()`/`FileReader` mengganti byte tak sah (mis. CSV CP1252 "Café") dengan U+FFFD sehingga data rusak lolos.
+ * Content-Type ditetapkan eksplisit: `File.type` bisa kosong atau `application/vnd.ms-excel` (Windows).
+ */
 export async function importCatalogCsv(
   kind: CatalogCsvKind,
-  csvText: string,
+  file: Blob,
   dryRun: boolean,
 ): Promise<CatalogImportResponse> {
   const path = `/catalog/import/${kind}?dryRun=${dryRun ? 'true' : 'false'}`;
   const res = await boRawFetch(
     path,
-    { method: 'POST', headers: { 'Content-Type': 'text/csv; charset=utf-8' }, body: csvText },
+    { method: 'POST', headers: { 'Content-Type': 'text/csv; charset=utf-8' }, body: file },
     30_000,
   );
   const parsed = CatalogImportResponseSchema.safeParse(await res.json().catch(() => null));
@@ -152,18 +157,3 @@ export function triggerCsvDownload(filename: string, bytes: BlobPart): void {
     URL.revokeObjectURL(url);
   }, 60_000);
 }
-
-/** Baca teks UTF-8 dari berkas (fallback `FileReader` untuk jsdom/browser lama). */
-export const readFileText = (file: File): Promise<string> =>
-  typeof file.text === 'function'
-    ? file.text()
-    : new Promise((resolve, reject) => {
-        const r = new FileReader();
-        r.onload = () => {
-          resolve(typeof r.result === 'string' ? r.result : '');
-        };
-        r.onerror = () => {
-          reject(new Error('Gagal membaca berkas'));
-        };
-        r.readAsText(file, 'utf-8');
-      });

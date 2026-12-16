@@ -121,9 +121,18 @@ function checkModifierGroups(
   }
 }
 
-function runImport(kind: Kind, raw: string, dryRun: boolean) {
+const UTF8_FATAL = new TextDecoder('utf-8', { fatal: true });
+
+function runImport(kind: Kind, bytes: ArrayBuffer, dryRun: boolean) {
   const s = SPEC[kind];
-  if (new TextEncoder().encode(raw).byteLength > CSV_MAX_BYTES) return fail('CSV_TOO_LARGE');
+  if (bytes.byteLength > CSV_MAX_BYTES) return fail('CSV_TOO_LARGE');
+  // Sama dengan API (`parseCsvUpload`): byte bukan UTF-8 sah → 400 CSV_HEADER_INVALID, bukan diganti U+FFFD.
+  let raw: string;
+  try {
+    raw = UTF8_FATAL.decode(bytes);
+  } catch {
+    return fail('CSV_HEADER_INVALID');
+  }
   const p = parseCsv(raw);
   if (!p.ok)
     return p.reason === 'EMPTY' || p.row === 1
@@ -250,6 +259,10 @@ export const catalogCsvHandlers = [
     const q = CatalogImportQuerySchema.safeParse(queryOf(request));
     if (!q.success) return fail('VALIDATION', { issues: [] });
     if (params.kind !== 'modifier' && params.kind !== 'menu') return fail('NOT_FOUND');
-    return runImport(params.kind, await request.text(), q.data.dryRun);
+    // API hanya memasang parser `text/csv`; media type lain → body bukan Buffer → 400 VALIDATION.
+    const essence = (request.headers.get('Content-Type') ?? '').split(';')[0]?.trim().toLowerCase();
+    if (essence !== 'text/csv')
+      return fail('VALIDATION', { issues: [{ path: '', message: 'Content-Type harus text/csv' }] });
+    return runImport(params.kind, await request.arrayBuffer(), q.data.dryRun);
   }),
 ];

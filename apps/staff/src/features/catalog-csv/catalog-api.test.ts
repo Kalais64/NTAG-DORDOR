@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import {
+  API_PREFIX,
+  AUTH_SCHEME,
   CSV_ROW_ERROR_CODES,
   MENU_CSV_COLUMNS,
   MODIFIER_CSV_COLUMNS,
@@ -10,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { expireMockBoAccess, issueMockBoSession } from '../../../mocks/backoffice';
 import '../../../test/harness';
-import { ApiFailure } from '../../lib/api';
+import { ApiFailure, apiBaseUrl } from '../../lib/api';
 import { boDb, startBoSession } from '../backoffice-auth/bo-session';
 import {
   CSV_DELIMITER_KEY,
@@ -26,6 +28,9 @@ import {
 
 const decodeRaw = (bytes: Uint8Array) =>
   new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
+/** Berkas seperti hasil `<input type="file">` (Blob byte mentah, bukan string). */
+const csvFile = (body: string | Uint8Array<ArrayBuffer>, type = 'text/csv') =>
+  new File([body], 'katalog.csv', { type });
 
 afterEach(() => {
   localStorage.removeItem(CSV_DELIMITER_KEY);
@@ -55,7 +60,7 @@ describe('klien API CSV katalog [CORE_CATALOG-002]', () => {
     expect(parsed.ok && parsed.delimiter).toBe('semicolon');
 
     // Impor apa adanya → semua dilewati, applied: false.
-    const same = await importCatalogCsv('menu', expText, false);
+    const same = await importCatalogCsv('menu', csvFile(exp.bytes), false);
     expect(same).toEqual({
       applied: false,
       summary: { created: 0, updated: 0, archived: 0, unchanged: 2 },
@@ -95,7 +100,7 @@ describe('klien API CSV katalog [CORE_CATALOG-002]', () => {
       ],
       'semicolon',
     );
-    const preview = await importCatalogCsv('menu', edited, true);
+    const preview = await importCatalogCsv('menu', csvFile(edited), true);
     expect(preview).toEqual({
       applied: false,
       summary: { created: 1, updated: 1, archived: 0, unchanged: 1 },
@@ -104,7 +109,7 @@ describe('klien API CSV katalog [CORE_CATALOG-002]', () => {
     const afterDry = decodeRaw((await exportCatalogCsv('menu', 'comma')).bytes);
     expect(afterDry).not.toContain('Es Kopi Susu');
 
-    const applied = await importCatalogCsv('menu', edited, false);
+    const applied = await importCatalogCsv('menu', csvFile(edited), false);
     expect(applied).toEqual({
       applied: true,
       summary: { created: 1, updated: 1, archived: 0, unchanged: 1 },
@@ -130,7 +135,7 @@ describe('klien API CSV katalog [CORE_CATALOG-002]', () => {
       MODIFIER_CSV_COLUMNS,
       ['', 'Extra Shot', '2', '2', '1', '1', '', '1 Shot', '5000', 'tidak', '1', 'active'],
     ]);
-    const modErr: unknown = await importCatalogCsv('modifier', badMod, true).catch(
+    const modErr: unknown = await importCatalogCsv('modifier', csvFile(badMod), true).catch(
       (e: unknown) => e,
     );
     expect(extractRowErrors(modErr)).toEqual([
@@ -141,7 +146,9 @@ describe('klien API CSV katalog [CORE_CATALOG-002]', () => {
       MENU_CSV_COLUMNS,
       ['V99999', 'Kopi', 'Latte', 'Regular', '32.5', 'ya', 'ya', 'ya', 'G99999', '1', 'active'],
     ]);
-    const menuErr: unknown = await importCatalogCsv('menu', badMenu, true).catch((e: unknown) => e);
+    const menuErr: unknown = await importCatalogCsv('menu', csvFile(badMenu), true).catch(
+      (e: unknown) => e,
+    );
     expect(extractRowErrors(menuErr)?.map((x) => x.code)).toEqual([
       'SKU_NOT_FOUND',
       'PRICE_INVALID',
@@ -153,7 +160,7 @@ describe('klien API CSV katalog [CORE_CATALOG-002]', () => {
     await startBoSession(issueMockBoSession('rina@kota.id', 'A'));
     const badHdr: unknown = await importCatalogCsv(
       'menu',
-      'category,product\r\nKopi,Latte',
+      csvFile('category,product\r\nKopi,Latte'),
       true,
     ).catch((e: unknown) => e);
     expect(badHdr instanceof ApiFailure && badHdr.code).toBe('CSV_HEADER_INVALID');
@@ -163,6 +170,50 @@ describe('klien API CSV katalog [CORE_CATALOG-002]', () => {
     const forb: unknown = await exportCatalogCsv('menu', 'semicolon').catch((e: unknown) => e);
     expect(forb instanceof ApiFailure && forb.status).toBe(403);
     expect(csvErrorText(forb, 'menu')).toMatch(/seluruh brand/);
+  });
+
+  it('berkas bukan UTF-8 (CP1252 "Café", byte 0xE9) ditolak 400 CSV_HEADER_INVALID, tidak diganti U+FFFD', async () => {
+    await startBoSession(issueMockBoSession('rina@kota.id', 'A'));
+    const utf8 = new TextEncoder().encode(
+      toCsv([
+        MENU_CSV_COLUMNS,
+        ['', 'Kopi', 'Caf?', 'Regular', '25000', 'ya', 'ya', 'ya', '', '1', 'active'],
+      ]),
+    );
+    const cp1252 = utf8.map((b) => (b === 0x3f ? 0xe9 : b)); // '?' → 0xE9 ("é" di CP1252)
+    expect([...cp1252]).toContain(0xe9);
+    const err: unknown = await importCatalogCsv('menu', csvFile(cp1252), true).catch(
+      (e: unknown) => e,
+    );
+    expect(err instanceof ApiFailure && err.status).toBe(400);
+    expect(err instanceof ApiFailure && err.code).toBe('CSV_HEADER_INVALID');
+    expect(csvErrorText(err, 'menu')).toMatch(/bukan UTF-8/);
+    // Berkas yang sama dalam UTF-8 sah (Café = C3 A9) diterima.
+    const ok = new TextEncoder().encode(new TextDecoder().decode(utf8).replace('Caf?', 'Café'));
+    await expect(importCatalogCsv('menu', csvFile(ok), true)).resolves.toMatchObject({
+      applied: false,
+      summary: { created: 1 },
+    });
+  });
+
+  it('File.type kosong / application/vnd.ms-excel tetap dikirim sebagai text/csv; media type lain 400 VALIDATION', async () => {
+    const session = issueMockBoSession('rina@kota.id', 'A');
+    await startBoSession(session);
+    const hdr = toCsv([MENU_CSV_COLUMNS]);
+    for (const type of ['', 'application/vnd.ms-excel'])
+      await expect(importCatalogCsv('menu', csvFile(hdr, type), true)).resolves.toMatchObject({
+        applied: false,
+      });
+    const res = await fetch(`${apiBaseUrl()}${API_PREFIX}/catalog/import/menu?dryRun=true`, {
+      method: 'POST',
+      headers: {
+        Authorization: `${AUTH_SCHEME.bearer} ${session.accessToken}`,
+        'Content-Type': 'text/plain',
+      },
+      body: hdr,
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ code: 'VALIDATION' });
   });
 
   it('triggerCsvDownload menempelkan tautan ke DOM & menunda revokeObjectURL (aman Safari iPad)', () => {
