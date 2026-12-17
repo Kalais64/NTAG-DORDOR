@@ -16,6 +16,8 @@ import type { z } from 'zod';
 
 import { ApiException } from '../../../platform/http/api-exception.js';
 
+import { echoSafe } from './echo-safe.js';
+
 const UTF8_FATAL = new TextDecoder('utf-8', { fatal: true });
 
 /** Validasi byte ≤1 MB, UTF-8 sah, sintaks CSV, header tepat (urutan bebas), dan ≤2.000 baris data. */
@@ -40,7 +42,7 @@ export function parseCsvUpload<C extends string>(raw: Buffer, expected: readonly
   const allowed = new Set<string>(expected);
   for (const h of parsed.headers) {
     if (!allowed.has(h) || seen.has(h))
-      throw new ApiException('CSV_HEADER_INVALID', `Kolom header CSV tidak sah atau ganda: ${h}`);
+      throw new ApiException('CSV_HEADER_INVALID', `Kolom header CSV tidak sah atau ganda: ${echoSafe(h)}`);
     seen.add(h);
   }
   if (seen.size !== expected.length)

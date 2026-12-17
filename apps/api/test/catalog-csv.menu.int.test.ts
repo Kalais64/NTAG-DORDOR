@@ -294,6 +294,13 @@ describe('CORE_CATALOG-002 PR 3/3 · impor menu.csv (AC1, AC2, AC4)', () => {
       400,
       'CSV_HEADER_INVALID',
     ]);
+    // QA-CAT002-01: header asing ±900 KB + NUL tidak dipantulkan mentah di pesan galat
+    const longHeader = toCsv([[`\u0000${'h'.repeat(900_000)}`, ...MENU_CSV_COLUMNS]]);
+    const resLong = await x.postCsv(rina, '/catalog/import/menu', longHeader);
+    expect(errCode(resLong)).toEqual([400, 'CSV_HEADER_INVALID']);
+    const longMsg = parseErr(resLong).message;
+    expect(longMsg.length).toBeLessThanOrEqual(120);
+    expect(longMsg).not.toContain('\u0000');
     expect(
       errCode(await x.postCsv(rina, '/catalog/import/menu', Buffer.from([0xff, 0xfe, 0x00]))),
     ).toEqual([400, 'CSV_HEADER_INVALID']);
