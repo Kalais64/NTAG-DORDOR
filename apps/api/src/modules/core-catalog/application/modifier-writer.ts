@@ -61,9 +61,9 @@ const view = (row: object, keys: readonly string[]) =>
 const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 /**
  * Kode buatan server untuk baris tanpa `code` (format CORE_CATALOG-002: huruf awalan + 6 karakter base32, `G` grup unik
- * per tenant, `O` opsi unik per grup), dibuat ulang bila bentrok dengan kode yang sudah terpakai.
+ * per tenant, `O` opsi unik per grup, `V` = `sku` varian unik per tenant), dibuat ulang bila bentrok dengan kode terpakai.
  */
-function serverCode(prefix: 'G' | 'O', taken: Set<string>): string {
+export function serverCode(prefix: 'G' | 'O' | 'V', taken: Set<string>): string {
   let code: string;
   do code = prefix + Array.from({ length: 6 }, () => BASE32.charAt(randomInt(32))).join('');
   while (taken.has(code));
