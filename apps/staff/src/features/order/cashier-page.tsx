@@ -1,4 +1,4 @@
-import type { PosCatalogResponse } from '@seduhin/contracts';
+import type { PosCatalogResponse, PosProduct, PosVariant } from '@seduhin/contracts';
 import { formatRupiah, parseRupiahDigits } from '@seduhin/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -20,11 +20,13 @@ import {
   isLocked,
   modifiersTotal,
   previewTotals,
+  replaceLine,
   syncCartLines,
   type Cart,
   type CartLine,
 } from './cart';
 import { cartStore, useCart } from './cart-store';
+import { ModifierSheet } from './modifier-sheet';
 import { payCash, payErrorText, type PaidOrder } from './pay';
 import { CATALOG_KEY, useCartLoaded, useCatalog } from './use-catalog';
 
@@ -49,6 +51,7 @@ export function CashierPage() {
   const catalog = useCatalog();
   const loaded = useCartLoaded();
   const businessDate = useCurrentShift().data?.shift?.businessDate ?? '';
+  const [sheet, setSheet] = useState<SheetState | null>(null);
   return (
     <Shell title="Kasir" fill>
       {catalog.isError && (
@@ -61,15 +64,63 @@ export function CashierPage() {
       {catalog.data && loaded.isSuccess && (
         // Tablet: dua kolom setinggi layar; katalog dan daftar item menggulir sendiri-sendiri (pola Moka/Majoo).
         <div className="grid items-start gap-4 min-[681px]:min-h-0 min-[681px]:flex-1 min-[681px]:grid-cols-[minmax(0,1fr)_300px] min-[681px]:grid-rows-[minmax(0,1fr)] min-[681px]:items-stretch min-[961px]:grid-cols-[minmax(0,1fr)_370px]">
-          <CatalogPanel catalog={catalog.data} />
-          <Register catalog={catalog.data} businessDate={businessDate} />
+          <CatalogPanel
+            catalog={catalog.data}
+            onPick={(product, variant) => {
+              // Produk tanpa grup modifier langsung masuk keranjang (alur cepat tanpa sheet).
+              if (product.modifierGroups.length > 0)
+                setSheet({ product, variantId: variant.id, line: null });
+              else cartStore.update((c) => addVariant(c, product, variant));
+            }}
+          />
+          <Register
+            catalog={catalog.data}
+            businessDate={businessDate}
+            onEditLine={(line, product) => {
+              setSheet({ product, variantId: line.variantId, line });
+            }}
+          />
         </div>
+      )}
+      {sheet && (
+        <ModifierSheet
+          key={sheet.line?.key ?? `${sheet.product.id}:${sheet.variantId}`}
+          product={sheet.product}
+          initialVariantId={sheet.variantId}
+          savedSelection={sheet.line?.modifiers.map(({ optionId, qty }) => ({ optionId, qty }))}
+          mode={sheet.line ? 'edit' : 'add'}
+          onClose={() => {
+            setSheet(null);
+          }}
+          onConfirm={(variant, selection) => {
+            const { product, line } = sheet;
+            cartStore.update((c) =>
+              line
+                ? replaceLine(c, line.key, product, variant, selection)
+                : addVariant(c, product, variant, selection),
+            );
+            setSheet(null);
+          }}
+        />
       )}
     </Shell>
   );
 }
 
-function CatalogPanel({ catalog }: { catalog: PosCatalogResponse }) {
+/** `line` terisi = ubah baris keranjang (pilihan tersimpan dipertahankan). */
+interface SheetState {
+  product: PosProduct;
+  variantId: string;
+  line: CartLine | null;
+}
+
+function CatalogPanel({
+  catalog,
+  onPick,
+}: {
+  catalog: PosCatalogResponse;
+  onPick: (product: PosProduct, variant: PosVariant) => void;
+}) {
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const locked = isLocked(useCart());
   const pill = (active: boolean) =>
@@ -126,7 +177,7 @@ function CatalogPanel({ catalog }: { catalog: PosCatalogResponse }) {
                   disabled={locked}
                   aria-label={`Tambah ${p.name} ${v.name} ${formatRupiah(v.price)}`}
                   onClick={() => {
-                    cartStore.update((c) => addVariant(c, p, v));
+                    onPick(p, v);
                   }}
                 >
                   <span>{v.name}</span>
@@ -195,10 +246,13 @@ function TaxRows({
 function Register({
   catalog,
   businessDate,
+  onEditLine,
 }: {
   catalog: PosCatalogResponse;
   businessDate: string;
+  onEditLine: (line: CartLine, product: PosProduct) => void;
 }) {
+  const productOf = new Map(catalog.products.flatMap((p) => p.variants.map((v) => [v.id, p])));
   const cart = useCart();
   const online = useOnline();
   const [paid, setPaid] = useState<PaidOrder | null>(null);
@@ -334,20 +388,12 @@ function Register({
             className="flex items-center gap-2 rounded-2xl border border-field-line bg-field px-3 py-1.5 text-sm short:py-1"
           >
             {/* Nama panjang dibungkus ke baris berikutnya (tanpa elipsis); kontrol qty tidak menyusut. */}
-            <span className="min-w-0 flex-1 wrap-break-word">
-              <strong className="block leading-snug">{l.productName}</strong>
-              <span className="block text-xs leading-snug text-ink-dim">
-                {l.variantName} ·{' '}
-                <span className="whitespace-nowrap">
-                  {formatRupiah(l.unitPrice + modifiersTotal(l.modifiers))}
-                </span>
-              </span>
-              {l.modifiers.length > 0 && (
-                <span className="mt-0.5 block text-xs leading-snug text-ink-muted">
-                  {l.modifiers.map(formatModifierLabel).join(', ')}
-                </span>
-              )}
-            </span>
+            <CartLineInfo
+              line={l}
+              product={productOf.get(l.variantId)}
+              locked={locked}
+              onEdit={onEditLine}
+            />
             <Button
               size="icon"
               variant="ghost"
@@ -496,6 +542,47 @@ function Register({
         />
       )}
     </aside>
+  );
+}
+
+/** Nama + harga satuan (varian + modifier) + ringkasan modifier; produk bermodifier: ketuk untuk ubah (≥44px). */
+function CartLineInfo(props: {
+  line: CartLine;
+  product: PosProduct | undefined;
+  locked: boolean;
+  onEdit: (line: CartLine, product: PosProduct) => void;
+}) {
+  const { line: l, product, locked, onEdit } = props;
+  const content = (
+    <>
+      <strong className="block leading-snug">{l.productName}</strong>
+      <span className="block text-xs leading-snug text-ink-dim">
+        {l.variantName} ·{' '}
+        <span className="whitespace-nowrap">
+          {formatRupiah(l.unitPrice + modifiersTotal(l.modifiers))}
+        </span>
+      </span>
+      {l.modifiers.length > 0 && (
+        <span className="mt-0.5 block text-xs leading-snug text-ink-muted">
+          {l.modifiers.map(formatModifierLabel).join(', ')}
+        </span>
+      )}
+    </>
+  );
+  if (!product || product.modifierGroups.length === 0)
+    return <span className="min-w-0 flex-1 wrap-break-word">{content}</span>;
+  return (
+    <button
+      type="button"
+      disabled={locked}
+      aria-label={`Ubah ${l.productName} ${l.variantName}`}
+      onClick={() => {
+        onEdit(l, product);
+      }}
+      className="min-h-11 min-w-0 flex-1 rounded-xl text-left wrap-break-word disabled:pointer-events-none"
+    >
+      {content}
+    </button>
   );
 }
 
