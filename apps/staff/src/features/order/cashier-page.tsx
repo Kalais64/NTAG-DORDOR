@@ -16,7 +16,9 @@ import {
   addVariant,
   changedLine,
   changeQty,
+  formatModifierLabel,
   isLocked,
+  modifiersTotal,
   previewTotals,
   syncCartLines,
   type Cart,
@@ -201,23 +203,28 @@ function Register({
   const online = useOnline();
   const [paid, setPaid] = useState<PaidOrder | null>(null);
   const queryClient = useQueryClient();
+  const tax = catalog.taxSettings;
+  const locked = isLocked(cart);
+  // Pratinjau selalu dari katalog + setelan terbaru (bukan campuran baris lama dan pajak baru). Body berisi
+  // varian, qty, pilihan modifier, dan `expectedTotal` = total pratinjau ini (guard kesegaran CORE_POS-007);
+  // selama hasil belum pasti, kiriman ulang memakai body + kunci tersimpan (lihat `resolveKey`).
+  const lines = syncCartLines(cart.lines, catalog);
+  const totals = previewTotals(lines, tax);
   const pay = useMutation({
-    mutationFn: payCash,
+    mutationFn: () => payCash(totals?.payable),
     onSuccess: setPaid,
     onError: async (e) => {
-      const code = e instanceof ApiFailure ? e.error?.code : undefined;
+      const code = e instanceof ApiFailure ? e.code : undefined;
       // Server sumber kebenaran: muat ulang katalog/shift agar layar mengikuti keadaan terbaru.
-      if (code === 'VARIANT_NOT_FOUND')
+      if (
+        code === 'VARIANT_NOT_FOUND' ||
+        code === 'PRICE_CHANGED' ||
+        code === 'MODIFIER_SELECTION_INVALID'
+      )
         await queryClient.invalidateQueries({ queryKey: CATALOG_KEY });
       if (code === 'NO_OPEN_SHIFT') await queryClient.invalidateQueries({ queryKey: SHIFT_KEY });
     },
   });
-  const tax = catalog.taxSettings;
-  const locked = isLocked(cart);
-  // Pratinjau selalu dari katalog + setelan terbaru (bukan campuran baris lama dan pajak baru). Body yang
-  // terkirim hanya berisi varian + qty, jadi menyegarkan tampilan tidak mengubah kunci idempotensi.
-  const lines = syncCartLines(cart.lines, catalog);
-  const totals = previewTotals(lines, tax);
   const short = useMediaQuery(SHORT_SCREEN);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const detailsId = useId();
@@ -316,10 +323,10 @@ function Register({
         )}
         {lines.map((l) => (
           <li
-            key={l.variantId}
+            key={l.key}
             ref={(el) => {
-              if (el) lineEls.current.set(l.variantId, el);
-              else lineEls.current.delete(l.variantId);
+              if (el) lineEls.current.set(l.key, el);
+              else lineEls.current.delete(l.key);
             }}
             onAnimationEnd={(e) => {
               e.currentTarget.classList.remove(FLASH);
@@ -331,8 +338,15 @@ function Register({
               <strong className="block leading-snug">{l.productName}</strong>
               <span className="block text-xs leading-snug text-ink-dim">
                 {l.variantName} ·{' '}
-                <span className="whitespace-nowrap">{formatRupiah(l.unitPrice)}</span>
+                <span className="whitespace-nowrap">
+                  {formatRupiah(l.unitPrice + modifiersTotal(l.modifiers))}
+                </span>
               </span>
+              {l.modifiers.length > 0 && (
+                <span className="mt-0.5 block text-xs leading-snug text-ink-muted">
+                  {l.modifiers.map(formatModifierLabel).join(', ')}
+                </span>
+              )}
             </span>
             <Button
               size="icon"
@@ -340,7 +354,7 @@ function Register({
               disabled={locked}
               aria-label={`Kurangi ${l.variantName}`}
               onClick={() => {
-                edit((c) => changeQty(c, l.variantId, -1));
+                edit((c) => changeQty(c, l.key, -1));
               }}
             >
               −
@@ -357,7 +371,7 @@ function Register({
               disabled={locked}
               aria-label={`Tambah ${l.variantName}`}
               onClick={() => {
-                edit((c) => changeQty(c, l.variantId, 1));
+                edit((c) => changeQty(c, l.key, 1));
               }}
             >
               +
@@ -505,6 +519,21 @@ function ReceiptDialog({ order, onClose }: { order: PaidOrder; onClose: () => vo
           LUNAS · NOTA
         </p>
         <p className="font-display text-3xl font-bold">{order.receiptNo}</p>
+        <ul className="max-h-40 w-full space-y-1.5 overflow-y-auto border-y border-panel-line py-2 text-left text-xs">
+          {order.lines.map((l) => (
+            <li key={l.lineNo}>
+              <div className="flex justify-between gap-2 font-semibold">
+                <span className="min-w-0 wrap-break-word">
+                  {l.qty}× {l.productName} ({l.variantName})
+                </span>
+                <span className="shrink-0 font-display tabular-nums">{formatRupiah(l.gross)}</span>
+              </div>
+              {l.modifiers && l.modifiers.length > 0 && (
+                <p className="text-ink-dim">{l.modifiers.map(formatModifierLabel).join(', ')}</p>
+              )}
+            </li>
+          ))}
+        </ul>
         <div className="w-full">
           <Row label="Total" value={formatRupiah(order.payment.amount)} />
           <Row label="Tunai" value={formatRupiah(order.payment.tendered)} />

@@ -1,18 +1,23 @@
 // @vitest-environment jsdom
-import { IDEMPOTENCY_KEY_HEADER, PosCatalogResponseSchema, ShiftSchema } from '@seduhin/contracts';
+import {
+  CreateCashOrderResponseSchema,
+  IDEMPOTENCY_KEY_HEADER,
+  PosCatalogResponseSchema,
+  ShiftSchema,
+} from '@seduhin/contracts';
 import { E1_CATALOG, E1_IDS } from '@seduhin/contracts/fixtures/e1';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { expireMockRefresh, expireMockSessions } from '../../../mocks/handlers';
 import { mockServer } from '../../../mocks/node';
-import { mockOrderCount } from '../../../mocks/pos';
+import { MOCK_LATTE_IDS, mockOrderCount, setMockVariantPrice } from '../../../mocks/pos';
 import { loginAs } from '../../../test/harness';
 import { api, ApiFailure, bearerAuth, NetworkFailure, ResponseMismatch } from '../../lib/api';
 import { getDevice } from '../../lib/device';
 import { session } from '../../lib/session';
 import { uuidv7 } from '../../lib/uuidv7';
-import { addVariant } from './cart';
+import { addVariant, formatModifierLabel } from './cart';
 import { cartStore } from './cart-store';
 import { payCash, payErrorText } from './pay';
 
@@ -196,5 +201,87 @@ describe('bayar tunai [CORE_POS-003]', () => {
     const order = await payCash();
     expect(keys).toEqual([pendingKey, pendingKey]);
     expect(order.receiptNo).toBe('SNP-K1-0001');
+  });
+});
+
+describe('modifier & harga basi [CORE_POS-007]', () => {
+  beforeEach(readyCart);
+  const SNP = E1_IDS.outlet.A_SNP;
+
+  it('409 PRICE_CHANGED (expectedTotal basi) → ditolak tanpa order, kirim ulang memakai Idempotency-Key baru', async () => {
+    const keys = recordKeys();
+    // Medium naik ke Rp34.000 tanpa SSE: 72.000 + SC 3.600 + PB1 7.560 = 83.160 → bulat 500 = Rp83.000.
+    setMockVariantPrice(SNP, E1_IDS.catalogA.medium, 34000, false);
+    const e = await payCash(80500n).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(ApiFailure);
+    const err = (e as ApiFailure).error;
+    expect(err?.code === 'PRICE_CHANGED' && err.details).toEqual({
+      payable: 83000n,
+      catalogVersion: 2,
+      taxSettingsVersion: 1,
+    });
+    expect(payErrorText(e)).toBe(
+      'Harga atau pajak baru saja diperbarui. Total terbaru Rp83.000. Periksa lalu ketuk Bayar lagi.',
+    );
+    expect(cartStore.get().pending?.state).toBe('rejected');
+    expect(mockOrderCount()).toBe(0);
+
+    // Body sama persis pun tetap kunci baru: satu kunci = satu body yang dikonfirmasi kasir.
+    await expect(payCash(80500n)).rejects.toBeInstanceOf(ApiFailure);
+    const order = await payCash(83000n);
+    expect(order.totals.grandTotal).toBe(83000n);
+    expect(keys).toHaveLength(3);
+    expect(new Set(keys).size).toBe(3);
+    expect(mockOrderCount()).toBe(1);
+  });
+
+  it('baris bermodifier dikirim sebagai pilihan opsi (tanpa harga) dan nota memuat salinan modifier', async () => {
+    const catalog = await api('/pos/catalog', {
+      auth: bearerAuth(),
+      schema: PosCatalogResponseSchema,
+    });
+    const latte = catalog.products.find((p) => p.id === MOCK_LATTE_IDS.product);
+    const large = latte?.variants.find((v) => v.id === MOCK_LATTE_IDS.large);
+    if (!latte || !large) throw new Error('produk tiruan tidak ada');
+    const sel = [
+      { optionId: MOCK_LATTE_IDS.extraShot, qty: 2 },
+      { optionId: MOCK_LATTE_IDS.oatMilk, qty: 1 },
+    ];
+    cartStore.update((c) => addVariant({ ...c, lines: [] }, latte, large, sel));
+    const bodies: unknown[] = [];
+    mockServer.use(
+      http.post('/api/pos/orders', async ({ request }) => {
+        bodies.push(await request.clone().json());
+      }),
+    );
+    // 38.000 + 8.000 + 2 × 6.000 = 58.000; SC 2.900; PB1 6.090 → 66.990 → bulat 500 = Rp66.500.
+    const order = await payCash(66500n);
+    expect(bodies[0]).toMatchObject({
+      expectedTotal: 66500,
+      lines: [{ variantId: large.id, qty: 1, modifiers: expect.arrayContaining(sel) as unknown }],
+    });
+    const [line] = order.lines;
+    expect(line?.modifiersTotal).toBe(20000n);
+    expect(line?.gross).toBe(58000n);
+    expect(line?.modifiers?.map(formatModifierLabel)).toEqual([
+      'Oat Milk (+Rp8.000)',
+      'Extra Shot ×2 (+Rp12.000)',
+    ]);
+  });
+
+  it('400 VALIDATION bila klien menyelipkan harga di body (request strict, harga dari server)', async () => {
+    const e = await api('/pos/orders', {
+      method: 'POST',
+      auth: bearerAuth(),
+      headers: { [IDEMPOTENCY_KEY_HEADER]: uuidv7() },
+      body: {
+        serviceType: 'take_away',
+        lines: [{ variantId: E1_IDS.catalogA.medium, qty: 1, unitPrice: 1 }],
+        payment: { kind: 'cash', tendered: 100000 },
+      },
+      schema: CreateCashOrderResponseSchema,
+    }).catch((x: unknown) => x);
+    expect(e instanceof ApiFailure && [e.status, e.code]).toEqual([400, 'VALIDATION']);
+    expect(mockOrderCount()).toBe(0);
   });
 });

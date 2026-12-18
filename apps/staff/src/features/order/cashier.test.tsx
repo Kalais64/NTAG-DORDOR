@@ -224,11 +224,13 @@ describe('layar kasir [CORE_POS-003 AC1-AC2]', () => {
       expect(screen.getByText('Ketuk menu untuk menambah item.')).toBeTruthy();
     });
 
-    it('order belum tercipta: kirim ulang → 422 uang kurang, keranjang terbuka, Uang pas baru bisa dibayar', async () => {
+    // CORE_POS-007 AC2: body membawa `expectedTotal` (Rp77.000) dan server memeriksanya sebelum uang tunai, jadi
+    // kiriman ulang dengan body tersimpan ditolak 409 PRICE_CHANGED (dulu 422 INSUFFICIENT_TENDER).
+    it('order belum tercipta: kirim ulang → 409 harga berubah, keranjang terbuka, Uang pas baru bisa dibayar', async () => {
       const user = await uncertainPayment(false);
       await user.click(screen.getByRole('button', { name: 'Bayar' }));
       expect((await screen.findByRole('alert')).textContent).toBe(
-        'Uang tunai kurang. Total dari server Rp80.850.',
+        'Harga atau pajak baru saja diperbarui. Total terbaru Rp80.850. Periksa lalu ketuk Bayar lagi.',
       );
       expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Kosongkan' }).disabled).toBe(
         false,
