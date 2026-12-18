@@ -5,10 +5,10 @@ import { useState, type ReactNode } from 'react';
 
 import { Button } from '../../components/button';
 import { FormDialog } from '../../components/form-dialog';
+import { Notice } from '../../components/notice';
 import { Shell } from '../../components/shell';
 import { PinBadge } from '../auth/pin-status';
 import { boMeQuery } from '../backoffice-auth/backoffice-home';
-import { Notice } from '../outlet-settings/settings-page';
 import { PinDialog, StaffForm } from './staff-form';
 import {
   actorOf,

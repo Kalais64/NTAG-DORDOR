@@ -4,20 +4,11 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
 import { Button } from '../../components/button';
+import { Notice } from '../../components/notice';
 import { Shell } from '../../components/shell';
 import { commonErrorText } from '../../lib/error-text';
 import { boMeQuery } from '../backoffice-auth/backoffice-home';
 import { SETTINGS_SECTIONS, type SettingsSection } from './sections/registry';
-
-/** Panel status halaman backoffice (muat, galat, 403). */
-export const Notice = ({ children, alert }: { children: ReactNode; alert?: boolean }) => (
-  <p
-    role={alert ? 'alert' : 'status'}
-    className="glass-panel mx-auto mt-2 w-full max-w-4xl rounded-[28px] p-5 text-sm font-semibold"
-  >
-    {children}
-  </p>
-);
 
 /**
  * Kerangka halaman setelan outlet (CORE_POS-005): pemilih outlet, status muat/galat, pesan 403, lalu bagian dari
