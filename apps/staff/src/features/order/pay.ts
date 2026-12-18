@@ -28,15 +28,15 @@ export function outcomeOf(e: unknown): KeyState {
 let inFlight: Promise<PaidOrder> | null = null;
 
 /** Bayar tunai. Ketuk ganda selama permintaan berjalan mengembalikan janji yang sama. */
-export function payCash(): Promise<PaidOrder> {
-  inFlight ??= send().finally(() => {
+export function payCash(expectedTotal?: bigint): Promise<PaidOrder> {
+  inFlight ??= send(expectedTotal).finally(() => {
     inFlight = null;
   });
   return inFlight;
 }
 
-async function send(): Promise<PaidOrder> {
-  const pending = resolveKey(cartStore.get(), uuidv7);
+async function send(expectedTotal?: bigint): Promise<PaidOrder> {
+  const pending = resolveKey(cartStore.get(), uuidv7, expectedTotal);
   cartStore.update((c) => ({ ...c, pending }));
   // Kunci tersimpan sebelum dikirim: bila aplikasi tertutup, kiriman ulang memakai kunci yang sama.
   await cartStore.flush();
@@ -53,11 +53,13 @@ async function send(): Promise<PaidOrder> {
     await Promise.all([cartStore.flush(), saveReceiptSeq(order.receiptSeq)]);
     return order;
   } catch (e) {
-    const reused = e instanceof ApiFailure && e.error?.code === 'IDEMPOTENCY_KEY_REUSED';
-    // Kunci yang ditolak karena body berbeda tidak boleh dipakai lagi.
+    // 422 IDEMPOTENCY_KEY_REUSED atau 409 PRICE_CHANGED: wajib cetak Idempotency-Key baru saat kirim ulang.
+    const dropKey =
+      e instanceof ApiFailure &&
+      (e.code === 'IDEMPOTENCY_KEY_REUSED' || e.code === 'PRICE_CHANGED');
     cartStore.update((c) => ({
       ...c,
-      pending: { ...pending, state: outcomeOf(e), body: reused ? '' : pending.body },
+      pending: { ...pending, state: outcomeOf(e), body: dropKey ? '' : pending.body },
     }));
     throw e;
   }
@@ -68,10 +70,17 @@ export function payErrorText(e: unknown): string {
   if (e instanceof NetworkFailure)
     return 'Belum ada jawaban server. Ketuk Bayar lagi (aman, tidak dobel).';
   const err = e instanceof ApiFailure ? e.error : null;
+  if (e instanceof ApiFailure && e.code === 'PRICE_CHANGED') {
+    const total =
+      err?.code === 'PRICE_CHANGED' ? ` Total terbaru ${formatRupiah(err.details.payable)}.` : '';
+    return `Harga atau pajak baru saja diperbarui.${total} Periksa lalu ketuk Bayar lagi.`;
+  }
   if (err?.code === 'INSUFFICIENT_TENDER')
     return `Uang tunai kurang. Total dari server ${formatRupiah(err.details.payable)}.`;
   if (err?.code === 'VARIANT_NOT_FOUND')
     return 'Ada item yang tidak tersedia lagi. Hapus lalu coba lagi.';
+  if (err?.code === 'MODIFIER_SELECTION_INVALID')
+    return 'Pilihan modifier tidak valid atau opsi sudah tidak tersedia. Ubah item lalu coba lagi.';
   if (err?.code === 'NO_OPEN_SHIFT') return 'Shift belum dibuka. Buka shift dulu.';
   if (err?.code === 'FORBIDDEN') return 'Akun ini tidak punya izin menerima pembayaran.';
   if (err?.code === 'PAYMENT_METHOD_INACTIVE')
