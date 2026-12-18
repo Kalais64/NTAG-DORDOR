@@ -1,6 +1,6 @@
 # Uji keamanan CORE_CATALOG-002 (ekspor & impor CSV katalog `menu.csv` & `modifier.csv`)
 
-**Keputusan: LULUS** — 0 Blocker / 0 Major / 0 kebocoran lintas tenant / 0 kebocoran token / 0 galat 500; **1 Minor** non-blocking (`QA-CAT002-01`) ke `backend-engineer`, tidak diperbaiki di PR ini.
+**Keputusan: LULUS** — 0 Blocker / 0 Major / 0 kebocoran lintas tenant / 0 kebocoran token / 0 galat 500; **1 Minor** (`QA-CAT002-01`) — **sudah diperbaiki** di PR #118 (lihat *Status pasca-perbaikan*).
 Basis: `692260c` (`feat/CORE_CATALOG-002-csv-2`, PR #110 di atas ekspor PR #108 di `chore/ai-team-planning`) · Lingkungan: Postgres 16 cluster sendiri port **5488** (`$TMPDIR/seduhin-pg-5488`, 5432/5433 tidak disentuh), role `app` NOBYPASSRLS · API `dist/main.js` `:3488` dengan kunci Ed25519 & `LOGIN_LOG_HMAC_KEY` runtime.
 
 ## Skenario & hasil (`tests/security/catalog002-csv.security.test.mjs` — BP-02.S1–S3/S7, BR-02-1..5/11/13, BR-01-8)
@@ -28,7 +28,16 @@ Basis: `692260c` (`feat/CORE_CATALOG-002-csv-2`, PR #110 di atas ekspor PR #108 
 
 | ID | Tingkat | Kelas masalah & repro singkat | Hasil vs harapan | Pemilik | Tindak lanjut |
 |---|---|---|---|---|---|
-| **QA-CAT002-01** | **Minor** | **Unbounded Error Message Reflection (`CSV_HEADER_INVALID`).** Kirim `POST /catalog/import/menu` dengan header tunggal tak sah sepanjang 1 MiB (`"a".repeat(1_048_576)`) atau memuat kontrol (`sku\x00,...`). | Respons **400 `CSV_HEADER_INVALID`** memantulkan mentah seluruh kolom tak sah di `message` (`len=1.048.657`, termasuk `\u0000`). Akar: `parseCsvUpload` (`apps/api/src/modules/core-catalog/application/catalog-import-parse.ts:44`) menyisipkan `${h}` tanpa batas panjang/sanitasi. Tidak memicu 500/XSS (`nosniff` + JSON + `CSP`), tetapi memperbesar respons/log tak perlu. Harapan: potong `h` (≤40 kar) & buang karakter kontrol, atau hilangkan nilai mentah dari `message`. | backend-engineer | Non-blocking; rapikan pada PR tindak lanjut |
+| **QA-CAT002-01** | **Minor** | **Unbounded Error Message Reflection (`CSV_HEADER_INVALID`).** Kirim `POST /catalog/import/menu` dengan header tunggal tak sah sepanjang 1 MiB (`"a".repeat(1_048_576)`) atau memuat kontrol (`sku\x00,...`). | Respons **400 `CSV_HEADER_INVALID`** memantulkan mentah seluruh kolom tak sah di `message` (`len=1.048.657`, termasuk `\u0000`). Akar: `parseCsvUpload` (`apps/api/src/modules/core-catalog/application/catalog-import-parse.ts:44`) menyisipkan `${h}` tanpa batas panjang/sanitasi. Tidak memicu 500/XSS (`nosniff` + JSON + `CSP`), tetapi memperbesar respons/log tak perlu. Harapan: potong `h` (≤40 kar) & buang karakter kontrol, atau hilangkan nilai mentah dari `message`. | backend-engineer | **Ditutup** — PR #118 (`db656cf`, merge `9ef88a8`) |
+
+## Status pasca-perbaikan (18 Des 2026)
+
+| ID | Perbaikan | Bukti |
+|---|---|---|
+| QA-CAT002-01 | `echoSafe` (`core-catalog/application/echo-safe.ts`): buang `\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}`, potong ≤40 code point + `…`; dipakai di galat header `catalog-import-parse.ts` | PR #118 merge `9ef88a8`: unit `echo-safe.test.ts` (4 test) + `catalog-csv.menu.int.test.ts` (header ±900 KB + NUL → pesan ≤120 kar, tanpa NUL); CI 4/4 lulus; supervisor APPROVED |
+| Regresi suite ini | Blok 4 menambah header ±900 KB + NUL dan memeriksa `message` ≤120 kar & tanpa `\p{Cc}` untuk ketiga header rusak | Diperketat saja (pagar ditambah, tidak ada assertion dihapus) |
+
+Usulan (2) `singleLineText` sebelum `.trim()` tetap terbuka (non-blocking, perilaku sekarang aman).
 
 ## Perintah & ringkasan output
 
@@ -39,6 +48,6 @@ Basis: `692260c` (`feat/CORE_CATALOG-002-csv-2`, PR #110 di atas ekspor PR #108 
 
 ## Usulan, Permintaan, & risiko belum teruji
 
-- **Usulan (butuh putusan supervisor):** (1) Rapikan `QA-CAT002-01` dengan memotong/menyaring `h` pada galat `CSV_HEADER_INVALID`; (2) Pertimbangkan validasi `singleLineText` sebelum `.trim()` di `rowReader` (`catalog-import-parse.ts:68`) bila ingin perilaku penolakan `\t`/`\n`/`\r`/`U+2028` tepi sel seragam dengan endpoint JSON (saat ini di-trim aman sehingga DB tetap 0 karakter kontrol).
-- **Permintaan:** ke `backend-engineer` tindak lanjuti `QA-CAT002-01` (Minor, non-blocking); ke `project-manager` catat hasil LULUS + tiket Minor `QA-CAT002-01`.
+- **Usulan (butuh putusan supervisor):** (1) ~~Rapikan `QA-CAT002-01`~~ selesai di PR #118; (2) Pertimbangkan validasi `singleLineText` sebelum `.trim()` di `rowReader` (`catalog-import-parse.ts:68`) bila ingin perilaku penolakan `\t`/`\n`/`\r`/`U+2028` tepi sel seragam dengan endpoint JSON (saat ini di-trim aman sehingga DB tetap 0 karakter kontrol).
+- **Permintaan:** ke `project-manager` catat hasil LULUS + tiket Minor `QA-CAT002-01`.
 - **Belum teruji / di luar scope:** UI FE `/backoffice/catalog` AC5 (unduh/unggah/pratinjau) di tablet Android Chrome & Safari iPad nyata; perilaku klien browser atas respons awal 413 (`Connection: close` tanpa drain body >1 MiB) lewat HTTP/1.1 langsung (uji ini memakai `node:http` agar tidak terputus `write ECONNRESET` di `fetch`/undici).

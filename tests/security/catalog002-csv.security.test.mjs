@@ -1034,9 +1034,16 @@ describe('4. Karakter kontrol / NUL byte, encoding (BOM/UTF-8/pemisah), & sintak
     for (const badHdr of [
       `sku\x00,category,product,variant,base_price,is_default_variant,taxable,requires_preparation,modifier_groups,sort_order,status\r\n`,
       `sku,category\x1b@,product,variant,base_price,is_default_variant,taxable,requires_preparation,modifier_groups,sort_order,status\r\n`,
+      // QA-CAT002-01 (regresi): header asing ±900 KB tidak dipantulkan mentah.
+      `\x00${'a'.repeat(900_000)},sku,category,product,variant,base_price,is_default_variant,taxable,requires_preparation,modifier_groups,sort_order,status\r\n`,
     ]) {
       const r = await postImport('menu', iso.owner.auth, badHdr);
       assertApiError(r, 400, 'CSV_HEADER_INVALID');
+      assert.ok(
+        r.json.message.length <= 120,
+        `pesan galat header tidak dibatasi: len=${r.json.message.length}`,
+      );
+      assert.equal(/\p{Cc}/u.test(r.json.message), false, 'pesan galat memuat karakter kontrol');
     }
 
     assert.deepEqual(
