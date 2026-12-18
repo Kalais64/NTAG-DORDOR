@@ -98,7 +98,10 @@ const taxOverrides = new Map<string, Partial<OutletTaxSettings>>();
 /** Harga varian & `priceDelta` opsi per outlet (id → rupiah). */
 const priceOverrides = new Map<string, Map<string, number>>();
 const catalogBumps = new Map<string, number>();
+/** Opsi modifier yang diarsipkan per outlet (hilang dari katalog → 422 `MODIFIER_SELECTION_INVALID`). */
+const archivedOptions = new Map<string, Set<string>>();
 onReset(() => {
+  archivedOptions.clear();
   saved.clear();
   seq.clear();
   taxOverrides.clear();
@@ -111,6 +114,7 @@ const catalogOf = (outlet: OutletKey) => {
   const outletId = I.outlet[outlet];
   const taxPatch = taxOverrides.get(outletId);
   const prices = priceOverrides.get(outletId) ?? new Map<string, number>();
+  const archived = archivedOptions.get(outletId) ?? new Set<string>();
   const products = outlet === 'B_SNP' ? base.products : [...base.products, MOCK_LATTE];
   return PosCatalogResponseSchema.parse({
     ...base,
@@ -120,7 +124,9 @@ const catalogOf = (outlet: OutletKey) => {
       variants: p.variants.map((v) => ({ ...v, price: prices.get(v.id) ?? v.price })),
       modifierGroups: p.modifierGroups.map((g) => ({
         ...g,
-        options: g.options.map((o) => ({ ...o, priceDelta: prices.get(o.id) ?? o.priceDelta })),
+        options: g.options
+          .filter((o) => !archived.has(o.id))
+          .map((o) => ({ ...o, priceDelta: prices.get(o.id) ?? o.priceDelta })),
       })),
     })),
     taxSettings: taxPatch
@@ -143,6 +149,15 @@ export function setMockVariantPrice(outletId: string, id: string, price: number,
   const map = priceOverrides.get(outletId) ?? new Map<string, number>();
   map.set(id, price);
   priceOverrides.set(outletId, map);
+  catalogBumps.set(outletId, (catalogBumps.get(outletId) ?? 0) + 1);
+  if (emit) emitMockEvent(outletId, CATALOG_CHANGED.type, { outletId });
+}
+
+/** Arsipkan opsi modifier (`catalogVersion` naik). `emit=false`: tanpa SSE, keranjang POS masih memuat opsi itu. */
+export function setMockOptionArchived(outletId: string, optionId: string, emit = true) {
+  const set = archivedOptions.get(outletId) ?? new Set<string>();
+  set.add(optionId);
+  archivedOptions.set(outletId, set);
   catalogBumps.set(outletId, (catalogBumps.get(outletId) ?? 0) + 1);
   if (emit) emitMockEvent(outletId, CATALOG_CHANGED.type, { outletId });
 }

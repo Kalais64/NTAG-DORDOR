@@ -28,9 +28,14 @@ export interface CartLine {
   modifiers: CartModifier[];
 }
 
+/** sending = permintaan berjalan; uncertain = hasil belum pasti; rejected = server menolak (4xx). */
 export type KeyState = 'sending' | 'uncertain' | 'rejected';
 export interface PendingKey {
   key: string;
+  /**
+   * Body JSON persis yang dikirim dengan kunci ini. Dikosongkan (`''`) setelah 422 IDEMPOTENCY_KEY_REUSED
+   * atau 409 PRICE_CHANGED agar kiriman berikutnya pasti memakai kunci baru.
+   */
   body: string;
   state: KeyState;
 }
@@ -50,6 +55,7 @@ export const emptyCart = (): Cart => ({
   pending: null,
 });
 
+/** Selama hasil pembayaran belum pasti, keranjang dikunci agar kunci lama tetap sah dipakai ulang. */
 export const isLocked = (c: Cart) => c.pending !== null && c.pending.state !== 'rejected';
 
 /** Kunci kanonik `(variantId, sorted optionId:qty)`; tanpa modifier = `variantId`. */
@@ -59,7 +65,7 @@ export function lineKey(
 ): string {
   const canon = [...modifiers]
     .filter((m) => m.qty > 0)
-    .sort((a, b) => a.optionId.localeCompare(b.optionId))
+    .sort((a, b) => (a.optionId < b.optionId ? -1 : a.optionId > b.optionId ? 1 : 0))
     .map((m) => `${m.optionId}:${String(m.qty)}`)
     .join(',');
   return canon === '' ? variantId : `${variantId}|${canon}`;
@@ -141,6 +147,11 @@ export function changeQty(cart: Cart, key: string, delta: number): Cart {
   return { ...cart, lines };
 }
 
+/**
+ * Kunci baris (`lineKey`) yang baru ditambah atau jumlahnya berubah dari `prev` ke `next` (yang terakhir bila
+ * lebih dari satu); null bila tidak ada (mis. baris dihapus atau keranjang dikosongkan). Dipakai layar kasir
+ * untuk menggulir ke baris itu dan menyorotnya.
+ */
 export function changedLine(prev: readonly CartLine[], next: readonly CartLine[]): string | null {
   const before = new Map(prev.map((l) => [l.key, l.qty]));
   let found: string | null = null;
@@ -227,6 +238,10 @@ export function orderRequest(cart: Cart, expectedTotal?: bigint): CreateCashOrde
   };
 }
 
+/**
+ * Aturan kunci idempotensi (CORE_POS-003): pakai ulang selama hasil belum pasti; setelah 4xx
+ * pakai ulang hanya bila body sama persis (termasuk modifier & `expectedTotal`), selain itu kunci baru.
+ */
 export function resolveKey(cart: Cart, mint: () => string, expectedTotal?: bigint): PendingKey {
   const body = JSON.stringify(
     CreateCashOrderRequestSchema.encode(orderRequest(cart, expectedTotal)),
