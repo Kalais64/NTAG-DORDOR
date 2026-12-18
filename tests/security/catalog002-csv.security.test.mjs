@@ -1198,7 +1198,21 @@ describe('5. Berkas besar, batas baris, kolom berlebih, & tahan DoS (tanpa 500/O
       iso.owner.auth,
       `${MENU_HEADER}\r\n${','.repeat(500_000)}\r\n`,
     );
-    assertApiError(rBigRow, 422, 'CSV_INVALID');
+    // Baris yang semua selnya kosong (sisa Excel `;;;;`) dilewati parser → 200 tanpa tulisan.
+    assert.equal(rBigRow.status, 200, rBigRow.text);
+    assert.deepEqual(rBigRow.json, {
+      applied: false,
+      summary: { created: 0, updated: 0, archived: 0, unchanged: 0 },
+    });
+    const rBigRowFilled = await postImport(
+      'menu',
+      iso.owner.auth,
+      `${MENU_HEADER}\r\nx${','.repeat(500_000)}\r\n`,
+    );
+    assertApiError(rBigRowFilled, 422, 'CSV_INVALID');
+    assert.deepEqual(rBigRowFilled.json.details.errors, [
+      { row: 2, column: 'row', code: 'ROW_MALFORMED' },
+    ]);
     const rBigHdr = await postImport('menu', iso.owner.auth, `${','.repeat(500_000)}\r\n`);
     assertApiError(rBigHdr, 400, 'CSV_HEADER_INVALID');
     assert.ok(Date.now() - t0 < 5_000, 'parser lambat pada 500k koma');
