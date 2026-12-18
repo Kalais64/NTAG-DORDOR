@@ -169,6 +169,14 @@ _Pembaruan terakhir: 2026-12-04 07:58 (diisi orchestrator atas nama PM saat auto
 | 2026-12-16 | chore/ai-team-planning | af362fc (#120) | backend (akun utama) + spv | Modifier di order + harga dihitung server [CORE_POS-007]; uji keamanan Gemini (#121) LULUS 0 temuan | merged |
 | 2026-12-16 | chore/ai-team-planning | 7e19c6d (#114) | frontend (Gemini) + spv (akun utama) | FE katalog CSV 1/2: klien API & MSW [CORE_CATALOG-002] | merged |
 | 2026-12-17 | — | — | orchestrator | Kuota mingguan akun utama habis 16 Des 10:32 → reset 17 Des 21:00; Gemini Neon High pensiun → gemini-4-hydrogen-high | run |
+| 2026-12-18 | chore/ai-team-planning | b25246c (#115) | frontend (Gemini) + spv | FE katalog CSV 2/2: unduh/unggah/pratinjau [CORE_CATALOG-002] | merged |
+| 2026-12-18 | chore/ai-team-planning | 9ef88a8 (#118) | backend (Gemini) + spv | Impor CSV menu, upsert per sku & audit harga 3/3 [CORE_CATALOG-002] | merged |
+| 2026-12-18 | chore/ai-team-planning | fe2b134 (#117) | qa (Gemini) + spv | Uji keamanan katalog CSV [CORE_CATALOG-002] | merged |
+| 2026-12-18 | chore/ai-team-planning | 2874a3a (#121) | qa (Gemini) + spv | Uji keamanan modifier di order: LULUS 0 temuan [CORE_POS-007] | merged |
+| 2026-12-18 | chore/ai-team-planning | 60c35c8 (#111) | BA (Gemini) + PM + spv | Story open bill, QRIS/EDC, void, refund, kebijakan POS [CORE_POS-009..014] | merged |
+| 2026-12-18 | chore/ai-team-planning | 0bf4f15 (#122) | frontend (Gemini) + spv | Model keranjang bermodifier + expectedTotal dari kontrak 1/2 [CORE_POS-007] | merged |
+| 2026-12-18 | chore/ai-team-planning | 836a6a6 (#119) | frontend (Gemini) + spv | Sheet modifier di keranjang POS 2/2 [CORE_POS-007] | merged |
+| 2026-12-18 | — | — | orchestrator | PROYEK DIHENTIKAN atas perintah pemilik (13:36): semua agen latar, server lokal, cluster Postgres uji (kecuali 5432 milik pemilik) dan jadwal autopilot dimatikan. BE diskon CORE_POS-008 (Gemini) terhenti sebelum PR. | stop |
 | 2026-12-16 | chore/ai-team-planning | 5dfc468 (#116) | backend + spv (orc cadangan) | Facade resolveModifiers + validasi pilihan modifier, modifierGroups di GET /pos/catalog [CORE_CATALOG-004] (+280 non-test) | merged |
 | 2026-12-16 | chore/ai-team-planning | af362fc (#120) | backend + spv (orc cadangan) | POS-007 BE: modifier di order, harga dihitung server, PRICE_CHANGED 409, snapshot pos.order_line_modifier (migrasi 0035–0037) (+230 non-test); minor spv → PR lanjutan BE | merged |
 | 2026-12-09 | docs/gantt-sync-1209 | (PR draft) | PM | Gantt disinkronkan dengan LOG: platform done, G1-2a/G1-4/F1-IAM-1 aktif, E2 dipangkas (putusan orchestrator), W1.4 modifier aktif (Sahabat) | draft |

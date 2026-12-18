@@ -4,10 +4,10 @@
 //   actual: realisasi [mulai, selesai] ; selesai = null bila masih berjalan ; kosong bila belum mulai
 //   status: done | active | review | todo | waiting (menunggu pemilik/hambatan) | cut (kandidat pangkas)
 window.SEDUHIN_GANTT = {
-  updated: '2026-12-17 22:00',
+  updated: '2026-12-18 13:40',
   // Checkpoint terakhir yang SELESAI (merge ke chore) + yang sedang dikerjakan — dibaca di header Gantt.
-  lastStep: '16 Des: modifier di order + harga dihitung server (#116/#120, uji keamanan LULUS), FE katalog CSV 1/2 (#114); 15 Des: SIT-01 LULUS bersyarat (#112), impor CSV modifier (#110), kelola staf lengkap',
-  nextSteps: 'Halaman katalog 2/2 (#115) + sheet modifier di kasir (#119); impor CSV menu (#118) + uji keamanan CSV (#117); story open bill/QRIS/void/refund (#111); BE diskon CORE_POS-008 (Gemini)',
+  lastStep: '18 Des: PROYEK DIHENTIKAN pemilik. Terakhir merge: katalog CSV lengkap BE+FE+uji keamanan (#114/#115/#117/#118), modifier di kasir BE+FE+uji keamanan (#116/#119/#120/#121/#122), story CORE_POS-009..014 (#111)',
+  nextSteps: 'Dihentikan pemilik 18 Des 13:36. Bila dilanjutkan: BE+FE diskon CORE_POS-008, open bill/QRIS/void/refund (CORE_POS-009..014), SIT-02',
   start: '2026-12-01',
   weeks: 40,
 
