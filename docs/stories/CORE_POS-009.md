@@ -1,5 +1,5 @@
 # CORE_POS-009 — Open bill: simpan pesanan terbuka, daftar, detail, ubah label
-**Modul:** CORE_POS (+ baca facade `CoreCatalog.variantsForSale`/`resolveModifiers`, `CoreIam.outletClock`/`outletCode`, `CoreDevice.nextReceiptSeq`) · **BP:** BP-04.S1, S3; BP-05.S1; BR-03-2/8, BR-04-1/2/3/9, BR-05-3/7 · **Backlog:** F1-POS-3 (open bill 1/2, P1) · **Estimasi:** ≤1 hari agen (BE 1 PR + FE 1 PR) · **Status:** Draft
+**Modul:** CORE_POS (+ baca facade `CoreCatalog.variantsForSale`/`resolveModifiers`, `CoreIam.outletClock`/`outletCode`, `CoreDevice.nextReceiptSeq`) · **BP:** BP-04.S1, S3; BP-05.S1; BR-03-2/8, BR-04-1/2/3/9, BR-05-3/7 · **Backlog:** F1-POS-3 (open bill 1/2, P1) · **Estimasi:** ≤1 hari agen (BE 1 PR + FE 1 PR) · **Status:** Ready (PM + supervisor APPROVED, PR #111)
 **Dependensi:** CORE_POS-002/003, CORE_POS-007 (baris + modifier + `expectedTotal`), CORE_IAM-009 (`outletClock`), PLATFORM-003/006/008 (SSE) · **Dibutuhkan oleh:** CORE_POS-013 (tambah item & lunasi), CORE_POS-011 (void open bill), CORE_POS-012 (`GET /pos/orders/:orderId`, setelan lazy), CORE_POS-014 (editor setelan, tanpa migrasi), F1-KDS, F1-REP
 **Urutan merge:** BE — PR 0 CORE_POS-010 (izin) → {CORE_POS-010 PR 1 ∥ 009} → 013; 011/012 setelah PR 0. FE — 010 → **009** → 013 → 011 → 012.
 **Konteks (≤5):** `BP-04` (BR-04-1/2/9), `ERD.md` §3–5, `CORE_POS-008.md` (kontrak order terbaru).

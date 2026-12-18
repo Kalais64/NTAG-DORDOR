@@ -1,5 +1,5 @@
 # CORE_POS-014 — Kebijakan POS outlet: peringatan open bill lama, batas hari refund, wajib ref transfer
-**Modul:** CORE_POS · **BP:** BP-01.S3; BR-01-8, BR-04-9 · **Backlog:** F1-POS-7 (bagian setelan, dipisah dari CORE_POS-012) · **Estimasi:** ≤0,5 hari agen (BE 1 PR + FE 1 PR) · **Status:** Draft
+**Modul:** CORE_POS · **BP:** BP-01.S3; BR-01-8, BR-04-9 · **Backlog:** F1-POS-7 (bagian setelan, dipisah dari CORE_POS-012) · **Estimasi:** ≤0,5 hari agen (BE 1 PR + FE 1 PR) · **Status:** Ready (PM + supervisor APPROVED, PR #111)
 **Dependensi:** CORE_POS-009 (tabel `pos.outlet_pos_settings` 3 kolom + konstanta `OUTLET_POS_SETTINGS`), CORE_POS-005 (kerangka halaman setelan outlet), CORE_IAM-005 (Bearer backoffice), izin `pos.settings.manage` & `iam.outlet.settings.view` (sudah ada) · **Dibutuhkan oleh:** — (CORE_POS-009/012 berjalan dengan default lazy tanpa story ini)
 **Urutan merge:** BE & FE setelah CORE_POS-009 merge; tidak menghalangi rantai FE 010 → 009 → 013 → 011 → 012.
 **Konteks (≤5):** `BP-01` (S3), `ERD.md` §4–5, `CORE_POS-005.md`, `CORE_POS-009.md`, `CORE_POS-012.md`.

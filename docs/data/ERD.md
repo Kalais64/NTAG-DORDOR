@@ -3,7 +3,7 @@ _2026-12-02 · business-analyst · proses: `docs/processes/` · traceability: `E
 policy RLS diturunkan backend-engineer. Atribut detail ditulis just-in-time; saat ini slice E1 + sebagian G1 + CORE_IAM-002/003 (§4, rev. 2026-12-04,
 dicocokkan dengan migrasi `apps/api/drizzle/0000–0006`) + Fase 1 gelombang 1 (PLATFORM-005..011, CORE_IAM-004, CORE_POS-004; rev. 2026-12-05;
 `iam.auth_session` PLATFORM-005 bermigrasi `0007–0008`) + amandemen ADR-003/004 (DoR F1-OFF & G1-10) dan Fase 1 gelombang 2 (CORE_IAM-005..009, CORE_POS-005/006,
-CORE_SHIFT-002, CORE_CATALOG-002, PLATFORM-012, amandemen CORE_IAM-002 registry izin; rev. 2026-12-08, belum bermigrasi) + CORE_POS-007/008, CORE_IAM-011/012, CORE_POS-009..013 (rev. 2026-12-15, belum bermigrasi). Selisih migrasi ↔ ERD yang diketahui: `pos.outlet_payment_method.code` (ditambah CORE_POS-004). Semua setelan kebijakan: §5._
+CORE_SHIFT-002, CORE_CATALOG-002, PLATFORM-012, amandemen CORE_IAM-002 registry izin; rev. 2026-12-08, belum bermigrasi) + CORE_POS-007/008, CORE_IAM-011/012 (rev. 2026-12-15, belum bermigrasi) + CORE_POS-009..014 (rev. 2026-12-16, belum bermigrasi). Selisih migrasi ↔ ERD yang diketahui: `pos.outlet_payment_method.code` (ditambah CORE_POS-004). Semua setelan kebijakan: §5._
 
 ## 1. Konvensi
 - **Level:** `platform` (lintas tenant) · `tenant` (= brand, kolom `tenant_id`) · `outlet` (`tenant_id` + `outlet_id`).
