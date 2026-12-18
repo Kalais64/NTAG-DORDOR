@@ -42,7 +42,10 @@ export function parseCsvUpload<C extends string>(raw: Buffer, expected: readonly
   const allowed = new Set<string>(expected);
   for (const h of parsed.headers) {
     if (!allowed.has(h) || seen.has(h))
-      throw new ApiException('CSV_HEADER_INVALID', `Kolom header CSV tidak sah atau ganda: ${echoSafe(h)}`);
+      throw new ApiException(
+        'CSV_HEADER_INVALID',
+        `Kolom header CSV tidak sah atau ganda: ${echoSafe(h)}`,
+      );
     seen.add(h);
   }
   if (seen.size !== expected.length)
