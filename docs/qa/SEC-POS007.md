@@ -1,7 +1,7 @@
 # Uji keamanan CORE_POS-007 (modifier di order + harga dihitung server)
 
 **Keputusan: LULUS** — 0 Blocker / 0 Major / 0 Minor · 0 kebocoran lintas tenant · 0 mutasi tanpa otorisasi.
-Basis: head PR #120 `a428b7b` (`feat/CORE_POS-007-modifier-order`, bertumpuk di atas PR #116 `feat/CORE_CATALOG-004-modifier-resolve`) · Lingkungan: Postgres 16 cluster sendiri port **5490** (`$TMPDIR/seduhin-pg-5490`, 5432/5433 tidak disentuh), role `app` NOBYPASSRLS · API `dist/main.js` `:3490` (3000/5173 tidak disentuh) dengan kunci Ed25519 & `LOGIN_LOG_HMAC_KEY` runtime.
+Basis: uji lokal di head PR #120 `a428b7b` (kini merge, bersama #116); PR di-rebase ke `chore/ai-team-planning` `9ef88a8` dan diverifikasi ulang CI (job Integration, `run-security-tests`) · Lingkungan: Postgres 16 cluster sendiri port **5490** (`$TMPDIR/seduhin-pg-5490`, 5432/5433 tidak disentuh), role `app` NOBYPASSRLS · API `dist/main.js` `:3490` (3000/5173 tidak disentuh) dengan kunci Ed25519 & `LOGIN_LOG_HMAC_KEY` runtime.
 
 ## Skenario & hasil (`tests/security/pos007-modifier-order.security.test.mjs` — BP-02.S7, BP-04.S1/S4–S6, BR-02-3/4/11, BR-04-2/3)
 
