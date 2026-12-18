@@ -8,7 +8,7 @@ import {
   type PosVariant,
 } from '@seduhin/contracts';
 import { formatRupiah } from '@seduhin/ui';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Button } from '../../components/button';
@@ -77,13 +77,18 @@ export function ModifierSheet(props: {
     initialModifierSelection(product.modifierGroups, props.savedSelection),
   );
 
+  // `onClose` dari induk berubah tiap render (mis. saat katalog di-refetch); lewat Effect Event agar fokus,
+  // `inert`, dan listener Escape dipasang sekali selama sheet terbuka, bukan dilepas-pasang tiap render.
+  const close = useEffectEvent(() => {
+    onClose();
+  });
   useEffect(() => {
     const opener = document.activeElement;
     const app = document.getElementById('app');
     app?.setAttribute('inert', '');
     panel.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') close();
     };
     window.addEventListener('keydown', onKey);
     return () => {
@@ -91,7 +96,7 @@ export function ModifierSheet(props: {
       app?.removeAttribute('inert');
       if (opener instanceof HTMLElement) opener.focus();
     };
-  }, [onClose]);
+  }, []);
 
   const variant = product.variants.find((v) => v.id === variantId) ?? product.variants[0];
   if (!variant) return null;
